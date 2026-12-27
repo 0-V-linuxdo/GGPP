@@ -25,6 +25,7 @@ export const THINKING_BUTTON_SELECTORS = [
   "[data-testid='structured-thinking-card-toggle']",
   "[data-testid='spark-thinking-steps-header']",
   "[data-testid='schedule-execution-title']",
+  "[data-testid='vega-thinking-pill']",
   "[data-testid='chat-turn-thinking'] button",
   "thinking-overlay .thoughts-header-button",
   "model-thoughts button",
@@ -40,16 +41,17 @@ export const THINKING_BUTTON_SELECTORS = [
 export const THINKING_HEADER_SELECTORS = [
   "thought-header",
   "model-thoughts .thoughts-header",
-  "[data-testid='structured-thinking-card']",
   "[data-testid='chat-turn-thinking']",
-  "[data-testid='chat-thought-card']",
+  "[data-testid='spark-acknowledgement-row'] > div",
   "[data-testid='spark-acknowledgement-row']",
   "[data-testid='subagents-status-row']",
-  "[data-testid='spark-thinking-steps']",
+  "[data-testid='vega-thinking-header']",
   "thinking-overlay .thoughts-header",
   '[class*="thoughts-header" i]',
   '[class*="thought-header" i]',
   '[class*="thinking-header" i]',
+  "[data-testid='structured-thinking-card']",
+  "[data-testid='spark-thinking-steps']",
 ] as const;
 
 export const THINKING_LABEL_RE =
@@ -221,6 +223,35 @@ export function quickHashText(text: string): number {
   let h = 0;
   for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) | 0;
   return h;
+}
+
+export function canonicalizeRelayOrDomTimerId(
+  raw: string | null | undefined,
+): { id: string; isClientOnly: boolean } | null {
+  if (!raw || typeof raw !== "string") return null;
+  const cleaned = raw
+    .replace(/^(?:message-content-id-|model-response-message-content[-_]?)/i, "")
+    .trim();
+  if (!cleaned) return null;
+  const isClient = /^client:/i.test(cleaned);
+  if (!isClient && isStableTimerId(cleaned)) {
+    return { id: cleaned, isClientOnly: false };
+  }
+  const embeddedServer = !isClient
+    ? /(?:^|[:/_-])((?:r|rc)_[0-9a-f]{8,})(?:$|[:/_-])/i.exec(cleaned)
+    : null;
+  if (embeddedServer?.[1] && isStableTimerId(embeddedServer[1])) {
+    return { id: embeddedServer[1], isClientOnly: false };
+  }
+  if (cleaned.length >= 12 && !/\s/.test(cleaned) && (isClient || /[:/+=]/.test(cleaned))) {
+    const h = (quickHashText(cleaned) >>> 0).toString(16).padStart(8, "0");
+    const slug = cleaned.replace(/[^a-z0-9]/gi, "").slice(-12).toLowerCase() || "relay";
+    const encoded = `${isClient ? "ctid" : "rtid"}_${slug}_${h}z`;
+    if (isStableTimerId(encoded)) {
+      return { id: encoded, isClientOnly: isClient };
+    }
+  }
+  return null;
 }
 
 /**

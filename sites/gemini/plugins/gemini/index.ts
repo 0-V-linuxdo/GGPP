@@ -3225,7 +3225,14 @@ export default definePlugin({
               workflowStartedAt: wfStart,
             } satisfies ResponseEvent);
           }
-        } else if (curTailForTurn && !lastReplyTurnRespEl) {
+        } else if (curTailForTurn && (!lastReplyTurnRespEl || !lastReplyTurnRespEl.isConnected)) {
+          if (lastReplyTurnRespEl && lastReplyTurnRespEl !== curTailForTurn) {
+            const inheritedStart =
+              replyElementStartedAt.get(lastReplyTurnRespEl) ?? (replyTurnStartedAt || generatingSince);
+            if (typeof inheritedStart === "number" && inheritedStart > 0) {
+              replyElementStartedAt.set(curTailForTurn, inheritedStart);
+            }
+          }
           lastReplyTurnRespEl = curTailForTurn;
         }
       } else if (prevReplyStreaming && replyEndTimer === undefined) {

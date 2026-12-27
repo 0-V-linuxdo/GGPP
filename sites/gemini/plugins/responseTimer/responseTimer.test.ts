@@ -3183,4 +3183,347 @@ console.log(JSON.stringify({
     expect(out.handoffDoneState).toBe("done");
     expect(out.handoffDoneText).toBe("13m 0s");
   });
+
+  test("v0.2.266: transfers live running badge seamlessly across forked MCP continuations (el_1 unmounted -> el_2 -> el_3) and persists across Cmd+R reload with Relay Global turnId + fallback mh hash", () => {
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "index.ts");
+    const driver = `
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+let now = 1_766_873_520_000; // 22:12:00
+Date.now = () => now;
+let generating = true;
+const convId = "c_forked_mcp_2212";
+let persisted = {};
+
+function makeEl(tag, attrs = {}) {
+  const el = {
+    tagName: tag.toUpperCase(),
+    id: attrs.id ?? "",
+    className: attrs.className ?? "",
+    textContent: attrs.text ?? "",
+    dataset: { ...(attrs.dataset ?? {}) },
+    attributes: { ...attrs },
+    children: [],
+    parentNode: null,
+    get parentElement() { return this.parentNode; },
+    isConnected: true,
+    get firstElementChild() { return this.children[0] ?? null; },
+    getAttribute(k) { return k in this.attributes ? String(this.attributes[k]) : null; },
+    setAttribute(k, v) {
+      this.attributes[k] = String(v);
+      if (k === "class") this.className = String(v);
+      if (k.startsWith("data-")) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        this.dataset[camel] = String(v);
+      }
+    },
+    removeAttribute(k) { delete this.attributes[k]; },
+    hasAttribute(k) { return k in this.attributes; },
+    get nextElementSibling() {
+      if (!this.parentNode) return null;
+      const i = this.parentNode.children.indexOf(this);
+      return i >= 0 && i + 1 < this.parentNode.children.length ? this.parentNode.children[i + 1] : null;
+    },
+    matches(sel) {
+      if (sel.includes("spark-thinking-steps-header")) return this.attributes["data-testid"] === "spark-thinking-steps-header";
+      if (sel.includes("structured-thinking-card-toggle")) return this.attributes["data-testid"] === "structured-thinking-card-toggle";
+      if (sel.includes("thinking-dots-animation")) return this.attributes["data-testid"] === "thinking-dots-animation";
+      if (sel.includes("model-response")) return this.attributes["data-test-id"] === "model-response";
+      if (sel.includes("chat-response-action-bar")) return this.attributes["data-testid"] === "chat-response-action-bar";
+      if (sel.includes("markdown")) return this.className.split(/\\s+/).includes("markdown");
+      if (sel.includes("ggpp-response-timer")) {
+        if (!this.className.includes("ggpp-response-timer")) return false;
+        if (sel.includes('data-state="done"')) return this.dataset.state === "done";
+        return true;
+      }
+      return false;
+    },
+    closest(sel) {
+      let cur = this;
+      while (cur) { if (cur.matches?.(sel)) return cur; cur = cur.parentNode; }
+      return null;
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => { for (const ch of n.children) { if (ch.matches?.(sel)) out.push(ch); walk(ch); } };
+      walk(this);
+      return out;
+    },
+    append(...nodes) {
+      for (const n of nodes) {
+        if (n.parentNode) {
+          const i = n.parentNode.children.indexOf(n);
+          if (i >= 0) n.parentNode.children.splice(i, 1);
+        }
+        n.parentNode = this;
+        n.isConnected = true;
+        this.children.push(n);
+      }
+    },
+    insertBefore(node, ref) {
+      if (node.parentNode) {
+        const i = node.parentNode.children.indexOf(node);
+        if (i >= 0) node.parentNode.children.splice(i, 1);
+      }
+      node.parentNode = this;
+      node.isConnected = true;
+      const idx = ref ? this.children.indexOf(ref) : -1;
+      if (idx >= 0) this.children.splice(idx, 0, node);
+      else this.children.push(node);
+      return node;
+    },
+    insertAdjacentElement(pos, node) {
+      if (pos !== "afterend" || !this.parentNode) return null;
+      if (node.parentNode) {
+        const idx = node.parentNode.children.indexOf(node);
+        if (idx >= 0) node.parentNode.children.splice(idx, 1);
+      }
+      const idx = this.parentNode.children.indexOf(this);
+      this.parentNode.children.splice(idx + 1, 0, node);
+      node.parentNode = this.parentNode;
+      node.isConnected = true;
+      return node;
+    },
+    remove() {
+      if (this.parentNode) {
+        const i = this.parentNode.children.indexOf(this);
+        if (i >= 0) this.parentNode.children.splice(i, 1);
+      }
+      this.parentNode = null;
+      this.isConnected = false;
+    },
+  };
+  return el;
+}
+
+function buildForkStepEl(stepId, relayGlobalTurnId, handedOff = true, bodyText = "") {
+  const resp = makeEl("section", { "data-test-id": "model-response", "data-turn-status": handedOff ? "settled" : "settled" });
+  const row = makeEl("div", {});
+  const btn = makeEl("button", {
+    "data-testid": handedOff ? "spark-thinking-steps-header" : "structured-thinking-card-toggle",
+    text: handedOff ? "Thinking it through..." : "Finished thinking",
+  });
+  if (handedOff) btn.append(makeEl("span", { "data-testid": "thinking-dots-animation" }));
+  row.append(btn);
+  resp.append(row);
+  if (bodyText) {
+    resp.append(makeEl("div", { className: "markdown", text: bodyText }));
+  }
+  const turnRec = {
+    id: relayGlobalTurnId,
+    requestId: stepId,
+    clientLocalTurnId: "local-uuid-transient-only-before-reload",
+    timestamp: new Date(1_766_873_520_000).toISOString(),
+    clientGenerationState: handedOff ? "HANDED_OFF" : "COMPLETED",
+    response: { finalResponse: !handedOff, responseAborted: false, responseFailed: false },
+  };
+  const xo = {
+    turnId: relayGlobalTurnId,
+    worldGenClientTurnId: "local-uuid-transient-only-before-reload",
+    timestampMs: 1_766_873_520_000,
+    isSettled: true,
+    toolsDebugOutput: handedOff ? undefined : JSON.stringify({ e2eMs: 6200, toolCalls: 4, steps: 4 }),
+  };
+  resp.__reactFiber$neon19 = {
+    memoizedProps: {},
+    return: { memoizedProps: { value: xo }, updateQueue: { memoCache: { data: [[turnRec, xo]] } }, return: null },
+  };
+  return { resp, btn, turnRec, xo };
+}
+
+let responses = [];
+const listeners = new Map();
+const watchCallbacks = [];
+const pendingTimeouts = [];
+
+globalThis.document = {
+  hidden: false,
+  createElement(tag) { const el = makeEl(tag); el.isConnected = false; return el; },
+  addEventListener() {},
+  querySelectorAll(sel) {
+    if (sel.includes("model-response")) return responses;
+    return [];
+  },
+};
+
+const geminiApi = {
+  SEL: {
+    modelResponse: "[data-test-id='model-response']",
+    userMessage: "[data-test-id='user-query']",
+    thoughts: "[data-testid='structured-thinking-card-toggle'], [data-testid='spark-thinking-steps-header']",
+    messageContent: ".markdown",
+    responseActions: "[data-testid='chat-response-action-bar']",
+    error: ".error-message",
+    conversationTurn: ".turn-row",
+  },
+  route: () => ({ conversationId: convId }),
+  isGenerating: () => generating,
+  qa: (sel) => (sel.includes("model-response") ? responses : []),
+  watch: (sel, cb) => { watchCallbacks.push({ sel, cb }); return () => {}; },
+};
+
+const plugin = (await import(pathToFileURL(target).href)).default;
+await plugin.start({
+  settings: { keepAfterComplete: true, showTenths: false },
+  signal: new AbortController().signal,
+  css() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+  cleanup() {},
+  setTimeout(fn) { pendingTimeouts.push(fn); return 1; },
+  data: {
+    get: async (k) => JSON.parse(JSON.stringify(persisted[k] ?? (k === "authoritativeKeys" ? [] : {}))),
+    set: async (k, v) => { persisted[k] = JSON.parse(JSON.stringify(v)); },
+  },
+  use() { return geminiApi; },
+});
+
+// Step 1 mounts at 22:12:00 + 18s and enters HANDED_OFF (Running script / Webcodex)
+const step1 = buildForkStepEl("r_step1", "assistant_lamda_Turn:c_forked_mcp_2212:r_step1", true);
+responses = [step1.resp];
+now = 1_766_873_520_000 + 18_000;
+listeners.get("gemini:response-start")({ conversationId: convId, startedAt: 1_766_873_520_000 });
+const step1Pill = step1.btn.nextElementSibling?.textContent ?? null;
+
+// Step 2 forked continuation at +2m 10s: reconcileStreamedTurnRecord hides/unmounts step1.resp and mounts step2.resp!
+now = 1_766_873_520_000 + 130_000;
+step1.resp.remove(); // step1.resp.isConnected === false!
+const step2 = buildForkStepEl("r_step2", "assistant_lamda_Turn:c_forked_mcp_2212:r_step2", true);
+responses = [step2.resp];
+for (const w of watchCallbacks) if (w.sel.includes("model-response")) w.cb(step2.resp);
+const step2PillState = step2.btn.nextElementSibling?.dataset?.state ?? null;
+const step2PillText = step2.btn.nextElementSibling?.textContent ?? null;
+
+// Step 3 forked continuation at +5m 12s (exact screenshot state: 22:12 -> 22:17 Running script / Webcodex!):
+now = 1_766_873_520_000 + 312_000;
+step2.resp.remove(); // step2.resp.isConnected === false!
+const step3 = buildForkStepEl("r_step3_final", "assistant_lamda_Turn:c_forked_mcp_2212:r_step3_final", true);
+responses = [step3.resp];
+for (const w of watchCallbacks) if (w.sel.includes("spark-thinking-steps-header")) w.cb(step3.btn);
+const step3RunningState = step3.btn.nextElementSibling?.dataset?.state ?? null;
+const step3RunningText = step3.btn.nextElementSibling?.textContent ?? null;
+
+// Final completion on Step 3 at +13m 0s:
+now = 1_766_873_520_000 + 780_000;
+generating = false;
+const finalBodyText = "Root cause identified and CSS icon overlap resolved cleanly.";
+step3.turnRec.clientGenerationState = "COMPLETED";
+step3.turnRec.response.finalResponse = true;
+step3.btn.children.forEach((c) => c.remove());
+step3.btn.setAttribute("data-testid", "structured-thinking-card-toggle");
+step3.btn.textContent = "Finished thinking";
+step3.resp.append(makeEl("div", { className: "markdown", text: finalBodyText }));
+step3.resp.append(makeEl("div", { "data-testid": "chat-response-action-bar" }));
+listeners.get("gemini:response-end")({
+  conversationId: convId,
+  responseEl: step1.resp, // Even if caller passed stale detached step1.resp reference!
+  startedAt: 1_766_873_520_000,
+  duration: 780_000,
+});
+while (pendingTimeouts.length) pendingTimeouts.shift()();
+await new Promise((r) => setTimeout(r, 10));
+
+const step3DoneState = step3.btn.nextElementSibling?.dataset?.state ?? null;
+const step3DoneText = step3.btn.nextElementSibling?.textContent ?? null;
+
+// Simulate Cmd+R page reload: transient clientLocalTurnId is GONE, only Relay Global turnId + body text remain!
+const reloadedEl = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "settled" });
+const reloadRow = makeEl("div", {});
+const reloadBtn = makeEl("button", { "data-testid": "structured-thinking-card-toggle", text: "Finished thinking" });
+reloadRow.append(reloadBtn);
+reloadedEl.append(reloadRow);
+reloadedEl.append(makeEl("div", { className: "markdown", text: finalBodyText }));
+reloadedEl.append(makeEl("div", { "data-testid": "chat-response-action-bar" }));
+const reloadTurnRec = {
+  id: "assistant_lamda_Turn:c_forked_mcp_2212:r_step3_final",
+  timestamp: new Date(1_766_873_520_000).toISOString(),
+  parentTurnIdentifiers: { parentRequestId: "r_step2" },
+  response: {
+    finalResponse: true,
+    finalToolInvocations: [{ toolProcessingState: { toolId: "mcp_webcodex_run_script", state: "STATE_FINISHED" } }],
+  },
+};
+const reloadXo = {
+  turnId: "assistant_lamda_Turn:c_forked_mcp_2212:r_step3_final",
+  timestampMs: 1_766_873_520_000,
+  isSettled: true,
+  isColdLoadedTurn: true,
+  toolsDebugOutput: JSON.stringify({ e2eMs: 6200, toolCalls: 4, steps: 4 }),
+};
+reloadedEl.__reactFiber$neon19 = {
+  memoizedProps: {},
+  return: { memoizedProps: { value: reloadXo }, updateQueue: { memoCache: { data: [[reloadTurnRec, reloadXo]] } }, return: null },
+};
+responses = [reloadedEl];
+const reloadListeners = new Map();
+const reloadWatches = [];
+await plugin.start({
+  settings: { keepAfterComplete: true, showTenths: false },
+  signal: new AbortController().signal,
+  css() {},
+  on(ev, fn) { reloadListeners.set(ev, fn); },
+  cleanup() {},
+  setTimeout(fn) { fn(); return 1; },
+  data: {
+    get: async (k) => JSON.parse(JSON.stringify(persisted[k] ?? (k === "authoritativeKeys" ? [] : {}))),
+    set: async (k, v) => { persisted[k] = JSON.parse(JSON.stringify(v)); },
+  },
+  use() {
+    return {
+      ...geminiApi,
+      watch: (sel, cb) => { reloadWatches.push({ sel, cb }); return () => {}; },
+    };
+  },
+});
+for (const w of reloadWatches) if (w.sel.includes("model-response")) w.cb(reloadedEl);
+const reloadedDoneState = reloadBtn.nextElementSibling?.dataset?.state ?? null;
+const reloadedDoneText = reloadBtn.nextElementSibling?.textContent ?? null;
+
+console.log(JSON.stringify({
+  step1Pill,
+  step2PillState,
+  step2PillText,
+  step3RunningState,
+  step3RunningText,
+  step3DoneState,
+  step3DoneText,
+  reloadedDoneState,
+  reloadedDoneText,
+  hasPersistedAuthoritativeKeys: Array.isArray(persisted.authoritativeKeys) && persisted.authoritativeKeys.length > 0,
+}));
+process.exit(0);
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.step1Pill).toBe("18s");
+    expect(out.step2PillState).toBe("running");
+    expect(out.step2PillText).toBe("2m 10s");
+    expect(out.step3RunningState).toBe("running");
+    expect(out.step3RunningText).toBe("5m 12s");
+    expect(out.step3DoneState).toBe("done");
+    expect(out.step3DoneText).toBe("13m 0s");
+    expect(out.reloadedDoneState).toBe("done");
+    expect(out.reloadedDoneText).toBe("13m 0s");
+    expect(out.hasPersistedAuthoritativeKeys).toBe(true);
+  });
 });

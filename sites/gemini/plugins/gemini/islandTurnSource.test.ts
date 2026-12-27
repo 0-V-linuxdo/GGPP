@@ -269,4 +269,85 @@ describe("islandTurnSource webpage-source Neon Island TurnContext & Fiber timing
     expect(snap?.isActivelyStreaming).toBe(true);
     expect(snap?.timestampMs).toBe(startMs);
   });
+
+  test("v0.2.266: preserves serverE2eMs when StructuredThinkingCard_turn omits toolProcessingState.toolId and traverses past ChatTurnView turnRef to ChatTurnExchangeRow", () => {
+    const startMs = Date.now() - 45_000;
+    const searchTurnNoToolId = {
+      id: "r_search_no_toolid",
+      timestamp: new Date(startMs).toISOString(),
+      statusUpdateResponses: [
+        {
+          toolProcessingState: {
+            state: "STATE_FINISHED",
+            toolData: {
+              toolDisplayName: "Google Search",
+              toolThoughtHeader: "Searching the web",
+            },
+          },
+        },
+      ],
+      response: {
+        finalResponse: true,
+      },
+    };
+    const searchEl: any = {
+      getAttribute: (k: string) => (k === "data-turn-status" ? "settled" : null),
+      querySelector: () => null,
+      __reactFiber$neon19: {
+        memoizedProps: {},
+        return: {
+          memoizedProps: {
+            turnRef: {},
+            value: {
+              turnId: "assistant_lamda_Turn:c_abc:r_search_no_toolid",
+              timestampMs: startMs,
+              isSettled: true,
+              toolsDebugOutput: JSON.stringify({ e2eMs: 11250, toolCalls: 2, steps: 2 }),
+            },
+          },
+          updateQueue: { memoCache: { data: [[searchTurnNoToolId]] } },
+          return: null,
+        },
+      },
+    };
+    const searchSnap = readIslandElementTurnSnapshot(searchEl);
+    expect(searchSnap?.isMultiStepActuationTurn).toBe(false);
+    expect(searchSnap?.serverE2eMs).toBe(11250);
+
+    // ChatTurnView has `turnRef`, parent ChatTurnExchangeRow has `dispatchedSubagentRunningCount: 2` + `isAwaitingTurnPunctualRefresh: true`
+    const subagentEl: any = {
+      getAttribute: (k: string) => (k === "data-turn-status" ? "settled" : null),
+      querySelector: () => null,
+      __reactFiber$neon19: {
+        memoizedProps: {},
+        return: {
+          // ChatTurnView fiber (has turnRef!)
+          memoizedProps: {
+            turnRef: {},
+            value: {
+              turnId: "r_subagent_turn",
+              timestampMs: startMs,
+              isSettled: true,
+              isAwaitingTurnPunctualRefresh: true,
+            },
+          },
+          return: {
+            // ChatTurnExchangeRow fiber
+            memoizedProps: {
+              exchange: { id: "ex_1" },
+              dispatchedSubagentRunningCount: 2,
+              dispatchedSubagentTotalCount: 3,
+            },
+            return: null,
+          },
+        },
+      },
+    };
+    const subSnap = readIslandElementTurnSnapshot(subagentEl);
+    expect(subSnap?.dispatchedSubagentRunningCount).toBe(2);
+    expect(subSnap?.dispatchedSubagentTotalCount).toBe(3);
+    expect(subSnap?.isAwaitingTurnPunctualRefresh).toBe(true);
+    expect(subSnap?.isSettled).toBe(false);
+    expect(subSnap?.isActivelyStreaming).toBe(true);
+  });
 });

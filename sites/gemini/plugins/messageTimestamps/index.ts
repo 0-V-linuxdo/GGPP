@@ -618,6 +618,12 @@ export default definePlugin({
           dirty = true;
         }
       }
+      for (const fk of info.fallbackKeys) {
+        if (fk && (endStamps[fk] === undefined || val > endStamps[fk])) {
+          endStamps[fk] = val;
+          dirty = true;
+        }
+      }
       if (info.isFallback && info.key && (endStamps[info.key] === undefined || val > endStamps[info.key])) {
         endStamps[info.key] = val;
         dirty = true;
@@ -1068,11 +1074,26 @@ export default definePlugin({
             } else {
               let endT = pendingEndStamps.get(el);
               if (endT === undefined && info) {
-                for (const k of [...info.stableKeys, info.key]) {
+                for (const k of [
+                  ...info.stableKeys,
+                  info.key,
+                  ...info.fallbackKeys,
+                  ...(i <= 2 ? info.newChatAltKeys : []),
+                ]) {
                   if (k && endStamps[k] !== undefined) {
                     endT = endStamps[k];
                     break;
                   }
+                }
+                if (endT !== undefined && info.permanentKeys.length > 0) {
+                  let promotedEnd = false;
+                  for (const pk of info.permanentKeys) {
+                    if (endStamps[pk] === undefined) {
+                      endStamps[pk] = endT;
+                      promotedEnd = true;
+                    }
+                  }
+                  if (promotedEnd) saveEnd();
                 }
               }
               if (endT !== undefined && (endT - t > MAX_RESPONSE_DURATION_MS || endT < t - 5_000)) {
@@ -1427,7 +1448,7 @@ export default definePlugin({
       const resolveEndTarget = () => {
         const msgs = rawMessages();
         const models = msgs.filter((m) => m.role === "model");
-        return e.responseEl ?? models[models.length - 1]?.el ?? null;
+        return (e.responseEl?.isConnected ? e.responseEl : null) ?? models[models.length - 1]?.el ?? e.responseEl ?? null;
       };
 
       const targetModel = resolveEndTarget();

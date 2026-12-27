@@ -17,6 +17,7 @@ import {
 } from "../gemini/islandTurnSource";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import {
+  canonicalizeRelayOrDomTimerId,
   extractModelBodyTextForHash,
   findThinkingAnchor,
   formatElapsed,
@@ -36,6 +37,9 @@ import {
 export * from "./helpers";
 
 const MAX_STORED_DURATIONS = 5000;
+const SESSION_RECENT_RT_LIMIT = 400;
+const SESSION_RT_DURATIONS_KEY = "ggpp:rt:recent_durations:v1";
+const SESSION_RT_AUTH_KEY = "ggpp:rt:recent_auth:v1";
 const NEW_CONV_BUCKET = "__new__";
 const REHOME_THROTTLE_MS = 650;
 
@@ -157,9 +161,64 @@ export default definePlugin({
     };
     refreshKnownSidebarIds();
 
+    const writeSessionRecentCache = () => {
+      try {
+        if (typeof sessionStorage === "undefined" || !sessionStorage) return;
+        const keys = Object.keys(durations).slice(-SESSION_RECENT_RT_LIMIT);
+        const recentDur: Record<string, number> = {};
+        const recentAuth: string[] = [];
+        for (const k of keys) {
+          const v = durations[k];
+          if (isValidDurationKey(k) && isValidDurationMs(v)) {
+            recentDur[k] = v;
+            if (authoritativeKeys.has(k)) recentAuth.push(k);
+          }
+        }
+        sessionStorage.setItem(SESSION_RT_DURATIONS_KEY, JSON.stringify(recentDur));
+        sessionStorage.setItem(SESSION_RT_AUTH_KEY, JSON.stringify(recentAuth));
+      } catch {
+        /* ignore storage quota / private mode */
+      }
+    };
+
+    const hydrateSessionRecentCache = () => {
+      try {
+        if (typeof sessionStorage === "undefined" || !sessionStorage) return;
+        const rawDur = sessionStorage.getItem(SESSION_RT_DURATIONS_KEY);
+        if (rawDur) {
+          const parsed = JSON.parse(rawDur) as Record<string, unknown>;
+          if (parsed && typeof parsed === "object") {
+            const { cleaned } = sanitizePersistedDurations(parsed);
+            for (const [k, v] of Object.entries(cleaned)) {
+              if (durations[k] === undefined) durations[k] = v;
+            }
+          }
+        }
+        const rawAuth = sessionStorage.getItem(SESSION_RT_AUTH_KEY);
+        if (rawAuth) {
+          const parsedAuth = JSON.parse(rawAuth);
+          if (Array.isArray(parsedAuth)) {
+            for (const k of parsedAuth) {
+              if (typeof k === "string" && isValidDurationKey(k)) authoritativeKeys.add(k);
+            }
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+    };
+    hydrateSessionRecentCache();
+
+    const clearSaveTimer = () => {
+      if (saveTimer !== undefined) {
+        ((ctx as any).clearTimeout ?? clearTimeout)(saveTimer);
+        saveTimer = undefined;
+      }
+    };
+
+    let hadPersistedAuth = false;
     const persistNow = () => {
-      clearTimeout(saveTimer);
-      saveTimer = undefined;
+      clearSaveTimer();
       const keys = Object.keys(durations);
       if (keys.length > MAX_STORED_DURATIONS) {
         for (const k of keys.slice(0, keys.length - MAX_STORED_DURATIONS)) {
@@ -167,8 +226,17 @@ export default definePlugin({
           authoritativeKeys.delete(k);
         }
       }
+      for (const ak of [...authoritativeKeys]) {
+        if (durations[ak] === undefined) authoritativeKeys.delete(ak);
+      }
       const snap = { ...durations };
+      const authSnap = [...authoritativeKeys];
+      writeSessionRecentCache();
       try {
+        if (authSnap.length > 0 || hadPersistedAuth) {
+          hadPersistedAuth = authSnap.length > 0;
+          void (ctx as any).data?.set?.("authoritativeKeys", authSnap);
+        }
         void (ctx as any).data?.set?.("durations", snap);
       } catch {
         /* ignore */
@@ -181,8 +249,10 @@ export default definePlugin({
     };
 
     const scheduleSave = () => {
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(persistNow, 150);
+      writeSessionRecentCache();
+      clearSaveTimer();
+      const sched = (ctx as any).setTimeout ?? setTimeout;
+      saveTimer = sched(persistNow, 150);
     };
 
     const sweepInvalidBadgesInDom = () => {
@@ -213,6 +283,17 @@ export default definePlugin({
       /* ignore */
     }
 
+    void Promise.resolve((ctx as any).data?.get?.("authoritativeKeys", []) ?? [])
+      .then((loadedAuth: unknown) => {
+        if (Array.isArray(loadedAuth)) {
+          if (loadedAuth.length > 0) hadPersistedAuth = true;
+          for (const k of loadedAuth) {
+            if (typeof k === "string" && isValidDurationKey(k)) authoritativeKeys.add(k);
+          }
+        }
+      })
+      .catch(() => {});
+
     void Promise.resolve((ctx as any).data?.get?.("durations", {}) ?? {})
       .then((loaded: Record<string, unknown>) => {
         ingestLoadedDurations(loaded);
@@ -224,40 +305,39 @@ export default definePlugin({
       const snap = readIslandElementTurnSnapshot(el);
       const serverIds: string[] = [];
       const clientIds: string[] = [];
-      const push = (target: string[], raw: string | null | undefined) => {
-        if (!raw) return;
-        const cleaned = raw
-          .replace(/^(?:message-content-id-|model-response-message-content[-_]?)/i, "")
-          .trim();
-        if (cleaned && isStableTimerId(cleaned) && !target.includes(cleaned)) {
-          target.push(cleaned);
+      const push = (preferred: "server" | "client", raw: string | null | undefined) => {
+        const parsed = canonicalizeRelayOrDomTimerId(raw);
+        if (!parsed) return;
+        const target = preferred === "client" || parsed.isClientOnly ? clientIds : serverIds;
+        if (!serverIds.includes(parsed.id) && !clientIds.includes(parsed.id)) {
+          target.push(parsed.id);
         }
       };
 
-      push(serverIds, snap?.responseId);
-      push(serverIds, el.getAttribute?.("data-response-id"));
-      push(serverIds, el.querySelector?.("[data-response-id]")?.getAttribute?.("data-response-id"));
-      push(serverIds, gemini.responseId?.(el) ?? null);
-      push(serverIds, snap?.turnId);
+      push("server", snap?.responseId);
+      push("server", el.getAttribute?.("data-response-id"));
+      push("server", el.querySelector?.("[data-response-id]")?.getAttribute?.("data-response-id"));
+      push("server", gemini.responseId?.(el) ?? null);
+      push("server", snap?.turnId);
       push(
-        serverIds,
+        "server",
         el.getAttribute?.("data-highlight-to-ask-turn-id") ??
           el.querySelector?.("[data-highlight-to-ask-turn-id]")?.getAttribute?.("data-highlight-to-ask-turn-id"),
       );
-      push(serverIds, el.getAttribute?.("data-turn-id"));
-      push(serverIds, snap?.requestId);
+      push("server", el.getAttribute?.("data-turn-id"));
+      push("server", snap?.requestId);
       push(
-        serverIds,
+        "server",
         el.getAttribute?.("data-model-response-turn-id") ??
           el.querySelector?.("[data-model-response-turn-id]")?.getAttribute?.("data-model-response-turn-id"),
       );
-      push(serverIds, (el as any).id || el.getAttribute?.("id"));
+      push("server", (el as any).id || el.getAttribute?.("id"));
       if (gemini.SEL?.conversationTurn) {
         const turnContainer = el.closest?.<HTMLElement>(gemini.SEL.conversationTurn);
-        push(serverIds, (turnContainer as any)?.id || turnContainer?.getAttribute?.("id"));
+        push("server", (turnContainer as any)?.id || turnContainer?.getAttribute?.("id"));
       }
-      if (snap?.clientTurnId && !serverIds.includes(snap.clientTurnId)) {
-        push(clientIds, snap.clientTurnId);
+      if (snap?.clientTurnId) {
+        push("client", snap.clientTurnId);
       }
       return { serverIds, clientIds };
     };
@@ -357,6 +437,9 @@ export default definePlugin({
 
       if (isValidDurationMs(promotedVal)) {
         const isAuth = rk.allStableKeys.some((k) => authoritativeKeys.has(k));
+        if (isAuth) {
+          for (const pk of rk.permanentKeys) authoritativeKeys.add(pk);
+        }
         return { durationMs: promotedVal, authoritative: isAuth };
       }
       if (isValidDurationMs(mem)) {
@@ -388,15 +471,17 @@ export default definePlugin({
         for (const fk of candidateFallbacks) {
           const fv = durations[fk];
           if (isValidDurationMs(fv)) {
+            const fbIsAuth = authoritativeKeys.has(fk);
             let dirty = false;
             for (const pk of rk.permanentKeys) {
               if (durations[pk] === undefined) {
                 durations[pk] = fv;
                 dirty = true;
               }
+              if (fbIsAuth) authoritativeKeys.add(pk);
             }
             if (dirty) scheduleSave();
-            return { durationMs: fv, authoritative: authoritativeKeys.has(fk) };
+            return { durationMs: fv, authoritative: fbIsAuth };
           }
         }
       }
@@ -417,7 +502,18 @@ export default definePlugin({
       if (target) {
         elDurations.set(target, durationMs);
         const rk = resolveKeys(target, cid, allResponses);
-        const writeKeys = rk.allStableKeys.length > 0 ? rk.allStableKeys : rk.fallbackKeys.slice(0, 1);
+        const writeKeys = [...rk.allStableKeys];
+        if (rk.fallbackKeys.length > 0 && ! rk.fallbackKeys[0].endsWith(":mh:empty#" + rk.subIndex)) {
+          const myBody = extractModelBodyTextForHash(target, gemini);
+          const uniqueBody =
+            !myBody ||
+            !allResponses.some(
+              (other) => other !== target && extractModelBodyTextForHash(other, gemini) === myBody,
+            );
+          if (uniqueBody || writeKeys.length === 0) {
+            if (!writeKeys.includes(rk.fallbackKeys[0])) writeKeys.push(rk.fallbackKeys[0]);
+          }
+        }
         for (const k of writeKeys) {
           if (opts?.authoritative) authoritativeKeys.add(k);
           else if (authoritativeKeys.has(k)) continue;
@@ -652,6 +748,7 @@ export default definePlugin({
           continue;
         }
         const snap = readIslandElementTurnSnapshot(resp);
+        if (cid && snap?.conversationId && !sameConversationId(snap.conversationId, cid)) continue;
         if (snap?.isActivelyStreaming) continue;
 
         let { durationMs, authoritative } = lookupStoredDuration(resp, cid, responses);
@@ -736,12 +833,17 @@ export default definePlugin({
     };
 
     const pickLiveTargetResponse = (responses: HTMLElement[], allowCompletedResume = false): HTMLElement | null => {
+      const cid = gemini.route().conversationId;
       for (let i = responses.length - 1; i >= 0; i--) {
         const snap = readIslandElementTurnSnapshot(responses[i]);
+        if (cid && snap?.conversationId && !sameConversationId(snap.conversationId, cid)) continue;
         if (snap?.isActivelyStreaming) return responses[i];
       }
       const tail = responses[responses.length - 1] ?? null;
-      if (!tail || isStaleBeforeLatestUser(tail)) return null;
+      if (!tail) return null;
+      const tailSnap = readIslandElementTurnSnapshot(tail);
+      if (cid && tailSnap?.conversationId && !sameConversationId(tailSnap.conversationId, cid)) return null;
+      if (isStaleBeforeLatestUser(tail)) return null;
       if (!allowCompletedResume && lastSendAt > 0 && hasDoneBadgeOnResponse(tail)) return null;
       return tail;
     };
@@ -772,7 +874,17 @@ export default definePlugin({
       const responses = gemini.qa(gemini.SEL.modelResponse);
       const candidateTarget = pickLiveTargetResponse(responses);
 
-      // Multi-response subagent handoff: if a NEW model-response mounted after active.targetEl,
+      // Forked client MCP continuation (`reconcileStreamedTurnRecord` `isForkedContinuation`) or React key
+      // promotion unmounts `el_1` (`!active.targetEl.isConnected`) and mounts `el_2` in its place for the SAME
+      // logical turn: transfer `active.targetEl` seamlessly onto `candidateTarget` while preserving `active.startAt`!
+      if (active.targetEl && !active.targetEl.isConnected) {
+        active.anchor = null;
+        active.anchoredToThinking = false;
+        active.lastRehomeAt = 0;
+        active.targetEl = candidateTarget ?? null;
+      }
+
+      // Multi-response subagent handoff: if a NEW model-response mounted after active.targetEl while active.targetEl stays connected,
       // finalize the previous model-response at its own elapsed time and start fresh on the new one!
       if (
         active.targetEl &&
@@ -856,7 +968,8 @@ export default definePlugin({
       const responses = gemini.qa(gemini.SEL.modelResponse);
       const lastFinPre = lastFinishedByConv.get(cKey);
       const allowResumePre = Boolean(opts?.resumed === true || (lastFinPre && lastSendAt < lastFinPre.finishedAt));
-      const targetEl = opts?.targetEl ?? pickLiveTargetResponse(responses, allowResumePre);
+      const connectedOptTarget = opts?.targetEl && opts.targetEl.isConnected !== false ? opts.targetEl : null;
+      const targetEl = connectedOptTarget ?? pickLiveTargetResponse(responses, allowResumePre);
       const snap = targetEl ? readIslandElementTurnSnapshot(targetEl) : null;
 
       // Validate candidate start timestamp against fresh sends, max age, and authoritative Turn Fiber timestampMs
@@ -881,7 +994,7 @@ export default definePlugin({
             (lastSendAt < lastFin.finishedAt &&
               userCount <= lastFin.userCount &&
               targetEl &&
-              lastFin.respEl === targetEl)),
+              (lastFin.respEl === targetEl || !lastFin.respEl?.isConnected))),
       );
 
       if (canResumeLastFin && lastFin) {
@@ -904,6 +1017,14 @@ export default definePlugin({
             resolvedStart = now;
           }
         }
+      }
+
+      // If `active.targetEl` was unmounted by a forked MCP continuation or React key replacement, adopt `targetEl` seamlessly
+      if (active && active.convKey === cKey && active.targetEl && !active.targetEl.isConnected) {
+        active.targetEl = targetEl ?? null;
+        active.anchor = null;
+        active.anchoredToThinking = false;
+        active.lastRehomeAt = 0;
       }
 
       // If already running on the same conversation & same target element, keep/adjust smoothly
@@ -975,11 +1096,20 @@ export default definePlugin({
       const cid = opts?.conversationId !== undefined ? opts.conversationId : gemini.route().conversationId;
       const cKey = bucketOf(cid);
       const responses = gemini.qa(gemini.SEL.modelResponse);
+      const connectedOverride =
+        opts?.targetOverride && opts.targetOverride.isConnected !== false ? opts.targetOverride : null;
+      const connectedActive =
+        active?.targetEl && active.targetEl.isConnected !== false ? active.targetEl : null;
+      const connectedBadgeHost = active?.badge?.isConnected
+        ? (active.badge.parentElement?.closest?.<HTMLElement>(gemini.SEL.modelResponse) ?? null)
+        : null;
       const targetResp =
+        connectedOverride ??
+        connectedActive ??
+        connectedBadgeHost ??
+        responses[responses.length - 1] ??
         opts?.targetOverride ??
         active?.targetEl ??
-        (active?.badge?.parentElement?.closest?.<HTMLElement>(gemini.SEL.modelResponse) ?? null) ??
-        responses[responses.length - 1] ??
         null;
 
       let dur: number | undefined;
@@ -1020,7 +1150,13 @@ export default definePlugin({
       );
       const isAuth = opts?.authoritative !== false && (isFinalChrome || opts?.clampedStall === true || !gemini.isGenerating());
 
-      if (active && (!opts?.targetOverride || opts.targetOverride === active.targetEl)) {
+      if (
+        active &&
+        (!connectedOverride ||
+          !active.targetEl ||
+          !active.targetEl.isConnected ||
+          connectedOverride === active.targetEl)
+      ) {
         clearTimerInterval(active);
         const finishedBadge = active.badge;
         active = null;
@@ -1034,7 +1170,11 @@ export default definePlugin({
           finishedBadge.dataset.timerSource = "live";
           finishedBadge.setAttribute?.("data-timer-source", "live");
           finishedBadge.textContent = formatElapsed(dur, showTenths());
-          if (targetResp && !finishedBadge.isConnected) {
+          const inTarget =
+            finishedBadge.isConnected &&
+            (!targetResp || typeof targetResp.contains !== "function" || targetResp.contains(finishedBadge));
+          if (targetResp && !inTarget) {
+            finishedBadge.remove();
             paintCompletedBadgeOnResponse(targetResp, dur);
           }
         }
@@ -1129,7 +1269,7 @@ export default definePlugin({
           ? ev.turnStartedAt
           : ev?.startedAt,
         resumed: ev?.resumed,
-        targetEl: ev?.responseEl ?? null,
+        targetEl: ev?.responseEl && ev.responseEl.isConnected !== false ? ev.responseEl : null,
         conversationId: ev?.conversationId,
       });
     });
@@ -1139,6 +1279,14 @@ export default definePlugin({
       const curKey = bucketOf(gemini.route().conversationId);
       if (evKey !== curKey) return;
       if (ev?.responseEl && active && active.targetEl && ev.responseEl !== active.targetEl) {
+        if (!active.targetEl.isConnected) {
+          active.targetEl = ev.responseEl;
+          active.anchor = null;
+          active.anchoredToThinking = false;
+          active.lastRehomeAt = 0;
+          tick();
+          return;
+        }
         finalizeActiveTimer({
           durationMs: Math.max(100, Date.now() - active.startAt),
           targetOverride: active.targetEl,
@@ -1156,7 +1304,15 @@ export default definePlugin({
       const evKey = bucketOf(ev?.conversationId ?? gemini.route().conversationId);
       const curKey = bucketOf(gemini.route().conversationId);
       if (evKey !== curKey) return;
-      const target = ev?.responseEl ?? active?.targetEl ?? null;
+      const connectedEvResp = ev?.responseEl && ev.responseEl.isConnected !== false ? ev.responseEl : null;
+      const connectedActiveResp = active?.targetEl && active.targetEl.isConnected !== false ? active.targetEl : null;
+      const target =
+        connectedEvResp ??
+        connectedActiveResp ??
+        gemini.qa(gemini.SEL.modelResponse).pop() ??
+        ev?.responseEl ??
+        active?.targetEl ??
+        null;
       const snap = target ? readIslandElementTurnSnapshot(target) : null;
       // Only freeze on intermediate reply-turn-end when Neon Island explicitly marks this turn settled/terminal
       if (target && snap?.isTerminal) {
@@ -1204,7 +1360,15 @@ export default definePlugin({
         return;
       }
 
-      const target = ev?.responseEl ?? active?.targetEl ?? gemini.qa(gemini.SEL.modelResponse).pop() ?? null;
+      const connectedEvResp = ev?.responseEl && ev.responseEl.isConnected !== false ? ev.responseEl : null;
+      const connectedActiveResp = active?.targetEl && active.targetEl.isConnected !== false ? active.targetEl : null;
+      const target =
+        connectedEvResp ??
+        connectedActiveResp ??
+        gemini.qa(gemini.SEL.modelResponse).pop() ??
+        ev?.responseEl ??
+        active?.targetEl ??
+        null;
       const snap = target ? readIslandElementTurnSnapshot(target) : null;
       // Premature-completion guard: if the same turn is actively streaming/handed-off (e.g. `Running script` / `Webcodex`)
       // or NOT explicitly settled while Gemini is still generating, keep ticking
@@ -1225,7 +1389,9 @@ export default definePlugin({
       }
 
       const targetSubIndex = target ? resolveLogicalModelGroup(target, gemini).subIndex : 0;
-      const switchedTargetFromActive = Boolean(active?.targetEl && target && active.targetEl !== target);
+      const switchedTargetFromActive = Boolean(
+        connectedActiveResp && target && connectedActiveResp !== target,
+      );
       const useTurnTiming =
         (targetSubIndex > 0 || switchedTargetFromActive) &&
         typeof ev?.turnDuration === "number" &&
@@ -1239,7 +1405,7 @@ export default definePlugin({
         startedAt: useTurnTiming ? ev.turnStartedAt : ev?.startedAt,
         clampedStall: ev?.clampedStall,
         responseId: ev?.responseId ?? null,
-        targetOverride: ev?.responseEl ?? null,
+        targetOverride: connectedEvResp ?? null,
         conversationId: ev?.conversationId,
         authoritative: !ev?.error && !ev?.interrupted ? (ev?.workflowComplete !== false || Boolean(snap?.isTerminal)) : true,
       });
@@ -1406,29 +1572,75 @@ export default definePlugin({
 
       refreshKnownSidebarIds();
 
-      const savedNextRun = runningByConv.get(nextKey);
-      const responses = gemini.qa(gemini.SEL.modelResponse);
-      const tailSnap = responses.length > 0 ? readIslandElementTurnSnapshot(responses[responses.length - 1]) : null;
+      const reconcileRouteTimers = () => {
+        const curCid = gemini.route().conversationId;
+        if (!sameConversationId(curCid, nextId) && curCid !== nextId) return;
+        const savedRun = runningByConv.get(nextKey);
+        const curResponses = gemini.qa(gemini.SEL.modelResponse);
+        const curTail = curResponses.length > 0 ? curResponses[curResponses.length - 1] : null;
+        const curTailSnap = curTail ? readIslandElementTurnSnapshot(curTail) : null;
+        const tailBelongsToRoute =
+          !curCid || !curTailSnap?.conversationId || sameConversationId(curTailSnap.conversationId, curCid);
+        if (
+          !active &&
+          ((tailBelongsToRoute && curTailSnap?.isActivelyStreaming === true) ||
+            (savedRun !== undefined && Date.now() - savedRun <= MAX_RUNNING_AGE_MS) ||
+            (!switchedConv && gemini.isGenerating()))
+        ) {
+          startTimer({
+            startedAt:
+              savedRun !== undefined
+                ? savedRun
+                : tailBelongsToRoute && curTailSnap?.isActivelyStreaming
+                  ? curTailSnap.timestampMs
+                  : undefined,
+            targetEl: tailBelongsToRoute && curTailSnap?.isActivelyStreaming ? curTail : undefined,
+            conversationId: nextId,
+          });
+        } else if (active && (!active.targetEl || !active.targetEl.isConnected || !active.badge.isConnected)) {
+          active.lastRehomeAt = 0;
+          tick();
+        }
+        restoreCompletedBadges();
+      };
+
       const switchedConv = prevKey !== nextKey;
-      if (
-        !active &&
-        (tailSnap?.isActivelyStreaming === true ||
-          (savedNextRun !== undefined && Date.now() - savedNextRun <= MAX_RUNNING_AGE_MS) ||
-          (!switchedConv && gemini.isGenerating()))
-      ) {
-        startTimer({ startedAt: savedNextRun, conversationId: nextId });
+      reconcileRouteTimers();
+      (ctx as any).setTimeout?.(reconcileRouteTimers, 180);
+      (ctx as any).setTimeout?.(reconcileRouteTimers, 520);
+    });
+
+    const reconcileTimerDom = () => {
+      if (active) {
+        if (!active.targetEl || !active.targetEl.isConnected || !active.badge.isConnected) {
+          active.lastRehomeAt = 0;
+        }
+        tick();
+      } else {
+        const cid = gemini.route().conversationId;
+        const responses = gemini.qa(gemini.SEL.modelResponse);
+        const tail = responses.length > 0 ? responses[responses.length - 1] : null;
+        const tailSnap = tail ? readIslandElementTurnSnapshot(tail) : null;
+        const belongsToCur =
+          !cid || !tailSnap?.conversationId || sameConversationId(tailSnap.conversationId, cid);
+        if (belongsToCur && (tailSnap?.isActivelyStreaming || gemini.isGenerating())) {
+          startTimer({
+            startedAt: tailSnap?.isActivelyStreaming ? tailSnap.timestampMs : undefined,
+            targetEl: tailSnap?.isActivelyStreaming ? tail : undefined,
+          });
+        }
       }
       restoreCompletedBadges();
-      (ctx as any).setTimeout?.(restoreCompletedBadges, 180);
-    });
+    };
 
     let restoreScheduled = false;
     const scheduleRestoreCompletedBadges = () => {
       if (restoreScheduled) return;
       restoreScheduled = true;
-      (ctx as any).setTimeout?.(() => {
+      const sched = (ctx as any).setTimeout ?? setTimeout;
+      sched(() => {
         restoreScheduled = false;
-        restoreCompletedBadges();
+        reconcileTimerDom();
       }, 60);
     };
 
@@ -1456,6 +1668,66 @@ export default definePlugin({
       if (gemini.SEL?.modelResponse) ctx.cleanup(gemini.watch(gemini.SEL.modelResponse, onResponseMount));
       if (gemini.SEL?.messageContent) ctx.cleanup(gemini.watch(gemini.SEL.messageContent, scheduleRestoreCompletedBadges));
       if (gemini.SEL?.responseActions) ctx.cleanup(gemini.watch(gemini.SEL.responseActions, scheduleRestoreCompletedBadges));
+    }
+
+    const isOwnTimerDomNode = (node: Node | null | undefined): boolean => {
+      let cur: any = node && (node as any).nodeType === 1 ? node : (node as any)?.parentElement ?? (node as any)?.parentNode ?? null;
+      while (cur) {
+        const cls = typeof cur.className === "string" ? cur.className : "";
+        if (
+          cur.id === "ggpp-layer" ||
+          cls.includes(TIMER_BADGE_CLASS) ||
+          cls.includes(TIMER_SLOT_CLASS) ||
+          cur.hasAttribute?.("data-ggpp-own") ||
+          cur.hasAttribute?.("data-ggpp-silent-mask")
+        ) {
+          return true;
+        }
+        cur = cur.parentElement ?? cur.parentNode ?? null;
+      }
+      return false;
+    };
+
+    if (typeof MutationObserver === "function") {
+      const moRoot: any = (document as any).documentElement ?? (document as any).body ?? null;
+      if (moRoot && typeof moRoot.nodeType === "number") {
+        try {
+          const timerMo = new MutationObserver((records) => {
+            for (let i = 0; i < records.length; i++) {
+              const r = records[i];
+              if (isOwnTimerDomNode(r.target)) continue;
+              if (r.type === "attributes") {
+                const attr = r.attributeName ?? "";
+                if (attr.startsWith("data-ggpp-")) continue;
+                scheduleRestoreCompletedBadges();
+                return;
+              }
+              if (r.type === "childList") {
+                let nonOwn = false;
+                for (let j = 0; j < r.addedNodes.length && !nonOwn; j++) {
+                  if (!isOwnTimerDomNode(r.addedNodes[j])) nonOwn = true;
+                }
+                for (let j = 0; j < r.removedNodes.length && !nonOwn; j++) {
+                  if (!isOwnTimerDomNode(r.removedNodes[j])) nonOwn = true;
+                }
+                if (nonOwn) {
+                  scheduleRestoreCompletedBadges();
+                  return;
+                }
+              }
+            }
+          });
+          timerMo.observe(moRoot, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["data-turn-status", "data-progressive-mode", "data-testid", "data-test-id", "aria-expanded"],
+          });
+          ctx.cleanup(() => timerMo.disconnect());
+        } catch {
+          /* ignore synthetic non-Node mocks */
+        }
+      }
     }
 
     ctx.on("settings:responseTimer", () => {

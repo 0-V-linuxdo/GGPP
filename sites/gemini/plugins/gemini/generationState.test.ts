@@ -1567,4 +1567,118 @@ describe("v0.2.247: Neon Island Relay conversation state & premature CompleteToa
     };
     expect(hasRunningSubagents(stoppedRoot, "[data-test-id='model-response']")).toBe(false);
   });
+
+  it("v0.2.266: probeAndHealStalledIslandTurn preserves HANDED_OFF and clientIsPending when step-1 completeness is STATE_COMPLETE while finalResponse is false", () => {
+    resetRelayConversationStateCache();
+    const records = new Map<string, Record<string, any>>([
+      [
+        "turn:handoff",
+        {
+          __id: "turn:handoff",
+          clientGenerationState: "HANDED_OFF",
+          response: { __ref: "resp:handoff" },
+        },
+      ],
+      [
+        "resp:handoff",
+        {
+          __id: "resp:handoff",
+          finalResponse: false,
+          selectedResponseId: "mr:handoff",
+          modelResponses: { __refs: ["mr:handoff"] },
+        },
+      ],
+      [
+        "mr:handoff",
+        {
+          __id: "mr:handoff",
+          responseId: "mr:handoff",
+          completeness: { state: "STATE_COMPLETE" },
+        },
+      ],
+      [
+        "client:assistant_lamda_ClientConversation:c_deadbeef12345678",
+        {
+          __id: "client:assistant_lamda_ClientConversation:c_deadbeef12345678",
+          clientIsPending: true,
+          conversationState: "CLIENT_CONVERSATION_STATE_RUNNING",
+        },
+      ],
+    ]);
+    const relayEnv = {
+      getStore: () => ({
+        getSource: () => ({
+          get: (id: string) => records.get(id),
+        }),
+      }),
+      commitUpdate: (updater: (store: any) => void) => {
+        updater({
+          get: (id: string) => {
+            const rec = records.get(id);
+            if (!rec) return null;
+            return {
+              getValue: (k: string) => rec[k],
+              setValue: (v: any, k: string) => {
+                rec[k] = v;
+              },
+            };
+          },
+        });
+      },
+    };
+    let refetchCalls = 0;
+    const turnVal: any = {
+      turnId: "turn:handoff",
+      isSettled: true, // Xn("HANDED_OFF") === "settled"
+      refetchTurn: (onDone?: () => void) => {
+        refetchCalls++;
+        onDone?.();
+      },
+    };
+    const handoffResp: any = {
+      __reactFiber$handoff: {
+        memoizedProps: { value: turnVal },
+        return: {
+          memoizedProps: {},
+          dependencies: {
+            firstContext: {
+              memoizedValue: { environment: relayEnv },
+              next: {
+                memoizedValue: { hasActiveStream: false, isStreaming: false },
+                next: null,
+              },
+            },
+          },
+          updateQueue: { memoCache: { data: [[records.get("turn:handoff")]] } },
+          return: null,
+        },
+      },
+      getAttribute: (k: string) => (k === "data-turn-status" ? "settled" : null),
+      hasAttribute: () => false,
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      nextElementSibling: null,
+      parentElement: null,
+    };
+    const root: any = {
+      querySelectorAll: (sel: string) => (sel.includes("model-response") ? [handoffResp] : []),
+    };
+
+    let cbSettled: boolean | null = null;
+    const res = probeAndHealStalledIslandTurn(root, "deadbeef12345678", "[data-test-id='model-response']", {
+      idleMs: 8_000,
+      onComplete: (s) => {
+        cbSettled = s;
+      },
+    });
+    // Must NOT treat step-1 STATE_COMPLETE + Xn("HANDED_OFF")="settled" as alreadySettled or wipe HANDED_OFF!
+    expect(res.healedStore).toBe(false);
+    expect(res.settled).toBe(false);
+    expect(refetchCalls).toBe(1);
+    expect(cbSettled).toBe(false);
+    expect(records.get("turn:handoff")?.clientGenerationState).toBe("HANDED_OFF");
+    expect(records.get("client:assistant_lamda_ClientConversation:c_deadbeef12345678")?.clientIsPending).toBe(true);
+    resetRelayConversationStateCache();
+  });
 });

@@ -290,9 +290,15 @@ function normalizeStatusString(raw: string | null | undefined): NormalizedTurnSt
 }
 
 export function readIslandElementTurnSnapshot(
-  el: Element | null | undefined,
+  rawEl: Element | null | undefined,
 ): IslandElementTurnSnapshot | null {
-  if (!el) return null;
+  if (!rawEl) return null;
+  const el: Element =
+    (typeof rawEl.closest === "function"
+      ? rawEl.closest(
+          "[data-test-id='model-response'], [data-testid='model-response'], model-response, [data-test-id='user-query'], [data-testid='user-query'], user-query",
+        )
+      : null) ?? rawEl;
 
   const domStatusRaw =
     el.getAttribute?.("data-turn-status") ??
@@ -372,7 +378,7 @@ export function readIslandElementTurnSnapshot(
           const cachedTurn = findTurnRecordInMemoCache(cur);
           if (cachedTurn) turnPropObj = cachedTurn;
         }
-        if (mp && typeof mp === "object" && ("exchangeId" in mp || "publicTurnId" in mp || "turnRef" in mp)) {
+        if (mp && typeof mp === "object" && ("exchangeId" in mp || "publicTurnId" in mp)) {
           passedExchangeBoundary = true;
         }
       }
@@ -464,15 +470,31 @@ export function readIslandElementTurnSnapshot(
       ? Math.round(xo.streamTelemetry.e2eMs)
       : undefined);
 
-  const hasExternalToolInvocation = [
-    ...derefList(respObj?.finalToolInvocations),
-    ...derefList(respObj?.statusUpdateResponses),
-  ].some((u) => {
-    const tp = deref(u?.toolProcessingState);
-    if (!tp || typeof tp !== "object") return false;
-    const tid = typeof tp.toolId === "string" ? tp.toolId.trim() : "";
-    return !tid || !SINGLE_RPC_SERVER_TOOLS.has(tid);
-  });
+  const hasClientOrActuationToolInvocation =
+    [...derefList(respObj?.finalToolInvocations), ...derefList(respObj?.statusUpdateResponses)].some((u) => {
+      const tp = deref(u?.toolProcessingState);
+      if (tp && typeof tp === "object") {
+        if (tp.toolCallType === "CLIENT_TOOL") return true;
+        const tid = typeof tp.toolId === "string" ? tp.toolId.trim() : "";
+        if (
+          tid &&
+          (/^(?:custom_mcp|mcp[_:])/i.test(tid) ||
+            /^(?:web_browser_agent|payment_agent|duplex_phone_call_agent)(?:[:._]|$)/i.test(tid))
+        ) {
+          return true;
+        }
+      }
+      const remy = deref(u?.remyProcessingState);
+      if (remy && typeof remy === "object") {
+        if (derefList(remy.toolCalls).some((tc) => tc?.toolCallType === "CLIENT_TOOL")) {
+          return true;
+        }
+      }
+      return false;
+    }) ||
+    derefList(respObj?.mutatingOps).some(
+      (op) => op && typeof op === "object" && (op.expectsResult === true || op.actuateOp != null || op.advancedBrowserOp != null),
+    );
 
   const isMultiStepActuationTurn = Boolean(
     cleanId(xo?.oxygenTurnId) ||
@@ -484,7 +506,7 @@ export function readIslandElementTurnSnapshot(
       xo?.deepResearchProgress != null ||
       (typeof exchangeProps?.dispatchedSubagentTotalCount === "number" &&
         exchangeProps.dispatchedSubagentTotalCount > 0) ||
-      hasExternalToolInvocation ||
+      hasClientOrActuationToolInvocation ||
       (relayWallDurationMs !== undefined &&
         rawServerE2eMs !== undefined &&
         relayWallDurationMs > rawServerE2eMs + 5_000),
@@ -520,7 +542,11 @@ export function readIslandElementTurnSnapshot(
     (clientGenState === "HANDED_OFF" ||
       clientGenState === "CONNECTING" ||
       clientGenState === "STREAMING" ||
-      clientGenState === "WATCHING");
+      clientGenState === "WATCHING" ||
+      xo?.isAwaitingTurnPunctualRefresh === true ||
+      xo?.deepResearchProgress?.isInProgress === true ||
+      (typeof exchangeProps?.dispatchedSubagentRunningCount === "number" &&
+        exchangeProps.dispatchedSubagentRunningCount > 0));
 
   const hasLiveProcessingDom =
     !isFailed &&

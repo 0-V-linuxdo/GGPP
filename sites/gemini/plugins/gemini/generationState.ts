@@ -1418,6 +1418,29 @@ export interface StalledTurnHealResult {
   streamInactive: boolean;
 }
 
+function isRelayTurnActivelyHandedOffInStore(src: any, turnId: string | null | undefined): boolean {
+  if (!src || typeof src.get !== "function" || !turnId) return false;
+  try {
+    const tRec = src.get(turnId);
+    if (!tRec || typeof tRec !== "object") return false;
+    let respRec: any = tRec.response;
+    if (respRec && typeof respRec.__ref === "string") respRec = src.get(respRec.__ref);
+    if (
+      respRec &&
+      (respRec.finalResponse === true || respRec.responseAborted === true || respRec.responseFailed === true)
+    ) {
+      return false;
+    }
+    const genState = typeof tRec.clientGenerationState === "string" ? tRec.clientGenerationState.trim().toUpperCase() : "";
+    if (genState === "HANDED_OFF" || respRec?.finalResponse === false) {
+      return true;
+    }
+  } catch {
+    /* ignore store inspection errors */
+  }
+  return false;
+}
+
 function isRelayTurnRecordSettledInStore(src: any, turnId: string | null | undefined): boolean {
   if (!src || typeof src.get !== "function" || !turnId) return false;
   try {
@@ -1428,6 +1451,12 @@ function isRelayTurnRecordSettledInStore(src: any, turnId: string | null | undef
     if (!respRec || typeof respRec !== "object") return false;
     if (respRec.finalResponse === true || respRec.responseAborted === true || respRec.responseFailed === true) {
       return true;
+    }
+    const genState = typeof tRec.clientGenerationState === "string" ? tRec.clientGenerationState.trim().toUpperCase() : "";
+    // Intermediate client MCP tool-call steps (`HANDED_OFF`, `finalResponse === false`) set step-1
+    // `completeness.state === "STATE_COMPLETE"` while the turn is still executing tools locally!
+    if (respRec.finalResponse === false || genState === "HANDED_OFF") {
+      return false;
     }
     const selectedId = typeof respRec.selectedResponseId === "string" ? respRec.selectedResponseId : "";
     const refs: any[] = Array.isArray(respRec.modelResponses?.__refs)
@@ -1649,13 +1678,17 @@ export function probeAndHealStalledIslandTurn(
     opts.turnSel,
   );
   const turnStatusAttr = (lastResp.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
+  const snap = readIslandElementTurnSnapshot(lastResp);
+  const activelyHandedOff =
+    isRelayTurnActivelyHandedOffInStore(src, turnId) ||
+    Boolean(snap?.isHandedOff && !isRelayTurnRecordSettledInStore(src, turnId));
   const alreadySettled =
     hasFinalDom ||
-    turnStatusAttr === "settled" ||
+    (!activelyHandedOff && turnStatusAttr === "settled") ||
     turnStatusAttr === "failed" ||
     turnStatusAttr === "cancelled" ||
     turnStatusAttr === "stopped" ||
-    turnVal?.isSettled === true ||
+    (!activelyHandedOff && turnVal?.isSettled === true) ||
     turnVal?.isFailed === true ||
     turnVal?.isStopped === true ||
     isRelayTurnRecordSettledInStore(src, turnId);
@@ -1700,6 +1733,8 @@ export function probeAndHealStalledIslandTurn(
     completedOnce = true;
     const latestSrc = env?.getStore?.()?.getSource?.();
     const latestFiber = readIslandTurnFiberActivity(lastResp!);
+    const latestTurnId = latestFiber?.turnId ?? turnId;
+    const stillHandedOff = isRelayTurnActivelyHandedOffInStore(latestSrc, latestTurnId);
     const nowSettled =
       responseHasFinalChrome(
         lastResp!,
@@ -1707,10 +1742,10 @@ export function probeAndHealStalledIslandTurn(
         opts.errorSel ?? ".error-message",
         opts.turnSel,
       ) ||
-      latestFiber?.isSettled === true ||
+      (!stillHandedOff && latestFiber?.isSettled === true) ||
       latestFiber?.isFailed === true ||
       latestFiber?.isStopped === true ||
-      isRelayTurnRecordSettledInStore(latestSrc, latestFiber?.turnId ?? turnId);
+      isRelayTurnRecordSettledInStore(latestSrc, latestTurnId);
     if (nowSettled) {
       clearStuckRelayClientPendingFlags(env, normConvId, latestFiber?.turnId ?? turnId);
     }
