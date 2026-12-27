@@ -118,17 +118,47 @@ describe("v0.2.92 cross-plugin audit fixes", () => {
     ).toBe(true);
   });
 
-  test("#ggpp-layer establishes ordered z-index tiers so modals and menus always sit above BetterQueue", () => {
+  test("#ggpp-layer uses position: static (no stacking-context trap) and establishes a strict monotonic root z-index hierarchy", () => {
     const uiCss = readFileSync(resolve(PLUGINS, "ui/ui.css"), "utf8");
     const flyoutSrc = readFileSync(resolve(PLUGINS, "menus/nativeFlyout.ts"), "utf8");
     const queueSrc = readFileSync(resolve(PLUGINS, "betterQueue/index.ts"), "utf8");
+    const ihSrc = readFileSync(resolve(PLUGINS, "inputHistory/index.ts"), "utf8");
+    const navSrc = readFileSync(resolve(PLUGINS, "betterNavigator/index.ts"), "utf8");
+    const ctSrc = readFileSync(resolve(PLUGINS, "completeToast/index.ts"), "utf8");
+    const starsSrc = readFileSync(resolve(PLUGINS, "messageStars/index.ts"), "utf8");
+    const emSrc = readFileSync(resolve(PLUGINS, "editMentions/index.ts"), "utf8");
+    const clsSrc = readFileSync(resolve(PLUGINS, "chatListStatus/index.ts"), "utf8");
+    const rtSrc = readFileSync(resolve(PLUGINS, "recentTopics/index.ts"), "utf8");
+    const udSrc = readFileSync(resolve(PLUGINS, "usageDisplay/index.ts"), "utf8");
+    const acSrc = readFileSync(resolve(PLUGINS, "autoConnectors/index.ts"), "utf8");
 
-    expect(queueSrc).toMatch(/\.ggpp-q\s*\{[^}]*z-index:\s*10;/);
+    // #ggpp-layer must NOT trap children in a 2147483000 stacking context
+    expect(uiCss).toMatch(/#ggpp-layer\s*\{[^}]*position:\s*static;[^}]*z-index:\s*auto;/);
+    expect(uiCss).not.toMatch(/#ggpp-layer\s*\{[^}]*z-index:\s*2147483000/);
+
+    // Composer-adjacent overlays sit above Gemini composer (2..20) but yield to native Gemini portals (110..1000+)
+    expect(queueSrc).toMatch(/\.ggpp-q\s*\{[^}]*z-index:\s*60;/);
     expect(queueSrc).not.toContain("pointercancel");
-    expect(uiCss).toMatch(/#ggpp-layer\s+\.ggpp-toasts\s*\{[^}]*z-index:\s*20;/);
-    expect(uiCss).toMatch(/\.ggpp-backdrop\s*\{[^}]*z-index:\s*30;/);
-    expect(uiCss).toMatch(/\.ggpp-menu\s*\{[^}]*z-index:\s*40;/);
-    expect(flyoutSrc).toMatch(/#ggpp-layer\s+\.\$\{NATIVE_FLYOUT_CLASS\}\s*\{[^}]*z-index:\s*45;/);
+    expect(ihSrc).toMatch(/\.ggpp-ih-hud\s*\{[^}]*z-index:\s*65;/);
+    expect(navSrc).toMatch(/z-index:\s*900;/);
+
+    // Persistent top-right completeToast reserves bottom clearance for bottom-right update/action toasts
+    expect(ctSrc).toMatch(/\.ggpp-ct-stack\s*\{[^}]*z-index:\s*2147482500;[^}]*max-height:\s*calc\(100vh\s*-\s*9\.5rem\);/);
+
+    // High-tier GG++ modals, menus, toasts, hover previews, and tooltips follow a strict monotonic ladder
+    expect(uiCss).toMatch(/\.ggpp-backdrop\s*\{[^}]*z-index:\s*2147483030;/);
+    expect(uiCss).toMatch(/\.ggpp-menu\s*\{[^}]*z-index:\s*2147483040;/);
+    expect(starsSrc).toMatch(/\.ggpp-stars-list\s*\{[^}]*z-index:\s*2147483041;/);
+    expect(emSrc).toMatch(/\.ggpp-em-popup\s*\{[^}]*z-index:\s*2147483042;/);
+    expect(flyoutSrc).toMatch(/#ggpp-layer\s+\.\$\{NATIVE_FLYOUT_CLASS\}\s*\{[^}]*z-index:\s*2147483045;/);
+    expect(clsSrc).toMatch(/\.ggpp-cls-native-menu\s*\{[^}]*z-index:\s*2147483046;/);
+    expect(rtSrc).toMatch(/\.ggpp-rt-overlay\s*\{[^}]*z-index:\s*2147483100;/);
+    expect(uiCss).toMatch(
+      /#ggpp-layer\s+\.ggpp-toasts\s*\{[^}]*z-index:\s*2147483150;[^}]*bottom:\s*calc\(16px\s*\+\s*var\(--ggpp-notify-stack-offset,\s*0px\)\);/,
+    );
+    expect(udSrc).toContain("z-index:2147483200");
+    expect(acSrc).toContain("z-index: 2147483200;");
+    expect(uiCss).toMatch(/#ggpp-layer\s+\.ggpp-mat-tooltip\s*\{[^}]*z-index:\s*2147483300;/);
   });
 
   test("CustomInstructions polls actionable send button asynchronously and AutoRetry scopes RETRY to the latest turn", () => {

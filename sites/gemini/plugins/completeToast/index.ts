@@ -80,7 +80,7 @@ export default definePlugin({
   icon: I.check,
   enabledByDefault: true,
   liveSettings: true,
-  updated: "2026-12-26",
+  updated: "2026-12-27",
   dependencies: ["gemini", "ui"],
   settings: {
     waitMode: {
@@ -146,7 +146,7 @@ export default definePlugin({
       .ggpp-ct-stack {
         position: fixed; top: 3.5rem; right: 1rem; z-index: 2147482500;
         width: min(22rem, calc(100vw - 1.5rem));
-        max-height: calc(100vh - 4.5rem);
+        max-height: calc(100vh - 9.5rem);
         display: flex; flex-direction: column; gap: 8px;
         overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: none;
       }

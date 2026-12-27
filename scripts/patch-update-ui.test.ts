@@ -8,6 +8,7 @@ import {
   patchNotifyJs,
   patchSettingsIndex,
   patchStylesCss,
+  patchToastJs,
   patchUpdatesTab,
   renderInlineMdWithH,
   sanitizeChangelogNoteForLocale,
@@ -180,10 +181,13 @@ describe("update notification & changelog UI patch", () => {
     expect(js).toContain('preferredPlacement: "above"');
     expect(js).toContain("ggpp:updateToastShown");
     expect(js).toContain("afterStartRan");
+    expect(js).toContain("uspp-ggpp-root { position: fixed; inset: 0; z-index: 2147483500; pointer-events: none; }");
+    expect(js).toContain("--ggpp-notify-stack-offset");
   });
 
   test("patchers fail fast if upstream anchors disappear", () => {
     expect(() => patchNotifyJs("no anchor")).toThrow();
+    expect(() => patchToastJs("no anchor")).toThrow();
     expect(() => patchSettingsIndex("no anchor")).toThrow();
     expect(() => patchUpdatesTab("no anchor")).toThrow();
     expect(() => patchStylesCss("no anchor")).toThrow();

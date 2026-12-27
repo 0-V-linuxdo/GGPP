@@ -53,7 +53,7 @@ const PIN_ICON = [
 const CSS = `
 .ggpp-em-popup {
   position: fixed;
-  z-index: 42;
+  z-index: 2147483042;
   width: min(340px, calc(100vw - 24px));
   max-height: 320px;
   display: flex;

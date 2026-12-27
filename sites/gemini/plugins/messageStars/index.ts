@@ -331,7 +331,7 @@ export default definePlugin({
       .ggpp-stars-wrap.ggpp-has .ggpp-star-btn { color: ${ORANGE}; }
       @media (max-width: 560px) { .ggpp-stars-wrap .ggpp-star-btn { width: 30px; height: 30px; } }
       .ggpp-stars-list {
-        position: fixed; z-index: 2147482600; box-sizing: border-box; width: min(18rem, calc(100vw - 16px)); max-height: 60vh; overflow-y: auto; overflow-x: hidden; padding: 8px;
+        position: fixed; z-index: 2147483041; box-sizing: border-box; width: min(18rem, calc(100vw - 16px)); max-height: 60vh; overflow-y: auto; overflow-x: hidden; padding: 8px;
         border-radius: 12px; background: var(--ggpp-surface); color: var(--ggpp-fg); box-shadow: var(--ggpp-shadow); font: 13px/18px var(--ggpp-font);
         animation: ggpp-fade 0.12s;
       }

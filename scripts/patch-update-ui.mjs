@@ -380,12 +380,44 @@ const NOTIFY_HOST_OLD = `function NotifyHost() {
     h("button", { type: "button", className: "uspp-btn uspp-btn-icon", "aria-label": "Close", onClick: e => { e.stopPropagation(); shown = shown.filter(x => x !== n); emit(); } }, h(CloseIcon, { size: 4 })))));
 }`;
 
-const NOTIFY_HOST_NEW = `function NotifyHost() {
+const NOTIFY_HOST_NEW = `let notifyStackEl = null;
+let notifyStackRo = null;
+function syncNotifyOffsetVar(el) {
+    try {
+        const docEl = typeof document !== "undefined" ? document.documentElement : null;
+        if (!docEl?.style) return;
+        if (!el || !shown.length) {
+            docEl.style.removeProperty("--ggpp-notify-stack-offset");
+            return;
+        }
+        const hPx = Math.ceil(el.getBoundingClientRect?.().height || el.offsetHeight || 0);
+        if (hPx > 0) docEl.style.setProperty("--ggpp-notify-stack-offset", \`\${hPx + 10}px\`);
+        else docEl.style.removeProperty("--ggpp-notify-stack-offset");
+    } catch { /* ignore */ }
+}
+function bindNotifyStackRef(el) {
+    if (notifyStackEl === el) {
+        syncNotifyOffsetVar(el);
+        return;
+    }
+    if (notifyStackRo) {
+        try { notifyStackRo.disconnect(); } catch { /* ignore */ }
+        notifyStackRo = null;
+    }
+    notifyStackEl = el;
+    syncNotifyOffsetVar(el);
+    if (el && typeof ResizeObserver === "function") {
+        notifyStackRo = new ResizeObserver(() => syncNotifyOffsetVar(notifyStackEl));
+        try { notifyStackRo.observe(el); } catch { /* ignore */ }
+    }
+}
+
+function NotifyHost() {
     useSubscription(subscribeNotifications);
-    if (!shown.length) return null;
+    if (!shown.length) { bindNotifyStackRef(null); return null; }
     const rawLang = typeof document !== "undefined" ? String(document.documentElement?.lang || navigator?.language || "") : "";
     const closeAria = /^zh-(?:tw|hk|mo|hant)\\b/i.test(rawLang) ? "關閉" : /^zh\\b/i.test(rawLang) ? "关闭" : "Close";
-    return h("div", { className: "uspp-notify-stack" }, shown.map(n => h("div", {
+    return h("div", { className: "uspp-notify-stack", ref: bindNotifyStackRef }, shown.map(n => h("div", {
         key: n.id, className: "uspp-notify", "data-type": n.type, role: "status",
         "data-clickable": n.onClick ? "" : undefined,
         "data-paused": n.paused ? "" : undefined,
@@ -550,12 +582,18 @@ const STYLES_NEW = `.uspp-notify-stack { position: fixed; right: 16px; bottom: 1
 .uspp-inline-code { padding: 1px 5px; border-radius: 5px; background: var(--uspp-surface-l3); color: var(--uspp-fg-primary); font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .uspp-inline-code-nowrap { white-space: nowrap; }`;
 
+const USPP_ROOT_CSS_OLD = `uspp-root { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; }`;
+const USPP_ROOT_CSS_NEW = `uspp-root { position: fixed; inset: 0; z-index: 2147483500; pointer-events: none; }`;
+
 const CHANGELOG_CSS_OLD = `.uspp-changelog-notes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }`;
 const CHANGELOG_CSS_NEW = `.uspp-changelog-notes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; line-height: 1.5; color: var(--uspp-fg-secondary); }`;
 
 export function patchStylesCss(src) {
   if (!src.includes(LIGHT_TOKEN_OLD) || !src.includes(DARK_TOKEN_OLD)) {
     throw new Error("USPP core/ui/styles.css.js missing theme token anchors");
+  }
+  if (!src.includes(USPP_ROOT_CSS_OLD)) {
+    throw new Error("USPP core/ui/styles.css.js missing uspp-root z-index anchor");
   }
   if (!src.includes(STYLES_OLD)) {
     throw new Error("USPP core/ui/styles.css.js missing notify styles anchor");
@@ -566,13 +604,25 @@ export function patchStylesCss(src) {
   return src
     .replace(LIGHT_TOKEN_OLD, LIGHT_TOKEN_NEW)
     .replace(DARK_TOKEN_OLD, DARK_TOKEN_NEW)
+    .replace(USPP_ROOT_CSS_OLD, USPP_ROOT_CSS_NEW)
     .replace(STYLES_OLD, STYLES_NEW)
     .replace(CHANGELOG_CSS_OLD, CHANGELOG_CSS_NEW);
+}
+
+const TOAST_JS_OLD = `.list{position:fixed;right:16px;bottom:16px;z-index:2147483647;`;
+const TOAST_JS_NEW = `.list{position:fixed;right:16px;bottom:calc(16px + var(--ggpp-notify-stack-offset, 0px));z-index:2147483647;`;
+
+export function patchToastJs(src) {
+  if (!src.includes(TOAST_JS_OLD)) {
+    throw new Error("USPP core/ui/toast.js missing fallback toast list anchor");
+  }
+  return src.replace(TOAST_JS_OLD, () => TOAST_JS_NEW);
 }
 
 export function applyUpdateUiPatches(usppDir) {
   const files = [
     [join(usppDir, "core/ui/notify.js"), patchNotifyJs],
+    [join(usppDir, "core/ui/toast.js"), patchToastJs],
     [join(usppDir, "core/settings/index.js"), patchSettingsIndex],
     [join(usppDir, "core/settings/UpdatesTab.js"), patchUpdatesTab],
     [join(usppDir, "core/ui/styles.css.js"), patchStylesCss],
