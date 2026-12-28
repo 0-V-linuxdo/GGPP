@@ -14,11 +14,25 @@ interface Mode {
 
 export type ModeThinkingLevel = "low" | "medium" | "high";
 
+export interface ThinkingLevelEntryCopy {
+  title: string;
+  subtitle: string;
+}
+
+export interface ThinkingMenuCopy {
+  headerTitle: string;
+  levels: Record<ModeThinkingLevel, ThinkingLevelEntryCopy>;
+}
+
+export type PickerLocale = "en" | "zh-CN" | "zh-TW";
+
 export interface ModelsApi {
   /** Name of the selected model as the picker shows it. */
   current(): string;
   /** Explicit thinking level badge shown on the model picker trigger, if any. */
   currentThinkingLevel?(): ModeThinkingLevel | undefined;
+  /** Localized native thinking-level header & option copy matching Gemini's mode picker. */
+  thinkingMenuCopy?(): ThinkingMenuCopy;
   list(): { id: string; name: string; hint: string }[];
   /** Switch to the model with this catalog name, and optionally select its thinking level (`"low" | "medium" | "high"`). */
   pickByName(name: string, thinkingLevel?: string): Promise<boolean>;
@@ -37,11 +51,11 @@ const MODEL_OPTION_BADGE_LINE_RE = /^(?:new|beta|preview|experimental|全新|新
 const MODEL_OPTION_LOCKED_DESC_RE = /\b(?:locked|upgrade\s+to\s+unlock)\b|已鎖定|已锁定|升級即可解鎖|升级即可解锁/i;
 const MODEL_AUTO_NAME_RE = /^(?:auto|自動|自动|自動選択|자동)$/i;
 const MODEL_TIER_HEADING_RE =
-  /^(?:everyday\s+help|quick\s+everyday\s+help|fast\s+all[-\s]around\s+help|best\s+for\s+everyday\s+tasks|deeper\s+analysis|code\s*(?:&|and)\s*complex\s+work|reasoning,?\s*math\s*(?:&|,?\s*and)\s*code|complex\s+(?:tasks|math\s+and\s+code)|adapts\s+to\s+your\s+needs|日常协助|日常協助|全天候貼心協助|全天候贴心协助|深入分析|深度分析|程式碼與複雜工作|代码与复杂工作|编程与复杂(?:工作|任务)|根據需求調整回覆|根据需求调整回复)$/i;
+  /^(?:everyday\s+help|quick\s+everyday\s+help|fast\s+all[-\s]around\s+help|best\s+for\s+everyday\s+tasks|deeper\s+analysis|code\s*(?:&|and)\s*complex\s+work|reasoning,?\s*math\s*(?:&|,?\s*and)\s*code|complex\s+(?:tasks|math\s+and\s+code)|adapts\s+to\s+your\s+needs|日常帮助|日常幫助|日常协助|日常協助|全天候貼心協助|全天候贴心协助|更深入的分析|更深入分析|深入分析|深度分析|代码和复杂工作|程式碼和複雜工作|程式碼與複雜工作|代码与复杂工作|编程与复杂(?:工作|任务)|根據需求調整回覆|根据需求调整回复)$/i;
 const KNOWN_MODEL_NAME_RE =
   /^(?:auto|fast|flash|pro|thinking|ultra|nano|helium|neon|argon|krypton|xenon|radon|carbon|silicon|titan|(?:gemini\s+)?\d+(?:\.\d+)?(?:\s+(?:flash|pro|thinking|ultra|nano|exp|experimental|preview)(?:[-\s][a-z0-9.]+)*)?|自動|自动|快速|快捷|思考|思考型|專業版|专业版|氦|氖|氬|氩|氪|氙|碳)$/i;
 const CONCATENATED_TIER_MODEL_RE =
-  /^(everyday\s+help|deeper\s+analysis|code\s*(?:&|and)\s*complex\s+work|日常协助|日常協助|全天候貼心協助|全天候贴心协助|深入分析|深度分析|程式碼與複雜工作|代码与复杂工作|编程与复杂(?:工作|任务))\s*(helium|neon|argon|krypton|xenon|radon|carbon|fast|flash|pro|thinking|ultra|(?:gemini\s+)?\d+(?:\.\d+)?\s*(?:flash|pro|thinking|ultra)|快速|思考|思考型|專業版|专业版|氦|氖|碳)$/i;
+  /^(everyday\s+help|deeper\s+analysis|code\s*(?:&|and)\s*complex\s+work|日常帮助|日常幫助|日常协助|日常協助|全天候貼心協助|全天候贴心协助|更深入的分析|更深入分析|深入分析|深度分析|代码和复杂工作|程式碼和複雜工作|程式碼與複雜工作|代码与复杂工作|编程与复杂(?:工作|任务))\s*(helium|neon|argon|krypton|xenon|radon|carbon|fast|flash|pro|thinking|ultra|(?:gemini\s+)?\d+(?:\.\d+)?\s*(?:flash|pro|thinking|ultra)|快速|思考|思考型|專業版|专业版|氦|氖|碳)$/i;
 const MODEL_OPTION_NOISE_SEL =
   "script, style, mat-icon, gem-icon, svg, [fonticon], [data-mat-icon-name], [aria-hidden='true'], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded, .cdk-visually-hidden, .sr-only, [class*='ggpp-'], [id^='ggpp-'], [data-ggpp-own]";
 const THINKING_LEVEL_OPTION_NAME_RE =
@@ -188,6 +202,117 @@ export function isThinkingLevelSubmenu(menu: HTMLElement | null | undefined): bo
     return true;
   }
   return false;
+}
+
+const CJK_CHAR_RE = /[\u4e00-\u9fff]/;
+const TRAD_CJK_HINT_RE = /[選等級與程式碼複雜應極適]/;
+
+export function resolvePickerLocale(opts?: {
+  hints?: readonly string[];
+  triggerAria?: string | null;
+  docLang?: string | null;
+}): PickerLocale {
+  const hints = (opts?.hints ?? []).map((h) => h.trim()).filter(Boolean);
+  if (hints.length > 0) {
+    const joined = hints.join(" ");
+    if (CJK_CHAR_RE.test(joined)) {
+      return TRAD_CJK_HINT_RE.test(joined) ? "zh-TW" : "zh-CN";
+    }
+    if (/[a-z]{3,}/i.test(joined)) return "en";
+  }
+  const aria = (opts?.triggerAria ?? "").trim();
+  if (aria) {
+    if (CJK_CHAR_RE.test(aria)) {
+      return TRAD_CJK_HINT_RE.test(aria) ? "zh-TW" : "zh-CN";
+    }
+    if (/\b(?:selected|currently|model|mode)\b/i.test(aria)) return "en";
+  }
+  const lang = (opts?.docLang ?? "").trim().toLowerCase();
+  if (lang.startsWith("zh-tw") || lang.startsWith("zh-hk") || lang.startsWith("zh-hant")) return "zh-TW";
+  if (lang.startsWith("zh")) return "zh-CN";
+  return "en";
+}
+
+export function resolveDefaultThinkingMenuCopy(locale: PickerLocale = "en"): ThinkingMenuCopy {
+  if (locale === "zh-TW") {
+    return {
+      headerTitle: "思考等級",
+      levels: {
+        low: { title: "低", subtitle: "快速、高效率" },
+        medium: { title: "中", subtitle: "適中深度" },
+        high: { title: "高", subtitle: "極致詳盡" },
+      },
+    };
+  }
+  if (locale === "zh-CN") {
+    return {
+      headerTitle: "思考等级",
+      levels: {
+        low: { title: "低", subtitle: "快速、高效" },
+        medium: { title: "中", subtitle: "深度适中" },
+        high: { title: "高", subtitle: "超级详尽" },
+      },
+    };
+  }
+  return {
+    headerTitle: "Thinking level",
+    levels: {
+      low: { title: "Low", subtitle: "Fast and efficient" },
+      medium: { title: "Medium", subtitle: "Balanced depth" },
+      high: { title: "High", subtitle: "Extra thorough" },
+    },
+  };
+}
+
+export function resolveFallbackModelTierHint(modelName: string, locale: PickerLocale = "en"): string {
+  const s = cleanModelName(modelName).toLowerCase();
+  if (!s) return "";
+  if (MODEL_AUTO_NAME_RE.test(s)) {
+    return locale === "zh-TW" ? "根據需求調整回覆" : locale === "zh-CN" ? "根据需求调整回复" : "Adapts to your needs";
+  }
+  if (/\b(?:helium|flash|fast)\b|^(?:快速|快捷|氦)$/.test(s)) {
+    return locale === "zh-TW" ? "日常協助" : locale === "zh-CN" ? "日常帮助" : "Everyday help";
+  }
+  if (/\b(?:neon|pro|thinking)\b|^(?:思考|思考型|氖)$/.test(s)) {
+    return locale === "zh-TW" ? "深入分析" : locale === "zh-CN" ? "更深入的分析" : "Deeper analysis";
+  }
+  if (/\b(?:carbon|ultra)\b|^(?:专业版|專業版|碳)$/.test(s)) {
+    return locale === "zh-TW" ? "程式碼與複雜工作" : locale === "zh-CN" ? "代码和复杂工作" : "Code & complex work";
+  }
+  return "";
+}
+
+export function extractThinkingSubmenuHeaderTitle(el: HTMLElement | null | undefined): string | undefined {
+  if (!el) return undefined;
+  const lines = collectModelOptionLines(el);
+  if (!lines.length) return undefined;
+  const first = cleanModelName(lines[0]);
+  if (!first || !THINKING_SUBMENU_HEADER_RE.test(first)) return undefined;
+  if (lines.length >= 2 && normalizeModeThinkingLevel(lines[lines.length - 1])) {
+    return first;
+  }
+  const stripped = first
+    .replace(/(?:\s*[:：]\s*|\s+)(?:deep\s*think|standard|extended|medium|med|high|low|minimal|低|中|高|標準|标准|深度思考|極低|极低|낮음|중간|높음)$/i, "")
+    .trim();
+  return stripped || first;
+}
+
+export function extractThinkingSubmenuCopyFromRadios(
+  radios: readonly HTMLElement[],
+): Partial<Record<ModeThinkingLevel, ThinkingLevelEntryCopy>> {
+  const out: Partial<Record<ModeThinkingLevel, ThinkingLevelEntryCopy>> = {};
+  for (const radio of radios) {
+    const lvl = matchThinkingSubmenuOptionLevel(radio);
+    if (!lvl) continue;
+    const lines = collectModelOptionLines(radio).filter((l) => !MODEL_OPTION_BADGE_LINE_RE.test(l));
+    if (!lines.length) continue;
+    const title = cleanModelName(lines[0]);
+    const subtitle = cleanModelName(lines.slice(1).join(" "));
+    if (title) {
+      out[lvl] = { title, subtitle };
+    }
+  }
+  return out;
 }
 
 export function isOptionLocked(el: HTMLElement): boolean {
@@ -689,6 +814,12 @@ export default definePlugin({
       void ctx.data.set("catalog", catalog);
     }
     let pins = await ctx.data.get<string[]>("pins", []);
+    interface HarvestedThinkingCopy {
+      locale: PickerLocale;
+      headerTitle?: string;
+      levels?: Partial<Record<ModeThinkingLevel, ThinkingLevelEntryCopy>>;
+    }
+    let harvestedThinking = await ctx.data.get<HarvestedThinkingCopy | null>("thinkingCopy", null);
     let activePanelEl: HTMLElement | null = null;
     let activePanelDraw: (() => void) | null = null;
     interface ModeMount {
@@ -845,10 +976,81 @@ export default definePlugin({
         found.push(mode);
         knownModesById.set(id, mode);
       }
-      if (!found.length || JSON.stringify(found) === JSON.stringify(catalog)) return;
+      if (!found.length) return;
+      const subTrig = findThinkingSubmenuTriggerEl();
+      const hdr = extractThinkingSubmenuHeaderTitle(subTrig);
+      if (hdr) {
+        const loc = resolvePickerLocale({
+          hints: [hdr, ...found.map((m) => m.hint)],
+          triggerAria: trigger()?.getAttribute("aria-label"),
+          docLang: document.documentElement.lang,
+        });
+        if (!harvestedThinking || harvestedThinking.locale !== loc || harvestedThinking.headerTitle !== hdr) {
+          harvestedThinking = {
+            locale: loc,
+            headerTitle: hdr,
+            levels: harvestedThinking?.locale === loc ? harvestedThinking.levels : undefined,
+          };
+          void ctx.data.set("thinkingCopy", harvestedThinking);
+        }
+      }
+      if (JSON.stringify(found) === JSON.stringify(catalog)) return;
       catalog = found;
       void ctx.data.set("catalog", catalog);
       render();
+    }
+
+    function learnThinkingSubmenu(menu: HTMLElement) {
+      const radios = Array.from(menu.querySelectorAll<HTMLElement>("[role='menuitemradio'], [role='menuitem']")).filter(
+        (el) => !isOptionLocked(el) && matchThinkingSubmenuOptionLevel(el) !== undefined,
+      );
+      if (!radios.length) return;
+      const parsed = extractThinkingSubmenuCopyFromRadios(radios);
+      const keys = Object.keys(parsed) as ModeThinkingLevel[];
+      if (!keys.length) return;
+      const sampleTexts = keys.map((k) => `${parsed[k]?.title ?? ""} ${parsed[k]?.subtitle ?? ""}`);
+      const loc = resolvePickerLocale({
+        hints: sampleTexts,
+        triggerAria: trigger()?.getAttribute("aria-label"),
+        docLang: document.documentElement.lang,
+      });
+      const prevSame = harvestedThinking?.locale === loc ? harvestedThinking : undefined;
+      const nextCopy: HarvestedThinkingCopy = {
+        locale: loc,
+        headerTitle: prevSame?.headerTitle,
+        levels: { ...(prevSame?.levels ?? {}), ...parsed },
+      };
+      if (JSON.stringify(nextCopy) !== JSON.stringify(harvestedThinking)) {
+        harvestedThinking = nextCopy;
+        void ctx.data.set("thinkingCopy", harvestedThinking);
+      }
+    }
+
+    function getThinkingMenuCopy(): ThinkingMenuCopy {
+      const loc = resolvePickerLocale({
+        hints: catalog.map((m) => m.hint),
+        triggerAria: trigger()?.getAttribute("aria-label"),
+        docLang: typeof document !== "undefined" ? document.documentElement.lang : "en",
+      });
+      const base = resolveDefaultThinkingMenuCopy(loc);
+      if (!harvestedThinking || harvestedThinking.locale !== loc) return base;
+      return {
+        headerTitle: harvestedThinking.headerTitle || base.headerTitle,
+        levels: {
+          low: {
+            title: harvestedThinking.levels?.low?.title || base.levels.low.title,
+            subtitle: harvestedThinking.levels?.low?.subtitle || base.levels.low.subtitle,
+          },
+          medium: {
+            title: harvestedThinking.levels?.medium?.title || base.levels.medium.title,
+            subtitle: harvestedThinking.levels?.medium?.subtitle || base.levels.medium.subtitle,
+          },
+          high: {
+            title: harvestedThinking.levels?.high?.title || base.levels.high.title,
+            subtitle: harvestedThinking.levels?.high?.subtitle || base.levels.high.subtitle,
+          },
+        },
+      };
     }
     let overlayRoot: HTMLElement | null = null;
     const overlayObserverOpts: MutationObserverInit = {
@@ -920,6 +1122,7 @@ export default definePlugin({
         const parentMenu = el.closest<HTMLElement>("[role='menu']");
         if (parentMenu && isThinkingLevelSubmenu(parentMenu)) {
           parentMenu.setAttribute("data-ggpp-thinking-submenu", "1");
+          learnThinkingSubmenu(parentMenu);
           return;
         }
         if (isThinkingLevelMenuOption(el)) return;
@@ -1127,6 +1330,8 @@ export default definePlugin({
                   }
                 }
                 if (radios.length) {
+                  const subParent = radios[0].closest<HTMLElement>("[role='menu']");
+                  if (subParent) learnThinkingSubmenu(subParent);
                   const prefOrder: ModeThinkingLevel[] =
                     targetLevel === "high"
                       ? ["high", "medium", "low"]
@@ -1344,6 +1549,7 @@ export default definePlugin({
     ctx.provide("models", {
       current: () => catalog.find(isCurrent)?.name ?? currentName(),
       currentThinkingLevel: () => extractTriggerThinkingLevel(trigger()),
+      thinkingMenuCopy: () => getThinkingMenuCopy(),
       list: () => catalog,
       async pickByName(name: string, thinkingLevel?: string) {
         const res = await pickModelAndThinkingImpl(name, thinkingLevel);

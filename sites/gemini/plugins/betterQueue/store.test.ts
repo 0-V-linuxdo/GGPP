@@ -6,11 +6,17 @@ import { adopt, adoptQueueLoops, advanceQueueAfterSend, DEFAULT_THINKING_LEVEL, 
   findNextImmediateCandidate, formatCountdown, formatLoopBadge, formatQuotedSendText, formatThinkingLevelLabel, isAutoModelLabel, MAX_AGE, MAX_COUNTDOWN_MS, MAX_ITEMS, MAX_LOOP_COUNT, move, normalizeQuote, normalizeThinkingLevel, parseCountdownInput, parseLoopInput, prune, pruneQueueLoops, setItemCountdown, setItemLoop, setItemModelAndThinking, setItemThinkingLevel, stripUnpersistable, THINKING_LEVELS, updateItemText, type Item, type QueueLoopState } from "./store";
 import { computeTrayTop, hasQueueSendBeenAccepted, readComposerNativeQuote, resolveQueueMount } from "./index";
 import {
+  extractModelOptionMeta,
   extractSubmenuTriggerCurrentLevel,
+  extractThinkingSubmenuCopyFromRadios,
+  extractThinkingSubmenuHeaderTitle,
   extractTriggerThinkingLevel,
   isThinkingLevelMenuOption,
   matchThinkingSubmenuOptionLevel,
   normalizeModeThinkingLevel,
+  resolveDefaultThinkingMenuCopy,
+  resolveFallbackModelTierHint,
+  resolvePickerLocale,
 } from "../betterModeSelect";
 import { isActionableSendButton } from "../gemini";
 
@@ -701,6 +707,73 @@ test("per-message thinking level defaults to High, normalizes EN/CJK labels, sur
   expect(src).toContain('default: "high"');
   expect(src).toContain("ggpp-q-model-name");
   expect(src).toContain("ggpp-q-model-level");
-  expect(src).toContain('heading: "Thinking level"');
+  expect(src).toContain('variant: "native"');
+  expect(src).toContain("dividerBefore: true");
+  expect(src).toContain("submenu: () =>");
   expect(src).toContain("switchModelAndThinking");
+});
+
+test("native Gemini cascading model + thinking-level copy and 28px/20px layout contract", () => {
+  // 1. Official English, Simplified Chinese, and Traditional Chinese native picker copy
+  const enCopy = resolveDefaultThinkingMenuCopy("en");
+  expect(enCopy.headerTitle).toBe("Thinking level");
+  expect(enCopy.levels.low).toEqual({ title: "Low", subtitle: "Fast and efficient" });
+  expect(enCopy.levels.medium).toEqual({ title: "Medium", subtitle: "Balanced depth" });
+  expect(enCopy.levels.high).toEqual({ title: "High", subtitle: "Extra thorough" });
+
+  const zhCnCopy = resolveDefaultThinkingMenuCopy("zh-CN");
+  expect(zhCnCopy.headerTitle).toBe("思考等级");
+  expect(zhCnCopy.levels.low).toEqual({ title: "低", subtitle: "快速、高效" });
+  expect(zhCnCopy.levels.medium).toEqual({ title: "中", subtitle: "深度适中" });
+  expect(zhCnCopy.levels.high).toEqual({ title: "高", subtitle: "超级详尽" });
+
+  const zhTwCopy = resolveDefaultThinkingMenuCopy("zh-TW");
+  expect(zhTwCopy.headerTitle).toBe("思考等級");
+  expect(zhTwCopy.levels.high).toEqual({ title: "高", subtitle: "極致詳盡" });
+
+  // 2. Locale detection from live catalog hints / trigger aria-label / html lang
+  expect(resolvePickerLocale({ hints: ["Everyday help", "Deeper analysis", "Code & complex work"], docLang: "zh-CN" })).toBe("en");
+  expect(resolvePickerLocale({ hints: ["日常帮助", "更深入的分析", "代码和复杂工作"], docLang: "en" })).toBe("zh-CN");
+  expect(resolvePickerLocale({ hints: ["日常協助", "程式碼與複雜工作"], docLang: "en" })).toBe("zh-TW");
+  expect(resolvePickerLocale({ hints: [], triggerAria: "已选模型：Carbon 高", docLang: "en" })).toBe("zh-CN");
+
+  // 3. Fallback model tier descriptions and live zh-CN Neon Island tier heading extraction
+  expect(resolveFallbackModelTierHint("Helium", "en")).toBe("Everyday help");
+  expect(resolveFallbackModelTierHint("Neon", "en")).toBe("Deeper analysis");
+  expect(resolveFallbackModelTierHint("Carbon", "en")).toBe("Code & complex work");
+  expect(resolveFallbackModelTierHint("Carbon", "zh-CN")).toBe("代码和复杂工作");
+
+  const mkRow = (text: string, hasPopup = false) =>
+    ({
+      dataset: {},
+      getAttribute: (n: string) => (hasPopup && n === "aria-haspopup" ? "menu" : null),
+      textContent: text,
+      innerText: text,
+    }) as unknown as HTMLElement;
+
+  expect(extractModelOptionMeta(mkRow("日常帮助\nHelium"), "Carbon")).toEqual({ name: "Helium", hint: "日常帮助" });
+  expect(extractModelOptionMeta(mkRow("更深入的分析\nNeon"), "Carbon")).toEqual({ name: "Neon", hint: "更深入的分析" });
+  expect(extractModelOptionMeta(mkRow("代码和复杂工作\nCarbon"), "Carbon")).toEqual({ name: "Carbon", hint: "代码和复杂工作" });
+
+  expect(extractThinkingSubmenuHeaderTitle(mkRow("Thinking level\nHigh", true))).toBe("Thinking level");
+  expect(extractThinkingSubmenuHeaderTitle(mkRow("思考等级\n高", true))).toBe("思考等级");
+  const harvestedRadios = extractThinkingSubmenuCopyFromRadios([
+    mkRow("Low\nFast and efficient"),
+    mkRow("Medium\nBalanced depth"),
+    mkRow("High\nExtra thorough"),
+  ]);
+  expect(harvestedRadios.low).toEqual({ title: "Low", subtitle: "Fast and efficient" });
+  expect(harvestedRadios.medium).toEqual({ title: "Medium", subtitle: "Balanced depth" });
+  expect(harvestedRadios.high).toEqual({ title: "High", subtitle: "Extra thorough" });
+
+  // 4. Native cascading menu CSS & UI DOM contract
+  const uiCss = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../ui/ui.css"), "utf8");
+  const uiSrc = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../ui/index.ts"), "utf8");
+  expect(uiCss).toContain("#ggpp-layer .ggpp-menu.ggpp-menu-native");
+  expect(uiCss).toContain("border-radius: 28px;");
+  expect(uiCss).toContain("border-radius: 20px;");
+  expect(uiCss).toContain(".ggpp-menu-native-lead");
+  expect(uiCss).toContain(".ggpp-menu-sublabel");
+  expect(uiSrc).toContain('el.dataset.submenuOpen = "true"');
+  expect(uiSrc).toContain("it.dividerBefore");
 });

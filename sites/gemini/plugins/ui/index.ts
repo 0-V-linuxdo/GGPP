@@ -51,10 +51,34 @@ export interface ModalOptions {
 }
 
 export type MenuEntry =
-  | { label: string; icon?: string[]; onClick: () => void; checked?: boolean; danger?: boolean; submenu?: undefined }
-  | { label: string; icon?: string[]; submenu: () => MenuEntry[]; onClick?: undefined }
+  | {
+      label: string;
+      subtitle?: string;
+      icon?: string[];
+      onClick: () => void;
+      checked?: boolean;
+      danger?: boolean;
+      dividerBefore?: boolean;
+      submenu?: undefined;
+    }
+  | {
+      label: string;
+      subtitle?: string;
+      icon?: string[];
+      dividerBefore?: boolean;
+      submenu: () => MenuEntry[];
+      onClick?: undefined;
+    }
   | { separator: true }
   | { heading: string };
+
+export interface MenuOptions {
+  side?: "below" | "above" | "right";
+  level?: number;
+  variant?: "default" | "native";
+  maxBottom?: number;
+  onClose?: () => void;
+}
 
 export interface UiApi {
   toast(o: ToastOptions): { close(): void };
@@ -67,7 +91,7 @@ export interface UiApi {
   /** Attach Gemini-native tooltip text to an element (removes native OS `title`). */
   tooltip(el: HTMLElement, text: string, placement?: TooltipPlacement): void;
   /** A pop-up menu below the anchor (or to its right, for submenus). Returns a function that closes it. */
-  menu(anchor: HTMLElement, items: MenuEntry[], opts?: { side?: "below" | "right"; level?: number; onClose?: () => void }): () => void;
+  menu(anchor: HTMLElement, items: MenuEntry[], opts?: MenuOptions): () => void;
   ensureLayer(): HTMLElement;
   theme(): "dark" | "light";
 }
@@ -498,9 +522,16 @@ export default definePlugin({
     }
 
     /** Open menus, outermost first. A submenu replaces any deeper ones. */
-    const menus: { el: HTMLElement; onClose?: () => void }[] = [];
+    const menus: { el: HTMLElement; onClose?: () => void; maxBottom?: number }[] = [];
     const menuAim = createSafeTriangleGuard();
     const onMenuPointerMove = (e: PointerEvent) => menuAim.onMove(e.clientX, e.clientY);
+    const onMenuWindowKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && menus.length > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeFrom(menus.length - 1);
+      }
+    };
     const closeFrom = (level: number) => {
       menuAim.cancel();
       for (const m of menus.splice(level)) {
@@ -511,6 +542,7 @@ export default definePlugin({
         menuAim.reset();
         window.removeEventListener("mousedown", outside, true);
         window.removeEventListener("pointermove", onMenuPointerMove, true);
+        window.removeEventListener("keydown", onMenuWindowKey, true);
       }
     };
     const outside = (e: Event) => {
@@ -518,15 +550,28 @@ export default definePlugin({
     };
     ctx.cleanup(() => closeFrom(0));
 
-    function openMenu(anchor: HTMLElement, items: MenuEntry[], opts: { side?: "below" | "right"; level?: number; onClose?: () => void } = {}) {
+    function openMenu(anchor: HTMLElement, items: MenuEntry[], opts: MenuOptions = {}) {
       const level = Math.min(opts.level ?? 0, menus.length);
+      const isNative = opts.variant === "native";
       closeFrom(level);
       const sub = (el: HTMLElement, entries: () => MenuEntry[]) => {
         const show = () => {
           menuAim.cancel();
           if (menus[level + 1]?.el.dataset.owner === el.dataset.key) return;
-          openMenu(el, entries(), { side: "right", level: level + 1 });
-          menus[level + 1].el.dataset.owner = el.dataset.key!;
+          el.dataset.submenuOpen = "true";
+          el.setAttribute("aria-expanded", "true");
+          const parentMaxBottom = menus[level]?.maxBottom;
+          openMenu(el, entries(), {
+            side: "right",
+            level: level + 1,
+            variant: opts.variant,
+            maxBottom: parentMaxBottom,
+            onClose: () => {
+              delete el.dataset.submenuOpen;
+              if (el.hasAttribute("aria-haspopup")) el.setAttribute("aria-expanded", "false");
+            },
+          });
+          if (menus[level + 1]) menus[level + 1].el.dataset.owner = el.dataset.key!;
         };
         el.addEventListener("pointerenter", (e) => {
           const openChild = menus[level + 1]?.el;
@@ -544,47 +589,99 @@ export default definePlugin({
         });
         el.addEventListener("click", (e) => (e.stopPropagation(), show()));
         el.addEventListener("keydown", (e) => {
-          if (e.key !== "ArrowRight") return;
+          if (e.key !== "ArrowRight" && (!isNative || (e.key !== "Enter" && e.key !== " "))) return;
           e.preventDefault();
           show();
           menus[level + 1]?.el.querySelector<HTMLElement>(".ggpp-menu-item")?.focus();
         });
       };
       const hasAnyIcon = items.some((it) => !("separator" in it) && !("heading" in it) && Boolean(it.icon?.length));
+      const renderedChildren: Node[] = [];
+      items.forEach((it, i) => {
+        if ("separator" in it) {
+          renderedChildren.push(h("div", { class: "ggpp-menu-sep", role: "separator" }));
+          return;
+        }
+        if ("heading" in it) {
+          renderedChildren.push(h("div", { class: "ggpp-menu-heading" }, it.heading));
+          return;
+        }
+        if (it.dividerBefore) {
+          renderedChildren.push(h("div", { class: "ggpp-menu-sep", role: "separator" }));
+        }
+        const labelEl = h("span", { class: "ggpp-menu-label" }, it.label);
+        const hasSubtitle = Boolean(it.subtitle);
+        const el = isNative
+          ? h(
+              "button",
+              {
+                class: `ggpp-menu-item${"danger" in it && it.danger ? " ggpp-danger" : ""}`,
+                role: it.submenu ? "menuitem" : "menuitemradio",
+                type: "button",
+                dataset: {
+                  key: `${level}-${i}`,
+                  ...(hasSubtitle ? { twoLine: "1" } : {}),
+                },
+                "aria-checked": it.submenu ? undefined : it.checked ? "true" : "false",
+                "aria-haspopup": it.submenu ? "menu" : undefined,
+                "aria-expanded": it.submenu ? "false" : undefined,
+              },
+              h(
+                "span",
+                { class: "ggpp-menu-native-lead", "aria-hidden": "true" },
+                !it.submenu && it.checked && icon(I.check, 16, { class: "ggpp-icon ggpp-menu-native-check" }),
+              ),
+              h(
+                "span",
+                { class: "ggpp-menu-native-copy" },
+                labelEl,
+                hasSubtitle && h("span", { class: "ggpp-menu-sublabel" }, it.subtitle!),
+              ),
+              it.submenu &&
+                h(
+                  "span",
+                  { class: "ggpp-menu-native-trail", "aria-hidden": "true" },
+                  icon(I.chevronRight, 16, { class: "ggpp-icon ggpp-menu-more" }),
+                ),
+            )
+          : h(
+              "button",
+              {
+                class: `ggpp-menu-item${"danger" in it && it.danger ? " ggpp-danger" : ""}`,
+                role: "menuitem",
+                type: "button",
+                dataset: { key: `${level}-${i}` },
+                "aria-haspopup": it.submenu ? "menu" : undefined,
+              },
+              hasAnyIcon && (it.icon?.length ? icon(it.icon, 16) : h("span", { class: "ggpp-menu-gap" })),
+              labelEl,
+              it.submenu
+                ? icon(I.chevronRight, 16, { class: "ggpp-icon ggpp-menu-check ggpp-menu-more" })
+                : it.checked && icon(I.check, 16, { class: "ggpp-icon ggpp-menu-check" }),
+            );
+        if (it.submenu) sub(el, it.submenu);
+        else {
+          const run = it.onClick;
+          el.addEventListener("click", (e) => (e.stopPropagation(), closeFrom(0), run()));
+          // Moving onto a plain item closes a sibling's submenu (respecting safe triangle).
+          el.addEventListener("pointerenter", (e) => {
+            menuAim.deferOrRun(
+              () => menus[level + 1]?.el,
+              () => closeFrom(level + 1),
+              { x: e.clientX, y: e.clientY },
+            );
+          });
+        }
+        renderedChildren.push(el);
+      });
       const menu = h(
         "div",
-        { class: "ggpp-menu", role: "menu", dataset: { hasIcons: hasAnyIcon ? "1" : "0" } },
-        items.map((it, i) => {
-          if ("separator" in it) return h("div", { class: "ggpp-menu-sep", role: "separator" });
-          if ("heading" in it) return h("div", { class: "ggpp-menu-heading" }, it.heading);
-          const el = h(
-            "button",
-            {
-              class: `ggpp-menu-item${"danger" in it && it.danger ? " ggpp-danger" : ""}`,
-              role: "menuitem",
-              type: "button",
-              dataset: { key: `${level}-${i}` },
-              "aria-haspopup": it.submenu ? "menu" : undefined,
-            },
-            hasAnyIcon && (it.icon?.length ? icon(it.icon, 16) : h("span", { class: "ggpp-menu-gap" })),
-            h("span", { class: "ggpp-menu-label" }, it.label),
-            it.submenu ? icon(I.chevronRight, 16, { class: "ggpp-icon ggpp-menu-check ggpp-menu-more" }) : it.checked && icon(I.check, 16, { class: "ggpp-icon ggpp-menu-check" }),
-          );
-          if (it.submenu) sub(el, it.submenu);
-          else {
-            const run = it.onClick;
-            el.addEventListener("click", (e) => (e.stopPropagation(), closeFrom(0), run()));
-            // Moving onto a plain item closes a sibling's submenu (respecting safe triangle).
-            el.addEventListener("pointerenter", (e) => {
-              menuAim.deferOrRun(
-                () => menus[level + 1]?.el,
-                () => closeFrom(level + 1),
-                { x: e.clientX, y: e.clientY },
-              );
-            });
-          }
-          return el;
-        }),
+        {
+          class: isNative ? "ggpp-menu ggpp-menu-native" : "ggpp-menu",
+          role: "menu",
+          dataset: { hasIcons: hasAnyIcon ? "1" : "0", ...(isNative ? { variant: "native" } : {}) },
+        },
+        renderedChildren,
       );
       stopBubbleEvents(menu, OVERLAY_BUBBLE_ISOLATE_EVENTS);
       menu.addEventListener("pointerenter", () => menuAim.cancel());
@@ -603,21 +700,40 @@ export default definePlugin({
         }
       });
       ensureLayer().append(menu);
-      menus.push({ el: menu, onClose: opts.onClose });
       const r = anchor.getBoundingClientRect();
       const mh = menu.offsetHeight;
       const mw = menu.offsetWidth;
       let top: number, left: number;
+      let resolvedMaxBottom = opts.maxBottom;
       if (opts.side === "right") {
-        left = r.right + 4 + mw > innerWidth ? Math.max(8, r.left - mw - 4) : r.right + 4;
-        top = Math.min(Math.max(8, r.top - 8), innerHeight - mh - 8);
+        const sideGap = isNative ? 0 : 4;
+        const rawLeft =
+          r.right + sideGap + mw > innerWidth - 8 ? r.left - mw - sideGap : r.right + sideGap;
+        left = Math.max(8, Math.min(rawLeft, Math.max(8, innerWidth - mw - 8)));
+        const bottomBound =
+          typeof opts.maxBottom === "number"
+            ? Math.min(innerHeight - 8, opts.maxBottom)
+            : innerHeight - 8;
+        top = Math.min(Math.max(8, r.top - 8), Math.max(8, bottomBound - mh));
       } else {
-        top = r.bottom + 4 + mh > innerHeight ? Math.max(8, r.top - mh - 4) : r.bottom + 4;
-        left = Math.min(Math.max(8, r.left), innerWidth - mw - 8);
+        const openGap = isNative ? 6 : 4;
+        const preferAbove = opts.side === "above";
+        const opensAbove = preferAbove
+          ? r.top - openGap - mh >= 8 || r.top >= innerHeight - r.bottom
+          : r.bottom + openGap + mh > innerHeight - 8;
+        top = opensAbove
+          ? Math.max(8, r.top - mh - openGap)
+          : Math.min(r.bottom + openGap, Math.max(8, innerHeight - mh - 8));
+        left = Math.max(8, Math.min(r.left, Math.max(8, innerWidth - mw - 8)));
+        if (isNative && opensAbove) {
+          resolvedMaxBottom = top + mh;
+        }
       }
+      menus.push({ el: menu, onClose: opts.onClose, maxBottom: resolvedMaxBottom });
       Object.assign(menu.style, { top: `${top}px`, left: `${left}px` });
       if (menus.length === 1) {
         window.addEventListener("pointermove", onMenuPointerMove, true);
+        window.addEventListener("keydown", onMenuWindowKey, true);
         setTimeout(() => menus.length && window.addEventListener("mousedown", outside, true));
       }
       return () => closeFrom(menus.findIndex((m) => m.el === menu) === -1 ? menus.length : menus.findIndex((m) => m.el === menu));

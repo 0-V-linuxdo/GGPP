@@ -1,7 +1,13 @@
 import { definePlugin } from "../../shims/types";
 import { debounce, eventElement, h, icon, isVisible, sleep, uid } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import { repairSavedModelLabel, type ModelsApi } from "../betterModeSelect";
+import {
+  repairSavedModelLabel,
+  resolveDefaultThinkingMenuCopy,
+  resolveFallbackModelTierHint,
+  resolvePickerLocale,
+  type ModelsApi,
+} from "../betterModeSelect";
 import type { AutoConnectorsApi } from "../autoConnectors";
 import { isMentionPopup, MENTION_POPUP_SEL } from "../betterMentions/dom";
 import type { CustomInstructionsApi } from "../customInstructions";
@@ -1488,7 +1494,7 @@ export default definePlugin({
       .ggpp-q-chip { all: unset; box-sizing: border-box; height: 24px; padding: 0 8px; border-radius: 12px; font-size: 12px; color: var(--ggpp-fg-2); box-shadow: inset 0 0 0 1px var(--ggpp-border); cursor: pointer; white-space: nowrap; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
       .ggpp-q-chip:hover { background: var(--ggpp-hover); }
       .ggpp-q-model-chip { display: inline-flex; align-items: center; justify-content: center; justify-self: stretch; text-align: center; gap: 4px; max-width: 12rem; }
-      .ggpp-q-model-name { font-weight: 500; }
+      .ggpp-q-model-name { color: var(--ggpp-fg); font-weight: 500; }
       .ggpp-q-model-level { color: var(--ggpp-fg-3); font-weight: 400; }
       .ggpp-q-mode-chip { display: inline-flex; align-items: center; gap: 4px; flex: none; max-width: 11.5rem; font-weight: 500; }
       .ggpp-q-mode-chip[data-mode="full"] { color: var(--ggpp-accent); background: color-mix(in srgb, var(--ggpp-accent) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ggpp-accent) 28%, transparent); }
@@ -1786,8 +1792,14 @@ export default definePlugin({
 
       const itemLevel: ThinkingLevel = normalizeThinkingLevel(it.thinkingLevel) ?? DEFAULT_THINKING_LEVEL;
       const showThinking = Boolean(itemModel) && !isAutoModelLabel(itemModel);
+      const fallbackLocale = resolvePickerLocale({
+        hints: choices.map((c) => c.hint),
+        docLang: typeof document !== "undefined" ? document.documentElement.lang : "en",
+      });
+      const thinkingCopy = m?.thinkingMenuCopy?.() ?? resolveDefaultThinkingMenuCopy(fallbackLocale);
+      const displayLevelBadge = thinkingCopy.levels[itemLevel]?.title || formatThinkingLevelLabel(itemLevel);
       const modelChipTip = showThinking
-        ? `Sent with ${itemModel} ${formatThinkingLevelLabel(itemLevel)}. Click to change.`
+        ? `Sent with ${itemModel} ${displayLevelBadge}. Click to change.`
         : `Sent with ${itemModel}. Click to change.`;
 
       const modelCell = layout.hasAnyModel
@@ -1810,30 +1822,44 @@ export default definePlugin({
                   const activeModel = cleanModelName(repairSavedModelLabel(activeItem.model, liveChoices));
                   const activeLevel: ThinkingLevel =
                     normalizeThinkingLevel(activeItem.thinkingLevel) ?? DEFAULT_THINKING_LEVEL;
+                  const pickerLoc = resolvePickerLocale({
+                    hints: liveChoices.map((c) => c.hint),
+                    docLang: typeof document !== "undefined" ? document.documentElement.lang : "en",
+                  });
+                  const liveCopy = m.thinkingMenuCopy?.() ?? resolveDefaultThinkingMenuCopy(pickerLoc);
                   const menuEntries: import("../ui").MenuEntry[] = liveChoices.map((c) => {
                     const choiceName = cleanModelName(repairSavedModelLabel(c.name, liveChoices));
+                    const tierDesc =
+                      cleanModelName(c.hint) || resolveFallbackModelTierHint(choiceName, pickerLoc);
+                    const hasTwoLines =
+                      Boolean(tierDesc) && tierDesc.toLowerCase() !== choiceName.toLowerCase();
                     return {
-                      label: choiceName,
+                      label: hasTwoLines ? tierDesc : choiceName,
+                      ...(hasTwoLines ? { subtitle: choiceName } : {}),
                       checked: choiceName.toLowerCase() === activeModel.toLowerCase(),
                       onClick: () =>
                         setList(k, setItemModelAndThinking(list(k), it.id, choiceName, activeLevel)),
                     };
                   });
                   if (!isAutoModelLabel(activeModel)) {
-                    menuEntries.push(
-                      { heading: "Thinking level" },
-                      ...THINKING_LEVELS.map((lvl) => ({
-                        label: formatThinkingLevelLabel(lvl),
-                        checked: lvl === activeLevel,
-                        onClick: () => setList(k, setItemThinkingLevel(list(k), it.id, lvl)),
-                      })),
-                    );
+                    menuEntries.push({
+                      label: liveCopy.headerTitle,
+                      subtitle: liveCopy.levels[activeLevel]?.title || formatThinkingLevelLabel(activeLevel),
+                      dividerBefore: true,
+                      submenu: () =>
+                        THINKING_LEVELS.map((lvl) => ({
+                          label: liveCopy.levels[lvl]?.title || formatThinkingLevelLabel(lvl),
+                          subtitle: liveCopy.levels[lvl]?.subtitle,
+                          checked: lvl === activeLevel,
+                          onClick: () => setList(k, setItemThinkingLevel(list(k), it.id, lvl)),
+                        })),
+                    });
                   }
-                  ui.menu(e.currentTarget as HTMLElement, menuEntries);
+                  ui.menu(e.currentTarget as HTMLElement, menuEntries, { variant: "native", side: "above" });
                 },
               },
               h("span", { class: "ggpp-q-model-name" }, itemModel),
-              showThinking && h("span", { class: "ggpp-q-model-level" }, formatThinkingLevelLabel(itemLevel)),
+              showThinking && h("span", { class: "ggpp-q-model-level" }, displayLevelBadge),
             )
           : h("span", { class: "ggpp-q-empty-cell", "aria-hidden": "true" })
         : false;
