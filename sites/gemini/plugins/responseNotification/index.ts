@@ -10,6 +10,7 @@ import {
   hasRunningSubagents,
   normalizeConversationId,
   responseHasFinalChrome,
+  responseIsTrulyFinalized,
   readRelayConversationState,
   rowShowsGeneratingActivity,
   rowShowsNativeSpinner,
@@ -314,7 +315,11 @@ export default definePlugin({
     const scheduleSpinnerRetry = (rawConvId: string, deliver: () => boolean, attempt = 0) => {
       const convId = normalizeConversationId(rawConvId) ?? rawConvId;
       clearPendingRetry(convId);
-      if (attempt >= 50) {
+      const stillActivelyRunning =
+        rowShowsGeneratingActivity(findSidebarRow(convId), convId) ||
+        Boolean(gemini.isAwaitingSubagentSynthesis?.(convId));
+      const maxAttempts = stillActivelyRunning ? 6000 : 600;
+      if (attempt >= maxAttempts) {
         pendingDeliverers.delete(convId);
         stopRetryObserverIfIdle();
         return;
@@ -342,11 +347,11 @@ export default definePlugin({
       const responses = gemini.qa(gemini.SEL.modelResponse);
       const last = responses[responses.length - 1];
       if (!last || typeof last.querySelector !== "function") return false;
-      const actionsSel = gemini.SEL.responseActions;
-      const errorSel = gemini.SEL.error;
-      return Boolean(
-        responseHasFinalChrome(last, actionsSel, errorSel, gemini.SEL.conversationTurn) ||
-        last.getAttribute?.("data-turn-status") === "settled",
+      return responseIsTrulyFinalized(
+        last,
+        gemini.SEL.responseActions,
+        gemini.SEL.error,
+        gemini.SEL.conversationTurn,
       );
     };
 
@@ -366,6 +371,14 @@ export default definePlugin({
       const isActive = !e.away && (e.conversationId == null || sameConversationId(e.conversationId, curId));
       if (mode === "full") {
         if (isActive && (gemini.isGenerating() || Boolean(gemini.isAwaitingSubagentSynthesis?.()))) return true;
+        if (!isActive && e.conversationId && Boolean(gemini.isAwaitingSubagentSynthesis?.(e.conversationId))) {
+          if (allowRetry) {
+            scheduleSpinnerRetry(e.conversationId, () => tryNotifyResponseEnd(e, false));
+          }
+          return false;
+        }
+        const queueSvc = ctx.tryUse?.<{ hasPendingAutoSend?: (cid?: string | null) => boolean }>("betterQueue");
+        if (queueSvc?.hasPendingAutoSend?.(e.conversationId ?? curId)) return true;
       } else {
         const turnStreaming =
           typeof gemini.isReplyStreaming === "function" ? gemini.isReplyStreaming() : gemini.isGenerating();
@@ -423,6 +436,7 @@ export default definePlugin({
           : (e.responseId ??
             `${normCid ?? "new"}:${textSample || (anchorTs ? `t:${anchorTs}` : String(Date.now()))}`);
       const key = `${mode}:${rawKey}`;
+      if (ctx.settings.onlyWhenHidden && !document.hidden) return true;
       if (notified.has(key) || (turnKey && notified.has(turnKey))) return true;
       if (notified.size >= 80) {
         const oldest = notified.values().next().value;
@@ -430,7 +444,6 @@ export default definePlugin({
       }
       notified.add(key);
       if (turnKey) notified.add(turnKey);
-      if (ctx.settings.onlyWhenHidden && !document.hidden) return true;
       if (ctx.settings.sound) play();
       notify(e);
       return true;
@@ -446,13 +459,29 @@ export default definePlugin({
           ? (typeof gemini.isReplyStreaming === "function" ? gemini.isReplyStreaming() : gemini.isGenerating())
           : (gemini.isGenerating() || Boolean(gemini.isAwaitingSubagentSynthesis?.()));
       if (isCurrent && isBusyForMode) return true;
-      const _r = findSidebarRow(e.conversationId), _rs = readRelayConversationState(_r, e.conversationId); if (_rs === "failed") { clearPendingRetry(e.conversationId); return true; } if ((_rs === "running" || rowShowsNativeSpinner(_r)) && mode === "full") {
+      if (mode === "full") {
+        const queueSvc = ctx.tryUse?.<{ hasPendingAutoSend?: (cid?: string | null) => boolean }>("betterQueue");
+        if (queueSvc?.hasPendingAutoSend?.(e.conversationId)) return true;
+      }
+      const _r = findSidebarRow(e.conversationId);
+      const _rs = readRelayConversationState(_r, e.conversationId);
+      if (_rs === "failed") {
+        clearPendingRetry(e.conversationId);
+        return true;
+      }
+      if (
+        (_rs === "running" ||
+          rowShowsGeneratingActivity(_r, e.conversationId) ||
+          Boolean(gemini.isAwaitingSubagentSynthesis?.(e.conversationId))) &&
+        mode === "full"
+      ) {
         if (allowRetry) {
           scheduleSpinnerRetry(e.conversationId, () => tryNotifyElsewhere(e, false));
         }
         return false;
       }
       clearPendingRetry(e.conversationId);
+      if (ctx.settings.onlyWhenHidden && !document.hidden) return true;
       const normCid = normalizeConversationId(e.conversationId) ?? e.conversationId;
       const anchorTs = mode === "full" ? (e.workflowStartedAt ?? e.startedAt) : (e.turnStartedAt ?? e.startedAt);
       const key = `${mode}:${e.responseId ?? `${normCid}:${anchorTs ? `t:${anchorTs}` : "elsewhere"}`}`;
@@ -462,7 +491,6 @@ export default definePlugin({
         if (oldest !== undefined) notified.delete(oldest);
       }
       notified.add(key);
-      if (ctx.settings.onlyWhenHidden && !document.hidden) return true;
       if (ctx.settings.sound) play();
       notify(e);
       return true;

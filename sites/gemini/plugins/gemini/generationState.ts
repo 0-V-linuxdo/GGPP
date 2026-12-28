@@ -40,7 +40,7 @@ const ACTIVE_THINKING_PREFIX_RE =
   /^(?:thinking(?:\s+it\s+through|\s+about\b[^\n]{0,40})?\s*(?:\.\.\.|…)|正在思考|思考中)/i;
 
 const FINISHED_THINKING_LABEL_RE =
-  /^(?:finished\s+thinking|thought\s+for\b|已完成思考|完成思考|思考完成|思考了\b)/i;
+  /^(?:finished\s+thinking|thought\s+for\b|已完成思考|完成思考|思考完成|思考完[毕畢]|思考了\b)/i;
 
 const ISLAND_MAX_ACTIVE_TURN_AGE_MS = 6 * 60 * 60_000;
 
@@ -624,7 +624,31 @@ export function hasRunningSubagents(
 }
 
 const NON_BODY_EXCLUDED_SEL =
-  "model-thoughts, thinking-overlay, [data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id*='subagent' i], [data-testid*='subagent' i], [class*='thought' i], [class*='thinking' i], [class*='subagent' i], message-actions, [data-testid='chat-response-action-bar'], .info-content, .ggpp-response-timer, .ggpp-subagent-pill";
+  "model-thoughts, thinking-overlay, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-test-id*='subagent' i], [data-testid*='subagent' i], [class*='thought' i], [class*='thinking' i], [class*='subagent' i], message-actions, [data-testid='chat-response-action-bar'], [data-test-id='chat-response-action-bar'], .info-content, .ggpp-response-timer, .ggpp-subagent-pill, .ggpp-subagent-pill-wrap, [data-ggpp-own]";
+
+function isPureThinkingOrSubagentStatusText(raw: string): boolean {
+  const txt = raw.replace(/\s+/g, " ").trim();
+  if (!txt) return true;
+  if (
+    textIndicatesSubagentsCompleted(txt) ||
+    textIndicatesSubagentsRunning(txt) ||
+    textIndicatesActiveThinking(txt)
+  ) {
+    return true;
+  }
+  if (FINISHED_THINKING_LABEL_RE.test(txt)) {
+    const rest = txt.replace(FINISHED_THINKING_LABEL_RE, "").trim();
+    if (!rest) return true;
+    if (
+      /^(?:[>›»]|chevron_right|keyboard_arrow_(?:right|down|up)|expand_(?:more|less)|(?:\d+h\s*)?(?:\d+m\s*)?\d+(?:\.\d+)?s)(?:\s+(?:[>›»]|chevron_right|keyboard_arrow_(?:right|down|up)|expand_(?:more|less)|(?:\d+h\s*)?(?:\d+m\s*)?\d+(?:\.\d+)?s))*$/i.test(
+        rest,
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
 
 export function responseHasSubstantiveBody(respEl: Element | null | undefined): boolean {
   if (!respEl || typeof respEl.querySelectorAll !== "function") return false;
@@ -634,7 +658,7 @@ export function responseHasSubstantiveBody(respEl: Element | null | undefined): 
       for (const node of bodyNodes) {
         if (typeof node.closest === "function" && node.closest(NON_BODY_EXCLUDED_SEL)) continue;
         const txt = (node.textContent ?? "").replace(/\s+/g, " ").trim();
-        if (txt && !textIndicatesSubagentsCompleted(txt) && !textIndicatesSubagentsRunning(txt)) {
+        if (!isPureThinkingOrSubagentStatusText(txt)) {
           return true;
         }
       }
@@ -645,15 +669,25 @@ export function responseHasSubstantiveBody(respEl: Element | null | undefined): 
       for (const child of Array.from(children)) {
         if (typeof child.matches === "function" && child.matches(NON_BODY_EXCLUDED_SEL)) continue;
         if (typeof child.closest === "function" && child.closest(NON_BODY_EXCLUDED_SEL)) continue;
-        const txt = (child.textContent ?? "").replace(/\s+/g, " ").trim();
-        if (txt && !textIndicatesSubagentsCompleted(txt) && !textIndicatesSubagentsRunning(txt)) {
+        let txt = (child.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (txt && typeof child.querySelectorAll === "function") {
+          for (const ex of child.querySelectorAll(NON_BODY_EXCLUDED_SEL)) {
+            const exTxt = (ex.textContent ?? "").replace(/\s+/g, " ").trim();
+            if (exTxt) txt = txt.replace(exTxt, " ").replace(/\s+/g, " ").trim();
+          }
+        }
+        if (!isPureThinkingOrSubagentStatusText(txt)) {
           return true;
         }
       }
       return false;
     }
-    const ownText = (respEl.textContent ?? "").replace(/\s+/g, " ").trim();
-    return !!ownText && !textIndicatesSubagentsCompleted(ownText) && !textIndicatesSubagentsRunning(ownText);
+    let ownText = (respEl.textContent ?? "").replace(/\s+/g, " ").trim();
+    for (const ex of respEl.querySelectorAll(NON_BODY_EXCLUDED_SEL)) {
+      const exTxt = (ex.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (exTxt) ownText = ownText.replace(exTxt, " ").replace(/\s+/g, " ").trim();
+    }
+    return !isPureThinkingOrSubagentStatusText(ownText);
   } catch {
     return false;
   }
@@ -847,6 +881,41 @@ export function hasLiveSteerOrPendingContinuation(
  * wait longer (`SUBAGENT_SETTLE_MS`) to bridge the 1-2s handoff gap before the
  * main agent begins streaming its final synthesis reply.
  */
+/**
+ * True only when `resp` has genuinely finalized its reply turn rather than settling an
+ * intermediate thinking-only / subagent-dispatch / client-MCP handoff leg (`data-turn-status="settled"`
+ * with `"思考完毕"` / `"Finished thinking"`, zero action bar, and zero substantive reply body).
+ */
+export function responseIsTrulyFinalized(
+  resp: Element | null | undefined,
+  actionsSel = "message-actions",
+  errorSel = ".error-message",
+  turnSel?: string,
+): boolean {
+  if (!resp) return false;
+  const snap = readIslandElementTurnSnapshot(resp);
+  if (snap?.isActivelyStreaming || snap?.isHandedOff || snap?.suppressCompleteForSubagents === true) {
+    return false;
+  }
+  if (responseHasFinalChrome(resp, actionsSel, errorSel, turnSel)) {
+    return true;
+  }
+  const domStatus = (resp.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
+  if (
+    domStatus === "failed" ||
+    domStatus === "cancelled" ||
+    domStatus === "stopped" ||
+    snap?.isFailed === true ||
+    snap?.isStopped === true
+  ) {
+    return true;
+  }
+  if (domStatus === "settled" || snap?.isSettled === true) {
+    return responseHasSubstantiveBody(resp);
+  }
+  return false;
+}
+
 export function computeSettleDelayMs(opts: {
   sawSubagentsInTurn: boolean;
   subagentLaunchResp: Element | null;
@@ -875,9 +944,7 @@ export function computeSettleDelayMs(opts: {
 
   let lastHasFinalChrome = false;
   if (lastResp) {
-    lastHasFinalChrome =
-      responseHasFinalChrome(lastResp, responseActionsSel, errorSel, turnSel) ||
-      lastResp.getAttribute?.("data-turn-status") === "settled";
+    lastHasFinalChrome = responseIsTrulyFinalized(lastResp, responseActionsSel, errorSel, turnSel);
   }
 
   if (sawSubagentsInTurn) {
@@ -937,8 +1004,11 @@ const SIDEBAR_FALLBACK_SPINNER_SEL = [
 ].join(", ");
 
 const SIDEBAR_SPINNER_LIGATURE_RE = /^(?:progress_activity|autorenew|sync)$/i;
-const SIDEBAR_SPINNER_ATTR_RE = /progress_activity|autorenew|(?:^|\s)sync(?:\s|$)|spinner|loading|generating|思考中|生成中|回复中/i;
-const SIDEBAR_EXCLUDED_PIN_OR_MENU_RE = /(?:^|[^a-z])(?:un)?pin(?:ned|ning)?(?:\b|$)|push_pin|pin_off|置顶|取消置顶|more options|更多选项/i;
+const SIDEBAR_SPINNER_ATTR_RE =
+  /progress_activity|autorenew|(?:^|\s)sync(?:\s|$)|spinner|loading|generating|in\s+progress|in\s+a\s+call|思考中|生成中|回复中|回覆中|通话中|通話中|进行中|進行中|运行中|運行中/i;
+const SIDEBAR_SR_RUNNING_STATUS_RE =
+  /^(?:通话中|通話中|进行中|進行中|运行中|運行中|思考中|生成中|回复中|回覆中|generating|thinking|running|in\s+progress|in\s+a\s+call)$/i;
+const SIDEBAR_EXCLUDED_PIN_OR_MENU_RE = /(?:^|[^a-z])(?:un)?pin(?:ned|ning)?(?:\b|$)|push_pin|pin_off|置顶|取消置顶|固定的对话|已固定|more options|更多选项/i;
 
 function isTransparentCssColor(color: string): boolean {
   const c = color.trim().toLowerCase();
@@ -1183,6 +1253,32 @@ export function findSidebarRowForConversation(
 export function rowShowsNativeSpinner(row: ParentNode | null | undefined): boolean {
   if (!row) return false;
   try {
+    const rowEl = row as Element;
+    // Neon Island screen-reader status span (`<a aria-describedby="_r_12_">` -> `<span hidden id="_r_12_">通话中</span>`),
+    // mounted by React strictly while `conversationState === "CLIENT_CONVERSATION_STATE_RUNNING"`, even when the sidenav drawer is collapsed.
+    if (typeof rowEl.querySelectorAll === "function") {
+      const doc = (rowEl as Node).ownerDocument ?? (typeof document !== "undefined" ? document : null);
+      for (const link of rowEl.querySelectorAll("a[aria-describedby], [aria-describedby]")) {
+        const ids = (link.getAttribute?.("aria-describedby") ?? "").trim().split(/\s+/).filter(Boolean);
+        for (const id of ids) {
+          const descEl =
+            (typeof doc?.getElementById === "function" ? doc.getElementById(id) : null) ??
+            Array.from(rowEl.querySelectorAll("[id]")).find((n) => n.getAttribute?.("id") === id) ??
+            null;
+          const descTxt = (descEl?.textContent ?? "").trim();
+          if (descTxt && SIDEBAR_SR_RUNNING_STATUS_RE.test(descTxt)) return true;
+        }
+      }
+      for (const hiddenSpan of rowEl.querySelectorAll("span[hidden][id]")) {
+        const txt = (hiddenSpan.textContent ?? "").trim();
+        if (txt && SIDEBAR_SR_RUNNING_STATUS_RE.test(txt)) return true;
+      }
+    }
+    const rowRect =
+      typeof (rowEl as HTMLElement).getBoundingClientRect === "function"
+        ? (rowEl as HTMLElement).getBoundingClientRect()
+        : null;
+    const rowCollapsedDrawer = Boolean(rowRect && rowRect.width === 0 && rowRect.height === 0);
     for (const el of row.querySelectorAll(SIDEBAR_NATIVE_SPINNER_SEL)) {
       if (isExcludedSidebarChrome(el)) continue;
       if (!isSidebarElementVisible(el)) continue;
@@ -1193,7 +1289,19 @@ export function rowShowsNativeSpinner(row: ParentNode | null | undefined): boole
     // circular border spinners without Angular `mat-progress-spinner` classes.
     for (const el of row.querySelectorAll(SIDEBAR_FALLBACK_SPINNER_SEL)) {
       if (isExcludedSidebarChrome(el)) continue;
-      if (!isSidebarElementVisible(el)) continue;
+      const visible = isSidebarElementVisible(el);
+      if (!visible) {
+        if (
+          rowCollapsedDrawer &&
+          !el.hasAttribute?.("hidden") &&
+          (el as HTMLElement).style?.display !== "none" &&
+          (el.childElementCount ?? 0) === 0 &&
+          SIDEBAR_SPINNER_LIGATURE_RE.test((el.textContent ?? "").trim())
+        ) {
+          return true;
+        }
+        continue;
+      }
       const ownAttrs = [
         el.getAttribute?.("data-mat-icon-name"),
         el.getAttribute?.("fonticon"),

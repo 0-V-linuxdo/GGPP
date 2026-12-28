@@ -547,7 +547,6 @@ export async function bindLexicalConnectors({
   }
 
   if (shouldAbort?.()) { dismissPopup(); return { usedChips: false, boundCount }; }
-  const hasStagedFiles = composerHasStagedAttachments(editor);
   if (boundCount === targetChips.length && boundCount > 0 && !hadFailedTrigger) {
     dismissPopup();
     if (!preserveExistingChips && bodyToAppend.trim()) {
@@ -561,9 +560,11 @@ export async function bindLexicalConnectors({
       };
       if (!hasBodyAppended() && (!normEditorText(gemini.editorText()).includes(expectedBody) || rebindLeadingExistingChips)) {
         const suffix = `\n${bodyToAppend}`;
-        gemini.setEditorText(suffix, true, hasStagedFiles ? { skipPaste: true } : undefined);
+        editor.focus?.();
+        gemini.setEditorText(suffix, true);
         const okAppend = await waitUntil(hasBodyAppended, 450, 30);
         if (!okAppend && !hasBodyAppended()) {
+          editor.focus?.();
           gemini.setEditorText(suffix, true, { skipPaste: true });
           await waitUntil(hasBodyAppended, 350, 30);
         }
@@ -573,6 +574,8 @@ export async function bindLexicalConnectors({
   }
 
   // Fallback: no popup matched (e.g. custom/offline connector) -> verified plain-text Lexical write.
+  // Note: `text/plain`-only `ClipboardEvent("paste")` (`files.length === 0`) preserves staged composer images/files
+  // on Neon Island while reliably inserting multiline `@Connector\nbody` text even after popup focus transitions.
   dismissPopup();
   const unserializedExisting = existingChips.filter((c) => !hasConnectorMention(raw, c));
   const fallbackConnectors = normalizeConnectorList([...missing, ...unserializedExisting]);
@@ -592,14 +595,21 @@ export async function bindLexicalConnectors({
     await clearEditor();
   }
   if (shouldAbort?.()) return { usedChips: false, boundCount };
-  gemini.setEditorText(expanded, false, hasStagedFiles ? { skipPaste: true } : undefined);
+  editor.focus?.();
+  gemini.setEditorText(expanded, false);
   const okPaste = await waitUntil(editorMatchesExpanded, 500, 30);
   if (!okPaste && !editorMatchesExpanded()) {
     if (!(await clearEditor())) {
       await clearEditor();
     }
+    editor.focus?.();
     gemini.setEditorText(expanded, false, { skipPaste: true });
-    await waitUntil(editorMatchesExpanded, 400, 30);
+    const okSkip = await waitUntil(editorMatchesExpanded, 400, 30);
+    if (!okSkip && !editorMatchesExpanded() && !normEditorText(gemini.editorText())) {
+      editor.focus?.();
+      gemini.setEditorText(expanded, false);
+      await waitUntil(editorMatchesExpanded, 350, 30);
+    }
   }
   return { usedChips: false, boundCount: 0 };
 }
@@ -1476,7 +1486,7 @@ export default definePlugin({
       if (!list.length) return null;
       if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return null;
       const rawDraft = gemini.editorText();
-      if (!rawDraft.trim()) return null;
+      if (!rawDraft.trim() && !composerHasStagedAttachments(gemini.composer())) return null;
       const convKey = keyFor();
       const raw = ctx.tryUse<CustomInstructionsApi>("customInstructions")?.apply(rawDraft, convKey) ?? rawDraft;
       const existingChips = readEditorChipNames(gemini.editor());
@@ -1544,10 +1554,12 @@ export default definePlugin({
       };
       const hasResidualAttachments = () =>
         hadAttachmentsBefore && composerHasStagedAttachments(gemini.composer());
+      let dispatchTriggered = false;
       const hasSendBeenAccepted = () =>
-        (!hasEditorText() && !hasResidualAttachments()) ||
-        hasNewSubmittedTurn() ||
-        (!wasGeneratingBefore && gemini.isGenerating());
+        dispatchTriggered &&
+        ((!hasEditorText() && !hasResidualAttachments()) ||
+          hasNewSubmittedTurn() ||
+          (!wasGeneratingBefore && gemini.isGenerating()));
       if (!ed) {
         gemini.setEditorText(expanded);
       }
@@ -1564,57 +1576,73 @@ export default definePlugin({
               shouldAbort: () => sendSeq !== mySeq || keyFor() !== convKey,
             });
           }
-          // Let Quill's MutationObserver and Angular's FormControl ingest the updated text before clicking Send.
+          // Let Quill's MutationObserver and Angular's FormControl ingest the updated text before clicking Send,
+          // and wait up to 10s when staged attachments are still finishing their upload (`uploadsPending`).
           await sleep(80);
-          const end = Date.now() + 2000;
-          while (Date.now() < end && !isActionableSendButton(gemini.sendButton())) {
+          const end = Date.now() + (hadAttachmentsBefore ? 10_000 : 2000);
+          while (
+            Date.now() < end &&
+            (composerHasPendingAttachmentUpload(gemini.composer()) || !isActionableSendButton(gemini.sendButton()))
+          ) {
             await sleep(40);
           }
-          delete document.documentElement.dataset.ggppRewriting;
-          if (sendSeq !== mySeq || keyFor() !== convKey) { purgePersistedGeminiChatDraft(gemini.editor() ?? ed, convKey, { clearAttachments: false }); endSilent?.(); return; }
-          bypass = true;
-          document.documentElement.dataset.ggppAcSending = "1";
-          const clicked = gemini.send();
+          if (sendSeq !== mySeq || keyFor() !== convKey) {
+            delete document.documentElement.dataset.ggppRewriting;
+            purgePersistedGeminiChatDraft(gemini.editor() ?? ed, convKey, { clearAttachments: false });
+            endSilent?.();
+            return;
+          }
+          const rewriteReady = !ed || hasEditorText();
+          let clicked = false;
           let accepted = false;
-          if (clicked) {
-            // When files/images are staged, Neon Island's `onSend` returns `"deferred-no-cooldown"` while
-            // the upload finishes and defers `resetAfterSend()` gated on `snapshotToken`; allow up to 8s
-            // so we never hit `!sent` rollback mid-upload and invalidate `snapshotToken`.
-            const clickAcceptEnd = Date.now() + (hadAttachmentsBefore ? 8000 : isLexical ? 1100 : 650);
-            while (Date.now() < clickAcceptEnd && !hasSendBeenAccepted()) {
-              await sleep(30);
+          if (rewriteReady) {
+            delete document.documentElement.dataset.ggppRewriting;
+            bypass = true;
+            document.documentElement.dataset.ggppAcSending = "1";
+            clicked = gemini.send();
+            if (clicked) {
+              dispatchTriggered = true;
+              // When files/images are staged, Neon Island's `onSend` returns `"deferred-no-cooldown"` while
+              // the upload finishes and defers `resetAfterSend()` gated on `snapshotToken`; allow up to 8s
+              // so we never hit `!sent` rollback mid-upload and invalidate `snapshotToken`.
+              const clickAcceptEnd = Date.now() + (hadAttachmentsBefore ? 8000 : isLexical ? 1100 : 650);
+              while (Date.now() < clickAcceptEnd && !hasSendBeenAccepted()) {
+                await sleep(30);
+              }
+              accepted = hasSendBeenAccepted();
             }
-            accepted = hasSendBeenAccepted();
-          }
-          // Only dispatch synthetic Enter fallback when no attachment upload is already deferred from `clicked`
-          // (firing synthetic Enter while `Yp.current.kind === "upload"` triggers `$p()` upload cancellation in Neon Island).
-          if (
-            !accepted &&
-            isLexical &&
-            ed &&
-            (!clicked || (!hadAttachmentsBefore && isActionableSendButton(gemini.sendButton())))
-          ) {
-            ed.focus?.();
-            ed.dispatchEvent(
-              new KeyboardEvent("keydown", {
-                key: "Enter",
-                code: "Enter",
-                keyCode: 13,
-                which: 13,
-                bubbles: true,
-                cancelable: true,
-              }),
-            );
-            const enterEnd = Date.now() + (hadAttachmentsBefore ? 4000 : 1100);
-            while (Date.now() < enterEnd && !hasSendBeenAccepted()) {
-              await sleep(35);
+            // Only dispatch synthetic Enter fallback when no attachment upload is already deferred from `clicked`
+            // (firing synthetic Enter while `Yp.current.kind === "upload"` triggers `$p()` upload cancellation in Neon Island).
+            if (
+              !accepted &&
+              isLexical &&
+              ed &&
+              (!clicked || (!hadAttachmentsBefore && isActionableSendButton(gemini.sendButton())))
+            ) {
+              dispatchTriggered = true;
+              ed.focus?.();
+              ed.dispatchEvent(
+                new KeyboardEvent("keydown", {
+                  key: "Enter",
+                  code: "Enter",
+                  keyCode: 13,
+                  which: 13,
+                  bubbles: true,
+                  cancelable: true,
+                }),
+              );
+              const enterEnd = Date.now() + (hadAttachmentsBefore ? 4000 : 1100);
+              while (Date.now() < enterEnd && !hasSendBeenAccepted()) {
+                await sleep(35);
+              }
+              accepted = hasSendBeenAccepted();
             }
-            accepted = hasSendBeenAccepted();
+            delete document.documentElement.dataset.ggppAcSending;
+            bypass = false;
           }
-          delete document.documentElement.dataset.ggppAcSending;
-          bypass = false;
           const sent = accepted;
           if (!sent) {
+            document.documentElement.dataset.ggppRewriting = "1";
             if (
               sendSeq === mySeq &&
               keyFor() === convKey &&
@@ -1628,13 +1656,22 @@ export default definePlugin({
                   await sleep(30);
                 }
               }
-              if (!hasSendBeenAccepted()) {
-                gemini.setEditorText(rawDraft, false, hadAttachmentsBefore ? { skipPaste: true } : undefined);
+              if (!hasSendBeenAccepted() && rawDraft.trim()) {
+                (gemini.editor() ?? ed)?.focus?.();
+                gemini.setEditorText(rawDraft, false);
                 if (isLexical) {
                   const expectedDraft = normEditorText(rawDraft);
                   const restoreEnd = Date.now() + 320;
                   while (Date.now() < restoreEnd && normEditorText(gemini.editorText()) !== expectedDraft) {
                     await sleep(25);
+                  }
+                  if (normEditorText(gemini.editorText()) !== expectedDraft) {
+                    (gemini.editor() ?? ed)?.focus?.();
+                    gemini.setEditorText(rawDraft, false, { skipPaste: true });
+                    const retryEnd = Date.now() + 260;
+                    while (Date.now() < retryEnd && normEditorText(gemini.editorText()) !== expectedDraft) {
+                      await sleep(25);
+                    }
                   }
                 }
               }
@@ -1667,6 +1704,7 @@ export default definePlugin({
                 attachmentsClearedOnce = true;
                 return;
               }
+              if (!hasNewSubmittedTurn() && hasEditorText()) return;
               if (composerHasPendingAttachmentUpload(gemini.composer())) return;
               if (clearComposerStagedAttachments(gemini.composer(), gemini.editor())) {
                 attachmentsClearedOnce = true;
@@ -1782,7 +1820,7 @@ export default definePlugin({
       return true;
     }
 
-    document.addEventListener(
+    window.addEventListener(
       "keydown",
       (e) => {
         if (

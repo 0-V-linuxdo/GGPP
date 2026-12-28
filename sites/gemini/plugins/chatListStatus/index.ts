@@ -110,7 +110,8 @@ const PIN_LABEL = /(?:^|[^a-z])(?:un)?pin(?:ned|ning)?(?:\b|$)|(?:取消|已)?(?
 const MENU_SEL =
   "[data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], .ggpp-cls-menu-btn, [aria-label*='More options' i], [aria-label*='More action' i], [aria-label*='更多选项'], [aria-label*='更多選項'], [aria-label*='更多動作選項'], [aria-label*='更多操作']";
 const FLAG_PATH = /M14\.4\s*6|M14\s+6l-1-2H5v17|M5 21V4h9|M14\.05\s*4\.5/i;
-const SPINNER_NAME = /progress_activity|autorenew|(?:^|\s)sync(?:\s|$)|spinner|loading/i;
+const SPINNER_NAME =
+  /progress_activity|autorenew|(?:^|\s)sync(?:\s|$)|spinner|loading|generating|in\s+progress|in\s+a\s+call|思考中|生成中|回复中|回覆中|通话中|通話中|进行中|進行中|运行中|運行中/i;
 const TRAILING_RING_SEL = [
   "span:not(.title-text):not([data-test-id='conversation-title']):not([data-testid='conversation-title']):not(.ggpp-cls):not(.ggpp-cls-icon)",
   "i",

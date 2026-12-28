@@ -249,10 +249,12 @@ export default definePlugin({
       };
       const hasResidualAttachments = () =>
         hadAttachmentsBefore && composerHasStagedAttachments(gemini.composer());
+      let dispatchTriggered = false;
       const hasSendBeenAccepted = () =>
-        (!hasEditorText() && !hasResidualAttachments()) ||
-        hasNewSubmittedTurn() ||
-        (!wasGeneratingBefore && gemini.isGenerating());
+        dispatchTriggered &&
+        ((!hasEditorText() && !hasResidualAttachments()) ||
+          hasNewSubmittedTurn() ||
+          (!wasGeneratingBefore && gemini.isGenerating()));
       const expectedExpanded = norm(expanded);
       if (!isLexical) {
         gemini.setEditorText(expanded);
@@ -287,7 +289,8 @@ export default definePlugin({
                   await sleep(30);
                 }
               }
-              gemini.setEditorText(expanded, false, hadAttachmentsBefore ? { skipPaste: true } : undefined);
+              ed?.focus?.();
+              gemini.setEditorText(expanded, false);
               const pasteEnd = Date.now() + 500;
               while (Date.now() < pasteEnd && norm(gemini.editorText()) !== expectedExpanded) {
                 await sleep(30);
@@ -300,6 +303,7 @@ export default definePlugin({
                     await sleep(30);
                   }
                 }
+                ed?.focus?.();
                 gemini.setEditorText(expanded, false, { skipPaste: true });
                 const biEnd = Date.now() + 400;
                 while (Date.now() < biEnd && norm(gemini.editorText()) !== expectedExpanded) {
@@ -309,50 +313,65 @@ export default definePlugin({
             }
           }
           await sleep(80);
-          const end = Date.now() + 2000;
+          const end = Date.now() + (hadAttachmentsBefore ? 10_000 : 2000);
+          while (Date.now() < end && composerHasPendingAttachmentUpload(gemini.composer())) {
+            await sleep(40);
+          }
           while (Date.now() < end && !isActionableSendButton(gemini.sendButton())) {
             await sleep(40);
           }
-          delete document.documentElement.dataset.ggppRewriting;
-          if (sendSeq !== mySeq || keyFor() !== convKey) { purgePersistedGeminiChatDraft(gemini.editor() ?? ed, convKey, { clearAttachments: false }); endSilent?.(); return; }
-          bypass = true;
-          document.documentElement.dataset.ggppCiSending = "1";
-          const clicked = gemini.send();
+          if (sendSeq !== mySeq || keyFor() !== convKey) {
+            delete document.documentElement.dataset.ggppRewriting;
+            purgePersistedGeminiChatDraft(gemini.editor() ?? ed, convKey, { clearAttachments: false });
+            endSilent?.();
+            return;
+          }
+          const rewriteReady = !isLexical || hasEditorText();
+          let clicked = false;
           let accepted = false;
-          if (clicked) {
-            const clickAcceptEnd = Date.now() + (hadAttachmentsBefore ? 8000 : isLexical ? 1100 : 650);
-            while (Date.now() < clickAcceptEnd && !hasSendBeenAccepted()) {
-              await sleep(30);
+          if (rewriteReady) {
+            delete document.documentElement.dataset.ggppRewriting;
+            bypass = true;
+            document.documentElement.dataset.ggppCiSending = "1";
+            clicked = gemini.send();
+            if (clicked) {
+              dispatchTriggered = true;
+              const clickAcceptEnd = Date.now() + (hadAttachmentsBefore ? 8000 : isLexical ? 1100 : 650);
+              while (Date.now() < clickAcceptEnd && !hasSendBeenAccepted()) {
+                await sleep(30);
+              }
+              accepted = hasSendBeenAccepted();
             }
-            accepted = hasSendBeenAccepted();
-          }
-          if (
-            !accepted &&
-            isLexical &&
-            ed &&
-            (!clicked || (!hadAttachmentsBefore && isActionableSendButton(gemini.sendButton())))
-          ) {
-            ed.focus?.();
-            ed.dispatchEvent(
-              new KeyboardEvent("keydown", {
-                key: "Enter",
-                code: "Enter",
-                keyCode: 13,
-                which: 13,
-                bubbles: true,
-                cancelable: true,
-              }),
-            );
-            const enterEnd = Date.now() + (hadAttachmentsBefore ? 4000 : 1100);
-            while (Date.now() < enterEnd && !hasSendBeenAccepted()) {
-              await sleep(35);
+            if (
+              !accepted &&
+              isLexical &&
+              ed &&
+              (!clicked || (!hadAttachmentsBefore && isActionableSendButton(gemini.sendButton())))
+            ) {
+              dispatchTriggered = true;
+              ed.focus?.();
+              ed.dispatchEvent(
+                new KeyboardEvent("keydown", {
+                  key: "Enter",
+                  code: "Enter",
+                  keyCode: 13,
+                  which: 13,
+                  bubbles: true,
+                  cancelable: true,
+                }),
+              );
+              const enterEnd = Date.now() + (hadAttachmentsBefore ? 4000 : 1100);
+              while (Date.now() < enterEnd && !hasSendBeenAccepted()) {
+                await sleep(35);
+              }
+              accepted = hasSendBeenAccepted();
             }
-            accepted = hasSendBeenAccepted();
+            delete document.documentElement.dataset.ggppCiSending;
+            bypass = false;
           }
-          delete document.documentElement.dataset.ggppCiSending;
-          bypass = false;
           const sent = accepted;
           if (!sent) {
+            document.documentElement.dataset.ggppRewriting = "1";
             if (
               sendSeq === mySeq &&
               keyFor() === convKey &&
@@ -366,13 +385,22 @@ export default definePlugin({
                   await sleep(30);
                 }
               }
-              if (!hasSendBeenAccepted()) {
-                gemini.setEditorText(raw, false, hadAttachmentsBefore ? { skipPaste: true } : undefined);
+              if (!hasSendBeenAccepted() && raw.trim()) {
+                (gemini.editor() ?? ed)?.focus?.();
+                gemini.setEditorText(raw, false);
                 if (isLexical) {
                   const expectedRaw = norm(raw);
                   const restoreEnd = Date.now() + 320;
                   while (Date.now() < restoreEnd && norm(gemini.editorText()) !== expectedRaw) {
                     await sleep(25);
+                  }
+                  if (norm(gemini.editorText()) !== expectedRaw) {
+                    (gemini.editor() ?? ed)?.focus?.();
+                    gemini.setEditorText(raw, false, { skipPaste: true });
+                    const retryEnd = Date.now() + 260;
+                    while (Date.now() < retryEnd && norm(gemini.editorText()) !== expectedRaw) {
+                      await sleep(25);
+                    }
                   }
                 }
               }
@@ -399,6 +427,7 @@ export default definePlugin({
                 attachmentsClearedOnce = true;
                 return;
               }
+              if (!hasNewSubmittedTurn() && hasEditorText()) return;
               if (composerHasPendingAttachmentUpload(gemini.composer())) return;
               if (clearComposerStagedAttachments(gemini.composer(), gemini.editor())) {
                 attachmentsClearedOnce = true;
@@ -502,7 +531,7 @@ export default definePlugin({
       return true;
     }
 
-    document.addEventListener(
+    window.addEventListener(
       "keydown",
       (e) => {
         if (

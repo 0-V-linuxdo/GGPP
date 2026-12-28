@@ -685,23 +685,27 @@ export default definePlugin({
       if (dirty) save();
     };
 
-    const persistEndToInfo = (info: ResolvedMsgKeyInfo, val: number, maxAllowedEnd?: number) => {
+    const persistEndToInfo = (info: ResolvedMsgKeyInfo, val: number, maxAllowedEnd?: number, overwrite = false) => {
       if (!Number.isFinite(val) || val <= 0) return;
       if (maxAllowedEnd !== undefined && val > maxAllowedEnd) return;
       let dirty = false;
       for (const k of info.stableKeys) {
-        if (endStamps[k] === undefined || val > endStamps[k]) {
+        if (overwrite ? endStamps[k] !== val : (endStamps[k] === undefined || val > endStamps[k])) {
           endStamps[k] = val;
           dirty = true;
         }
       }
       for (const fk of info.fallbackKeys) {
-        if (fk && (endStamps[fk] === undefined || val > endStamps[fk])) {
+        if (fk && (overwrite ? endStamps[fk] !== val : (endStamps[fk] === undefined || val > endStamps[fk]))) {
           endStamps[fk] = val;
           dirty = true;
         }
       }
-      if (info.isFallback && info.key && (endStamps[info.key] === undefined || val > endStamps[info.key])) {
+      if (
+        info.isFallback &&
+        info.key &&
+        (overwrite ? endStamps[info.key] !== val : (endStamps[info.key] === undefined || val > endStamps[info.key]))
+      ) {
         endStamps[info.key] = val;
         dirty = true;
       }
@@ -1235,17 +1239,38 @@ export default definePlugin({
                   endT = undefined;
                 }
 
+                // Self-heal endStamps previously fabricated from conversation-level `ClientConversation.timestamp`
+                // (`11:21 - 13:48`) or inflated single-RPC cold-load timestamps.
+                const isFabricatedConvEnd =
+                  endT !== undefined &&
+                  snapCur?.responseTimestampMs === undefined &&
+                  typeof snapCur?.conversationUpdatedTimestampMs === "number" &&
+                  endT - t > 60_000 &&
+                  Math.abs(endT - snapCur.conversationUpdatedTimestampMs) <= 50;
+                const isInflatedSingleRpcEnd =
+                  endT !== undefined &&
+                  Boolean(snapCur?.hasFiberMeta) &&
+                  !snapCur?.isMultiStepActuationTurn &&
+                  snapCur?.responseTimestampMs === undefined &&
+                  typeof snapCur?.serverE2eMs === "number" &&
+                  snapCur.serverE2eMs > 0 &&
+                  endT - t > Math.max(snapCur.serverE2eMs * 4, snapCur.serverE2eMs + 60_000);
+                if (isFabricatedConvEnd || isInflatedSingleRpcEnd) {
+                  purgePrematureEndForElement(el, msgs);
+                  endT = undefined;
+                }
+
                 // Authoritative Relay response completion timestamp (`response.responseTimestampMicros / 1000`)
+                // Always takes precedence and self-heals stale/inflated persisted endStamps in BOTH directions.
                 if (
                   typeof snapCur?.responseTimestampMs === "number" &&
                   snapCur.responseTimestampMs > t &&
                   snapCur.responseTimestampMs <= maxValidEnd &&
                   snapCur.responseTimestampMs - t <= MAX_RESPONSE_DURATION_MS &&
-                  (endT === undefined ||
-                    (snapCur.isMultiStepActuationTurn && snapCur.responseTimestampMs > endT + 5_000))
+                  (endT === undefined || Math.abs(snapCur.responseTimestampMs - endT) > 5_000)
                 ) {
                   endT = snapCur.responseTimestampMs;
-                  if (info) persistEndToInfo(info, snapCur.responseTimestampMs, maxValidEnd);
+                  if (info) persistEndToInfo(info, snapCur.responseTimestampMs, maxValidEnd, true);
                 }
 
                 // Bridge `(convId, startAt)` across `punctualRefresh` ID swaps & `gemini:response-elsewhere` background completions
@@ -1299,23 +1324,8 @@ export default definePlugin({
                   if (info) persistEndToInfo(info, endT, maxValidEnd);
                 }
 
-                // Main Chat Relay `ClientConversation.timestamp` recovery on the settled latest tail turn of an idle conversation
-                const isStrictTailSettledTurn =
-                  i === msgs.length - 1 &&
-                  Boolean(snapCur?.isTerminal) &&
-                  snapCur?.isLatestTurn !== false &&
-                  !gemini.isGenerating();
-                if (
-                  endT === undefined &&
-                  isStrictTailSettledTurn &&
-                  typeof snapCur?.conversationUpdatedTimestampMs === "number" &&
-                  snapCur.conversationUpdatedTimestampMs > t + 1_000 &&
-                  snapCur.conversationUpdatedTimestampMs <= maxValidEnd &&
-                  snapCur.conversationUpdatedTimestampMs - t <= MAX_RESPONSE_DURATION_MS
-                ) {
-                  endT = snapCur.conversationUpdatedTimestampMs;
-                  if (info) persistEndToInfo(info, endT, maxValidEnd);
-                }
+                // Note: Never derive turn end timestamp from `ClientConversation.timestamp` (`conversationUpdatedTimestampMs`),
+                // which updates whenever a conversation is marked read, opened, pinned, or renamed hours later (`11:21 -> 13:48`).
 
                 // Automated same-group continuation / subagent-wakeup boundary (e.g. `08:56` `Finished thinking >`
                 // followed immediately by `09:02` with NO real user prompt in between): `turn_A` completed right
@@ -1693,12 +1703,24 @@ export default definePlugin({
       }
 
       const nowEnd = Date.now();
+      if (
+        snap?.isHistoricalColdLoad === true &&
+        typeof snap?.responseTimestampMs !== "number" &&
+        !(typeof e.startedAt === "number" && Math.abs(e.startedAt - startT) <= 60_000)
+      ) {
+        relabel();
+        return;
+      }
       let endT =
-        e.clampedStall && dur > 0
-          ? startT + dur
-          : dur > 0 && Math.abs(nowEnd - (startT + dur)) <= 5_000
+        typeof snap?.responseTimestampMs === "number" &&
+        snap.responseTimestampMs > startT &&
+        snap.responseTimestampMs <= nowEnd + 5_000
+          ? snap.responseTimestampMs
+          : e.clampedStall && dur > 0
             ? startT + dur
-            : nowEnd;
+            : dur > 0 && Math.abs(nowEnd - (startT + dur)) <= 5_000
+              ? startT + dur
+              : nowEnd;
 
       const maxEndNow = nowEnd + 5_000;
       const prevPendingEnd = pendingEndStamps.get(targetModel);
@@ -1741,14 +1763,12 @@ export default definePlugin({
         typeof e.duration === "number" && Number.isFinite(e.duration) && e.duration > 0 && e.duration <= MAX_RESPONSE_DURATION_MS
           ? e.duration
           : undefined;
+      if (dur === undefined) return;
       const startAt =
         typeof e.startedAt === "number" && Number.isFinite(e.startedAt) && e.startedAt > 0
           ? e.startedAt
-          : dur !== undefined
-            ? nowBg - dur
-            : undefined;
-      if (startAt === undefined) return;
-      const rawEnd = dur !== undefined ? startAt + dur : nowBg;
+          : nowBg - dur;
+      const rawEnd = startAt + dur;
       const endAt = Math.min(rawEnd, nowBg + 5_000);
       if (endAt >= startAt) {
         recordRecentConvEnd(targetCid, startAt, endAt, 0);

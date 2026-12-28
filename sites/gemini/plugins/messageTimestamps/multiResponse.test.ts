@@ -1549,11 +1549,13 @@ await new Promise((r) => setTimeout(r, 180));
 const bgTs = mBg.dataset.ggppTs;
 const bgDur = Number(mBg.dataset.ggppDurationMs);
 
-// 2) Reloaded Main-Chat multi-step MCP latest turn recovering end time from ClientConversation.timestamp
+// 2) Reloaded Main-Chat multi-step MCP turn: ClientConversation.timestamp (e.g. hours later when user opened chat)
+// MUST NEVER fabricate end time; authoritative lmPrefixBlocks Completed At + e2eMs recovers genuine 23:47 - 00:23!
+const tOpenedHoursLater = tStart + 2 * 3600_000 + 27 * 60_000 + 29_000;
 const relayStore = new Map([
   [
     "client:assistant_lamda_ClientConversation:c_conv_reload_268",
-    { conversationState: "CLIENT_CONVERSATION_STATE_IDLE", clientIsPending: false, timestamp: new Date(tEnd).toISOString() },
+    { conversationState: "CLIENT_CONVERSATION_STATE_IDLE", clientIsPending: false, timestamp: new Date(tOpenedHoursLater).toISOString() },
   ],
   [
     "assistant_lamda_Turn:c_conv_reload_268:r_reload_268",
@@ -1583,7 +1585,10 @@ mRel.__reactFiber$neon = {
         timestampMs: tStart,
         isSettled: true,
         isLatestTurn: true,
-        toolsDebugOutput: JSON.stringify({ e2eMs: 5100 }),
+        toolsDebugOutput: JSON.stringify({
+          e2eMs: 5100,
+          lmPrefixBlocks: ["Completed At: " + new Date(tEnd - 5100).toISOString()],
+        }),
       },
     },
     return: null,

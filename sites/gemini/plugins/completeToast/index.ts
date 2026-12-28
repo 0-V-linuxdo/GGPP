@@ -5,10 +5,12 @@ import { preview, truncate } from "../../../../src/lib/text";
 import type { GeminiApi, ResponseEvent } from "../gemini";
 import {
   findSidebarRowForConversation,
+  hasActiveThinkingOrToolCall,
   hasCompletedSubagentsAwaitingReply,
   hasRunningSubagents,
   normalizeConversationId,
   responseHasFinalChrome,
+  responseIsTrulyFinalized,
   readRelayConversationState,
   rowShowsGeneratingActivity,
   rowShowsNativeSpinner,
@@ -622,7 +624,11 @@ export default definePlugin({
         clearTimeout(prevTimer);
         pendingRetries.delete(convId);
       }
-      if (attempt >= 50) {
+      const stillActivelyRunning =
+        rowShowsGeneratingActivity(findSidebarRow(rawConvId), rawConvId) ||
+        Boolean(gemini.isAwaitingSubagentSynthesis?.(rawConvId));
+      const maxAttempts = stillActivelyRunning ? 6000 : 600;
+      if (attempt >= maxAttempts) {
         pendingDeliverers.delete(convId);
         stopRetryObserverIfIdle();
         return;
@@ -659,10 +665,19 @@ export default definePlugin({
           ? (typeof gemini.isReplyStreaming === "function" ? gemini.isReplyStreaming() : gemini.isGenerating())
           : (gemini.isGenerating() || Boolean(gemini.isAwaitingSubagentSynthesis?.()));
       if (isCurrent && (!document.hidden || isBusyForMode || !ctx.settings.whenHidden)) return true;
+      if (mode === "full") {
+        const queueSvc = ctx.tryUse?.<{ hasPendingAutoSend?: (cid?: string | null) => boolean }>("betterQueue");
+        if (queueSvc?.hasPendingAutoSend?.(e.conversationId)) return true;
+      }
       const _row = findSidebarRow(e.conversationId);
       const _rs = readRelayConversationState(_row, e.conversationId);
       if (_rs === "failed") { clearPendingRetry(e.conversationId); return true; }
-      if ((_rs === "running" || rowShowsNativeSpinner(_row)) && mode === "full") {
+      if (
+        (_rs === "running" ||
+          rowShowsGeneratingActivity(_row, e.conversationId) ||
+          Boolean(gemini.isAwaitingSubagentSynthesis?.(e.conversationId))) &&
+        mode === "full"
+      ) {
         if (allowRetry) {
           scheduleSpinnerRetry(e.conversationId, () => tryToastElsewhere(e, false));
         }
@@ -684,11 +699,11 @@ export default definePlugin({
       const responses = gemini.qa(gemini.SEL.modelResponse);
       const last = responses[responses.length - 1];
       if (!last || typeof last.querySelector !== "function") return false;
-      const actionsSel = gemini.SEL.responseActions;
-      const errorSel = gemini.SEL.error;
-      return Boolean(
-        responseHasFinalChrome(last, actionsSel, errorSel, gemini.SEL.conversationTurn) ||
-        last.getAttribute?.("data-turn-status") === "settled",
+      return responseIsTrulyFinalized(
+        last,
+        gemini.SEL.responseActions,
+        gemini.SEL.error,
+        gemini.SEL.conversationTurn,
       );
     };
 
@@ -707,6 +722,14 @@ export default definePlugin({
       const active = isActiveConversation(e);
       if (mode === "full") {
         if (active && (gemini.isGenerating() || Boolean(gemini.isAwaitingSubagentSynthesis?.()))) return true;
+        if (!active && e.conversationId && Boolean(gemini.isAwaitingSubagentSynthesis?.(e.conversationId))) {
+          if (allowRetry) {
+            scheduleSpinnerRetry(e.conversationId, () => tryToastResponseEnd(e, false));
+          }
+          return false;
+        }
+        const queueSvc = ctx.tryUse?.<{ hasPendingAutoSend?: (cid?: string | null) => boolean }>("betterQueue");
+        if (queueSvc?.hasPendingAutoSend?.(e.conversationId ?? gemini.route().conversationId)) return true;
       } else {
         const turnStillStreaming =
           typeof gemini.isReplyStreaming === "function" ? gemini.isReplyStreaming() : gemini.isGenerating();
@@ -729,6 +752,19 @@ export default definePlugin({
           rowHasNativeSpinner: rowSpinning,
         });
         if (subagentsAwaiting) return true;
+      }
+      if (
+        !(e.text ?? "").trim() &&
+        active &&
+        hasActiveThinkingOrToolCall(
+          document,
+          gemini.SEL?.modelResponse,
+          gemini.SEL?.responseActions,
+          gemini.SEL?.error,
+          gemini.SEL?.conversationTurn,
+        )
+      ) {
+        return true;
       }
       // Foreground DOM actions only apply to the active conversation — never let a finalized
       // foreground chat bypass a still-spinning background conversation's sidebar spinner.

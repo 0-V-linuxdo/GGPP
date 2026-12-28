@@ -649,7 +649,7 @@ export default definePlugin({
       respEl: HTMLElement | null | undefined,
       durationMs: number,
       cid: string | null | undefined,
-      opts?: { authoritative?: boolean; extraResponseId?: string | null },
+      opts?: { authoritative?: boolean; overwrite?: boolean; extraResponseId?: string | null },
     ) => {
       if (!isValidDurationMs(durationMs)) return;
       const allResponses = gemini.qa(gemini.SEL.modelResponse);
@@ -677,6 +677,7 @@ export default definePlugin({
         }
         for (const k of writeKeys) {
           if (opts?.authoritative) authoritativeKeys.add(k);
+          else if (opts?.overwrite) authoritativeKeys.delete(k);
           else if (authoritativeKeys.has(k)) continue;
           if (durations[k] !== durationMs) {
             durations[k] = durationMs;
@@ -693,6 +694,7 @@ export default definePlugin({
           : false;
         for (const k of expandIdToStorageKeys(opts.extraResponseId, hasCollidingSibling ? subSuffix : "")) {
           if (opts.authoritative) authoritativeKeys.add(k);
+          else if (opts.overwrite) authoritativeKeys.delete(k);
           else if (authoritativeKeys.has(k)) continue;
           if (durations[k] !== durationMs) {
             durations[k] = durationMs;
@@ -1042,15 +1044,39 @@ export default definePlugin({
           authoritative = false;
         }
 
+        // 2b) Self-heal durations previously fabricated from conversation-level `ClientConversation.timestamp`
+        // (e.g. `11:21 - 13:48` / `2h 27m 29s` when an unread chat was opened hours later) or cold-load flickers on single-RPC turns.
+        const isFabricatedConvTimestampDur =
+          isValidDurationMs(durationMs) &&
+          !isValidDurationMs(snap?.relayWallDurationMs) &&
+          typeof authStart === "number" &&
+          typeof snap?.conversationUpdatedTimestampMs === "number" &&
+          durationMs! > 60_000 &&
+          Math.abs(durationMs! - (snap.conversationUpdatedTimestampMs - authStart)) <= 50;
+        const isInflatedSingleRpcDur =
+          isValidDurationMs(durationMs) &&
+          Boolean(snap?.hasFiberMeta) &&
+          !snap?.isMultiStepActuationTurn &&
+          !isValidDurationMs(snap?.relayWallDurationMs) &&
+          isValidDurationMs(snap?.serverE2eMs) &&
+          durationMs! > Math.max(snap!.serverE2eMs! * 4, snap!.serverE2eMs! + 60_000);
+        if (isFabricatedConvTimestampDur || isInflatedSingleRpcDur) {
+          purgeStoredDurationForElement(resp, cid);
+          durationMs = undefined;
+          authoritative = false;
+          const searchRoot = findAnchorSearchRoot(resp);
+          for (const b of Array.from((searchRoot as HTMLElement).querySelectorAll?.<HTMLElement>(`.${TIMER_BADGE_CLASS}[data-state="done"]`) ?? [])) {
+            b.remove();
+          }
+        }
+
         // Fallback 0: authoritative Relay wall-clock duration (`(responseTimestampMicros - requestTimestampMicros) / 1000`)
+        // Always takes precedence and self-heals stale/inflated persisted durations in BOTH directions.
         if (isValidDurationMs(snap?.relayWallDurationMs) && snap!.relayWallDurationMs! <= maxPhysicalDur) {
-          if (
-            !isValidDurationMs(durationMs) ||
-            (snap?.isMultiStepActuationTurn && snap!.relayWallDurationMs! > durationMs + 5_000) ||
-            (!authoritative && Math.abs(snap!.relayWallDurationMs! - durationMs) > 5_000)
-          ) {
+          if (!isValidDurationMs(durationMs) || Math.abs(snap!.relayWallDurationMs! - durationMs!) > 5_000) {
             durationMs = snap!.relayWallDurationMs;
-            storeDurationForElement(resp, durationMs, cid, { authoritative: true });
+            authoritative = true;
+            storeDurationForElement(resp, durationMs, cid, { authoritative: true, overwrite: true });
           }
         }
 
@@ -1100,24 +1126,8 @@ export default definePlugin({
           }
         }
 
-        // Fallback 0d: Main Chat Relay `ClientConversation.timestamp` recovery on the settled latest tail turn of an idle conversation
-        if (
-          !isValidDurationMs(durationMs) &&
-          i === responses.length - 1 &&
-          !isStaleBeforeLatestUser(resp) &&
-          Boolean(snap?.isTerminal) &&
-          snap?.isLatestTurn !== false &&
-          !gemini.isGenerating() &&
-          typeof authStart === "number" &&
-          typeof snap?.conversationUpdatedTimestampMs === "number" &&
-          snap.conversationUpdatedTimestampMs > authStart + 1_000
-        ) {
-          const convDur = snap.conversationUpdatedTimestampMs - authStart;
-          if (isValidDurationMs(convDur) && convDur <= maxPhysicalDur) {
-            durationMs = convDur;
-            storeDurationForElement(resp, durationMs, cid, { authoritative: true });
-          }
-        }
+        // Note: Never derive turn duration from `ClientConversation.timestamp` (`conversationUpdatedTimestampMs`),
+        // which updates whenever a conversation is marked read, opened, pinned, or renamed hours later (`11:21 -> 13:48`).
 
         // Fallback 0e: Same-group automated continuation / subagent-wakeup boundary (e.g. `08:56` `Finished thinking >`
         // followed immediately by `09:02` with NO visible user prompt between them: `subIndices[i + 1] === respSubIdx + 1`).
@@ -1384,6 +1394,13 @@ export default definePlugin({
       const connectedOptTarget = opts?.targetEl && opts.targetEl.isConnected !== false ? opts.targetEl : null;
       const targetEl = connectedOptTarget ?? pickLiveTargetResponse(responses, allowResumePre);
       const snap = targetEl ? readIslandElementTurnSnapshot(targetEl) : null;
+      if (
+        snap?.isHistoricalColdLoad === true &&
+        !runningByConv.has(cKey) &&
+        !(convSendAt > 0 && now - convSendAt <= 15_000)
+      ) {
+        return;
+      }
       const targetSubIdx = targetEl ? resolveLogicalModelGroup(targetEl, gemini).subIndex : 0;
       const rawAuthTurnStart = resolveAuthoritativeTurnStartMs(targetEl, snap, targetSubIdx);
 
@@ -1552,12 +1569,34 @@ export default definePlugin({
       const targetSubIdx = targetResp ? resolveLogicalModelGroup(targetResp, gemini).subIndex : 0;
       const authTurnStart = resolveAuthoritativeTurnStartMs(targetResp, targetSnap, targetSubIdx);
 
+      const savedRunStart = runningByConv.get(cKey);
+      const hasVerifiedSessionAnchorForTurn =
+        typeof authTurnStart === "number" &&
+        (targetSnap?.hasStreamedInMount === true ||
+          (active && active.convKey === cKey && Math.abs(active.startAt - authTurnStart) <= 60_000) ||
+          (typeof opts?.startedAt === "number" && Math.abs(opts.startedAt - authTurnStart) <= 60_000) ||
+          (typeof savedRunStart === "number" && Math.abs(savedRunStart - authTurnStart) <= 60_000));
+
       let dur: number | undefined;
-      if (opts?.clampedStall && isValidDurationMs(opts.durationMs)) {
+      if (isValidDurationMs(targetSnap?.relayWallDurationMs)) {
+        dur = targetSnap!.relayWallDurationMs;
+      } else if (targetSnap?.isHistoricalColdLoad === true && !hasVerifiedSessionAnchorForTurn) {
+        if (
+          typeof authTurnStart === "number" &&
+          typeof targetSnap.debugCompletionTimestampMs === "number" &&
+          targetSnap.debugCompletionTimestampMs > authTurnStart &&
+          isValidDurationMs(targetSnap.debugCompletionTimestampMs - authTurnStart)
+        ) {
+          dur = targetSnap.debugCompletionTimestampMs - authTurnStart;
+        } else if (isValidDurationMs(targetSnap.serverE2eMs)) {
+          dur = targetSnap.serverE2eMs;
+        }
+      } else if (opts?.clampedStall && isValidDurationMs(opts.durationMs)) {
         dur = opts.durationMs;
       } else if (active && active.convKey === cKey) {
         const anchorStart =
           typeof authTurnStart === "number" &&
+          hasVerifiedSessionAnchorForTurn &&
           now >= authTurnStart - 5_000 &&
           now - authTurnStart <= MAX_RUNNING_AGE_MS &&
           (active.startAt - authTurnStart > 2_000 || authTurnStart - active.startAt > 15_000)
@@ -1573,6 +1612,7 @@ export default definePlugin({
           : wallDur;
       } else if (
         typeof authTurnStart === "number" &&
+        hasVerifiedSessionAnchorForTurn &&
         now > authTurnStart &&
         now - authTurnStart <= MAX_RUNNING_AGE_MS &&
         (!isValidDurationMs(opts?.durationMs) ||
@@ -1582,11 +1622,13 @@ export default definePlugin({
         dur = now - authTurnStart;
       } else if (isValidDurationMs(opts?.durationMs)) {
         dur = opts!.durationMs;
-      } else {
-        const savedStart = runningByConv.get(cKey);
-        if (typeof savedStart === "number" && now > savedStart && now - savedStart <= MAX_RUNNING_AGE_MS) {
-          dur = now - savedStart;
-        }
+      } else if (
+        typeof savedRunStart === "number" &&
+        targetSnap?.isHistoricalColdLoad !== true &&
+        now > savedRunStart &&
+        now - savedRunStart <= MAX_RUNNING_AGE_MS
+      ) {
+        dur = now - savedRunStart;
       }
 
       // Clamp/reject any duration whose `authTurnStart + dur` exceeds `now + 5_000` (prevents `23:25` + `44m 33s` = `Dec 28 00:10` future leak!)
@@ -2083,11 +2125,7 @@ export default definePlugin({
       }
       const savedStart = runningByConv.get(k);
       runningByConv.delete(k);
-      const dur = isValidDurationMs(ev?.duration)
-        ? ev.duration!
-        : typeof savedStart === "number"
-          ? Date.now() - savedStart
-          : undefined;
+      const dur = isValidDurationMs(ev?.duration) ? ev.duration! : undefined;
       if (isValidDurationMs(dur)) {
         pendingCompletedByConv.set(k, dur);
         recordRecentCompletedTurn(k, ev?.startedAt ?? savedStart, dur, 0);

@@ -31,6 +31,11 @@ import {
 export interface ConnectorIconsApi {
   getNativeIconUrl(name: string): string | null;
   listNativeIcons(): Record<string, string>;
+  resolveIcon?(name: string, toolId?: string): ResolvedConnectorIcon;
+  renderIcon?(name: string, opts?: { size?: number; toolId?: string }): HTMLElement | null;
+  getKnownConnectors?(): string[];
+  isEnabled?(): boolean;
+  getRevision?(): number;
 }
 
 const BADGE_CLASS = "ggpp-ci-badge";
@@ -755,7 +760,7 @@ export default definePlugin({
         object-fit: contain;
       }
       :where(body.dark-theme, html.dark-theme, :root[data-ggpp-theme="dark"], html[data-color-scheme="dark"], [data-root-style="dark"])
-        :is(.${BADGE_CLASS} .ggpp-ci-icon, .${CHIP_ICON_CLASS}, .${CARD_ICON_CLASS}) img.${ADAPTIVE_CLASS} {
+        :is(.${BADGE_CLASS} .ggpp-ci-icon, .${CHIP_ICON_CLASS}, .${CARD_ICON_CLASS}, .ggpp-nav-ci) img.${ADAPTIVE_CLASS} {
         filter: invert(1) hue-rotate(180deg);
       }
       .${CARD_TITLE_CLASS},
@@ -905,54 +910,62 @@ export default definePlugin({
       }
     `);
 
-    let learned: string[] = mergeDiscoveredConnectors(
-      [],
-      await ctx.data.get<string[]>("learned", []),
-    );
-    let knownNames: string[] = mergeDiscoveredConnectors(BUILTIN_CONNECTOR_NAMES, learned);
+    let learned: string[] = [];
+    let knownNames: string[] = [...BUILTIN_CONNECTOR_NAMES];
 
     const nativeIcons: Record<string, string> = {};
     const freshNativeKeys = new Set<string>();
     const toolAliases: Record<string, string> = {};
     const toolIcons: Record<string, string> = {};
-    try {
-      const savedNative = await ctx.data.get<Record<string, unknown>>("nativeIcons", {});
-      if (savedNative && typeof savedNative === "object") {
-        for (const [k, v] of Object.entries(savedNative)) {
-          const nk = normalizeMentionKey(k.replace(/^@+/, ""));
-          const safe = typeof v === "string" ? sanitizeIconUrl(v) : null;
-          if (nk && safe) nativeIcons[nk] = safe;
+    let fallbackMentionState: MentionState = emptyMentionState();
+
+    const hydratePersistedState = async () => {
+      try {
+        const savedLearned = await ctx.data.get<string[]>("learned", []);
+        if (Array.isArray(savedLearned) && savedLearned.length) {
+          learned = mergeDiscoveredConnectors(learned, savedLearned);
+          knownNames = mergeDiscoveredConnectors(BUILTIN_CONNECTOR_NAMES, learned);
         }
+      } catch {
+        /* ignore */
       }
-      const savedAliases = await ctx.data.get<Record<string, unknown>>("toolAliases", {});
-      if (savedAliases && typeof savedAliases === "object") {
-        for (const [k, v] of Object.entries(savedAliases)) {
-          const tk = String(k ?? "").trim().toLowerCase();
-          const name = typeof v === "string" ? normalizeConnectorName(v) : "";
-          if (tk && name && name.length <= 60 && !MACHINE_TOOL_ID_RE.test(name)) {
-            toolAliases[tk] = name;
+      try {
+        const savedNative = await ctx.data.get<Record<string, unknown>>("nativeIcons", {});
+        if (savedNative && typeof savedNative === "object") {
+          for (const [k, v] of Object.entries(savedNative)) {
+            const nk = normalizeMentionKey(k.replace(/^@+/, ""));
+            const safe = typeof v === "string" ? sanitizeIconUrl(v) : null;
+            if (nk && safe && !nativeIcons[nk]) nativeIcons[nk] = safe;
           }
         }
-      }
-      const savedToolIcons = await ctx.data.get<Record<string, unknown>>("toolIcons", {});
-      if (savedToolIcons && typeof savedToolIcons === "object") {
-        for (const [k, v] of Object.entries(savedToolIcons)) {
-          const tk = String(k ?? "").trim().toLowerCase();
-          const safe = typeof v === "string" ? sanitizeIconUrl(v) : null;
-          if (tk && safe) toolIcons[tk] = safe;
+        const savedAliases = await ctx.data.get<Record<string, unknown>>("toolAliases", {});
+        if (savedAliases && typeof savedAliases === "object") {
+          for (const [k, v] of Object.entries(savedAliases)) {
+            const tk = String(k ?? "").trim().toLowerCase();
+            const name = typeof v === "string" ? normalizeConnectorName(v) : "";
+            if (tk && name && name.length <= 60 && !MACHINE_TOOL_ID_RE.test(name) && !toolAliases[tk]) {
+              toolAliases[tk] = name;
+            }
+          }
         }
+        const savedToolIcons = await ctx.data.get<Record<string, unknown>>("toolIcons", {});
+        if (savedToolIcons && typeof savedToolIcons === "object") {
+          for (const [k, v] of Object.entries(savedToolIcons)) {
+            const tk = String(k ?? "").trim().toLowerCase();
+            const safe = typeof v === "string" ? sanitizeIconUrl(v) : null;
+            if (tk && safe && !toolIcons[tk]) toolIcons[tk] = safe;
+          }
+        }
+      } catch {
+        /* ignore corrupted native icon cache */
       }
-    } catch {
-      /* ignore corrupted native icon cache */
-    }
-
-    let fallbackMentionState: MentionState = emptyMentionState();
-    try {
-      const rawBm = await ctx.data.global?.get<unknown>("betterMentions:state", null);
-      if (rawBm) fallbackMentionState = normalizeMentionState(rawBm);
-    } catch {
-      /* optional fallback */
-    }
+      try {
+        const rawBm = await ctx.data.global?.get<unknown>("betterMentions:state", null);
+        if (rawBm) fallbackMentionState = normalizeMentionState(rawBm);
+      } catch {
+        /* optional fallback */
+      }
+    };
 
     const saveLearned = () => {
       void ctx.data.set("learned", learned);
@@ -969,6 +982,23 @@ export default definePlugin({
       }, 400);
     };
 
+    let iconRevision = 1;
+    let notifyUpdateTimer: number | null = null;
+    const notifyIconsUpdated = () => {
+      iconRevision++;
+      if (notifyUpdateTimer !== null) return;
+      notifyUpdateTimer = window.setTimeout(() => {
+        notifyUpdateTimer = null;
+        ctx.emit("connectorIcons:updated");
+      }, 30);
+    };
+    ctx.cleanup(() => {
+      if (notifyUpdateTimer !== null) {
+        clearTimeout(notifyUpdateTimer);
+        notifyUpdateTimer = null;
+      }
+    });
+
     const recordNativeIcon = (name: string, rawUrl: string, markFresh = true): boolean => {
       const key = normalizeMentionKey(String(name ?? "").replace(/^@+/, ""));
       const safe = sanitizeIconUrl(rawUrl);
@@ -977,6 +1007,7 @@ export default definePlugin({
       if (nativeIcons[key] === safe) return false;
       nativeIcons[key] = safe;
       scheduleSaveNativeIcons();
+      notifyIconsUpdated();
       return true;
     };
 
@@ -995,7 +1026,10 @@ export default definePlugin({
         toolIcons[toolId] = safeUrl;
         changed = true;
       }
-      if (changed) scheduleSaveNativeIcons();
+      if (changed) {
+        scheduleSaveNativeIcons();
+        notifyIconsUpdated();
+      }
       return changed;
     };
 
@@ -1006,6 +1040,7 @@ export default definePlugin({
       knownNames = mergeDiscoveredConnectors(BUILTIN_CONNECTOR_NAMES, learned);
       processedQueryText = new WeakMap<HTMLElement, string>();
       saveLearned();
+      notifyIconsUpdated();
       return true;
     };
 
@@ -1176,6 +1211,7 @@ export default definePlugin({
         titleEl.setAttribute("data-ggpp-ci-source", resolved.source);
         titleEl.setAttribute("data-ggpp-ci-sig", sig);
       }
+      notifyIconsUpdated();
     };
 
     const restoreBadges = () => {
@@ -1547,6 +1583,7 @@ export default definePlugin({
         restoreCards();
       }
       sweep();
+      notifyIconsUpdated();
     };
 
     let sweepTimer: number | null = null;
@@ -1571,7 +1608,57 @@ export default definePlugin({
       }) ?? null;
     };
 
+    const resolveConnectorForExternal = (rawName: string, rawToolId?: string): ResolvedConnectorIcon => {
+      const lookup = getLookupContext();
+      const tk = (rawToolId ?? "").trim().toLowerCase();
+      const clean = normalizeConnectorName(String(rawName ?? "").replace(/^@+/, ""));
+      const hasDistinctClean = Boolean(clean && !MACHINE_TOOL_ID_RE.test(clean));
+      const effectiveName = (hasDistinctClean ? clean : "") || (tk && toolAliases[tk]) || clean || rawName;
+      let resolved = resolveConnectorIcon(effectiveName, lookup);
+      if (isFallbackPlugIcon(resolved) && clean && clean !== effectiveName) {
+        const alt = resolveConnectorIcon(clean, lookup);
+        if (!isFallbackPlugIcon(alt)) resolved = alt;
+      }
+      if (isFallbackPlugIcon(resolved) && tk && toolIcons[tk]) {
+        resolved = {
+          source: "native",
+          kind: "url",
+          url: toolIcons[tk],
+          adaptive: false,
+          color: resolved.color,
+        };
+      }
+      return resolved;
+    };
+
+    // Register service synchronously BEFORE awaiting IndexedDB so BetterNavigator / AutoConnectors
+    // can resolve & render icons immediately on frame 1 at SiteReady.
+    ctx.provide("connectorIcons", {
+      getNativeIconUrl: (name: string) => {
+        const key = normalizeMentionKey(String(name ?? "").replace(/^@+/, ""));
+        return key ? nativeIcons[key] ?? null : null;
+      },
+      listNativeIcons: () => ({ ...nativeIcons }),
+      resolveIcon: (name: string, toolId?: string) => resolveConnectorForExternal(name, toolId),
+      renderIcon: (name: string, opts?: { size?: number; toolId?: string }) => {
+        const clean = normalizeConnectorName(String(name ?? "").replace(/^@+/, ""));
+        if (!clean && !opts?.toolId) return null;
+        const resolved = resolveConnectorForExternal(clean || name, opts?.toolId);
+        return renderResolvedConnectorIcon(resolved, {
+          size: opts?.size ?? 14,
+          adaptiveClass: ADAPTIVE_CLASS,
+        });
+      },
+      getKnownConnectors: () => [...knownNames],
+      isEnabled: () => ctx.settings.replaceInMessages !== false || ctx.settings.enhanceConnectorChips !== false,
+      getRevision: () => iconRevision,
+    } satisfies ConnectorIconsApi);
+
+    await hydratePersistedState();
+    if (ctx.signal.aborted) return;
+
     bindBetterMentionsSub();
+    discoverConnectors();
     applySettings();
 
     ctx.on("settings:connectorIcons", applySettings);
@@ -1603,14 +1690,6 @@ export default definePlugin({
         if (changed) refreshIcons();
       }
     });
-
-    ctx.provide("connectorIcons", {
-      getNativeIconUrl: (name: string) => {
-        const key = normalizeMentionKey(String(name ?? "").replace(/^@+/, ""));
-        return key ? nativeIcons[key] ?? null : null;
-      },
-      listNativeIcons: () => ({ ...nativeIcons }),
-    } satisfies ConnectorIconsApi);
 
     ctx.cleanup(
       gemini.watch(gemini.SEL.userQuery, (el) => {

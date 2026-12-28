@@ -587,9 +587,29 @@ export function readIslandElementTurnSnapshot(
 
   const respObj = deref(turnPropObj?.response) ?? deref(relayRec?.response) ?? null;
   const requestTimestampMs =
-    parseGeminiTimestampMicrosToMs(turnPropObj?.requestTimestampMicros ?? relayRec?.requestTimestampMicros) ??
-    timestampMs;
-  const responseTimestampMs = parseGeminiTimestampMicrosToMs(respObj?.responseTimestampMicros);
+    parseGeminiTimestampMicrosToMs(
+      respObj?.requestTimestampMicros ?? turnPropObj?.requestTimestampMicros ?? relayRec?.requestTimestampMicros,
+    ) ?? timestampMs;
+  const modelResponseTimestampMs = (() => {
+    const mrs = derefList(respObj?.modelResponses);
+    if (!mrs.length) return undefined;
+    const selectedId = typeof respObj?.selectedResponseId === "string" ? respObj.selectedResponseId : "";
+    for (const mr of mrs) {
+      if (!mr || typeof mr !== "object") continue;
+      if (selectedId && typeof mr.responseId === "string" && mr.responseId !== selectedId) continue;
+      const cand =
+        parseGeminiTimestampMicrosToMs(mr.responseTimestampMicros) ??
+        parseGeminiTimestampMs(mr.responseTimestamp ?? mr.timestamp ?? mr.createTime);
+      if (cand !== undefined) return cand;
+    }
+    return undefined;
+  })();
+  const responseTimestampMs =
+    parseGeminiTimestampMicrosToMs(
+      respObj?.responseTimestampMicros ?? turnPropObj?.responseTimestampMicros ?? relayRec?.responseTimestampMicros,
+    ) ??
+    parseGeminiTimestampMs(respObj?.responseTimestamp ?? turnPropObj?.responseTimestamp ?? relayRec?.responseTimestamp) ??
+    modelResponseTimestampMs;
   const relayWallDurationMs =
     responseTimestampMs !== undefined &&
     requestTimestampMs !== undefined &&
@@ -625,6 +645,16 @@ export function readIslandElementTurnSnapshot(
 
   const hasDomClientMcpStep = (() => {
     try {
+      if (typeof el.querySelectorAll === "function") {
+        const stepEls = el.querySelectorAll(
+          "[data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card']",
+        );
+        for (const stepsEl of Array.from(stepEls)) {
+          const txt = stepsEl?.textContent ?? "";
+          if (txt && CLIENT_OR_MCP_TOOL_LABEL_RE.test(txt)) return true;
+        }
+        return false;
+      }
       if (typeof el.querySelector !== "function") return false;
       const stepsEl = el.querySelector(
         "[data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card']",
@@ -718,12 +748,14 @@ export function readIslandElementTurnSnapshot(
     !isFailed &&
     !isStopped &&
     !isExplicitlyFinalResponse &&
-    (clientGenState === "HANDED_OFF" ||
+    (respObj?.finalResponse === false ||
+      clientGenState === "HANDED_OFF" ||
       clientGenState === "CONNECTING" ||
       clientGenState === "STREAMING" ||
       clientGenState === "WATCHING" ||
       xo?.isAwaitingTurnPunctualRefresh === true ||
       xo?.deepResearchProgress?.isInProgress === true ||
+      exchangeProps?.suppressCompleteForSubagents === true ||
       (typeof exchangeProps?.dispatchedSubagentRunningCount === "number" &&
         exchangeProps.dispatchedSubagentRunningCount > 0));
 
@@ -741,17 +773,29 @@ export function readIslandElementTurnSnapshot(
         ) {
           return false;
         }
-        const FINISHED_RE = /^(?:finished\s+thinking|thought\s+for\b|已完成思考|完成思考|思考完成|思考了\b)/i;
+        const FINISHED_RE = /^(?:finished\s+thinking|thought\s+for\b|已完成思考|完成思考|思考完成|思考完[毕畢]|思考了\b)/i;
         if (
           el.querySelector(
             "[data-testid='thinking-dots-animation'], [data-test-id='thinking-dots-animation'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [data-testid='optimistic-steering-thinking'], [data-test-id='optimistic-steering-thinking'], [data-testid='subagents-status-row-thinking-indicator'], [data-test-id='subagents-status-row-thinking-indicator'], [data-testid='image-generation-shimmer'], [data-test-id='image-generation-shimmer']",
           )
         ) {
-          const hdr = el.querySelector(
-            "[data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking']",
-          );
-          const txt = (hdr?.textContent ?? "").replace(/\s+/g, " ").trim();
-          if (!txt || !FINISHED_RE.test(txt)) return true;
+          const hdrs =
+            typeof el.querySelectorAll === "function"
+              ? Array.from(
+                  el.querySelectorAll(
+                    "[data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking']",
+                  ),
+                )
+              : [
+                  el.querySelector(
+                    "[data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking']",
+                  ),
+                ].filter(Boolean);
+          if (hdrs.length === 0) return true;
+          for (const hdr of hdrs) {
+            const txt = (hdr?.textContent ?? "").replace(/\s+/g, " ").trim();
+            if (!txt || !FINISHED_RE.test(txt)) return true;
+          }
         }
       } catch {
         /* ignore minimal mock DOMs */

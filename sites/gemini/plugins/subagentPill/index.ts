@@ -933,6 +933,11 @@ export default definePlugin({
       if (timerId !== null) return;
       timerId = setTimeout(() => {
         timerId = null;
+        if (ctx.signal.aborted) return;
+        if (document.hidden || typeof requestAnimationFrame !== "function") {
+          refresh();
+          return;
+        }
         if (rafId !== null) return;
         rafId = requestAnimationFrame(() => {
           rafId = null;

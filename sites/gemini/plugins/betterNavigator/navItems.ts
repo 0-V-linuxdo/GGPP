@@ -1,6 +1,16 @@
 /** Task-mode / computer-use chrome that should not appear as raw outline text. */
+import { truncate } from "../../../../src/lib/text";
+import {
+  BUILTIN_CONNECTOR_NAMES,
+  normalizeConnectorName,
+  tokenizeConnectorMentions,
+} from "../connectorIcons/registry";
 
 export type NavRole = "user" | "model";
+
+export type NavLabelSegment =
+  | { type: "text"; text: string }
+  | { type: "connector"; name: string; toolId?: string; raw: string };
 
 export type NavEl = {
   closest?: (selector: string) => unknown;
@@ -49,6 +59,8 @@ const CHROME_LABELS = [
   "允許",
   "繼續",
   "思考完成",
+  "思考完毕",
+  "思考完畢",
   "已完成思考",
   "完成思考",
   "思考過程",
@@ -221,6 +233,381 @@ export function navLabelText(text: string): string {
   const stripped = leftover ? consumeTrailingButtons(leftover) : "";
   if (stripped && !isPermissionPayload(stripped) && consumeChromeFromStart(stripped, true) !== "") return stripped;
   return inferToolLabel(normalized) || inferToolLabel(stripped);
+}
+
+const NAV_CHIP_SELECTOR = [
+  "[data-ggpp-ci-name]",
+  ".ggpp-ci-badge",
+  ".ggpp-ci-chip-enhanced",
+  ".ggpp-ci-card-title",
+  "[data-at-mention-chip]",
+  "[data-mention-tool-name]",
+  ".query-mention-chip",
+  "[data-mention-name]",
+  ".mention-chip",
+].join(", ");
+
+const NAV_SKIP_SUBTREE_SELECTOR = [
+  "script",
+  "style",
+  "noscript",
+  "template",
+  "svg",
+  "mat-icon",
+  "gem-icon",
+  "message-actions",
+  "[data-testid='chat-response-action-bar']",
+  "[data-test-id='chat-response-action-bar']",
+  "[data-testid='user-turn-actions']",
+  "[data-test-id='user-turn-actions']",
+  ".luminous-actions-container",
+  ".query-content-actions",
+  ".ggpp-response-timer",
+  ".ggpp-msg-timestamp",
+  ".ggpp-subagent-pill-wrap",
+  ".ggpp-star-btn",
+  "[id^='ggpp-']",
+  "[hidden]",
+  ".lumi-symbols",
+  ".google-symbols",
+  ".material-symbols-outlined",
+  ".material-symbols-rounded",
+  ".cdk-visually-hidden",
+  ".sr-only",
+  ".visually-hidden",
+].join(", ");
+
+const NAV_BLOCK_TAGS = new Set([
+  "P",
+  "DIV",
+  "LI",
+  "BR",
+  "TR",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "BLOCKQUOTE",
+  "PRE",
+  "SECTION",
+]);
+
+const NAV_MACHINE_TOOL_ID_RE = /^(?:custom_mcp__[a-z0-9_-]+|[a-z0-9]+(?:_[a-z0-9]+)+)$/i;
+const NAV_ICON_LIGATURE_RE =
+  /^(?:keyboard_arrow_(?:down|up|left|right)|expand_(?:more|less)|chevron_(?:right|left|up|down)|arrow_(?:forward|back|upward|downward|drop_down|drop_up)|progress_activity|autorenew|sync|check|check_circle|close|cancel|info|warning|error|more_(?:vert|horiz)|open_in_new|content_copy|thumb_(?:up|down)|refresh|share|push_pin|auto_awesome|spark)$/i;
+const NAV_CONSENT_BUTTON_TEXT_RE =
+  /^(?:allow once|always allow|allow for this chat|don['’]t allow|deny|view permissions?|review permissions?|manage permissions?|允许一次|始终允许|允许本次对话|不允许|查看权限|管理权限|允許一次|始終允許|一律允許|允許本次對話|不允許|查看權限|檢視權限|管理權限)$/i;
+
+function extractNavChipIdentity(el: Element): { name: string; toolId?: string } | null {
+  const rawToolAttr = (
+    el.getAttribute?.("data-ggpp-ci-tool-id") ??
+    el.getAttribute?.("data-mention-tool-name") ??
+    ""
+  )
+    .trim()
+    .toLowerCase();
+  const toolId = rawToolAttr && rawToolAttr.length <= 120 && NAV_MACHINE_TOOL_ID_RE.test(rawToolAttr) ? rawToolAttr : undefined;
+
+  const ciName = normalizeConnectorName(el.getAttribute?.("data-ggpp-ci-name") ?? "");
+  if (ciName && ciName.length <= 60) return { name: ciName, toolId };
+
+  const badgeRaw = normalizeConnectorName(
+    (el.getAttribute?.("data-ggpp-connector") ?? el.getAttribute?.("data-connector") ?? "").replace(/^@+/, ""),
+  );
+  if (badgeRaw && badgeRaw.length <= 60) return { name: badgeRaw, toolId };
+
+  const titleEl = el.querySelector?.(".query-mention-chip-title");
+  const titleTxt = normalizeConnectorName(titleEl?.textContent ?? "");
+  if (titleTxt && titleTxt.length <= 60) return { name: titleTxt, toolId };
+
+  const nativeWrap = el.querySelector?.(".ggpp-ci-chip-native");
+  const visibleTxt = normalizeConnectorName(((nativeWrap ?? el).textContent ?? "").replace(/^@+/, ""));
+  if (visibleTxt && visibleTxt.length <= 60 && !NAV_MACHINE_TOOL_ID_RE.test(visibleTxt)) {
+    return { name: visibleTxt, toolId };
+  }
+
+  const mentionAttr = normalizeConnectorName((el.getAttribute?.("data-mention-name") ?? "").replace(/^@+/, ""));
+  if (mentionAttr && mentionAttr.length <= 60) return { name: mentionAttr, toolId };
+
+  const ariaAttr = normalizeConnectorName((el.getAttribute?.("aria-label") ?? "").replace(/^@+/, ""));
+  if (ariaAttr && ariaAttr.length <= 60) return { name: ariaAttr, toolId };
+
+  const toolHuman = normalizeConnectorName(el.getAttribute?.("data-mention-tool-name") ?? "");
+  if (toolHuman && toolHuman.length <= 60 && !NAV_MACHINE_TOOL_ID_RE.test(toolHuman)) {
+    return { name: toolHuman, toolId };
+  }
+  if (visibleTxt && visibleTxt.length <= 60) return { name: visibleTxt, toolId };
+  return null;
+}
+
+/**
+ * Extract ordered text + connector segments for a `BetterNavigator` outline row,
+ * preserving document order across both DOM mention chips (`Mini Rdc`, `Webcodex` without `@`)
+ * and plain-text `@Connector` mentions, then applying chrome stripping & truncation.
+ */
+export function buildNavRowSegments(
+  msg: { role: NavRole; text: string; el?: Element | null },
+  opts?: {
+    knownConnectors?: readonly string[];
+    maxChars?: number;
+    maxIcons?: number;
+    generating?: boolean;
+  },
+): { segments: NavLabelSegment[]; overflowIcons: number; plainLabel: string } {
+  const knownPool = opts?.knownConnectors?.length ? opts.knownConnectors : BUILTIN_CONNECTOR_NAMES;
+  const knownByLower = new Map<string, string>();
+  for (const k of BUILTIN_CONNECTOR_NAMES) {
+    const nk = normalizeConnectorName(k);
+    if (nk) knownByLower.set(nk.toLowerCase(), nk);
+  }
+  for (const k of knownPool) {
+    const nk = normalizeConnectorName(k);
+    if (nk) knownByLower.set(nk.toLowerCase(), nk);
+  }
+  const maxChars = opts?.maxChars ?? 61;
+  const maxIcons = opts?.maxIcons ?? 6;
+  const el = msg.el ?? null;
+
+  const rawSegments: NavLabelSegment[] = [];
+  let textBuf = "";
+  const flushText = () => {
+    if (!textBuf) return;
+    const deduped = dedupeInlineMentionText(textBuf);
+    textBuf = "";
+    const tokenized = tokenizeConnectorMentions(deduped, knownPool);
+    for (const seg of tokenized) {
+      if (seg.type === "mention") {
+        rawSegments.push({ type: "connector", name: seg.name, raw: seg.raw });
+      } else if (seg.text) {
+        rawSegments.push({ type: "text", text: seg.text });
+      }
+    }
+  };
+
+  let walkedDom = false;
+  if (el && typeof el.querySelector === "function" && (el as Node).childNodes?.length) {
+    let walkRoot: Element = el;
+    if (msg.role === "user") {
+      const userBox = el.querySelector(
+        "[data-testid='user-prompt-content'], [data-test-id='user-prompt-content'], .query-text",
+      );
+      if (userBox) walkRoot = userBox;
+    } else {
+      const mdBox = el.querySelector(
+        "message-content .markdown-main-panel, message-content .markdown, [data-model-response-turn-id]",
+      );
+      if (mdBox && collapseNavText(mdBox.textContent ?? "").length > 0) {
+        walkRoot = mdBox;
+      }
+    }
+
+    const walk = (node: Node, inThinkingTicker = false) => {
+      if (node.nodeType === 3) {
+        const val = node.textContent ?? "";
+        if (val) textBuf += val;
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      const cur = node as Element;
+      if (cur.matches?.(NAV_SKIP_SUBTREE_SELECTOR)) return;
+      if ((cur.childElementCount ?? 0) === 0) {
+        const rawLeaf = (cur.textContent ?? "").trim();
+        if (rawLeaf && NAV_ICON_LIGATURE_RE.test(rawLeaf)) return;
+      }
+      if (cur.matches?.(NAV_CHIP_SELECTOR)) {
+        const ident = extractNavChipIdentity(cur);
+        if (ident?.name) {
+          flushText();
+          rawSegments.push({
+            type: "connector",
+            name: ident.name,
+            toolId: ident.toolId,
+            raw: `@${ident.name}`,
+          });
+          return;
+        }
+      }
+      const nextInThinking =
+        inThinkingTicker ||
+        Boolean(
+          msg.role === "model" &&
+            cur.matches?.(
+              "[data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='spark-thinking-steps-window'], [data-test-id='spark-thinking-steps-window'], model-thoughts",
+            ),
+        );
+      if (nextInThinking && (cur.childElementCount ?? 0) === 0) {
+        const leafClean = normalizeConnectorName((cur.textContent ?? "").replace(/^@+/, ""));
+        const canonical = leafClean ? knownByLower.get(leafClean.toLowerCase()) : undefined;
+        if (canonical) {
+          flushText();
+          rawSegments.push({
+            type: "connector",
+            name: canonical,
+            raw: `@${canonical}`,
+          });
+          return;
+        }
+      }
+      const tag = (cur.tagName ?? "").toUpperCase();
+      if (tag === "BUTTON" || cur.getAttribute?.("role") === "button") {
+        if (msg.role === "user") return;
+        const btnText = collapseNavText(cur.textContent ?? "");
+        if (!btnText || NAV_CONSENT_BUTTON_TEXT_RE.test(btnText)) return;
+      }
+      const isBlock = NAV_BLOCK_TAGS.has(tag);
+      if (isBlock && textBuf && !/\s$/.test(textBuf)) textBuf += " ";
+      const children = cur.childNodes;
+      if (children && children.length) {
+        for (let i = 0; i < children.length; i++) {
+          walk(children[i]!, nextInThinking);
+        }
+      }
+      if (isBlock && textBuf && !/\s$/.test(textBuf)) textBuf += " ";
+    };
+
+    try {
+      walk(walkRoot);
+      flushText();
+      walkedDom = rawSegments.length > 0;
+    } catch {
+      rawSegments.length = 0;
+      textBuf = "";
+      walkedDom = false;
+    }
+  }
+
+  if (!walkedDom) {
+    const cleaned = navLabelText(msg.text);
+    if (cleaned) {
+      const tokenized = tokenizeConnectorMentions(cleaned, knownPool);
+      for (const seg of tokenized) {
+        if (seg.type === "mention") {
+          rawSegments.push({ type: "connector", name: seg.name, raw: seg.raw });
+        } else if (seg.text) {
+          rawSegments.push({ type: "text", text: seg.text });
+        }
+      }
+    }
+  }
+
+  // Coalesce adjacent text nodes, deduplicate back-to-back identical connector icons, & normalize whitespace
+  const merged: NavLabelSegment[] = [];
+  for (const seg of rawSegments) {
+    const prev = merged[merged.length - 1];
+    if (seg.type === "connector") {
+      if (prev?.type === "connector" && prev.name.toLowerCase() === seg.name.toLowerCase()) {
+        continue;
+      }
+      merged.push(seg);
+      continue;
+    }
+    if (prev?.type === "text") {
+      prev.text += ` ${seg.text}`;
+    } else {
+      merged.push({ type: "text", text: seg.text });
+    }
+  }
+
+  // Strip leading/trailing UI chrome on outer text segments while keeping connector icons intact
+  while (merged.length > 0 && merged[0]!.type === "text") {
+    const cleanedLead = consumeChromeFromStart(merged[0]!.text, false);
+    if (!cleanedLead) {
+      merged.shift();
+    } else {
+      merged[0] = { type: "text", text: cleanedLead };
+      break;
+    }
+  }
+  while (merged.length > 0 && merged[merged.length - 1]!.type === "text") {
+    const cleanedTail = consumeTrailingButtons(merged[merged.length - 1]!.text);
+    if (!cleanedTail || isPermissionPayload(cleanedTail)) {
+      merged.pop();
+    } else {
+      merged[merged.length - 1] = { type: "text", text: cleanedTail };
+      break;
+    }
+  }
+
+  // Normalize text spacing around connector badges
+  const normalized: NavLabelSegment[] = [];
+  for (let i = 0; i < merged.length; i++) {
+    const seg = merged[i]!;
+    if (seg.type === "connector") {
+      normalized.push(seg);
+      continue;
+    }
+    let t = collapseNavText(seg.text);
+    if (!t) continue;
+    if (isPermissionPayload(t) || consumeChromeFromStart(t, true) === "") continue;
+    normalized.push({ type: "text", text: t });
+  }
+
+  const connectors = normalized.filter((s): s is Extract<NavLabelSegment, { type: "connector" }> => s.type === "connector");
+  const hasProse = normalized.some((s) => s.type === "text" && s.text.length > 0);
+  const mediaFallback =
+    !hasProse && el && typeof el.querySelector === "function"
+      ? el.querySelector("img:not([data-ggpp-own])")
+        ? "Image"
+        : el.querySelector(
+              "uploader-file-preview, .file-preview-container *, [data-testid*='file-preview' i], [data-testid*='attachment' i]",
+            )
+          ? "Attachment"
+          : ""
+      : "";
+
+  if (!hasProse) {
+    if (mediaFallback) {
+      normalized.push({ type: "text", text: mediaFallback });
+    } else if (connectors.length === 1) {
+      // Single-connector prompt with zero body text: keep `[icon] Name` so the row is self-descriptive
+      normalized.push({ type: "text", text: connectors[0]!.name });
+    } else if (connectors.length === 0) {
+      const baseFallback =
+        navLabelText(msg.text) ||
+        (msg.role === "model" && opts?.generating ? "Writing…" : "…");
+      const out = truncate(baseFallback, maxChars);
+      return {
+        segments: [{ type: "text", text: out }],
+        overflowIcons: 0,
+        plainLabel: out,
+      };
+    }
+  }
+
+  // Enforce icon cap and character truncation budget across remaining segments
+  const finalSegments: NavLabelSegment[] = [];
+  let usedIcons = 0;
+  let overflowIcons = 0;
+  let remainingChars = maxChars;
+  const plainParts: string[] = [];
+
+  for (const seg of normalized) {
+    if (seg.type === "connector") {
+      plainParts.push(seg.raw);
+      if (usedIcons < maxIcons) {
+        finalSegments.push(seg);
+        usedIcons++;
+        remainingChars = Math.max(12, remainingChars - 2);
+      } else {
+        overflowIcons++;
+      }
+      continue;
+    }
+    plainParts.push(seg.text);
+    if (remainingChars <= 0) continue;
+    if (seg.text.length <= remainingChars) {
+      finalSegments.push(seg);
+      remainingChars -= seg.text.length;
+    } else {
+      finalSegments.push({ type: "text", text: truncate(seg.text, Math.max(4, remainingChars)) });
+      remainingChars = 0;
+    }
+  }
+
+  const plainLabel = truncate(collapseNavText(plainParts.join(" ")) || "…", 96);
+  return { segments: finalSegments, overflowIcons, plainLabel };
 }
 
 export function isTopLevelMessageEl(el: NavEl | null | undefined): boolean {

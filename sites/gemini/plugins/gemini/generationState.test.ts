@@ -18,6 +18,7 @@ import {
   readIslandTurnTimestampMs,
   responseHasCompletedSubagentsBanner,
   responseHasFinalChrome,
+  responseIsTrulyFinalized,
   readRelayConversationState,
   resetRelayConversationStateCache,
   rowShowsGeneratingActivity,
@@ -1680,5 +1681,83 @@ describe("v0.2.247: Neon Island Relay conversation state & premature CompleteToa
     expect(records.get("turn:handoff")?.clientGenerationState).toBe("HANDED_OFF");
     expect(records.get("client:assistant_lamda_ClientConversation:c_deadbeef12345678")?.clientIsPending).toBe(true);
     resetRelayConversationStateCache();
+  });
+
+  it("v0.2.275: responseIsTrulyFinalized rejects settled thinking-only ('思考完毕') handoff turns without action bar/body and rowShowsNativeSpinner detects aria-describedby hidden '通话中'", () => {
+    const thinkingBtn: any = {
+      textContent: "思考完毕",
+      getAttribute: () => null,
+    };
+    const thinkingOnlySettledResp: any = {
+      textContent: "思考完毕",
+      getAttribute: (k: string) => (k === "data-turn-status" ? "settled" : null),
+      hasAttribute: () => false,
+      closest: () => null,
+      querySelector: (sel: string) => {
+        if (sel.includes("structured-thinking-card-toggle")) return thinkingBtn;
+        return null;
+      },
+      querySelectorAll: (sel: string) => (sel.includes("structured-thinking-card-toggle") ? [thinkingBtn] : []),
+    };
+    // Neither responseHasFinalChrome nor responseIsTrulyFinalized treats a settled thinking-only
+    // ("思考完毕", zero action bar, zero markdown body) handoff leg as a finalized response!
+    expect(responseHasFinalChrome(thinkingOnlySettledResp)).toBe(false);
+    expect(responseIsTrulyFinalized(thinkingOnlySettledResp)).toBe(false);
+
+    // Settled response with substantive markdown body (even if _s === false omits action bar) IS finalized:
+    const bodyWithoutBarSettledResp: any = {
+      ...thinkingOnlySettledResp,
+      textContent: "思考完毕\n最终完整回复正文内容。",
+    };
+    expect(responseHasFinalChrome(bodyWithoutBarSettledResp)).toBe(false);
+    expect(responseIsTrulyFinalized(bodyWithoutBarSettledResp)).toBe(true);
+
+    const actionBar: any = {};
+    const finalSettledResp: any = {
+      ...thinkingOnlySettledResp,
+      textContent: "思考完毕\n最终完整回复正文内容。",
+      querySelector: (sel: string) => {
+        if (sel.includes("chat-response-action-bar") || sel.includes("message-actions")) return actionBar;
+        if (sel.includes("structured-thinking-card-toggle")) return thinkingBtn;
+        return null;
+      },
+    };
+    expect(responseIsTrulyFinalized(finalSettledResp)).toBe(true);
+
+    // Neon Island sidebar row with <a aria-describedby="_r_12_"> + <span hidden id="_r_12_">通话中</span> + progress_activity ligature
+    const progressGlyph: any = {
+      tagName: "SPAN",
+      textContent: "progress_activity",
+      getAttribute: (k: string) => (k === "aria-hidden" ? "true" : null),
+      closest: () => null,
+    };
+    const hiddenStatusSpan: any = {
+      id: "_r_12_",
+      textContent: "通话中",
+      getAttribute: (k: string) => (k === "hidden" ? "" : null),
+    };
+    const anchorEl: any = {
+      tagName: "A",
+      getAttribute: (k: string) => (k === "aria-describedby" ? "_r_12_" : k === "href" ? "/app/966856e08ed81caf" : null),
+    };
+    const prevDoc = (globalThis as any).document;
+    (globalThis as any).document = {
+      getElementById: (id: string) => (id === "_r_12_" ? hiddenStatusSpan : null),
+    };
+    try {
+      const sidebarRow: any = {
+        getAttribute: () => null,
+        matches: () => false,
+        querySelector: (sel: string) => (sel.includes("aria-describedby") ? anchorEl : null),
+        querySelectorAll: (sel: string) => {
+          if (sel.includes("aria-describedby")) return [anchorEl];
+          if (sel === "span, i") return [progressGlyph];
+          return [];
+        },
+      };
+      expect(rowShowsNativeSpinner(sidebarRow)).toBe(true);
+    } finally {
+      (globalThis as any).document = prevDoc;
+    }
   });
 });

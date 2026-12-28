@@ -4060,13 +4060,16 @@ advanceTimersTo(tEnd + 1250);
 const delayedAndSwappedText = btn1Refreshed.nextElementSibling?.textContent ?? null;
 const delayedAndSwappedState = btn1Refreshed.nextElementSibling?.dataset?.state ?? null;
 
-// 2) Reloaded Main-Chat multi-step MCP latest turn (no stored duration, responseTimestampMicros = null, ClientConversation.timestamp = Dec 28 00:23:11)
+// 2) Reloaded Main-Chat multi-step MCP latest turn: ClientConversation.timestamp (e.g. hours later when user opened chat)
+// MUST NEVER be used to fabricate duration; authoritative lmPrefixBlocks Completed At + e2eMs recovers genuine 35m 20s,
+// and single-RPC turns with poisoned 2h 27m 29s stored duration self-heal to genuine serverE2eMs (14s)!
 currentConv = "c_reload_conv_ts";
 currentRespId = "r_v267_missed";
+const tOpenedHoursLater = tStart + 2 * 3600_000 + 27 * 60_000 + 29_000; // +2h 27m 29s (user opened chat at 13:48 after 11:21 turn)
 const relayStore = new Map([
   [
     "client:assistant_lamda_ClientConversation:c_reload_conv_ts",
-    { conversationState: "CLIENT_CONVERSATION_STATE_IDLE", clientIsPending: false, timestamp: new Date(tEnd).toISOString() },
+    { conversationState: "CLIENT_CONVERSATION_STATE_IDLE", clientIsPending: false, timestamp: new Date(tOpenedHoursLater).toISOString() },
   ],
   [
     "assistant_lamda_Turn:c_reload_conv_ts:r_v267_missed",
@@ -4078,6 +4081,19 @@ const relayStore = new Map([
         finalResponse: true,
         responseTimestampMicros: null,
         statusUpdateResponses: [{ toolProcessingState: { toolData: { toolDisplayName: "Webcodex" } } }],
+      },
+    },
+  ],
+  [
+    "assistant_lamda_Turn:c_reload_conv_ts:r_single_rpc_273",
+    {
+      id: "assistant_lamda_Turn:c_reload_conv_ts:r_single_rpc_273",
+      conversationId: "c_reload_conv_ts",
+      timestamp: new Date(tStart).toISOString(),
+      response: {
+        finalResponse: true,
+        responseTimestampMicros: null,
+        statusUpdateResponses: [],
       },
     },
   ],
@@ -4097,23 +4113,93 @@ turn2.__reactFiber$neon19 = {
         turnId: "assistant_lamda_Turn:c_reload_conv_ts:r_v267_missed",
         timestampMs: tStart,
         isSettled: true,
-        isLatestTurn: true,
-        toolsDebugOutput: JSON.stringify({ e2eMs: 5200 }),
+        isLatestTurn: false,
+        toolsDebugOutput: JSON.stringify({
+          e2eMs: 5200,
+          lmPrefixBlocks: ["Completed At: " + new Date(tEnd - 5200).toISOString()],
+        }),
       },
     },
     return: null,
   },
 };
-responses = [turn2];
-listeners.get("gemini:route")({ prev: { conversationId: "c_delayed_268" }, route: { conversationId: "c_reload_conv_ts" } });
+
+// Pre-poison persisted durations for r_single_rpc_273 with fabricated 2h 27m 29s (tOpenedHoursLater - tStart = 8849000ms)
+persisted.durations = { ...(persisted.durations ?? {}), "id:r_single_rpc_273": 8_849_000, ["ts:" + tStart]: 8_849_000 };
+persisted.authoritativeKeys = [...(persisted.authoritativeKeys ?? []), "id:r_single_rpc_273", "ts:" + tStart];
+
+const turn3 = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "settled", text: "Queue thinking-level test prompt received for v0.2.273." });
+const row3 = makeEl("div");
+const btn3 = makeEl("button", { "data-testid": "structured-thinking-card-toggle", text: "Verified the requested queue thinking level for v0.2.273." });
+row3.append(btn3);
+turn3.append(row3, makeEl("div", { "data-testid": "chat-response-action-bar" }));
+turn3.__reactFiber$neon19 = {
+  memoizedProps: {},
+  dependencies: { firstContext: { memoizedValue: { environment: relayEnv }, next: null } },
+  return: {
+    memoizedProps: {
+      value: {
+        turnId: "assistant_lamda_Turn:c_reload_conv_ts:r_single_rpc_273",
+        timestampMs: tStart,
+        isSettled: true,
+        isLatestTurn: true,
+        toolsDebugOutput: JSON.stringify({ e2eMs: 14_200 }),
+      },
+    },
+    return: null,
+  },
+};
+
+// Reboot plugin instance so poisoned persisted durations load and self-heal on route render:
+const listeners2 = new Map();
+await plugin.start({
+  settings: { keepAfterComplete: true, showTenths: false },
+  signal: new AbortController().signal,
+  css() {},
+  on(ev, fn) { listeners2.set(ev, fn); },
+  cleanup() {},
+  setInterval() { return 1; },
+  clearInterval() {},
+  setTimeout: globalThis.setTimeout,
+  data: {
+    get: async (k) => JSON.parse(JSON.stringify(persisted[k] ?? (k === "authoritativeKeys" ? [] : {}))),
+    set: async (k, v) => { persisted[k] = JSON.parse(JSON.stringify(v)); },
+  },
+  use() {
+    return {
+      SEL: {
+        modelResponse: "[data-test-id='model-response']",
+        thoughts: "[data-testid='structured-thinking-card-toggle']",
+        conversationTurn: ".conversation-container",
+        userQuery: "[data-test-id='user-query']",
+        responseActions: "[data-testid='chat-response-action-bar']",
+        error: ".error-message",
+      },
+      route: () => ({ conversationId: currentConv }),
+      isGenerating: () => false,
+      qa: (sel) => (sel.includes("model-response") ? [...responses] : []),
+      watch: () => () => {},
+      responseId: () => "r_single_rpc_273",
+      messages: () => responses.map((el) => ({ role: "model", el })),
+      messageText: (el) => el.textContent,
+    };
+  },
+});
+
+responses = [turn2, turn3];
+listeners2.get("gemini:route")({ prev: { conversationId: "c_delayed_268" }, route: { conversationId: "c_reload_conv_ts" } });
 const recoveredFromConvTsText = btn2.nextElementSibling?.textContent ?? null;
 const recoveredFromConvTsState = btn2.nextElementSibling?.dataset?.state ?? null;
+const healedSingleRpcText = btn3.nextElementSibling?.textContent ?? null;
+const healedSingleRpcState = btn3.nextElementSibling?.dataset?.state ?? null;
 
 console.log(JSON.stringify({
   delayedAndSwappedState,
   delayedAndSwappedText,
   recoveredFromConvTsState,
   recoveredFromConvTsText,
+  healedSingleRpcState,
+  healedSingleRpcText,
 }));
 process.exit(0);
 `;
@@ -4132,6 +4218,8 @@ process.exit(0);
     expect(out.delayedAndSwappedText).toBe("35m 20s");
     expect(out.recoveredFromConvTsState).toBe("done");
     expect(out.recoveredFromConvTsText).toBe("35m 20s");
+    expect(out.healedSingleRpcState).toBe("done");
+    expect(out.healedSingleRpcText).toBe("14s");
   });
 
   test("v0.2.272: preserves 08:35 live turn start (20m 0s at 08:55, never 1m 15s) across reload and renders 6m 14s completed pill on 08:56 settled thinking-only turn before 09:02 continuation", () => {

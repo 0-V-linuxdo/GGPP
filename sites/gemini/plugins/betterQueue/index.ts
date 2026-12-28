@@ -1135,7 +1135,7 @@ export default definePlugin({
           if (!list(resolveKey(k)).some((x) => x.id === curItem.id)) {
             rollbackRestoredQuote();
             if (files.length) clearComposerAttachments();
-            gemini.setEditorText(draft, false, composerHasAttachments() ? { skipPaste: true } : undefined);
+            gemini.setEditorText(draft, false);
             return;
           }
           if (!editorHasExpectedText()) {
@@ -1143,7 +1143,7 @@ export default definePlugin({
             if (!(await until(ready, 1200))) {
               rollbackRestoredQuote();
               if (files.length) clearComposerAttachments();
-              gemini.setEditorText(draft, false, composerHasAttachments() ? { skipPaste: true } : undefined);
+              gemini.setEditorText(draft, false);
               paused.add(resolveKey(k));
               ui.toast({ title: "Queued message not sent", body: "Send button did not stay ready. Press Resume to try again.", icon: I.list });
               return;
@@ -1239,7 +1239,7 @@ export default definePlugin({
           if (key() === ak) {
             rollbackRestoredQuote();
             if (files.length) clearComposerAttachments();
-            gemini.setEditorText(draft, false, composerHasAttachments() ? { skipPaste: true } : undefined);
+            gemini.setEditorText(draft, false);
           }
           await waitPaintFrame();
           releaseSilent();
@@ -1383,6 +1383,23 @@ export default definePlugin({
         render();
       },
       triggerSend: (k) => next(k),
+    });
+    ctx.provide("betterQueue", {
+      hasPendingAutoSend: (targetConvId?: string | null): boolean => {
+        const rawKey =
+          targetConvId === undefined
+            ? key()
+            : targetConvId === null || targetConvId === ""
+              ? "new"
+              : (normalizeConversationId(targetConvId) ?? targetConvId);
+        if (!rawKey) return false;
+        const ak = resolveKey(rawKey);
+        if (!ak || paused.has(ak)) return false;
+        if (sending && key() === ak) return true;
+        return Boolean(
+          findNextAutoSendCandidate(list(ak), Date.now(), ctx.settings.sendCountdownOnReplyEnd !== false),
+        );
+      },
     });
     ctx.cleanup(() => autoSend.cancelAll());
 

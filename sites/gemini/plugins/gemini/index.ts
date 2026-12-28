@@ -20,6 +20,7 @@ import {
   responseHasCompletedSubagentsBanner,
   responseHasFinalChrome,
   responseHasSubstantiveBody,
+  responseIsTrulyFinalized,
   rowShowsGeneratingActivity,
   rowShowsNativeSpinner,
   sameConversationId,
@@ -1883,10 +1884,13 @@ export function setEditorElementText(
 
     const hadContentBefore = !append && !isEmpty();
     const beforeNorm = hadContentBefore ? norm(beforeText) : "";
+    ed.focus?.();
     if (append) {
       selectRange(true, true, false, false);
     } else if (hadContentBefore) {
       clearLexical(hasChips());
+      ed.focus?.();
+      selectRange(false, true, true, false);
     } else {
       selectRange(false, true, true, false);
     }
@@ -2725,8 +2729,7 @@ export default definePlugin({
         const isNewSynthesisTurn =
           (entry.launchModelCount > 0 && responses.length > entry.launchModelCount) ||
           (!!entry.launchRespEl?.isConnected && lastResp !== entry.launchRespEl) ||
-          (!!entry.launchRespId && !!curRespId && curRespId !== entry.launchRespId) ||
-          (!hasCompletedBannerOnLast && entry.completedSeenAt > 0 && responseHasSubstantiveBody(lastResp));
+          (!!entry.launchRespId && !!curRespId && curRespId !== entry.launchRespId);
         const curBodyLen = lastText.trim().length;
         const grewSubstantialInPlace =
           entry.completedSeenAt > 0 &&
@@ -2734,10 +2737,12 @@ export default definePlugin({
             (entry.bodyLenAtComplete === 0 && !hasCompletedBannerOnLast && responseHasSubstantiveBody(lastResp)));
 
         if ((isNewSynthesisTurn || grewSubstantialInPlace) && !rawActive) {
-          const synthesisHasFinal =
-            responseHasFinalChrome(lastResp, SEL.responseActions, SEL.error, SEL.conversationTurn) ||
-            turnStatus === "settled" ||
-            ft?.isSettled === true;
+          const synthesisHasFinal = responseIsTrulyFinalized(
+            lastResp,
+            SEL.responseActions,
+            SEL.error,
+            SEL.conversationTurn,
+          );
           if (synthesisHasFinal) {
             entry.awaitingSynthesis = false;
           }
@@ -2822,20 +2827,9 @@ export default definePlugin({
         errorSel: SEL.error,
         hasPromptContent: hasUserPromptContent,
       });
-      const tailTurnStatus = (curTailResp?.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
-      const tailSnap = curTailResp ? readIslandElementTurnSnapshot(curTailResp) : null;
-      const tailFt = curTailResp ? readIslandTurnFiberActivity(curTailResp) : null;
       const tailRespFinalized =
         !!curTailResp &&
-        !tailSnap?.isActivelyStreaming &&
-        (tailTurnStatus === "settled" ||
-          tailTurnStatus === "failed" ||
-          tailTurnStatus === "cancelled" ||
-          tailTurnStatus === "stopped" ||
-          tailFt?.isSettled === true ||
-          tailFt?.isFailed === true ||
-          tailFt?.isStopped === true ||
-          responseHasFinalChrome(curTailResp, SEL.responseActions, SEL.error, SEL.conversationTurn));
+        responseIsTrulyFinalized(curTailResp, SEL.responseActions, SEL.error, SEL.conversationTurn);
       const replyStreaming =
         hasStop ||
         hasActiveThinking ||
@@ -2873,7 +2867,7 @@ export default definePlugin({
         const anchor = bgEntry.completedSeenAt > 0 ? bgEntry.completedSeenAt : bgEntry.lastRunningAt;
         const bgRunning =
           Boolean(bgRow && rowShowsGeneratingActivity(bgRow, targetConvId)) || bgRelay === "running";
-        const maxHoldMs = bgRunning ? FULL_SUBAGENT_SYNTHESIS_WAIT_MS * 2 : FULL_SUBAGENT_SYNTHESIS_WAIT_MS;
+        const maxHoldMs = bgRunning ? 30 * 60_000 : FULL_SUBAGENT_SYNTHESIS_WAIT_MS;
         if (anchor > 0 && nowMs - anchor > maxHoldMs) {
           bgEntry.awaitingSynthesis = false;
           return false;
@@ -2905,7 +2899,7 @@ export default definePlugin({
               chatSession.hasWatchingTurn ||
               chatSession.hasRunningAgenticTask),
         );
-      const maxHoldMs = relayRunning ? FULL_SUBAGENT_SYNTHESIS_WAIT_MS * 2 : FULL_SUBAGENT_SYNTHESIS_WAIT_MS;
+      const maxHoldMs = relayRunning || st.rawActive ? 30 * 60_000 : FULL_SUBAGENT_SYNTHESIS_WAIT_MS;
       if (anchor > 0 && nowMs - anchor > maxHoldMs) {
         entry.awaitingSynthesis = false;
         return false;
@@ -3647,12 +3641,9 @@ export default definePlugin({
         rowHasNativeSpinner: armedRowSpinner,
         completedSeenAt: subagentCompletedSeenAt || undefined,
       });
-      const armedSnap = armedLast ? readIslandElementTurnSnapshot(armedLast) : null;
       const armedAlreadyFinalized =
         !!armedLast &&
-        !armedSnap?.isActivelyStreaming &&
-        (responseHasFinalChrome(armedLast, SEL.responseActions, SEL.error, SEL.conversationTurn) ||
-          armedLast.getAttribute?.("data-turn-status") === "settled") &&
+        responseIsTrulyFinalized(armedLast, SEL.responseActions, SEL.error, SEL.conversationTurn) &&
         (!sawSubagentsInTurn || armedLast !== subagentLaunchResp) &&
         !armedCompletedAwaiting &&
         !armedRowSpinner;
@@ -3744,6 +3735,12 @@ export default definePlugin({
         generatingSince - lastRouteChangeAt < 1200 &&
         elapsed < 1500 &&
         lastStreamStartAt < lastRouteChangeAt;
+      const last = messageEls().findLast((el) => !el.matches(SEL.userQuery)) ?? qa(SEL.modelResponse).pop();
+      const lastText = last ? messageText(last, "model") : "";
+      // "You stopped this response" is a note below the reply, outside the reply text.
+      const interrupted = INTERRUPT.test(lastText.slice(-200)) || (!!last && INTERRUPT.test(last.querySelector(".info-content")?.textContent ?? ""));
+      const error = !interrupted && !!last && (last.querySelector(SEL.error) !== null || (lastText.length < 400 && ERROR_TEXT.test(lastText.trim())));
+      const workflowComplete = error || interrupted ? true : !isAwaitingSubagentSynthesis();
       sawSubagentsInTurn = false;
       subagentLaunchResp = null;
       subagentCompletedSeenAt = 0;
@@ -3751,20 +3748,9 @@ export default definePlugin({
       lastSubagentsRunningAt = 0;
       if (route.conversationId) startedAtByConv.delete(route.conversationId);
       if (isRouteFlicker) return;
-      const last = messageEls().findLast((el) => !el.matches(SEL.userQuery)) ?? qa(SEL.modelResponse).pop();
-      const lastText = last ? messageText(last, "model") : "";
-      // "You stopped this response" is a note below the reply, outside the reply text.
-      const interrupted = INTERRUPT.test(lastText.slice(-200)) || (!!last && INTERRUPT.test(last.querySelector(".info-content")?.textContent ?? ""));
-      const error = !interrupted && !!last && (last.querySelector(SEL.error) !== null || (lastText.length < 400 && ERROR_TEXT.test(lastText.trim())));
       const uKey = unsettledKeyOf(route.conversationId);
-      const lastTurnStatus = (last?.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
       const hadFinalChrome =
-        !!last &&
-        (responseHasFinalChrome(last, SEL.responseActions, SEL.error, SEL.conversationTurn) ||
-          lastTurnStatus === "settled" ||
-          lastTurnStatus === "failed" ||
-          lastTurnStatus === "cancelled" ||
-          lastTurnStatus === "stopped");
+        !!last && responseIsTrulyFinalized(last, SEL.responseActions, SEL.error, SEL.conversationTurn);
       if (!hadFinalChrome && !error && !interrupted && generatingSince > 0) {
         const curUsers = qa(SEL.userQuery).filter(hasUserPromptContent);
         const curModels = qa(SEL.modelResponse);
@@ -3818,7 +3804,6 @@ export default definePlugin({
       }
       const effectiveDuration = Math.max(0, effectiveEndAt - generatingSince);
       const clampedStall = effectiveEndAt < rawEndAt - 4_000;
-      const workflowComplete = error || interrupted ? true : !isAwaitingSubagentSynthesis();
       const wfStart = workflowStartedAtByConv.get(uKey) ?? generatingSince;
       const wfDuration = wfStart > 0 ? Math.max(0, effectiveEndAt - wfStart) : effectiveDuration;
       const elemStart =
@@ -3929,7 +3914,7 @@ export default definePlugin({
         (lastSentConvId === "__new_chat__" ? left === null : sameConversationId(lastSentConvId, left))
           ? sentAt
           : 0;
-      const _lr = findConversationRow(left), _ls = readRelayConversationState(_lr, left), initialSpinner = rowShowsNativeSpinner(_lr) || _ls === "running" || leftTurnStillHandedOff;
+      const _lr = findConversationRow(left), _ls = readRelayConversationState(_lr, left), initialSpinner = rowShowsGeneratingActivity(_lr, left) || _ls === "running" || leftTurnStillHandedOff;
       if (!initialSpinner && _ls !== null && _ls !== "running" && !hasInFlightFn?.(left) && (leftSentAt <= 0 || Date.now() - leftSentAt > 4000)) {
         startedAtByConv.delete(left);
         workflowStartedAtByConv.delete(unsettledKeyOf(left));
@@ -4443,6 +4428,7 @@ export default definePlugin({
           } satisfies ResponseEvent);
           continue;
         }
+        const verifiedAwayTiming = a.sawNativeSpinner || a.lastData > 0 || a.endedAt > 0;
         const effectiveAwayEnd =
           a.endedAt > 0
             ? a.endedAt
@@ -4451,8 +4437,8 @@ export default definePlugin({
               : startedAt && a.lastData > startedAt && now - a.lastData >= 45_000 && document.hidden
                 ? a.lastData
                 : now;
-        const awayDur = startedAt ? Math.max(0, effectiveAwayEnd - startedAt) : undefined;
-        const awayWfDur = wfStartedAt ? Math.max(0, effectiveAwayEnd - wfStartedAt) : awayDur;
+        const awayDur = verifiedAwayTiming && startedAt ? Math.max(0, effectiveAwayEnd - startedAt) : undefined;
+        const awayWfDur = verifiedAwayTiming && wfStartedAt ? Math.max(0, effectiveAwayEnd - wfStartedAt) : awayDur;
         ctx.emit("gemini:response-elsewhere", {
           conversationId: id,
           title: rowTitle(id) ?? a.title,
@@ -4470,7 +4456,7 @@ export default definePlugin({
     hasInFlightFn = hasInFlightFor;
     trackLeftRunningFn = (leftId: string) => {
       if ([...away.keys()].some((k) => sameConversationId(k, leftId))) return;
-      const lr = findConversationRow(leftId), rs = readRelayConversationState(lr, leftId), sp = rs === "running" || rowShowsNativeSpinner(lr);
+      const lr = findConversationRow(leftId), rs = readRelayConversationState(lr, leftId), sp = rs === "running" || rowShowsGeneratingActivity(lr, leftId);
       const justSent = Date.now() - sentAt < 6000 && (lastSentConvId === "__new_chat__" || sameConversationId(lastSentConvId, leftId));
       if (!sp && !(justSent && rs === null)) return;
       const t = rowTitle(leftId) ?? "Chat";
@@ -4716,7 +4702,7 @@ export default definePlugin({
           if (!ed || !hasComposerEditorContent(ed)) {
             if (stillHasAttachments) {
               if (delay < 2200 || composerHasPendingAttachmentUpload(compNow)) return;
-              if (!accepted) return;
+              if (!hasNewTurn) return;
               if (!sentConvId || !curConvId || sameConversationId(curConvId, sentConvId)) {
                 const cleared = clearComposerStagedAttachments(compNow, ed);
                 if (!cleared && delay < 3100) return;
@@ -4750,6 +4736,7 @@ export default definePlugin({
           const curTextNorm = normalizeEditorExtractedText(extractEditorText(ed));
           const onlyChipsLeft = !curTextNorm && Boolean(ed.querySelector?.(EDITOR_MENTION_CHIP_SEL));
           if (onlyChipsLeft || (sentTextNorm && curTextNorm === sentTextNorm)) {
+            if (stillHasAttachments && !hasNewTurn) return;
             wipeAttempts++;
             if (stillHasAttachments) {
               clearComposerStagedAttachments(compNow, ed);
@@ -4811,8 +4798,68 @@ export default definePlugin({
           !e.metaKey &&
           !e.isComposing &&
           e.keyCode !== 229 &&
+          !e.defaultPrevented &&
           edNow?.contains(e.target as Node)
         ) {
+          const ds = document.documentElement?.dataset;
+          if (isRewritingBeforeSend() || ds?.ggppAcSending === "1" || ds?.ggppCiSending === "1") {
+            return;
+          }
+          const compNow = edNow.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
+          // Image/file-attached Enter submission guard:
+          // 1) When an attachment is staged with empty Lexical text (image-only prompt), Neon Island's
+          //    Lexical `Enter` handler inserts `<p><br></p>` or ignores `Enter` instead of submitting.
+          // 2) When an attachment is still mid-upload (`uploadsPending`) right after paste/drop, Neon Island
+          //    drops `Enter` because `[data-test-id="send-button"]` is temporarily disabled.
+          // Bridge both cleanly to `sendButton().click()` as soon as upload finishes!
+          if (
+            e.isTrusted &&
+            !isMentionMenuOpenNow() &&
+            composerHasStagedAttachments(compNow) &&
+            (!hasComposerEditorContent(edNow) || composerHasPendingAttachmentUpload(compNow))
+          ) {
+            e.preventDefault();
+            e.stopPropagation();
+            const sendSeqAtEnter = ++postSendBlurSeq;
+            postSendUserReengaged = false;
+            const clickSendNow = (): boolean => {
+              const isMainSend = (b: HTMLElement) =>
+                (isVisible(b) || Boolean(b.closest?.('[data-ggpp-silent-shell="1"]'))) && isMainComposerSendButton(b);
+              const curComp = editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
+              const btn =
+                (curComp ? qa(SEL.sendButton, curComp).find(isMainSend) : undefined) ??
+                qa(SEL.sendButton).find(isMainSend);
+              if (!btn) return false;
+              onSend();
+              ctx.emit("gemini:send");
+              btn.click();
+              scheduleBlurWhenComposerClears();
+              return true;
+            };
+            if (!composerHasPendingAttachmentUpload(compNow) && clickSendNow()) {
+              return;
+            }
+            const deadline = Date.now() + 10_000;
+            const pollDeferredImageEnter = () => {
+              if (
+                ctx.signal.aborted ||
+                sendSeqAtEnter !== postSendBlurSeq ||
+                postSendUserReengaged ||
+                Date.now() > deadline
+              ) {
+                return;
+              }
+              const curEd = editor();
+              const curComp = curEd?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
+              if (!composerHasStagedAttachments(curComp)) return;
+              if (!composerHasPendingAttachmentUpload(curComp) && clickSendNow()) return;
+              const t = setTimeout(pollDeferredImageEnter, 60);
+              postSendAwaitClearTimers.add(t);
+            };
+            const t = setTimeout(pollDeferredImageEnter, 60);
+            postSendAwaitClearTimers.add(t);
+            return;
+          }
           onSend();
           if (!isMentionMenuOpenNow() && !isRewritingBeforeSend()) {
             scheduleBlurWhenComposerClears();
@@ -5189,12 +5236,22 @@ export default definePlugin({
       composer: () => editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer),
       responseId,
       sendButton: () => {
-        const isMainSend = (b: HTMLElement) => isVisible(b) && isMainComposerSendButton(b);
+        const isMainSend = (b: HTMLElement) =>
+          (isVisible(b) ||
+            (Boolean(document.documentElement?.dataset?.ggppSilentComposer) &&
+              Boolean(b.closest?.('[data-ggpp-silent-shell="1"]')) &&
+              !b.hidden)) &&
+          isMainComposerSendButton(b);
         const comp = editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
         return (comp ? qa(SEL.sendButton, comp).find(isMainSend) : undefined) ?? qa(SEL.sendButton).find(isMainSend) ?? null;
       },
       send() {
-        const isMainSend = (b: HTMLElement) => isVisible(b) && isMainComposerSendButton(b);
+        const isMainSend = (b: HTMLElement) =>
+          (isVisible(b) ||
+            (Boolean(document.documentElement?.dataset?.ggppSilentComposer) &&
+              Boolean(b.closest?.('[data-ggpp-silent-shell="1"]')) &&
+              !b.hidden)) &&
+          isMainComposerSendButton(b);
         const comp = editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
         const btn = (comp ? qa(SEL.sendButton, comp).find(isMainSend) : undefined) ?? qa(SEL.sendButton).find(isMainSend);
         if (!btn) return false;

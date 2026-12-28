@@ -3,8 +3,13 @@ import { h, isEditable } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { truncate } from "../../../../src/lib/text";
 import type { GeminiApi, Message } from "../gemini";
+import type { BetterMentionsApi } from "../betterMentions";
+import type { ConnectorIconsApi } from "../connectorIcons";
+import { BUILTIN_CONNECTOR_NAMES, resolveConnectorIcon, type ResolvedConnectorIcon } from "../connectorIcons/registry";
+import { renderResolvedConnectorIcon } from "../connectorIcons/render";
+import { extractConnectorsFromDom } from "../autoConnectConnector";
 import { CANVAS_WINDOW_SELECTOR, FOREIGN_TIMELINE_SELECTOR, IMMERSIVE_HOST_SELECTOR, foreignTimelineHideCss, immersiveChromeHideCss, isImmersiveOpen, liveNavigatorIndex, looksLikeCanvasCloseControl, shouldHideRailForImmersive, type ImmersiveChipSignal } from "../gemini/taskLayout";
-import { computeNavRailLayout, filterNavMessages, isPermissionWaitText, navLabelText } from "./navItems";
+import { buildNavRowSegments, computeNavRailLayout, filterNavMessages, isPermissionWaitText, navLabelText, type NavLabelSegment } from "./navItems";
 
 /**
  * A Notion-style outline of the conversation: a tick rail at the right edge of
@@ -55,6 +60,10 @@ export default definePlugin({
     let lockUntil = 0;
     let marks = new Set<HTMLElement>();
     const labels = new WeakMap<HTMLElement, { raw: string; out: string }>();
+    const rowSegCache = new WeakMap<
+      HTMLElement,
+      { raw: string; domTextLen: number; chipCount: number; rev: number; parsed: { segments: NavLabelSegment[]; overflowIcons: number; plainLabel: string } }
+    >();
 
     ctx.css(`
       .ggpp-nav-rail {
@@ -90,10 +99,28 @@ export default definePlugin({
       }
       .ggpp-nav-rail:hover .ggpp-nav-menu, .ggpp-nav-rail:focus-within .ggpp-nav-menu, .ggpp-nav-rail.ggpp-open .ggpp-nav-menu { opacity: 1; pointer-events: auto; transform: translate(0, -50%); }
       .ggpp-nav-head { padding: 2px 8px 6px; color: var(--ggpp-fg-3); font-variant-numeric: tabular-nums; }
-      .ggpp-nav-row { all: unset; box-sizing: border-box; display: flex; gap: 8px; width: 100%; padding: 5px 8px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; }
+      .ggpp-nav-row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; }
       .ggpp-nav-row:hover, .ggpp-nav-row.ggpp-aim { background: var(--ggpp-hover); }
       .ggpp-nav-row.ggpp-cur { border-color: var(--ggpp-accent); }
-      .ggpp-nav-row span:last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .ggpp-nav-row > span:first-child { flex: none; line-height: 1; }
+      .ggpp-nav-row > span:last-child { flex: 1; min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .ggpp-nav-ci {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 16px; height: 16px; margin-right: 4px; border-radius: 4px;
+        vertical-align: -3px; line-height: 1;
+        color: var(--ggpp-ci-color, var(--ggpp-fg-2));
+        background: color-mix(in srgb, var(--ggpp-ci-color, currentColor) 12%, transparent);
+      }
+      .ggpp-nav-ci[data-after-text="1"] { margin-left: 3px; }
+      .ggpp-nav-ci:last-child { margin-right: 0; }
+      .ggpp-nav-ci > img, .ggpp-nav-ci > svg { width: 13px; height: 13px; display: block; object-fit: contain; }
+      :where(body.dark-theme, html.dark-theme, :root[data-ggpp-theme="dark"], html[data-color-scheme="dark"], [data-root-style="dark"])
+        .ggpp-nav-ci img.ggpp-ci-icon-adaptive { filter: invert(1) hue-rotate(180deg); }
+      .ggpp-nav-ci-more {
+        display: inline-flex; align-items: center; justify-content: center;
+        height: 15px; padding: 0 4px; margin-right: 4px; border-radius: 4px;
+        font-size: 11px; line-height: 1; color: var(--ggpp-fg-2); background: var(--ggpp-hover); vertical-align: -1px;
+      }
       .ggpp-nav-flash { outline: 2px solid var(--ggpp-accent) !important; outline-offset: 4px; border-radius: 12px; transition: outline-color .3s; }
       @media (prefers-reduced-motion: reduce) {
         .ggpp-nav-tick::after, .ggpp-nav-menu { transition: none; }
@@ -108,6 +135,128 @@ export default definePlugin({
     const rail = h("nav", { class: "ggpp-nav-rail", "aria-label": "Conversation outline", hidden: true }, ticks, menu);
     document.body.append(rail);
     ctx.cleanup(() => rail.remove());
+
+    function renderRowLabel(m: Message): { labelEl: HTMLElement; ariaLabel: string } {
+      const ci = ctx.tryUse?.<ConnectorIconsApi>("connectorIcons");
+      const bm = ctx.tryUse?.<BetterMentionsApi>("betterMentions");
+      if (ci && ci.isEnabled?.() === false) {
+        const plain = label(m);
+        return { labelEl: h("span", { class: "ggpp-nav-label" }, plain), ariaLabel: plain };
+      }
+      const isStreamingModel = m.role === "model" && gemini.isGenerating();
+      const rev = (ci?.getRevision?.() ?? 0) * 2 + (ci ? 1 : 0);
+      const domTextLen = m.el?.textContent?.length ?? 0;
+      const chipCount =
+        typeof m.el?.querySelectorAll === "function"
+          ? m.el.querySelectorAll(
+              "[data-ggpp-ci-name], .ggpp-ci-badge, [data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip",
+            ).length
+          : 0;
+      let parsed = !isStreamingModel ? rowSegCache.get(m.el) : undefined;
+      if (
+        !parsed ||
+        parsed.raw !== m.text ||
+        parsed.domTextLen !== domTextLen ||
+        parsed.chipCount !== chipCount ||
+        parsed.rev !== rev
+      ) {
+        const fallbackKnown = ci?.getKnownConnectors?.() ?? [
+          ...BUILTIN_CONNECTOR_NAMES,
+          ...extractConnectorsFromDom(document),
+        ];
+        const built = buildNavRowSegments(m, {
+          knownConnectors: fallbackKnown,
+          maxChars: 61,
+          maxIcons: 6,
+          generating: gemini.isGenerating(),
+        });
+        parsed = { raw: m.text, domTextLen, chipCount, rev, parsed: built };
+        if (!isStreamingModel) rowSegCache.set(m.el, parsed);
+      }
+      const { segments, overflowIcons, plainLabel } = parsed.parsed;
+      if (!segments.some((s) => s.type === "connector")) {
+        const plain = segments.map((s) => (s.type === "text" ? s.text : s.raw)).join(" ") || label(m);
+        return { labelEl: h("span", { class: "ggpp-nav-label" }, plain), ariaLabel: plain };
+      }
+      const fallbackLookup = !ci
+        ? {
+            getCustomIcon: bm?.getCustomIcon ? (name: string) => bm.getCustomIcon(name) : undefined,
+            customIcons: bm?.listCustomIcons?.(),
+            getNativeIconUrl: bm?.getNativeIconUrl ? (name: string) => bm.getNativeIconUrl?.(name) ?? null : undefined,
+            isDark: (() => {
+              try {
+                return gemini.theme() === "dark";
+              } catch {
+                return false;
+              }
+            })(),
+          }
+        : undefined;
+      const children: (Node | string)[] = [];
+      let prevWasText = false;
+      let insertedOverflow = false;
+      for (let idx = 0; idx < segments.length; idx++) {
+        const seg = segments[idx]!;
+        if (seg.type === "text") {
+          children.push(prevWasText ? ` ${seg.text}` : seg.text);
+          prevWasText = true;
+          continue;
+        }
+        const resolved: ResolvedConnectorIcon | undefined = ci?.resolveIcon
+          ? ci.resolveIcon(seg.name, seg.toolId)
+          : resolveConnectorIcon(seg.name, fallbackLookup);
+        const iconNode =
+          (ci?.renderIcon
+            ? ci.renderIcon(seg.name, { size: 13, toolId: seg.toolId })
+            : resolved
+              ? renderResolvedConnectorIcon(resolved, { size: 13, adaptiveClass: "ggpp-ci-icon-adaptive" })
+              : null) ?? null;
+        if (!iconNode) {
+          children.push(prevWasText ? ` ${seg.name}` : seg.name);
+          prevWasText = true;
+          continue;
+        }
+        const badge = h(
+          "span",
+          {
+            class: "ggpp-nav-ci",
+            dataset: {
+              connector: seg.name,
+              ...(prevWasText ? { afterText: "1" } : {}),
+            },
+            title: `@${seg.name}`,
+            "aria-hidden": "true",
+            style: resolved?.color ? `--ggpp-ci-color: ${resolved.color}` : undefined,
+          },
+          iconNode,
+        );
+        if (iconNode.tagName === "IMG") {
+          iconNode.addEventListener(
+            "error",
+            () => {
+              if (badge.isConnected) badge.replaceWith(document.createTextNode(seg.name));
+            },
+            { once: true },
+          );
+        }
+        children.push(badge);
+        prevWasText = false;
+        const nextIsConnector = segments[idx + 1]?.type === "connector";
+        if (!insertedOverflow && overflowIcons > 0 && !nextIsConnector) {
+          children.push(
+            h("span", { class: "ggpp-nav-ci-more", "aria-hidden": "true" }, `+${overflowIcons}`),
+          );
+          insertedOverflow = true;
+        }
+      }
+      if (!insertedOverflow && overflowIcons > 0) {
+        children.push(h("span", { class: "ggpp-nav-ci-more", "aria-hidden": "true" }, `+${overflowIcons}`));
+      }
+      return {
+        labelEl: h("span", { class: "ggpp-nav-label" }, ...children),
+        ariaLabel: plainLabel,
+      };
+    }
 
     function label(m: Message) {
       const cached = labels.get(m.el);
@@ -211,14 +360,22 @@ export default definePlugin({
         ),
       );
       list.replaceChildren(
-        ...items.map((m, i) =>
-          h(
+        ...items.map((m, i) => {
+          const { labelEl, ariaLabel } = renderRowLabel(m);
+          return h(
             "button",
-            { class: `ggpp-nav-row${i === current ? " ggpp-cur" : ""}`, type: "button", role: "listitem", dataset: { i: String(i) }, onclick: () => jumpIndex(i) },
-            h("span", null, m.role === "user" ? "❓" : "🤖"),
-            h("span", null, label(m)),
-          ),
-        ),
+            {
+              class: `ggpp-nav-row${i === current ? " ggpp-cur" : ""}`,
+              type: "button",
+              role: "listitem",
+              "aria-label": ariaLabel,
+              dataset: { i: String(i) },
+              onclick: () => jumpIndex(i),
+            },
+            h("span", { "aria-hidden": "true" }, m.role === "user" ? "❓" : "🤖"),
+            labelEl,
+          );
+        }),
       );
       head.textContent = `${Math.max(current, 0) + 1} / ${items.length}`;
       place();
@@ -408,6 +565,9 @@ export default definePlugin({
     });
     ctx.cleanup(gemini.watch(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}, ${gemini.SEL.conversationTurn}, ${IMMERSIVE_HOST_SELECTOR}, ${CANVAS_WINDOW_SELECTOR}, ${FOREIGN_TIMELINE_SELECTOR}`, () => { scheduleRender(); return scheduleRender; }));
     ctx.on("settings:betterNavigator", scheduleRender);
+    ctx.on("settings:connectorIcons", scheduleRender);
+    ctx.on("connectorIcons:updated", scheduleRender);
+    ctx.on("betterMentions:icons-changed", scheduleRender);
     ctx.on("gemini:route", () => {
       current = -1;
       currentEl = null;

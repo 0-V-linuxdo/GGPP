@@ -2,8 +2,15 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { filterNavMessages, isChromeNavText, isTopLevelMessageEl, navLabelText, type MessageLike } from "./navItems";
-import { computeNavRailLayout } from "./navItems";
+import {
+  buildNavRowSegments,
+  computeNavRailLayout,
+  filterNavMessages,
+  isChromeNavText,
+  isTopLevelMessageEl,
+  navLabelText,
+  type MessageLike,
+} from "./navItems";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -211,7 +218,9 @@ describe("BetterNavigator wiring", () => {
     expect(src).toMatch(/\.ggpp-nav-menu\s*\{[^}]*overflow-y:\s*auto;\s*overflow-x:\s*hidden;/);
     expect(src).not.toContain(".ggpp-nav-menu::after");
     expect(src).toContain(".ggpp-nav-rail::before");
-    expect(src).toMatch(/\.ggpp-nav-row span:last-child\s*\{[^}]*min-width:\s*0;/);
+    expect(src).toMatch(/\.ggpp-nav-row\s*>\s*span:last-child\s*\{[^}]*min-width:\s*0;/);
+    expect(src).toContain("ggpp-nav-ci");
+    expect(src).toContain("buildNavRowSegments(");
   });
 });
 
@@ -332,5 +341,135 @@ describe("Island UI mention chip deduplication in outline previews", () => {
       children: [ciBadge, makeFakeNode(" 总结")],
     });
     expect(extractCleanUserNodeText(badgeLine)).toBe("@Gemini Notebook 总结");
+  });
+});
+
+describe("v0.2.275 buildNavRowSegments connector icon replacement", () => {
+  const known = ["Mini Rdc", "Webcodex", "Ego(lite) MCP", "Google Workspace", "GitHub"];
+
+  test("replaces leading connector mentions with connector segments and trims prompt body", () => {
+    const res = buildNavRowSegments(
+      { role: "user", text: "@Mini Rdc @Webcodex 任务: 在mini上,继续执行第32轮实机测绘" },
+      { knownConnectors: known },
+    );
+    expect(res.overflowIcons).toBe(0);
+    expect(res.segments).toEqual([
+      { type: "connector", name: "Mini Rdc", raw: "@Mini Rdc" },
+      { type: "connector", name: "Webcodex", raw: "@Webcodex" },
+      { type: "text", text: "任务: 在mini上,继续执行第32轮实机测绘" },
+    ]);
+  });
+
+  test("replaces Neon Island DOM mention chips without @ prefix in user prompt bubbles", () => {
+    const makeText = (t: string): any => ({ nodeType: 3, textContent: t });
+    const makeChip = (label: string, toolId?: string): any => ({
+      nodeType: 1,
+      tagName: "SPAN",
+      textContent: label,
+      childNodes: [makeText(label)],
+      getAttribute: (k: string) =>
+        k === "data-at-mention-chip" ? "true" : k === "data-mention-tool-name" ? (toolId ?? null) : null,
+      matches: (sel: string) => sel.includes("[data-at-mention-chip]"),
+      querySelector: () => null,
+    });
+    const promptEl: any = {
+      nodeType: 1,
+      tagName: "DIV",
+      childNodes: [makeChip("Mini Rdc", "custom_mcp__minirdc"), makeText(" "), makeChip("Webcodex", "custom_mcp__webcodex"), makeText(" 发现问题: tab switch 异常")],
+      getAttribute: () => null,
+      matches: () => false,
+      querySelector: () => null,
+    };
+    const res = buildNavRowSegments(
+      { role: "user", text: "Mini Rdc Webcodex 发现问题: tab switch 异常", el: promptEl },
+      { knownConnectors: known },
+    );
+    expect(res.overflowIcons).toBe(0);
+    expect(res.segments).toEqual([
+      { type: "connector", name: "Mini Rdc", toolId: "custom_mcp__minirdc", raw: "@Mini Rdc" },
+      { type: "connector", name: "Webcodex", toolId: "custom_mcp__webcodex", raw: "@Webcodex" },
+      { type: "text", text: "发现问题: tab switch 异常" },
+    ]);
+  });
+
+  test("replaces inline @Connector mentions inside model/user text while keeping surrounding text", () => {
+    const res = buildNavRowSegments(
+      { role: "model", text: "Thinking it through... 查看截图图片 @Mini Rdc @Webcodex 状态" },
+      { knownConnectors: known },
+    );
+    expect(res.overflowIcons).toBe(0);
+    expect(res.segments).toEqual([
+      { type: "text", text: "Thinking it through... 查看截图图片" },
+      { type: "connector", name: "Mini Rdc", raw: "@Mini Rdc" },
+      { type: "connector", name: "Webcodex", raw: "@Webcodex" },
+      { type: "text", text: "状态" },
+    ]);
+  });
+
+  test("keeps connector name as readable label when message consists solely of a single connector mention", () => {
+    const res = buildNavRowSegments(
+      { role: "user", text: "@Webcodex" },
+      { knownConnectors: known },
+    );
+    expect(res.overflowIcons).toBe(0);
+    expect(res.segments).toEqual([
+      { type: "connector", name: "Webcodex", raw: "@Webcodex" },
+      { type: "text", text: "Webcodex" },
+    ]);
+  });
+
+  test("caps consecutive icons with overflowIcons count when exceeding maxIcons", () => {
+    const res = buildNavRowSegments(
+      { role: "user", text: "@Mini Rdc @Webcodex @Ego(lite) MCP @GitHub 检查所有连接器" },
+      { knownConnectors: known, maxIcons: 2 },
+    );
+    expect(res.overflowIcons).toBe(2);
+    expect(res.segments).toEqual([
+      { type: "connector", name: "Mini Rdc", raw: "@Mini Rdc" },
+      { type: "connector", name: "Webcodex", raw: "@Webcodex" },
+      { type: "text", text: "检查所有连接器" },
+    ]);
+  });
+
+  test("strips StyleX Material ligature glyphs (keyboard_arrow_down) and recognizes connector spans inside spark-thinking-steps", () => {
+    const makeText = (t: string): any => ({ nodeType: 3, textContent: t });
+    const makeSpan = (t: string, testId?: string, children?: any[]): any => ({
+      nodeType: 1,
+      tagName: "SPAN",
+      textContent: t,
+      childElementCount: children ? children.length : 0,
+      childNodes: children ?? [makeText(t)],
+      getAttribute: (k: string) => (k === "data-testid" ? (testId ?? null) : null),
+      matches: (sel: string) => Boolean(testId && sel.includes(testId)),
+      querySelector: () => null,
+    });
+    const modelEl: any = {
+      nodeType: 1,
+      tagName: "SECTION",
+      childElementCount: 1,
+      childNodes: [
+        makeSpan("", "spark-thinking-steps", [
+          makeSpan("正在深入思考…"),
+          makeSpan("keyboard_arrow_down"),
+          makeText(" 查看截图图片 "),
+          makeSpan("Mini Rdc"),
+          makeText(" Running script"),
+        ]),
+      ],
+      getAttribute: () => null,
+      matches: () => false,
+      querySelector: () => null,
+    };
+    const res = buildNavRowSegments(
+      { role: "model", text: "正在深入思考…keyboard_arrow_down 查看截图图片 Mini Rdc Running script", el: modelEl },
+      { knownConnectors: known },
+    );
+    expect(res.segments).toEqual([
+      { type: "text", text: "正在深入思考… 查看截图图片" },
+      { type: "connector", name: "Mini Rdc", raw: "@Mini Rdc" },
+      { type: "text", text: "Running script" },
+    ]);
+    expect(isChromeNavText("model", "思考完毕")).toBe(true);
+    expect(isChromeNavText("model", "思考完畢")).toBe(true);
   });
 });
