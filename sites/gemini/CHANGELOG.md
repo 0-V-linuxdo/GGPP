@@ -1,3 +1,9 @@
+## 0.2.271
+
+- **Prevent Gemini Native Tooltip & Portal Occlusion by `BetterQueue` & `InputHistory` (`UI`, `BetterQueue`, `InputHistory`)**:
+  - **Native BaseUI / FloatingUI / CDK Tooltip Root-Stacking Protection (`ui/ui.css`)**: Guard `:is([data-base-ui-portal], [data-floating-ui-portal]):not([data-ggpp-cls-portal])` and `#ggpp-layer` with `!important` stacking-context resets (`position: static; z-index: auto; isolation: auto; contain: none; transform: none; filter: none; backdrop-filter: none; will-change: auto`) so custom themes, browser mods, or extensions can never trap portaled children at root painting level `0` (while keeping `<html>` as `offsetParent`), provide `@layer base` Luminous z-index fallback tokens (`--x1nvwhmy: 30000` .. `--x8dto6i: 60000`), a `30000` BaseUI/FloatingUI positioner floor, and a `1000` `.cdk-overlay-container` baseline, and pin native tooltip positioners (`:is([role="presentation"], [data-side]):has(> [role="tooltip"])`, `> [role="tooltip"]`, `[data-morph-tooltip]`) to `z-index: 50000 !important` so composer tooltips such as `"Switch model (⇧⌘M)"` always render cleanly above the queue tray.
+  - **Minimal Composer-Adjacent `z-index` for `BetterQueue` (`3`) & `InputHistory` (`4`)**: Lower `.ggpp-q` from `60` to `3` and `.ggpp-ih-hud` from `65` to `4` — still strictly above Gemini's composer chrome (`.chat-container` `1`, `[data-chat-composer-dock]` `1`, `input-container` `2`) while yielding unconditionally to every native floating pill, popover, tooltip, menu, and overlay (`5..60000+`).
+
 ## 0.2.270
 
 - **Fix Update Toast Occlusion by `BetterQueue` & Unify Root Z-Index / Toast Stacking Hierarchy Across All Overlays (`UI`, `BetterQueue`, `InputHistory`, `CompleteToast`, `Userscript++ Update UI`)**:

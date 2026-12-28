@@ -179,7 +179,7 @@ export default definePlugin({
 
     ctx.css(`
       .ggpp-ih-hud {
-        position: fixed; z-index: 65; transform: translate(-50%, -100%);
+        position: fixed; z-index: 4; transform: translate(-50%, -100%);
         display: flex; align-items: center; gap: 2px; padding: 2px 4px 2px 10px; border-radius: 14px;
         background: var(--ggpp-surface-2); color: var(--ggpp-fg-2); box-shadow: var(--ggpp-shadow);
         font: 500 12px/20px var(--ggpp-font); animation: ggpp-ih-in .12s ease-out;

@@ -1366,7 +1366,7 @@ export default definePlugin({
       .ggpp-q-slot { flex: 0 0 auto; align-self: center; box-sizing: border-box; width: 100%; margin: 0 auto 8px; pointer-events: none; }
       .ggpp-q-slot[hidden] { display: none !important; }
       body.ggpp-immersive-open .ggpp-q-slot, body.ggpp-immersive-open .ggpp-q { display: none !important; }
-      .ggpp-q { position: fixed; z-index: 60; pointer-events: auto !important; box-sizing: border-box; margin: 0; border-radius: 20px; background: var(--ggpp-surface); color: var(--ggpp-fg); font: 400 14px/20px var(--ggpp-font); box-shadow: 0 0 0 1px var(--ggpp-border-soft); }
+      .ggpp-q { position: fixed; z-index: 3; pointer-events: auto !important; box-sizing: border-box; margin: 0; border-radius: 20px; background: var(--ggpp-surface); color: var(--ggpp-fg); font: 400 14px/20px var(--ggpp-font); box-shadow: 0 0 0 1px var(--ggpp-border-soft); }
       .ggpp-q[hidden] { display: none !important; }
       .ggpp-q button { pointer-events: auto !important; user-select: none; -webkit-user-drag: none; }
       .ggpp-q button * { pointer-events: none; }

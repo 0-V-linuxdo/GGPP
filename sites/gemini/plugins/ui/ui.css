@@ -43,9 +43,53 @@
   --ggpp-tooltip-fg: #1f1f1f;
 }
 
+@layer base {
+  :where(:root) {
+    --xulx76x: 0;
+    --x1nvwhmy: 30000;
+    --x9q913v: 40000;
+    --x9bx1oe: 50000;
+    --x8dto6i: 60000;
+  }
+
+  :where([data-base-ui-portal], [data-floating-ui-portal]):not([data-ggpp-cls-portal]) > :where([role="presentation"], [data-side], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]) {
+    z-index: 30000;
+  }
+
+  body > :where(.cdk-overlay-container) {
+    position: fixed;
+    z-index: 1000;
+  }
+}
+
+:is([data-base-ui-portal], [data-floating-ui-portal]):not([data-ggpp-cls-portal]) {
+  position: static !important;
+  z-index: auto !important;
+  isolation: auto !important;
+  contain: none !important;
+  transform: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  will-change: auto !important;
+}
+
+:is([data-base-ui-portal], [data-floating-ui-portal]):not([data-ggpp-cls-portal]) :is([role="presentation"], [data-side]):has(> [role="tooltip"]),
+:is([data-base-ui-portal], [data-floating-ui-portal]):not([data-ggpp-cls-portal]) > [role="tooltip"],
+:is([data-base-ui-portal], [data-floating-ui-portal]):not([data-ggpp-cls-portal]) [role="tooltip"][data-side],
+[data-morph-tooltip] {
+  z-index: 50000 !important;
+}
+
 #ggpp-layer {
-  position: static;
-  z-index: auto;
+  position: static !important;
+  z-index: auto !important;
+  isolation: auto !important;
+  contain: none !important;
+  transform: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  will-change: auto !important;
+  opacity: 1 !important;
   width: 0;
   height: 0;
   overflow: visible;

@@ -132,14 +132,22 @@ describe("v0.2.92 cross-plugin audit fixes", () => {
     const udSrc = readFileSync(resolve(PLUGINS, "usageDisplay/index.ts"), "utf8");
     const acSrc = readFileSync(resolve(PLUGINS, "autoConnectors/index.ts"), "utf8");
 
-    // #ggpp-layer must NOT trap children in a 2147483000 stacking context
-    expect(uiCss).toMatch(/#ggpp-layer\s*\{[^}]*position:\s*static;[^}]*z-index:\s*auto;/);
+    // #ggpp-layer must NOT trap children in a stacking context (even under custom themes)
+    expect(uiCss).toMatch(/#ggpp-layer\s*\{[^}]*position:\s*static\s*!important;[^}]*z-index:\s*auto\s*!important;[^}]*isolation:\s*auto\s*!important;/);
     expect(uiCss).not.toMatch(/#ggpp-layer\s*\{[^}]*z-index:\s*2147483000/);
 
-    // Composer-adjacent overlays sit above Gemini composer (2..20) but yield to native Gemini portals (110..1000+)
-    expect(queueSrc).toMatch(/\.ggpp-q\s*\{[^}]*z-index:\s*60;/);
+    // Native BaseUI/FloatingUI portals must never create a level-0 stacking-context trap and native tooltips must sit at 50000
+    expect(uiCss).toMatch(
+      /:is\(\[data-base-ui-portal\],\s*\[data-floating-ui-portal\]\):not\(\[data-ggpp-cls-portal\]\)\s*\{[^}]*position:\s*static\s*!important;[^}]*z-index:\s*auto\s*!important;[^}]*isolation:\s*auto\s*!important;/,
+    );
+    expect(uiCss).toContain("--x9bx1oe: 50000;");
+    expect(uiCss).toMatch(/:has\(>\s*\[role="tooltip"\]\)[\s\S]*?z-index:\s*50000\s*!important;/);
+    expect(uiCss).toMatch(/body\s*>\s*:where\(\.cdk-overlay-container\)\s*\{[^}]*z-index:\s*1000;/);
+
+    // Composer-adjacent overlays sit just above Gemini composer chrome (1..2) and yield to all native floating layers (5..50000+)
+    expect(queueSrc).toMatch(/\.ggpp-q\s*\{[^}]*z-index:\s*3;/);
     expect(queueSrc).not.toContain("pointercancel");
-    expect(ihSrc).toMatch(/\.ggpp-ih-hud\s*\{[^}]*z-index:\s*65;/);
+    expect(ihSrc).toMatch(/\.ggpp-ih-hud\s*\{[^}]*z-index:\s*4;/);
     expect(navSrc).toMatch(/z-index:\s*900;/);
 
     // Persistent top-right completeToast reserves bottom clearance for bottom-right update/action toasts
