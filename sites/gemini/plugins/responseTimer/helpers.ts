@@ -200,7 +200,7 @@ export function isValidDurationKey(key: string): boolean {
     const rawId = key.slice(2).replace(/#\d+$/, "");
     return isStableTimerId(rawId);
   }
-  if (/:(?:m|mh):/.test(key)) return true;
+  if (/:(?:m|mh|ts):/.test(key)) return true;
   return isStableTimerId(key.replace(/#\d+$/, ""));
 }
 

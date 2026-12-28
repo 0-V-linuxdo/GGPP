@@ -394,7 +394,7 @@ export function buildComposerBottomOffsetCss(scale: unknown): string {
   if (pct === 0) {
     return `
       hallucination-disclaimer, .hallucination-disclaimer,
-      [data-chat-composer-dock] [data-test-id*='disclaimer' i], [data-chat-composer-dock] [data-testid*='disclaimer' i], [data-chat-composer-dock] > p {
+      [data-chat-composer-dock] [data-test-id*='disclaimer' i], [data-chat-composer-dock] [data-testid*='disclaimer' i], [data-chat-composer-dock] > p:last-of-type:not(:has(button, input, textarea)) {
         height: 0 !important;
         min-height: 0 !important;
         max-height: 0 !important;
@@ -418,7 +418,7 @@ export function buildComposerBottomOffsetCss(scale: unknown): string {
     const containerPadBottom = Math.round(BASE_CONTAINER_PAD_BOTTOM_PX * factor);
     return `
       hallucination-disclaimer, .hallucination-disclaimer,
-      [data-chat-composer-dock] [data-test-id*='disclaimer' i], [data-chat-composer-dock] [data-testid*='disclaimer' i], [data-chat-composer-dock] > p {
+      [data-chat-composer-dock] [data-test-id*='disclaimer' i], [data-chat-composer-dock] [data-testid*='disclaimer' i], [data-chat-composer-dock] > p:last-of-type:not(:has(button, input, textarea)) {
         min-height: 0 !important;
         max-height: ${disclaimerMaxH}px !important;
         margin-top: 0 !important;
@@ -451,11 +451,26 @@ export function buildComposerOpacityCss(opacity: unknown, blur: unknown): string
       input-container.input-gradient, input-container, input-container .input-area-container, input-area-v2, [data-chat-composer-dock] { background: transparent !important; box-shadow: none !important; }
       input-container::before, input-container::after, [data-chat-composer-dock]::before, [data-chat-composer-dock]::after { background: none !important; }
       input-area-v2 .input-area, [data-chat-composer-dock] form {
+        position: relative;
+        isolation: isolate;
         border-radius: var(--ggpp-composer-radius, 32px) !important;
         border: 1px solid var(--gem-sys-color--outline-variant, color-mix(in srgb, currentColor 18%, transparent)) !important;
         box-sizing: border-box;
+        background: transparent !important;
+      }
+      input-area-v2 .input-area:has([role="tooltip"], [data-morph-tooltip]),
+      [data-chat-composer-dock] form:has([role="tooltip"], [data-morph-tooltip]) {
+        z-index: 50000;
+      }
+      input-area-v2 .input-area::before, [data-chat-composer-dock] form::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        pointer-events: none;
         background-color: color-mix(in srgb, var(--gem-sys-color--surface-container, var(--ggpp-surface)) ${op}%, transparent) !important;
-        ${bl > 0 ? `backdrop-filter: blur(${bl}px) !important;` : ""}
+        ${bl > 0 ? `-webkit-backdrop-filter: blur(${bl}px) !important; backdrop-filter: blur(${bl}px) !important;` : ""}
       }
     `;
 }

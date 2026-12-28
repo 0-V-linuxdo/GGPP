@@ -62,6 +62,8 @@ function pageUsSel(name: string): string {
 export const IMMERSIVE_CHROME_SELECTOR = [
   ".ggpp-ms",
   ".ggpp-q",
+  ".ggpp-ih-hud",
+  ".ggpp-subagent-pill-wrap",
   `.${pageUsSel("ggpp-floating")}`,
   pageUsSel("ggpp-root"),
   pageUsSel("cttf-root"),

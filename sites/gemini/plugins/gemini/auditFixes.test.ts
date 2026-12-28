@@ -150,8 +150,11 @@ describe("v0.2.92 cross-plugin audit fixes", () => {
     expect(ihSrc).toMatch(/\.ggpp-ih-hud\s*\{[^}]*z-index:\s*4;/);
     expect(navSrc).toMatch(/z-index:\s*900;/);
 
-    // Persistent top-right completeToast reserves bottom clearance for bottom-right update/action toasts
-    expect(ctSrc).toMatch(/\.ggpp-ct-stack\s*\{[^}]*z-index:\s*2147482500;[^}]*max-height:\s*calc\(100vh\s*-\s*9\.5rem\);/);
+    // Persistent top-right completeToast reserves bottom clearance for bottom-right update/action toasts and yields to open modals/snackbars
+    expect(ctSrc).toMatch(
+      /\.ggpp-ct-stack\s*\{[^}]*z-index:\s*2147482500;[^}]*max-height:\s*calc\(100vh\s*-\s*9\.5rem(?:\s*-\s*var\(--ggpp-notify-stack-offset,\s*0px\))?\);/,
+    );
+    expect(ctSrc).toContain("[data-luminous-snackbar-content]");
 
     // High-tier GG++ modals, menus, toasts, hover previews, and tooltips follow a strict monotonic ladder
     expect(uiCss).toMatch(/\.ggpp-backdrop\s*\{[^}]*z-index:\s*2147483030;/);
@@ -167,6 +170,28 @@ describe("v0.2.92 cross-plugin audit fixes", () => {
     expect(udSrc).toContain("z-index:2147483200");
     expect(acSrc).toContain("z-index: 2147483200;");
     expect(uiCss).toMatch(/#ggpp-layer\s+\.ggpp-mat-tooltip\s*\{[^}]*z-index:\s*2147483300;/);
+
+    // Anti-regression gates for all 9 global floating-UI / containing-block / dismissal classes:
+    // 1) @layer base must NEVER contain !important on z-index/position/pointer-events (CSS cascade layer inversion guard)
+    const layerBaseBlock = uiCss.match(/@layer\s+base\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+    expect(layerBaseBlock.length).toBeGreaterThan(0);
+    expect(layerBaseBlock).not.toContain("!important");
+
+    // 2) Full portal stacking-context neutralization (opacity/clip-path/mask/mix-blend-mode/perspective/container-type)
+    expect(uiCss).toMatch(/#ggpp-layer\s*\{[^}]*clip-path:\s*none\s*!important;[^}]*perspective:\s*none\s*!important;[^}]*container-type:\s*normal\s*!important;/);
+    expect(uiCss).toMatch(
+      /:is\(\[data-base-ui-portal\],\s*\[data-floating-ui-portal\]\):not\(\[data-ggpp-cls-portal\]\)\s*\{[^}]*opacity:\s*1\s*!important;[^}]*clip-path:\s*none\s*!important;[^}]*perspective:\s*none\s*!important;/,
+    );
+
+    // 3) BetterComposer backdrop-filter must ONLY appear on ::before pseudo-element (never on form / .input-area host)
+    const bcSrc = readFileSync(resolve(PLUGINS, "betterComposer/index.ts"), "utf8");
+    expect(bcSrc).toContain("form::before");
+    expect(bcSrc).toContain('form:has([role="tooltip"], [data-morph-tooltip])');
+    expect(bcSrc).not.toMatch(/\[data-chat-composer-dock\]\s+form\s*\{[^}]*backdrop-filter:/);
+
+    // 4) Update-UI notification container must allow pointer pass-through on empty stack tracks
+    const patchUpdateSrc = readFileSync(resolve(HERE, "../../../../scripts/patch-update-ui.mjs"), "utf8");
+    expect(patchUpdateSrc).toContain("pointer-events: none !important;");
   });
 
   test("CustomInstructions polls actionable send button asynchronously and AutoRetry scopes RETRY to the latest turn", () => {

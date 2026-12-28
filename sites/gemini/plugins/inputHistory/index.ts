@@ -27,6 +27,39 @@ export const normalizeHistoryText = (t: string) =>
 
 const normalize = normalizeHistoryText;
 
+export interface HudRectLike {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  width: number;
+  height: number;
+}
+
+const HUD_OBSTACLE_SEL = ".ggpp-q:not([hidden]), .ggpp-q-slot:not([hidden]), .ggpp-subagent-pill-wrap:not([hidden])";
+
+/**
+ * Compute viewport `top` anchor for `.ggpp-ih-hud` so it clears stacked composer
+ * banners (`.ggpp-q`, `.ggpp-subagent-pill-wrap`) instead of colliding with them.
+ */
+export function computeHudAnchorTop(
+  boxRect: HudRectLike,
+  obstacleRects: readonly HudRectLike[],
+  gap = 8,
+  minViewportTop = 36,
+): number {
+  let minTop = boxRect.top;
+  for (const obs of obstacleRects) {
+    if (obs.width <= 0 || obs.height <= 0) continue;
+    const overlapsX = Math.min(boxRect.right, obs.right) - Math.max(boxRect.left, obs.left) > 8;
+    if (!overlapsX) continue;
+    if (obs.top < boxRect.bottom && obs.bottom >= minTop - 240) {
+      minTop = Math.min(minTop, obs.top);
+    }
+  }
+  return Math.max(minViewportTop, Math.round(minTop - gap));
+}
+
 /** True while Gemini's `@` mention popup is visibly open so ArrowUp/ArrowDown navigate the popup. */
 export function isMentionPopupOpen(root: ParentNode = document): boolean {
   if (!root || typeof root.querySelectorAll !== "function") return false;
@@ -146,12 +179,29 @@ export default definePlugin({
     ctx.cleanup(() => hud.remove());
 
     let hudBoxRo: ResizeObserver | null = null;
-    let hudObservedBox: HTMLElement | null = null;
+    let hudObservedEls: HTMLElement[] = [];
+    let hudObstacleMo: MutationObserver | null = null;
+    let hudObstacleRaf = 0;
     const stopHudResizeObserver = () => {
       hudBoxRo?.disconnect();
-      hudObservedBox = null;
+      hudObservedEls = [];
+      hudObstacleMo?.disconnect();
+      hudObstacleMo = null;
+      if (hudObstacleRaf && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(hudObstacleRaf);
+        hudObstacleRaf = 0;
+      }
     };
     ctx.cleanup(stopHudResizeObserver);
+
+    function collectHudObstacles(): HTMLElement[] {
+      if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return [];
+      return Array.from(document.querySelectorAll<HTMLElement>(HUD_OBSTACLE_SEL)).filter((el) => {
+        if (!el.isConnected || el.hidden) return false;
+        if (el.style?.display === "none" || el.style?.visibility === "hidden") return false;
+        return true;
+      });
+    }
 
     function placeHud() {
       if (cursor < 0 || modalOpen) {
@@ -161,18 +211,49 @@ export default definePlugin({
       }
       const box = gemini.q(gemini.SEL.inputArea) ?? gemini.composer();
       if (!box) return;
-      if (typeof ResizeObserver !== "undefined" && hudObservedBox !== box) {
+      const obstacles = collectHudObstacles();
+      const nextObserved = [box, ...obstacles];
+      if (
+        typeof ResizeObserver !== "undefined" &&
+        (nextObserved.length !== hudObservedEls.length || nextObserved.some((el, idx) => el !== hudObservedEls[idx]))
+      ) {
         if (!hudBoxRo) hudBoxRo = new ResizeObserver(placeHud);
         hudBoxRo.disconnect();
-        hudBoxRo.observe(box);
-        hudObservedBox = box;
+        for (const el of nextObserved) hudBoxRo.observe(el);
+        hudObservedEls = nextObserved;
+      }
+      if (!hudObstacleMo && typeof MutationObserver !== "undefined") {
+        const dockRoot =
+          box.closest?.<HTMLElement>("[data-chat-composer-dock], .input-area-container") ??
+          box.parentElement ??
+          document.body;
+        if (dockRoot) {
+          hudObstacleMo = new MutationObserver(() => {
+            if (cursor < 0 || modalOpen || hudObstacleRaf) return;
+            if (typeof requestAnimationFrame === "function") {
+              hudObstacleRaf = requestAnimationFrame(() => {
+                hudObstacleRaf = 0;
+                placeHud();
+              });
+            } else {
+              placeHud();
+            }
+          });
+          hudObstacleMo.observe(dockRoot, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["hidden", "class"],
+          });
+        }
       }
       const r = box.getBoundingClientRect();
+      const obstacleRects = obstacles.map((el) => el.getBoundingClientRect());
       counter.textContent = `${cursor + 1} / ${list.length}`;
       counter.setAttribute("aria-label", `Show input history (${cursor + 1} / ${list.length})`);
       hud.hidden = false;
       hud.style.left = `${r.left + r.width / 2}px`;
-      hud.style.top = `${r.top - 8}px`;
+      hud.style.top = `${computeHudAnchorTop(r, obstacleRects)}px`;
     }
     window.addEventListener("resize", placeHud, { signal: ctx.signal });
     document.addEventListener("scroll", placeHud, { capture: true, passive: true, signal: ctx.signal });
@@ -185,6 +266,7 @@ export default definePlugin({
         font: 500 12px/20px var(--ggpp-font); animation: ggpp-ih-in .12s ease-out;
       }
       .ggpp-ih-hud[hidden] { display: none; }
+      body.ggpp-immersive-open .ggpp-ih-hud { display: none !important; }
       .ggpp-ih-hud button { all: unset; cursor: pointer; border-radius: 10px; padding: 0 4px; display: inline-grid; place-items: center; }
       .ggpp-ih-hud button:hover { background: var(--ggpp-hover); color: var(--ggpp-fg); }
       .ggpp-ih-count { font-variant-numeric: tabular-nums; }

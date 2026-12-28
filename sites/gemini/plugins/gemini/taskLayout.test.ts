@@ -375,6 +375,8 @@ describe("immersive hosts and foreign timelines", () => {
     expect(IMMERSIVE_CHROME_SELECTOR).not.toContain(".ggpp-chatbar");
     expect(IMMERSIVE_CHROME_SELECTOR).toContain(".ggpp-ms");
     expect(IMMERSIVE_CHROME_SELECTOR).toContain(".ggpp-q");
+    expect(IMMERSIVE_CHROME_SELECTOR).toContain(".ggpp-ih-hud");
+    expect(IMMERSIVE_CHROME_SELECTOR).toContain(".ggpp-subagent-pill-wrap");
     expect(IMMERSIVE_CHROME_SELECTOR).toContain(".uspp-ggpp-floating");
     expect(IMMERSIVE_CHROME_SELECTOR).toContain("uspp-ggpp-root");
     expect(IMMERSIVE_CHROME_SELECTOR).toContain("uspp-cttf-root");
@@ -383,7 +385,7 @@ describe("immersive hosts and foreign timelines", () => {
     expect(IMMERSIVE_CHROME_SELECTOR).not.toContain("uspp-ggpp-ggpp");
     expect(IMMERSIVE_CHROME_SELECTOR).not.toContain("uspp-ggpp-cttf");
     expect(immersiveChromeHideCss()).toBe(
-      "body.ggpp-immersive-open :is(.ggpp-ms, .ggpp-q, .uspp-ggpp-floating, uspp-ggpp-root, uspp-cttf-root, .uspp-cttf-bar, .gv-usage-pill)",
+      "body.ggpp-immersive-open :is(.ggpp-ms, .ggpp-q, .ggpp-ih-hud, .ggpp-subagent-pill-wrap, .uspp-ggpp-floating, uspp-ggpp-root, uspp-cttf-root, .uspp-cttf-bar, .gv-usage-pill)",
     );
   });
 

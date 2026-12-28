@@ -187,10 +187,20 @@ export default definePlugin({
       "pointerover",
       (e: PointerEvent) => {
         if (e.pointerType === "touch") return;
-        const t = eventElement(e.target)?.closest?.<HTMLElement>("[data-ggpp-tooltip]");
-        if (t) scheduleTip(t);
-        else if (tipAnchor) hideTip(false);
-        else if (tipPending) cancelPendingTip();
+        const targetEl = eventElement(e.target);
+        const t = targetEl?.closest?.<HTMLElement>("[data-ggpp-tooltip]");
+        if (t) {
+          scheduleTip(t);
+        } else if (
+          (tipAnchor || tipPending) &&
+          targetEl?.closest?.(
+            "[data-base-ui-portal], [data-floating-ui-portal], .cdk-overlay-container, button, [role='button'], [role='menuitem'], a[href]",
+          )
+        ) {
+          hideTip(true);
+        } else if (tipAnchor) {
+          hideTip(false);
+        } else if (tipPending) cancelPendingTip();
       },
       { capture: true, signal: ctx.signal },
     );
@@ -226,6 +236,15 @@ export default definePlugin({
       { capture: true, signal: ctx.signal },
     );
     document.addEventListener("scroll", () => hideTip(true), { capture: true, passive: true, signal: ctx.signal });
+    document.addEventListener("wheel", () => hideTip(true), { capture: true, passive: true, signal: ctx.signal });
+    window.addEventListener("blur", () => hideTip(true), { signal: ctx.signal });
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (document.hidden) hideTip(true);
+      },
+      { signal: ctx.signal },
+    );
     ctx.on("gemini:route", () => hideTip(true));
     ctx.cleanup(() => hideTip(true));
 
@@ -402,6 +421,13 @@ export default definePlugin({
     ctx.cleanup(detachModalGuards);
 
     function modal(o: ModalOptions): ModalHandle {
+      hideTip(true);
+      closeFrom(0);
+      try {
+        window.dispatchEvent(new CustomEvent("ggpp:modal-open"));
+      } catch {
+        /* ignore in minimal test DOM */
+      }
       const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const body = h("div", { class: "ggpp-modal-body" }, o.content as any);
       let closed = false;

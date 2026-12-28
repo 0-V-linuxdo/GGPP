@@ -472,7 +472,22 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
   function onDocPointerOver(e: Event) {
     if ((e as PointerEvent).pointerType === "touch") return;
     const hit = closestTriggerInDoc(e.target, barSelector, triggerSelector);
-    if (!hit) return;
+    if (!hit) {
+      if (visible || showTimer != null || hideTimer != null) {
+        const targetEl = isElementNode(e.target) ? e.target : null;
+        if (targetEl && !(config.interactive && tipEl && tipEl.contains(targetEl))) {
+          if (
+            targetEl.closest(
+              "[data-base-ui-portal], [data-floating-ui-portal], .cdk-overlay-container, button, [role='button'], [role='menuitem'], a[href]",
+            )
+          ) {
+            hoverInside = false;
+            hideNow();
+          }
+        }
+      }
+      return;
+    }
     if (!bars.has(hit.bar)) {
       bindBar(hit.bar);
       observeBar(hit.bar);
@@ -482,6 +497,34 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
     hoverInside = true;
     if (escapeLatch) return;
     requestShow(hit.btn);
+  }
+
+  function onDocPointerDown(e: Event) {
+    if (!visible && showTimer == null && hideTimer == null) return;
+    if (config.interactive && tipEl && e.target && tipEl.contains(e.target as Node)) return;
+    hoverInside = false;
+    focusInside = false;
+    hideNow();
+  }
+
+  function onWheel() {
+    if (!visible && showTimer == null && hideTimer == null) return;
+    hoverInside = false;
+    hideNow();
+  }
+
+  function onWinBlur() {
+    if (!visible && showTimer == null && hideTimer == null) return;
+    hoverInside = false;
+    focusInside = false;
+    hideNow();
+  }
+
+  function onVisibilityChange() {
+    if (!(doc as Document).hidden) return;
+    hoverInside = false;
+    focusInside = false;
+    hideNow();
   }
 
   function onDocPointerOut(e: Event) {
@@ -662,12 +705,16 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
     if (typeof doc.addEventListener === "function") {
       doc.addEventListener("pointerover", onDocPointerOver, true);
       doc.addEventListener("pointerout", onDocPointerOut, true);
+      doc.addEventListener("pointerdown", onDocPointerDown, true);
+      doc.addEventListener("wheel", onWheel, { capture: true, passive: true });
       doc.addEventListener("focusin", onDocFocusIn, true);
       doc.addEventListener("focusout", onDocFocusOut, true);
+      doc.addEventListener("visibilitychange", onVisibilityChange);
     }
     win.addEventListener("keydown", onKeyDown, true);
     win.addEventListener("scroll", onScroll, true);
     win.addEventListener("resize", onResize);
+    win.addEventListener("blur", onWinBlur);
   }
 
   function detach() {
@@ -682,12 +729,16 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
     if (typeof doc.removeEventListener === "function") {
       doc.removeEventListener("pointerover", onDocPointerOver, true);
       doc.removeEventListener("pointerout", onDocPointerOut, true);
+      doc.removeEventListener("pointerdown", onDocPointerDown, true);
+      doc.removeEventListener("wheel", onWheel, true);
       doc.removeEventListener("focusin", onDocFocusIn, true);
       doc.removeEventListener("focusout", onDocFocusOut, true);
+      doc.removeEventListener("visibilitychange", onVisibilityChange);
     }
     win.removeEventListener("keydown", onKeyDown, true);
     win.removeEventListener("scroll", onScroll, true);
     win.removeEventListener("resize", onResize);
+    win.removeEventListener("blur", onWinBlur);
     mo?.disconnect();
     mo = null;
     for (const bar of [...bars]) unbindBar(bar);

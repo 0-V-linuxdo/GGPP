@@ -550,7 +550,7 @@ const STYLES_OLD = `.uspp-notify-stack { position: fixed; right: 16px; bottom: 1
 .uspp-notify-title { font-weight: 600; }
 .uspp-notify-body { color: var(--uspp-fg-secondary); font-size: 13px; margin-top: 2px; word-break: break-word; }`;
 
-const STYLES_NEW = `.uspp-notify-stack { position: fixed; right: 16px; bottom: 16px; z-index: 2147483600; display: flex; flex-direction: column; gap: 8px; width: min(384px, calc(100vw - 32px)); pointer-events: none; }
+const STYLES_NEW = `.uspp-notify-stack { position: fixed; right: 16px; bottom: 16px; z-index: 2147483600; display: flex; flex-direction: column; gap: 8px; width: min(384px, calc(100vw - 32px)); pointer-events: none !important; }
 .uspp-notify { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 12px; border-radius: 16px; background: var(--uspp-surface-l2); color: var(--uspp-fg-primary); border: 1px solid var(--uspp-border-l2); box-shadow: 0 10px 32px rgb(0 0 0 / .32); font-size: 14px; line-height: 1.45; pointer-events: auto; animation: uspp-fade .12s ease-out; transition: border-color .15s, background .15s; }
 .uspp-notify[data-clickable] { cursor: pointer; }
 .uspp-notify[data-clickable]:hover { border-color: var(--uspp-ring); }

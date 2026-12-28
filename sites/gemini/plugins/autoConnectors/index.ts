@@ -1066,10 +1066,21 @@ export default definePlugin({
     document.addEventListener(
       "pointerover",
       (e) => {
-        const btn = eventElement(e.target)?.closest?.<HTMLElement>(
+        if ((e as PointerEvent).pointerType === "touch") return;
+        const targetEl = eventElement(e.target);
+        const btn = targetEl?.closest?.<HTMLElement>(
           '.ggpp-chatbar-btn[data-ggpp-button="autoConnectors"]',
         );
-        if (btn) scheduleHoverPreview(btn);
+        if (btn) {
+          scheduleHoverPreview(btn);
+        } else if (
+          (previewAnchor || previewShowTimer) &&
+          targetEl?.closest?.(
+            "[data-base-ui-portal], [data-floating-ui-portal], .cdk-overlay-container, button, [role='button'], [role='menuitem'], a[href]",
+          )
+        ) {
+          hideHoverPreview(true);
+        }
       },
       { capture: true, signal: ctx.signal },
     );
@@ -1115,6 +1126,15 @@ export default definePlugin({
       },
       { capture: true, signal: ctx.signal },
     );
+    document.addEventListener("pointerdown", () => hideHoverPreview(true), {
+      capture: true,
+      signal: ctx.signal,
+    });
+    document.addEventListener("wheel", () => hideHoverPreview(true), {
+      capture: true,
+      passive: true,
+      signal: ctx.signal,
+    });
     ctx.on("gemini:route", () => hideHoverPreview(true));
     window.addEventListener("scroll", () => hideHoverPreview(true), {
       capture: true,
@@ -1125,6 +1145,16 @@ export default definePlugin({
       passive: true,
       signal: ctx.signal,
     });
+    window.addEventListener("blur", () => hideHoverPreview(true), {
+      signal: ctx.signal,
+    });
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (document.hidden) hideHoverPreview(true);
+      },
+      { signal: ctx.signal },
+    );
     ctx.cleanup(() => {
       clearPreviewTimers();
       previewEl.remove();

@@ -134,11 +134,13 @@ describe("betterComposer CSS builders", () => {
     expect(buildComposerBottomOffsetCss(150)).toContain("padding-bottom: 18px !important;");
   });
 
-  test("buildComposerOpacityCss handles 100%, frosted translucent, and 0% blur", () => {
+  test("buildComposerOpacityCss handles 100%, frosted translucent ::before layer (no fixed containing-block trap), and 0% blur", () => {
     expect(buildComposerOpacityCss(100, 16)).toBe("");
     const frosted = buildComposerOpacityCss(50, 16);
     expect(frosted).toContain("50%, transparent");
     expect(frosted).toContain("backdrop-filter: blur(16px) !important;");
+    expect(frosted).toContain("form::before");
+    expect(frosted).toContain("isolation: isolate;");
     const noBlur = buildComposerOpacityCss(40, 0);
     expect(noBlur).toContain("40%, transparent");
     expect(noBlur).not.toContain("backdrop-filter");

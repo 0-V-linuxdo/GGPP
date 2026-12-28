@@ -2228,8 +2228,70 @@ export default definePlugin({
     /** Conversation the in-flight reply belongs to. */
     let generatingIn: string | null = null;
     let generatingTitle = "";
-    /** Per-conversation generation start times preserved across chat switches. */
-    const startedAtByConv = new Map<string, number>();
+    /** Per-conversation generation start times preserved across chat switches and mid-turn page reloads. */
+    const SESSION_ACTIVE_STARTS_KEY = "ggpp:gemini:active-starts:v1";
+    const MAX_PERSISTED_ACTIVE_START_AGE_MS = 6 * 60 * 60_000;
+    const rawStartedAtMap = new Map<string, number>();
+    const persistActiveStartsToSession = () => {
+      try {
+        if (typeof sessionStorage === "undefined" || !sessionStorage) return;
+        const nowPersist = Date.now();
+        const out: Record<string, number> = {};
+        for (const [k, ts] of rawStartedAtMap.entries()) {
+          if (typeof ts === "number" && Number.isFinite(ts) && ts > 0 && nowPersist - ts <= MAX_PERSISTED_ACTIVE_START_AGE_MS) {
+            out[k] = ts;
+          }
+        }
+        sessionStorage.setItem(SESSION_ACTIVE_STARTS_KEY, JSON.stringify(out));
+      } catch {
+        /* ignore storage errors */
+      }
+    };
+    try {
+      if (typeof sessionStorage !== "undefined" && sessionStorage) {
+        const raw = sessionStorage.getItem(SESSION_ACTIVE_STARTS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Record<string, unknown>;
+          const nowHydrate = Date.now();
+          if (parsed && typeof parsed === "object") {
+            for (const [k, ts] of Object.entries(parsed)) {
+              const nk = normalizeConversationId(k) || k;
+              if (
+                nk &&
+                typeof ts === "number" &&
+                Number.isFinite(ts) &&
+                ts > 0 &&
+                nowHydrate - ts <= MAX_PERSISTED_ACTIVE_START_AGE_MS
+              ) {
+                rawStartedAtMap.set(nk, ts);
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+    const normStartKey = (cid: string): string => normalizeConversationId(cid) || cid;
+    const startedAtByConv = {
+      get(cid: string): number | undefined {
+        return rawStartedAtMap.get(normStartKey(cid)) ?? rawStartedAtMap.get(cid);
+      },
+      set(cid: string, ts: number) {
+        rawStartedAtMap.set(normStartKey(cid), ts);
+        persistActiveStartsToSession();
+        return startedAtByConv;
+      },
+      delete(cid: string): boolean {
+        const a = rawStartedAtMap.delete(normStartKey(cid));
+        const b = rawStartedAtMap.delete(cid);
+        if (a || b) persistActiveStartsToSession();
+        return a || b;
+      },
+      has(cid: string): boolean {
+        return rawStartedAtMap.has(normStartKey(cid)) || rawStartedAtMap.has(cid);
+      },
+    };
     /** Per-conversation overall multi-step workflow start times preserved until workflowComplete. */
     const workflowStartedAtByConv = new Map<string, number>();
     /** Unsettled mid-turn finish snapshots so tool/handoff pauses resume with original startedAt. */
@@ -3095,6 +3157,12 @@ export default definePlugin({
     let prevRawActive = false;
     let prevReplyStreaming = false;
     let replyEndTimer: ReturnType<typeof setTimeout> | undefined;
+    let unfinalizedReplyRespEl: HTMLElement | null = null;
+    let unfinalizedReplyMeta: {
+      convId: string | null;
+      subIdx: number;
+      startedAt: number;
+    } | null = null;
     ctx.cleanup(() => clearTimeout(replyEndTimer));
 
     const getModelSubIndex = (el: HTMLElement | null | undefined): number => {
@@ -3107,6 +3175,45 @@ export default definePlugin({
       }).subIndex;
     };
 
+    const readAuthoritativeModelElementStart = (
+      el: HTMLElement | null | undefined,
+      subIdx: number,
+    ): number | undefined => {
+      if (!el) return undefined;
+      const readOne = (node: HTMLElement): number | undefined => {
+        const s = readIslandElementTurnSnapshot(node);
+        if (typeof s?.timestampMs === "number" && Number.isFinite(s.timestampMs) && s.timestampMs > 0) {
+          return s.timestampMs;
+        }
+        if (
+          typeof s?.requestTimestampMs === "number" &&
+          Number.isFinite(s.requestTimestampMs) &&
+          s.requestTimestampMs > 0
+        ) {
+          return s.requestTimestampMs;
+        }
+        const ds = Number(node.dataset?.ggppStartMs);
+        if (Number.isFinite(ds) && ds > 100_000_000_000) return ds;
+        return undefined;
+      };
+      const cand = readOne(el);
+      if (cand === undefined) return undefined;
+      const nowMs = Date.now();
+      if (cand > nowMs + 5_000 || nowMs - cand > 6 * 60 * 60_000) return undefined;
+      if (subIdx > 0) {
+        const grp = resolveLogicalModelGroup(el, { SEL, qa, hasUserPromptContent, messages });
+        for (let i = 0; i < subIdx && i < grp.groupModels.length; i++) {
+          const sib = grp.groupModels[i];
+          if (!sib || sib === el) continue;
+          const sibTs = readOne(sib);
+          if (sibTs !== undefined && (Math.abs(cand - sibTs) <= 1_000 || cand < sibTs - 1_000)) {
+            return undefined;
+          }
+        }
+      }
+      return cand;
+    };
+
     const recordOrReadReplyElementStart = (
       el: HTMLElement | null | undefined,
       candidateStart: number,
@@ -3114,15 +3221,24 @@ export default definePlugin({
       if (!el || el === preSendTailRespEl) {
         return { startAt: candidateStart, wasExisting: false };
       }
+      const subIdx = getModelSubIndex(el);
+      const authElemStart = readAuthoritativeModelElementStart(el, subIdx);
       const existing = replyElementStartedAt.get(el);
       if (typeof existing === "number" && existing > 0) {
+        if (typeof authElemStart === "number" && existing - authElemStart > 2_000) {
+          replyElementStartedAt.set(el, authElemStart);
+          return { startAt: authElemStart, wasExisting: true };
+        }
         return { startAt: existing, wasExisting: true };
       }
-      const subIdx = getModelSubIndex(el);
+      const effectiveCand =
+        typeof authElemStart === "number" && candidateStart - authElemStart > 2_000
+          ? authElemStart
+          : candidateStart;
       const startAt =
         subIdx === 0 && generatingSince > 0
-          ? Math.min(candidateStart, generatingSince)
-          : candidateStart;
+          ? Math.min(effectiveCand, generatingSince)
+          : effectiveCand;
       replyElementStartedAt.set(el, startAt);
       return { startAt, wasExisting: false };
     };
@@ -3165,6 +3281,10 @@ export default definePlugin({
       const wfDur = wfStart > 0 ? Math.max(0, nowTurnEnd - wfStart) : tDur;
       const st = isGeneratingState();
       const wfComplete = !st.active && !isAwaitingSubagentSynthesis();
+      if (!targetResp || unfinalizedReplyRespEl === targetResp) {
+        unfinalizedReplyRespEl = null;
+        unfinalizedReplyMeta = null;
+      }
       replyTurnStartedAt = 0;
       ctx.emit("gemini:reply-turn-end", {
         conversationId: route.conversationId,
@@ -3186,20 +3306,57 @@ export default definePlugin({
       checkRoute();
       const { active: now, rawActive, replyStreaming, subagentsRunning } = isGeneratingState();
       const curWKey = unsettledKeyOf(route.conversationId);
-      const curTailForTurn = qa(SEL.modelResponse).pop() ?? null;
+      const allModelElsForTurn = qa(SEL.modelResponse);
+      const curTailForTurn = allModelElsForTurn[allModelElsForTurn.length - 1] ?? null;
+      if (
+        unfinalizedReplyMeta &&
+        !sameConversationId(unfinalizedReplyMeta.convId, route.conversationId) &&
+        unfinalizedReplyMeta.convId !== route.conversationId
+      ) {
+        unfinalizedReplyRespEl = null;
+        unfinalizedReplyMeta = null;
+      } else if (
+        unfinalizedReplyRespEl &&
+        !unfinalizedReplyRespEl.isConnected &&
+        unfinalizedReplyMeta
+      ) {
+        // Re-bind across React 19 `punctualRefresh` `<section>` replacement so `turn_A` never drops `gemini:reply-turn-end`
+        const candidatePrev =
+          allModelElsForTurn.length >= 2 && curTailForTurn && getModelSubIndex(curTailForTurn) === unfinalizedReplyMeta.subIdx + 1
+            ? allModelElsForTurn[allModelElsForTurn.length - 2]
+            : allModelElsForTurn.find((m) => getModelSubIndex(m) === unfinalizedReplyMeta!.subIdx) ?? null;
+        if (candidatePrev && candidatePrev !== curTailForTurn) {
+          if (unfinalizedReplyMeta.startedAt > 0 && !replyElementStartedAt.has(candidatePrev)) {
+            replyElementStartedAt.set(candidatePrev, unfinalizedReplyMeta.startedAt);
+          }
+          unfinalizedReplyRespEl = candidatePrev;
+        }
+      }
 
       if (replyStreaming) {
+        const prevUnfinalized =
+          unfinalizedReplyRespEl && unfinalizedReplyRespEl.isConnected
+            ? unfinalizedReplyRespEl
+            : lastReplyTurnRespEl && lastReplyTurnRespEl.isConnected
+              ? lastReplyTurnRespEl
+              : null;
         const switchedToNewModelResp =
           !!curTailForTurn &&
-          !!lastReplyTurnRespEl &&
-          lastReplyTurnRespEl.isConnected &&
-          curTailForTurn !== lastReplyTurnRespEl;
+          !!prevUnfinalized &&
+          curTailForTurn !== prevUnfinalized;
         if (replyEndTimer !== undefined && !switchedToNewModelResp) {
           clearTimeout(replyEndTimer);
           replyEndTimer = undefined;
         } else if (!prevReplyStreaming || switchedToNewModelResp || replyTurnStartedAt <= 0) {
-          if (switchedToNewModelResp && (prevReplyStreaming || replyEndTimer !== undefined) && replyTurnStartedAt > 0) {
-            emitReplyTurnEndNow(lastReplyTurnRespEl);
+          if (
+            switchedToNewModelResp &&
+            prevUnfinalized &&
+            (prevReplyStreaming ||
+              replyEndTimer !== undefined ||
+              replyTurnStartedAt > 0 ||
+              unfinalizedReplyRespEl === prevUnfinalized)
+          ) {
+            emitReplyTurnEndNow(prevUnfinalized);
           } else if (replyEndTimer !== undefined) {
             clearTimeout(replyEndTimer);
             replyEndTimer = undefined;
@@ -3211,6 +3368,14 @@ export default definePlugin({
           );
           replyTurnStartedAt = resolvedTurnStart;
           lastReplyTurnRespEl = curTailForTurn;
+          unfinalizedReplyRespEl = curTailForTurn;
+          unfinalizedReplyMeta = curTailForTurn
+            ? {
+                convId: route.conversationId,
+                subIdx: getModelSubIndex(curTailForTurn),
+                startedAt: resolvedTurnStart,
+              }
+            : null;
           const wfStart = workflowStartedAtByConv.get(curWKey) ?? (generatingSince > 0 ? generatingSince : resolvedTurnStart);
           workflowStartedAtByConv.set(curWKey, wfStart);
           if (!wasExisting || switchedToNewModelResp) {
@@ -3234,6 +3399,12 @@ export default definePlugin({
             }
           }
           lastReplyTurnRespEl = curTailForTurn;
+          unfinalizedReplyRespEl = curTailForTurn;
+          unfinalizedReplyMeta = {
+            convId: route.conversationId,
+            subIdx: getModelSubIndex(curTailForTurn),
+            startedAt: replyElementStartedAt.get(curTailForTurn) ?? (replyTurnStartedAt || generatingSince),
+          };
         }
       } else if (prevReplyStreaming && replyEndTimer === undefined) {
         const endedRespSnapshot = lastReplyTurnRespEl ?? curTailForTurn;
@@ -3243,11 +3414,22 @@ export default definePlugin({
           const curSt = isGeneratingState();
           if (curSt.replyStreaming) return;
           const endedSnap = endedRespSnapshot ? readIslandElementTurnSnapshot(endedRespSnapshot) : null;
-          if (curSt.rawActive && !curSt.subagentsRunning && endedSnap?.isTerminal !== true) {
+          if (
+            endedSnap?.isActivelyStreaming ||
+            ((curSt.rawActive || curSt.subagentsRunning) && endedSnap?.isTerminal !== true)
+          ) {
             return;
           }
           emitReplyTurnEndNow(endedRespSnapshot);
         }, 260);
+      } else if (
+        !replyStreaming &&
+        replyEndTimer === undefined &&
+        unfinalizedReplyRespEl &&
+        unfinalizedReplyRespEl.isConnected &&
+        readIslandElementTurnSnapshot(unfinalizedReplyRespEl)?.isTerminal === true
+      ) {
+        emitReplyTurnEndNow(unfinalizedReplyRespEl);
       }
       prevReplyStreaming = replyStreaming;
 
@@ -3348,27 +3530,80 @@ export default definePlugin({
             }
           }
         }
+        const readDirectStartForModel = (
+          el: HTMLElement | null | undefined,
+          snap?: ReturnType<typeof readIslandElementTurnSnapshot> | null,
+        ): number | undefined => {
+          if (!el) return undefined;
+          const s = snap !== undefined ? snap : readIslandElementTurnSnapshot(el);
+          if (typeof s?.timestampMs === "number" && Number.isFinite(s.timestampMs) && s.timestampMs > 0) {
+            return s.timestampMs;
+          }
+          if (
+            typeof s?.requestTimestampMs === "number" &&
+            Number.isFinite(s.requestTimestampMs) &&
+            s.requestTimestampMs > 0
+          ) {
+            return s.requestTimestampMs;
+          }
+          const ds = Number(el.dataset?.ggppStartMs);
+          if (Number.isFinite(ds) && ds > 100_000_000_000) return ds;
+          return undefined;
+        };
+        const tailAuthStart = (() => {
+          const cand = readDirectStartForModel(tailRespForStart, tailSnapForStart);
+          if (cand === undefined) return undefined;
+          if (tailSubIdxForStart > 0 && tailRespForStart) {
+            const grp = resolveLogicalModelGroup(tailRespForStart, {
+              SEL,
+              qa,
+              hasUserPromptContent,
+              messages,
+            });
+            for (let i = 0; i < tailSubIdxForStart && i < grp.groupModels.length; i++) {
+              const sib = grp.groupModels[i];
+              if (!sib || sib === tailRespForStart) continue;
+              const sibTs = readDirectStartForModel(sib);
+              if (sibTs !== undefined && (Math.abs(cand - sibTs) <= 1_000 || cand < sibTs - 1_000)) {
+                return undefined;
+              }
+            }
+          }
+          return cand;
+        })();
+        const tailLooksUnfinished = tailSnapForStart
+          ? Boolean(tailSnapForStart.isActivelyStreaming || tailSnapForStart.isTerminal === false)
+          : Boolean(
+              tailRespForStart &&
+                !responseHasFinalChrome(tailRespForStart, SEL.responseActions, SEL.error, SEL.conversationTurn),
+            );
         if (
-          tailSubIdxForStart === 0 &&
           (convSentAt <= 0 || nowGuard - convSentAt > 10_000) &&
-          (tailSnapForStart?.isActivelyStreaming || tailSnapForStart?.isTerminal === false) &&
-          typeof tailSnapForStart.timestampMs === "number" &&
-          !isStaleAgainstSendOrTurn(tailSnapForStart.timestampMs) &&
-          (preservedStart === undefined || Math.abs(preservedStart - tailSnapForStart.timestampMs) > 5_000)
+          tailLooksUnfinished &&
+          typeof tailAuthStart === "number" &&
+          !isStaleAgainstSendOrTurn(tailAuthStart) &&
+          (preservedStart === undefined || Math.abs(preservedStart - tailAuthStart) > 5_000)
         ) {
-          preservedStart = tailSnapForStart.timestampMs;
+          preservedStart = tailAuthStart;
         }
         const resumed = preservedStart !== undefined;
         const nowStart = Date.now();
         generatingSince = preservedStart ?? nowStart;
+        const curTailAtStart = qa(SEL.modelResponse).pop() ?? null;
         if (replyTurnStartedAt <= 0) {
-          const curTail = qa(SEL.modelResponse).pop() ?? null;
           const { startAt: resolvedTurnStart } = recordOrReadReplyElementStart(
-            curTail,
+            curTailAtStart,
             resumed ? generatingSince : nowStart,
           );
           replyTurnStartedAt = resolvedTurnStart;
-          lastReplyTurnRespEl = curTail;
+          lastReplyTurnRespEl = curTailAtStart;
+        } else if (
+          resumed &&
+          typeof tailAuthStart === "number" &&
+          replyTurnStartedAt - tailAuthStart > 2_000
+        ) {
+          replyTurnStartedAt = tailAuthStart;
+          if (curTailAtStart) replyElementStartedAt.set(curTailAtStart, tailAuthStart);
         }
         const wfStart = workflowStartedAtByConv.get(uKey) ?? generatingSince;
         workflowStartedAtByConv.set(uKey, wfStart);
@@ -3605,6 +3840,8 @@ export default definePlugin({
         replyEndTimer = undefined;
       }
       replyTurnStartedAt = 0;
+      unfinalizedReplyRespEl = null;
+      unfinalizedReplyMeta = null;
       if (workflowComplete) {
         workflowStartedAtByConv.delete(uKey);
         const wf = subagentWorkflowByConv.get(uKey);
@@ -3644,6 +3881,14 @@ export default definePlugin({
       subagentCompletedSeenAt = 0;
       subagentCompletedResp = null;
       lastSubagentsRunningAt = 0;
+      if (replyEndTimer !== undefined) {
+        clearTimeout(replyEndTimer);
+        replyEndTimer = undefined;
+      }
+      replyTurnStartedAt = 0;
+      lastReplyTurnRespEl = null;
+      unfinalizedReplyRespEl = null;
+      unfinalizedReplyMeta = null;
       if (leftStart > 0) startedAtByConv.set(left, leftStart);
       ctx.emit("gemini:response-left", {
         conversationId: left,
@@ -4257,6 +4502,8 @@ export default definePlugin({
       }
       replyTurnStartedAt = 0;
       lastReplyTurnRespEl = null;
+      unfinalizedReplyRespEl = null;
+      unfinalizedReplyMeta = null;
       preSendTailRespEl = qa(SEL.modelResponse).pop() ?? null;
       replyElementStartedAt = new WeakMap<HTMLElement, number>();
       sawSubagentsInTurn = false;

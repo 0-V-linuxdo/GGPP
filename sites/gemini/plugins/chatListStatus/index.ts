@@ -661,7 +661,7 @@ export default definePlugin({
       .ggpp-cls-lumi-icon.ggpp-cls-google-icon { font-family: "Google Symbols", "Material Symbols Rounded", "Material Symbols Outlined", sans-serif !important; }
       .ggpp-cls-lumi-icon::before { content: attr(fonticon); }
       .ggpp-cls-native-menu { position: fixed; z-index: 2147483046; box-sizing: border-box; width: 240px; padding: 8px; margin: 0; border: none; outline: none; border-radius: 28px; background-color: rgb(255, 255, 255); color: rgb(31, 31, 31); box-shadow: rgba(0, 0, 0, 0.14) 0px 0px 20px 0px; font-family: "Google Sans Flex", "Google Sans Text", "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: block; max-height: min(70vh, calc(100vh - 16px)); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
-      body:has(.ggpp-cls-native-menu) :is([data-base-ui-portal], [data-floating-ui-portal]):not([data-ggpp-cls-portal]) :is([role="tooltip"], [data-open]:not([role="menu"]):not([role="dialog"]):not(:has([role="menu"], [role="dialog"]))) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+      body:has(.ggpp-cls-native-menu) :is([data-base-ui-portal], [data-floating-ui-portal]):not([data-ggpp-cls-portal]) :is([role="tooltip"], [data-open]:not([role="menu"]):not([role="dialog"]):not([role="alertdialog"]):not([role="listbox"]):not([role="status"]):not([role="alert"]):not([data-luminous-snackbar-content]):not(:has([role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"], [role="status"], [role="alert"], [data-luminous-snackbar-content]))) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
       :is(html[data-color-scheme="dark"], body.dark-theme) .ggpp-cls-native-menu { background-color: rgb(31, 31, 31); color: rgb(230, 230, 230); box-shadow: rgba(0, 0, 0, 0.28) 0px 0px 20px 0px; }
       .ggpp-cls-native-menu [role="menuitem"] { position: relative; display: block; box-sizing: border-box; width: 100%; min-height: 37px; padding: 8px; margin: 0; border: none; border-radius: 20px; background: transparent; color: inherit; cursor: pointer; user-select: none; outline: none; text-align: start; font: inherit; }
       .ggpp-cls-native-menu [role="menuitem"]:is(:hover, :focus-visible, [data-highlighted], [aria-expanded="true"]) { background-color: color-mix(in srgb, currentColor 8%, transparent); }
@@ -1638,6 +1638,9 @@ export default definePlugin({
           },
           { capture: true, signal: ac.signal },
         );
+        if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+          window.addEventListener("ggpp:modal-open", closeNativeMenu, { signal: ac.signal });
+        }
         document.addEventListener(
           "mousedown",
           (ev) => {

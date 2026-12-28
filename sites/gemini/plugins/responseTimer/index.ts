@@ -509,11 +509,66 @@ export default definePlugin({
 
       const fallbackKeys: string[] = [];
       const bKey = bucketOf(cid);
+      const list = allResponses ?? gemini.qa(gemini.SEL.modelResponse);
+      const authTurnStartForKey = resolveAuthoritativeTurnStartMs(
+        respEl,
+        readIslandElementTurnSnapshot(respEl),
+        subIndex,
+      );
+      if (typeof authTurnStartForKey === "number" && authTurnStartForKey > 100_000_000_000) {
+        const tsSec = Math.round(authTurnStartForKey / 1000);
+        const tsKey = `${bKey}:ts:${tsSec}${subSuffix}`;
+        if (isValidDurationKey(tsKey)) {
+          // Only promote `:ts:<sec>` to stable/permanent keys when `respEl` has ZERO server/client IDs
+          // (Neon Island settled thinking-only `<section>` with no `Vd` / `data-model-response-turn-id`),
+          // AND no other connected `<model-response>` shares the exact same `(tsSec, subIndex)` — so turns
+          // that DO have distinct `r_*` IDs never cross-alias via `promoteAliasedStorageKeys`!
+          if (allStableKeys.length === 0) {
+            const collidesWithOtherResponse = list.some((other) => {
+              if (other === respEl) return false;
+              const otherSub = resolveLogicalModelGroup(other, gemini).subIndex;
+              if (otherSub !== subIndex) return false;
+              const otherStart = resolveAuthoritativeTurnStartMs(
+                other,
+                readIslandElementTurnSnapshot(other),
+                otherSub,
+              );
+              return typeof otherStart === "number" && Math.round(otherStart / 1000) === tsSec;
+            });
+            if (!collidesWithOtherResponse) {
+              permanentKeys.push(tsKey);
+              allStableKeys.push(tsKey);
+              // ±2s clock-skew / .500ms rounding read tolerance on ID-less thinking-only turns across reload
+              for (const deltaSec of [-1, 1, -2, 2]) {
+                const neighborSec = tsSec + deltaSec;
+                const neighborOwnedBySibling = list.some((other) => {
+                  if (other === respEl) return false;
+                  const otherSub = resolveLogicalModelGroup(other, gemini).subIndex;
+                  if (otherSub !== subIndex) return false;
+                  const otherStart = resolveAuthoritativeTurnStartMs(
+                    other,
+                    readIslandElementTurnSnapshot(other),
+                    otherSub,
+                  );
+                  return typeof otherStart === "number" && Math.round(otherStart / 1000) === neighborSec;
+                });
+                if (!neighborOwnedBySibling) {
+                  const neighborKey = `${bKey}:ts:${neighborSec}${subSuffix}`;
+                  if (isValidDurationKey(neighborKey) && !fallbackKeys.includes(neighborKey)) {
+                    fallbackKeys.push(neighborKey);
+                  }
+                }
+              }
+            }
+          } else {
+            fallbackKeys.push(tsKey);
+          }
+        }
+      }
       const bodyText = extractModelBodyTextForHash(respEl, gemini);
       if (bodyText) {
         const h = quickHashText(bodyText);
         fallbackKeys.push(`${bKey}:mh:${h}${subSuffix}`);
-        const list = allResponses ?? gemini.qa(gemini.SEL.modelResponse);
         const pos = list.indexOf(respEl);
         if (pos >= 0) fallbackKeys.push(`${bKey}:m:${pos}:${h}${subSuffix}`);
       } else if (subIndex > 0) {
@@ -831,40 +886,57 @@ export default definePlugin({
       if (nativeAnchor) cleanupEmptyFallbackSlot(respEl, nativeAnchor.el);
     };
 
+    const readDirectTurnStartMs = (
+      el: HTMLElement | null | undefined,
+      elSnap?: ReturnType<typeof readIslandElementTurnSnapshot> | null,
+    ): number | undefined => {
+      if (!el) return undefined;
+      const s = elSnap !== undefined ? elSnap : readIslandElementTurnSnapshot(el);
+      if (typeof s?.timestampMs === "number" && Number.isFinite(s.timestampMs) && s.timestampMs > 0) {
+        return s.timestampMs;
+      }
+      if (
+        typeof s?.requestTimestampMs === "number" &&
+        Number.isFinite(s.requestTimestampMs) &&
+        s.requestTimestampMs > 0
+      ) {
+        return s.requestTimestampMs;
+      }
+      const dsStart = Number(el.dataset?.ggppStartMs);
+      if (Number.isFinite(dsStart) && dsStart > 100_000_000_000) {
+        return dsStart;
+      }
+      return undefined;
+    };
+
     const resolveAuthoritativeTurnStartMs = (
       respEl: HTMLElement | null | undefined,
       snap: ReturnType<typeof readIslandElementTurnSnapshot> | null | undefined,
       subIdx: number,
     ): number | undefined => {
-      if (!respEl || subIdx > 0) return undefined;
-      if (typeof snap?.timestampMs === "number" && Number.isFinite(snap.timestampMs) && snap.timestampMs > 0) {
-        return snap.timestampMs;
+      if (!respEl) return undefined;
+      const group = resolveLogicalModelGroup(respEl, gemini);
+      const direct = readDirectTurnStartMs(respEl, snap);
+      if (subIdx > 0) {
+        if (direct === undefined) return undefined;
+        // On consecutive model responses (e.g. post-subagent-update turns or multi-turn continuations),
+        // accept `respEl`'s own Relay/MessageTimestamps start timestamp whenever it is distinct from
+        // earlier siblings in the same group (rejecting only shared parent-turn timestamps).
+        for (let i = 0; i < subIdx && i < group.groupModels.length; i++) {
+          const sib = group.groupModels[i];
+          if (!sib || sib === respEl) continue;
+          const sibStart = readDirectTurnStartMs(sib);
+          if (sibStart !== undefined && (Math.abs(direct - sibStart) <= 1_000 || direct < sibStart - 1_000)) {
+            return undefined;
+          }
+        }
+        return direct;
       }
-      if (
-        typeof snap?.requestTimestampMs === "number" &&
-        Number.isFinite(snap.requestTimestampMs) &&
-        snap.requestTimestampMs > 0
-      ) {
-        return snap.requestTimestampMs;
-      }
-      const dsStart = Number(respEl.dataset?.ggppStartMs);
-      if (Number.isFinite(dsStart) && dsStart > 100_000_000_000) {
-        return dsStart;
-      }
-      const ownerUserEl = resolveLogicalModelGroup(respEl, gemini).ownerUserEl;
+      if (direct !== undefined) return direct;
+      const ownerUserEl = group.ownerUserEl;
       if (ownerUserEl) {
-        const userSnap = readIslandElementTurnSnapshot(ownerUserEl);
-        if (
-          typeof userSnap?.timestampMs === "number" &&
-          Number.isFinite(userSnap.timestampMs) &&
-          userSnap.timestampMs > 0
-        ) {
-          return userSnap.timestampMs;
-        }
-        const userDsStart = Number(ownerUserEl.dataset?.ggppStartMs);
-        if (Number.isFinite(userDsStart) && userDsStart > 100_000_000_000) {
-          return userDsStart;
-        }
+        const userDirect = readDirectTurnStartMs(ownerUserEl);
+        if (userDirect !== undefined) return userDirect;
       }
       return undefined;
     };
@@ -879,17 +951,36 @@ export default definePlugin({
       if (pendingCompletedByConv.has(cKey) && !gemini.isGenerating()) {
         const pendingDur = pendingCompletedByConv.get(cKey)!;
         pendingCompletedByConv.delete(cKey);
+        runningByConv.delete(cKey);
         writeSessionConvStateCache();
         const lastResp = responses[responses.length - 1];
         if (lastResp && !isStaleBeforeLatestUser(lastResp) && isValidDurationMs(pendingDur)) {
           storeDurationForElement(lastResp, pendingDur, cid, { authoritative: true });
         }
+      } else if (!active && !gemini.isGenerating() && runningByConv.has(cKey)) {
+        const tailResp = responses[responses.length - 1];
+        const tailSnap = tailResp ? readIslandElementTurnSnapshot(tailResp) : null;
+        if (
+          tailResp &&
+          !tailSnap?.isActivelyStreaming &&
+          (tailSnap?.isTerminal ||
+            responseHasFinalChrome(
+              tailResp,
+              gemini.SEL?.responseActions ?? "message-actions",
+              gemini.SEL?.error ?? ".error-message",
+              gemini.SEL?.conversationTurn,
+            ))
+        ) {
+          runningByConv.delete(cKey);
+          writeSessionConvStateCache();
+        }
       }
 
       if (!keepAfterComplete()) return;
 
+      const groups = responses.map((r) => resolveLogicalModelGroup(r, gemini));
       const snaps = responses.map((r) => readIslandElementTurnSnapshot(r));
-      const subIndices = responses.map((r) => resolveLogicalModelGroup(r, gemini).subIndex);
+      const subIndices = groups.map((g) => g.subIndex);
       const turnStarts = responses.map((r, idx) => resolveAuthoritativeTurnStartMs(r, snaps[idx], subIndices[idx]));
 
       for (let i = 0; i < responses.length; i++) {
@@ -1028,6 +1119,35 @@ export default definePlugin({
           }
         }
 
+        // Fallback 0e: Same-group automated continuation / subagent-wakeup boundary (e.g. `08:56` `Finished thinking >`
+        // followed immediately by `09:02` with NO visible user prompt between them: `subIndices[i + 1] === respSubIdx + 1`).
+        // Guarded by explicit `ownerUserEl` + non-distinct `conversationTurn` wrapper so orphan legacy model lists never merge.
+        const turnSel0e = gemini.SEL?.conversationTurn ?? "";
+        const wrapCur0e = turnSel0e && typeof resp.closest === "function" ? resp.closest(turnSel0e) : null;
+        const wrapNext0e =
+          turnSel0e && i + 1 < responses.length && typeof responses[i + 1]?.closest === "function"
+            ? responses[i + 1].closest(turnSel0e)
+            : null;
+        const hasSameGroupAnchor0e =
+          groups[i]?.ownerUserEl !== null &&
+          groups[i + 1]?.ownerUserEl === groups[i]?.ownerUserEl &&
+          (!wrapCur0e || !wrapNext0e || wrapCur0e === wrapNext0e);
+        if (
+          !isValidDurationMs(durationMs) &&
+          i + 1 < responses.length &&
+          hasSameGroupAnchor0e &&
+          subIndices[i + 1] === respSubIdx + 1 &&
+          typeof authStart === "number" &&
+          typeof turnStarts[i + 1] === "number" &&
+          turnStarts[i + 1]! > authStart + 500
+        ) {
+          const contDur = turnStarts[i + 1]! - authStart;
+          if (isValidDurationMs(contDur) && contDur <= maxPhysicalDur) {
+            durationMs = contDur;
+            storeDurationForElement(resp, durationMs, cid, { authoritative: true });
+          }
+        }
+
         // Fallback 1: validated dataset.ggppDurationMs from MessageTimestamps (`endT - startT`, e.g. `22:51 - 23:37` = 46m vs `2.1s`)
         const dsRaw = Number(resp.dataset?.ggppDurationMs);
         const dsIsPoisonedPartialE2e =
@@ -1039,7 +1159,6 @@ export default definePlugin({
           const lateResetUnderCount =
             typeof authStart === "number" &&
             isValidDurationMs(durationMs) &&
-            respSubIdx === 0 &&
             (!authoritative || durationMs < 30_000 || Boolean(snap?.isMultiStepActuationTurn)) &&
             dsRaw > durationMs + 15_000;
           if (!isValidDurationMs(durationMs) || lateResetUnderCount) {
@@ -1064,6 +1183,19 @@ export default definePlugin({
           durationMs = snap!.serverE2eMs;
           badgeSource = isValidDurationMs(snap?.relayWallDurationMs) ? "live" : "fallback";
           storeDurationForElement(resp, durationMs, cid, { authoritative: false });
+        }
+
+        // Fallback 2b: non-persisted last-resort `rawServerE2eMs` on a settled orphan multi-step turn (`Finished thinking >`)
+        // when zero wall-clock or stored duration exists (upgrades automatically if MessageTimestamps supplies `ggppDurationMs`)
+        if (
+          !isValidDurationMs(durationMs) &&
+          Boolean(snap?.isTerminal) &&
+          (i < responses.length - 1 || !gemini.isGenerating()) &&
+          isValidDurationMs(snap?.rawServerE2eMs) &&
+          snap!.rawServerE2eMs! <= maxPhysicalDur
+        ) {
+          durationMs = snap!.rawServerE2eMs;
+          badgeSource = "fallback";
         }
 
         if (isValidDurationMs(durationMs)) {
@@ -1127,6 +1259,7 @@ export default definePlugin({
         clearTimerInterval(active);
         active.badge.remove();
         runningByConv.delete(active.convKey);
+        writeSessionConvStateCache();
         active = null;
         return;
       }
@@ -1157,7 +1290,7 @@ export default definePlugin({
         finalizeActiveTimer({
           durationMs: prevDur,
           targetOverride: prevTarget,
-          authoritative: false,
+          authoritative: true,
         });
         const nextSnap = readIslandElementTurnSnapshot(candidateTarget);
         const nextStart =
@@ -1175,23 +1308,22 @@ export default definePlugin({
       // Re-anchor / mount badge onto the active response's thinking header
       const hostResp = active.targetEl;
       if (hostResp) {
-        // Keep `active.startAt` bidirectionally locked to the authoritative turn start timestamp (`now - startAt`)
-        // on `subIndex === 0`: pulls back late resets (`5.6s` -> `22:43`) AND pulls forward stale prior-turn leaks (`22:46` -> `23:25`)!
+        // Keep `active.startAt` bidirectionally locked to the authoritative turn start timestamp (`now - startAt`):
+        // pulls back post-reload / late resets (`1m 15s` -> `08:35` = `20m`) AND pulls forward stale prior-turn leaks (`22:46` -> `23:25`)!
         const hostSubIdx = resolveLogicalModelGroup(hostResp, gemini).subIndex;
-        if (hostSubIdx === 0) {
-          const hostSnap = readIslandElementTurnSnapshot(hostResp);
-          const authStart = resolveAuthoritativeTurnStartMs(hostResp, hostSnap, hostSubIdx);
-          const convSendAt = sendAtFor(active.convKey);
-          if (
-            typeof authStart === "number" &&
-            now >= authStart - 5_000 &&
-            now - authStart <= MAX_RUNNING_AGE_MS &&
-            (convSendAt <= 0 || authStart >= convSendAt - 5_000) &&
-            (active.startAt - authStart > 2_000 || authStart - active.startAt > 15_000)
-          ) {
-            active.startAt = authStart;
-            runningByConv.set(active.convKey, authStart);
-          }
+        const hostSnap = readIslandElementTurnSnapshot(hostResp);
+        const authStart = resolveAuthoritativeTurnStartMs(hostResp, hostSnap, hostSubIdx);
+        const convSendAt = sendAtFor(active.convKey);
+        if (
+          typeof authStart === "number" &&
+          now >= authStart - 5_000 &&
+          now - authStart <= MAX_RUNNING_AGE_MS &&
+          (convSendAt <= 0 || authStart >= convSendAt - 5_000) &&
+          (active.startAt - authStart > 2_000 || authStart - active.startAt > 15_000)
+        ) {
+          active.startAt = authStart;
+          runningByConv.set(active.convKey, authStart);
+          writeSessionConvStateCache();
         }
 
         const searchRoot = findAnchorSearchRoot(hostResp);
@@ -1264,8 +1396,7 @@ export default definePlugin({
         return true;
       };
 
-      const authoritativeFiberStart =
-        targetSubIdx === 0 && isValidLiveStart(rawAuthTurnStart) ? rawAuthTurnStart : undefined;
+      const authoritativeFiberStart = isValidLiveStart(rawAuthTurnStart) ? rawAuthTurnStart : undefined;
 
       let resolvedStart: number | undefined;
 
@@ -1304,7 +1435,10 @@ export default definePlugin({
         if (isValidLiveStart(savedRun)) {
           resolvedStart = savedRun;
         } else {
-          if (savedRun !== undefined) runningByConv.delete(cKey);
+          if (savedRun !== undefined) {
+            runningByConv.delete(cKey);
+            writeSessionConvStateCache();
+          }
           if (isValidLiveStart(rawAuthTurnStart)) {
             resolvedStart = rawAuthTurnStart;
           } else if (convSendAt > 0 && now - convSendAt <= 4_000) {
@@ -1336,6 +1470,7 @@ export default definePlugin({
         ) {
           active.startAt = resolvedStart;
           runningByConv.set(cKey, resolvedStart);
+          writeSessionConvStateCache();
         }
         if (targetEl && !active.targetEl) active.targetEl = targetEl;
         tick();
@@ -1359,6 +1494,7 @@ export default definePlugin({
       }
 
       runningByConv.set(cKey, resolvedStart);
+      writeSessionConvStateCache();
       const preAnchor = targetEl ? (findThinkingAnchor(targetEl) ?? (findAnchorSearchRoot(targetEl) !== targetEl ? findThinkingAnchor(findAnchorSearchRoot(targetEl)) : null)) : null;
       const preKids: any[] = Array.from((preAnchor?.el?.parentElement ?? (preAnchor?.el as any)?.parentNode)?.children ?? []);
       const existingDone =
@@ -1436,7 +1572,6 @@ export default definePlugin({
           ? opts!.durationMs
           : wallDur;
       } else if (
-        targetSubIdx === 0 &&
         typeof authTurnStart === "number" &&
         now > authTurnStart &&
         now - authTurnStart <= MAX_RUNNING_AGE_MS &&
@@ -1468,10 +1603,16 @@ export default definePlugin({
       const startSnapshot =
         authTurnStart ?? active?.startAt ?? opts?.startedAt ?? runningByConv.get(cKey) ?? (dur ? now - dur : now);
       runningByConv.delete(cKey);
+      writeSessionConvStateCache();
 
+      const targetIdxInResponses = targetResp ? responses.indexOf(targetResp) : -1;
+      const isSupersededTurn =
+        (targetIdxInResponses >= 0 && targetIdxInResponses < responses.length - 1) ||
+        isStaleBeforeLatestUser(targetResp);
       const isFinalChrome = Boolean(
         targetResp &&
-          (readIslandElementTurnSnapshot(targetResp)?.isTerminal ||
+          (isSupersededTurn ||
+            readIslandElementTurnSnapshot(targetResp)?.isTerminal ||
             responseHasFinalChrome(
               targetResp,
               gemini.SEL?.responseActions ?? "message-actions",
@@ -1607,6 +1748,7 @@ export default definePlugin({
           nowBg - ev.startedAt <= MAX_RUNNING_AGE_MS
         ) {
           runningByConv.set(evKey, ev.startedAt);
+          writeSessionConvStateCache();
         }
         return;
       }
@@ -1647,6 +1789,7 @@ export default definePlugin({
           ) {
             active.startAt = nextAuthStart;
             runningByConv.set(active.convKey, nextAuthStart);
+            writeSessionConvStateCache();
           }
           tick();
           return;
@@ -1826,6 +1969,7 @@ export default definePlugin({
       });
     });
 
+    const pluginBootedAt = Date.now();
     ctx.on("gemini:generating", (on: boolean) => {
       clearTimeout(generatingStopDebounce);
       generatingStopDebounce = undefined;
@@ -1847,10 +1991,11 @@ export default definePlugin({
           gemini.SEL?.conversationTurn,
         )
       ) {
+        // Preserve `runningByConv` across empty-transcript React hydration/Suspense gaps on page reload
+        runningByConv.set(active.convKey, active.startAt);
+        writeSessionConvStateCache();
         clearTimerInterval(active);
         active.badge.remove();
-        runningByConv.delete(active.convKey);
-        writeSessionConvStateCache();
         active = null;
         return;
       }
@@ -1877,10 +2022,29 @@ export default definePlugin({
           return;
         }
         if (responses.length === 0) {
+          runningByConv.set(active.convKey, active.startAt);
+          writeSessionConvStateCache();
           clearTimerInterval(active);
           active.badge.remove();
-          runningByConv.delete(active.convKey);
+          active = null;
+          return;
+        }
+        // Within 4s post-reload hydration grace, if `responses` only contains older settled turns whose
+        // start timestamp predates `active.startAt` by >3s (active `subIndex > 0` tail hasn't mounted yet),
+        // preserve `runningByConv` instead of finalizing onto the historical turn!
+        const tailEl = responses[responses.length - 1];
+        const tailSubIdx = resolveLogicalModelGroup(tailEl, gemini).subIndex;
+        const tailStart = resolveAuthoritativeTurnStartMs(tailEl, tailSnap, tailSubIdx);
+        if (
+          Date.now() - pluginBootedAt < 4_000 &&
+          tailSnap?.isTerminal === true &&
+          typeof tailStart === "number" &&
+          active.startAt > tailStart + 3_000
+        ) {
+          runningByConv.set(active.convKey, active.startAt);
           writeSessionConvStateCache();
+          clearTimerInterval(active);
+          active.badge.remove();
           active = null;
           return;
         }
@@ -1953,11 +2117,42 @@ export default definePlugin({
       restoreCompletedBadges();
     });
 
-    ctx.on("ggpp:response-start-sync", () => {
-      if (active) {
-        tick();
-      }
-    });
+    ctx.on(
+      "ggpp:response-start-sync",
+      (payload?: { el?: HTMLElement | null; startMs?: number; conversationId?: string | null }) => {
+        if (active) {
+          if (!active.targetEl && payload?.el && payload.el.isConnected !== false) {
+            active.targetEl = payload.el;
+          }
+          tick();
+          return;
+        }
+        const curCid = gemini.route().conversationId;
+        if (
+          payload?.conversationId &&
+          curCid &&
+          !sameConversationId(payload.conversationId, curCid)
+        ) {
+          return;
+        }
+        const elSnap = payload?.el ? readIslandElementTurnSnapshot(payload.el) : null;
+        if (elSnap?.isTerminal === true) return;
+        const allResps = gemini.qa(gemini.SEL.modelResponse);
+        const tailResp = allResps.length > 0 ? allResps[allResps.length - 1] : null;
+        if (payload?.el && tailResp && payload.el !== tailResp) return;
+        if (gemini.isGenerating() || elSnap?.isActivelyStreaming) {
+          startTimer({
+            startedAt: payload?.startMs,
+            targetEl: payload?.el ?? undefined,
+            conversationId: payload?.conversationId ?? curCid,
+          });
+        }
+      },
+    );
+
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("pagehide", writeSessionConvStateCache, { signal: ctx.signal });
+    }
 
     let trackedConvId: string | null = gemini.route().conversationId;
     ctx.on("gemini:route", (payload?: { route?: Route; prev?: Route }) => {
@@ -2000,6 +2195,25 @@ export default definePlugin({
           recentCompletedByConv.set(nextKey, [...(recentCompletedByConv.get(nextKey) ?? []), ...newRec].slice(-8));
           recentCompletedByConv.delete(NEW_CONV_BUCKET);
         }
+        // Migrate thinking-only `:ts:` and body-hash `:mh:`/`:m:` keys from `__new__` onto promoted `nextKey`
+        const newBucketPrefix = `${NEW_CONV_BUCKET}:`;
+        let migratedDurations = false;
+        for (const [dk, dv] of Object.entries(durations)) {
+          if (!dk.startsWith(newBucketPrefix)) continue;
+          const suffix = dk.slice(newBucketPrefix.length);
+          if (!/^(?:ts|mh|m):/.test(suffix)) continue;
+          const promotedKey = `${nextKey}:${suffix}`;
+          if (durations[promotedKey] === undefined) {
+            durations[promotedKey] = dv;
+          }
+          if (authoritativeKeys.has(dk)) {
+            authoritativeKeys.add(promotedKey);
+            authoritativeKeys.delete(dk);
+          }
+          delete durations[dk];
+          migratedDurations = true;
+        }
+        if (migratedDurations) scheduleSave();
         writeSessionConvStateCache();
         if (active && active.convKey === NEW_CONV_BUCKET) {
           active.convKey = nextKey;
@@ -2008,6 +2222,7 @@ export default definePlugin({
       } else {
         if (active && (prevKey !== nextKey || active.convKey !== nextKey)) {
           runningByConv.set(active.convKey, active.startAt);
+          writeSessionConvStateCache();
           clearTimerInterval(active);
           active.badge.remove();
           active = null;
@@ -2028,20 +2243,36 @@ export default definePlugin({
         const curTailSnap = curTail ? readIslandElementTurnSnapshot(curTail) : null;
         const tailBelongsToRoute =
           !curCid || !curTailSnap?.conversationId || sameConversationId(curTailSnap.conversationId, curCid);
+        const curTailSubIdx = curTail ? resolveLogicalModelGroup(curTail, gemini).subIndex : 0;
+        const curTailAuthStart = curTail ? resolveAuthoritativeTurnStartMs(curTail, curTailSnap, curTailSubIdx) : undefined;
+        const tailUnsettledActive =
+          tailBelongsToRoute &&
+          curTailSnap?.isTerminal !== true &&
+          hasActiveThinkingOrToolCall(
+            document,
+            gemini.SEL?.modelResponse ?? "model-response",
+            gemini.SEL?.responseActions ?? "message-actions",
+            gemini.SEL?.error ?? ".error-message",
+            gemini.SEL?.conversationTurn,
+          );
         if (
           !active &&
           ((tailBelongsToRoute && curTailSnap?.isActivelyStreaming === true) ||
-            (savedRun !== undefined && Date.now() - savedRun <= MAX_RUNNING_AGE_MS) ||
+            (savedRun !== undefined &&
+              Date.now() - savedRun <= MAX_RUNNING_AGE_MS &&
+              (gemini.isGenerating() || tailUnsettledActive)) ||
             (!switchedConv && gemini.isGenerating()))
         ) {
           startTimer({
             startedAt:
-              savedRun !== undefined
-                ? savedRun
-                : tailBelongsToRoute && curTailSnap?.isActivelyStreaming
-                  ? curTailSnap.timestampMs
-                  : undefined,
-            targetEl: tailBelongsToRoute && curTailSnap?.isActivelyStreaming ? curTail : undefined,
+              curTailAuthStart !== undefined
+                ? curTailAuthStart
+                : savedRun !== undefined
+                  ? savedRun
+                  : tailBelongsToRoute && curTailSnap?.isActivelyStreaming
+                    ? curTailSnap.timestampMs
+                    : undefined,
+            targetEl: tailBelongsToRoute && (curTailSnap?.isActivelyStreaming || gemini.isGenerating()) ? curTail : undefined,
             conversationId: nextId,
           });
         } else if (active && (!active.targetEl || !active.targetEl.isConnected || !active.badge.isConnected)) {
@@ -2071,9 +2302,11 @@ export default definePlugin({
         const belongsToCur =
           !cid || !tailSnap?.conversationId || sameConversationId(tailSnap.conversationId, cid);
         if (belongsToCur && (tailSnap?.isActivelyStreaming || gemini.isGenerating())) {
+          const tailSubIdx = tail ? resolveLogicalModelGroup(tail, gemini).subIndex : 0;
+          const tailAuthStart = tail ? resolveAuthoritativeTurnStartMs(tail, tailSnap, tailSubIdx) : undefined;
           startTimer({
-            startedAt: tailSnap?.isActivelyStreaming ? tailSnap.timestampMs : undefined,
-            targetEl: tailSnap?.isActivelyStreaming ? tail : undefined,
+            startedAt: tailAuthStart ?? (tailSnap?.isActivelyStreaming ? tailSnap.timestampMs : undefined),
+            targetEl: tailSnap?.isActivelyStreaming || (tail && !isStaleBeforeLatestUser(tail)) ? tail : undefined,
           });
         }
       }
@@ -2100,8 +2333,10 @@ export default definePlugin({
       } else {
         const snap = readIslandElementTurnSnapshot(hostResp);
         if (snap?.isActivelyStreaming || gemini.isGenerating()) {
+          const hostSubIdx = resolveLogicalModelGroup(hostResp, gemini).subIndex;
+          const hostAuthStart = resolveAuthoritativeTurnStartMs(hostResp, snap, hostSubIdx);
           startTimer({
-            startedAt: snap?.isActivelyStreaming ? snap.timestampMs : undefined,
+            startedAt: hostAuthStart ?? (snap?.isActivelyStreaming ? snap.timestampMs : undefined),
             targetEl: hostResp !== el || hostResp.matches?.(gemini.SEL.modelResponse) ? hostResp : undefined,
           });
         }
@@ -2201,17 +2436,20 @@ export default definePlugin({
       else document.querySelectorAll?.(`.${TIMER_SLOT_CLASS}`).forEach((el) => el.remove());
     });
 
+    const bootResponses = gemini.qa(gemini.SEL.modelResponse);
+    const bootTail = bootResponses[bootResponses.length - 1] ?? null;
+    const bootSnap = bootTail ? readIslandElementTurnSnapshot(bootTail) : null;
+    const bootSubIdx = bootTail ? resolveLogicalModelGroup(bootTail, gemini).subIndex : 0;
+    const bootAuthStart = bootTail ? resolveAuthoritativeTurnStartMs(bootTail, bootSnap, bootSubIdx) : undefined;
     if (gemini.isGenerating()) {
-      startTimer();
+      startTimer({
+        startedAt: bootAuthStart,
+        targetEl: bootTail && !isStaleBeforeLatestUser(bootTail) ? bootTail : undefined,
+      });
+    } else if (bootTail && bootSnap?.isActivelyStreaming) {
+      startTimer({ startedAt: bootAuthStart ?? bootSnap.timestampMs, targetEl: bootTail });
     } else {
-      const bootResponses = gemini.qa(gemini.SEL.modelResponse);
-      const bootTail = bootResponses[bootResponses.length - 1] ?? null;
-      const bootSnap = bootTail ? readIslandElementTurnSnapshot(bootTail) : null;
-      if (bootTail && bootSnap?.isActivelyStreaming) {
-        startTimer({ startedAt: bootSnap.timestampMs, targetEl: bootTail });
-      } else {
-        restoreCompletedBadges();
-      }
+      restoreCompletedBadges();
     }
 
     ctx.cleanup(() => {

@@ -63,6 +63,7 @@ export default definePlugin({
       }
       .ggpp-nav-rail *, .ggpp-nav-rail *::before, .ggpp-nav-rail *::after { box-sizing: border-box; }
       .ggpp-nav-rail[hidden] { display: none; }
+      body:has(#ggpp-layer .ggpp-backdrop, .ggpp-rt-overlay, :is([data-base-ui-portal], [data-floating-ui-portal]) :is([role="dialog"][aria-modal="true"], [role="alertdialog"]):not([hidden]):not([data-closed]), .cdk-overlay-container :is(mat-dialog-container, [role="dialog"], [role="alertdialog"]), dialog[open]) .ggpp-nav-rail { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
       ${foreignTimelineHideCss()} { display: none !important; }
       ${immersiveChromeHideCss()} { display: none !important; }
       .ggpp-nav-tick { all: unset; box-sizing: border-box; display: flex; justify-content: flex-end; align-items: center; width: 2.5rem; height: var(--ggpp-tick-h, .75rem); cursor: pointer; flex: none; }
@@ -457,11 +458,25 @@ export default definePlugin({
       track();
     }
 
+    const MODAL_GUARD_SEL =
+      '#ggpp-layer .ggpp-backdrop, .ggpp-rt-overlay, [role="dialog"][aria-modal="true"]:not([hidden]):not([data-closed]), [role="alertdialog"]:not([hidden]):not([data-closed]), .cdk-overlay-container :is(mat-dialog-container, [role="dialog"], [role="alertdialog"]), dialog[open]';
+
+    document.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (rail.classList.contains("ggpp-open") && !rail.contains(e.target as Node)) {
+          rail.classList.remove("ggpp-open");
+        }
+      },
+      { capture: true, signal: ctx.signal },
+    );
+    window.addEventListener("ggpp:modal-open", () => rail.classList.remove("ggpp-open"), { signal: ctx.signal });
+
     document.addEventListener(
       "keydown",
       (e) => {
         if (!ctx.settings.keyboard || rail.hidden || isEditable(e.target) || e.isComposing) return;
-        if (document.querySelector("#ggpp-layer .ggpp-backdrop")) return;
+        if (document.querySelector(MODAL_GUARD_SEL)) return;
         if (e.key === "Escape") {
           rail.classList.remove("ggpp-open");
           return;

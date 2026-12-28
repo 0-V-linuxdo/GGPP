@@ -579,6 +579,7 @@ export default definePlugin({
         window.removeEventListener("pointermove", onNativePointerMove, true);
       }
     };
+    window.addEventListener("ggpp:modal-open", () => closeNativeFrom(0), { signal: ctx.signal });
     const onNativeOutside = (e: Event) => {
       const t = e.target as Node | null;
       if (nativeSubs.some((m) => m.el.contains(t))) return;

@@ -93,6 +93,7 @@ export default definePlugin({
     const endStamps: Record<string, number> = {};
     const pendingStamps = new WeakMap<HTMLElement, number>();
     const pendingEndStamps = new WeakMap<HTMLElement, number>();
+    const syncedLiveStartByEl = new WeakMap<HTMLElement, number>();
     const coldLoadedEls = new WeakSet<HTMLElement>();
     const knownSidebarConvIds = new Set<string>();
     const styleCache = new WeakMap<HTMLElement, Record<string, string>>();
@@ -887,6 +888,16 @@ export default definePlugin({
                 startVal = fiberTs;
                 if (info) persistStartToInfo(info, fiberTs);
               }
+            } else if (startVal === undefined) {
+              const preStamped = Number(m.el.dataset?.ggppStartMs);
+              if (
+                Number.isFinite(preStamped) &&
+                preStamped > 100_000_000_000 &&
+                preStamped <= now + 5_000 &&
+                now - preStamped <= MAX_RESPONSE_DURATION_MS
+              ) {
+                startVal = preStamped;
+              }
             }
 
             if (startVal !== undefined && info) {
@@ -1143,15 +1154,25 @@ export default definePlugin({
             }
 
             const t = starts[i]!;
-            const startMsStr = String(Math.round(t));
+            const roundedStartMs = Math.round(t);
+            const startMsStr = String(roundedStartMs);
             const startMsChanged = el.dataset.ggppStartMs !== startMsStr;
             if (startMsChanged) {
               el.dataset.ggppStartMs = startMsStr;
             }
             const info = infos[i];
             const activelyGenerating = !isUser && isTailModelActivelyGenerating(el, msgs);
-            if (!isUser && activelyGenerating && startMsChanged) {
-              (ctx as any).emit?.("ggpp:response-start-sync", { el, startMs: Math.round(t) });
+            if (
+              !isUser &&
+              activelyGenerating &&
+              (startMsChanged || syncedLiveStartByEl.get(el) !== roundedStartMs)
+            ) {
+              syncedLiveStartByEl.set(el, roundedStartMs);
+              (ctx as any).emit?.("ggpp:response-start-sync", {
+                el,
+                startMs: roundedStartMs,
+                conversationId: cid,
+              });
             }
             let text: string;
 
@@ -1294,6 +1315,52 @@ export default definePlugin({
                 ) {
                   endT = snapCur.conversationUpdatedTimestampMs;
                   if (info) persistEndToInfo(info, endT, maxValidEnd);
+                }
+
+                // Automated same-group continuation / subagent-wakeup boundary (e.g. `08:56` `Finished thinking >`
+                // followed immediately by `09:02` with NO real user prompt in between): `turn_A` completed right
+                // when `turn_B` was triggered! Guarded by an explicit preceding user prompt in the group and
+                // non-distinct `conversationTurn` containers so orphan/legacy `[model1, model2]` lists never merge.
+                if (endT === undefined) {
+                  let hasOwnerUserInGroup = false;
+                  for (let u = i - 1; u >= 0; u--) {
+                    if (msgs[u].role === "user" && userHasContent[u]) {
+                      hasOwnerUserInGroup = true;
+                      break;
+                    }
+                  }
+                  if (hasOwnerUserInGroup) {
+                    let nextSameGroupModelStart: number | undefined;
+                    let nextSameGroupModelEl: HTMLElement | null = null;
+                    for (let k = i + 1; k < msgs.length; k++) {
+                      if (msgs[k].role === "user") {
+                        if (userHasContent[k]) break;
+                        continue;
+                      }
+                      if (msgs[k].role === "model") {
+                        nextSameGroupModelStart = starts[k];
+                        nextSameGroupModelEl = msgs[k].el;
+                        break;
+                      }
+                    }
+                    const turnSel = gemini.SEL?.conversationTurn ?? "";
+                    const wrapCur = turnSel && typeof el.closest === "function" ? el.closest(turnSel) : null;
+                    const wrapNext =
+                      turnSel && nextSameGroupModelEl && typeof nextSameGroupModelEl.closest === "function"
+                        ? nextSameGroupModelEl.closest(turnSel)
+                        : null;
+                    const sameTurnContainer = !wrapCur || !wrapNext || wrapCur === wrapNext;
+                    if (
+                      sameTurnContainer &&
+                      typeof nextSameGroupModelStart === "number" &&
+                      nextSameGroupModelStart > t + 500 &&
+                      nextSameGroupModelStart <= maxValidEnd &&
+                      nextSameGroupModelStart - t <= MAX_RESPONSE_DURATION_MS
+                    ) {
+                      endT = nextSameGroupModelStart;
+                      if (info) persistEndToInfo(info, endT, maxValidEnd);
+                    }
+                  }
                 }
 
                 const doneBadge = el.querySelector?.<HTMLElement>('.ggpp-response-timer[data-state="done"]');
@@ -1507,9 +1574,23 @@ export default definePlugin({
             ? e.startedAt
             : now;
 
-      const effectiveStart =
-        typeof snap?.timestampMs === "number" && snap.timestampMs - rawStart > 15_000
+      const preStampedTail = Number(tailModel?.dataset?.ggppStartMs);
+      const authTailStart =
+        typeof snap?.timestampMs === "number" && snap.timestampMs > 0
           ? snap.timestampMs
+          : typeof snap?.requestTimestampMs === "number" && snap.requestTimestampMs > 0
+            ? snap.requestTimestampMs
+            : Number.isFinite(preStampedTail) &&
+                preStampedTail > 100_000_000_000 &&
+                preStampedTail <= now + 5_000 &&
+                now - preStampedTail <= MAX_RESPONSE_DURATION_MS
+              ? preStampedTail
+              : undefined;
+
+      const effectiveStart =
+        typeof authTailStart === "number" &&
+        (rawStart - authTailStart > 2_000 || authTailStart - rawStart > 15_000)
+          ? authTailStart
           : rawStart;
 
       activeReplyStart = effectiveStart;
@@ -1521,7 +1602,12 @@ export default definePlugin({
         if (info && !pendingStamps.has(tailModel)) {
           const existing = !info.isFallback
             ? promoteAliasedStorageKeys(stamps, info.permanentKeys, info.stableKeys).value
-            : undefined;
+            : resolveConsistentFallbackFromStamps({
+                stamps,
+                primaryKeys: info.fallbackKeys,
+                baseKeys: info.fallbackBases,
+                newChatAltKeys: info.newChatAltKeys,
+              })?.timestamp;
           if (existing === undefined) {
             pendingStamps.set(tailModel, effectiveStart);
             persistStartToInfo(info, effectiveStart);
@@ -1534,7 +1620,25 @@ export default definePlugin({
     ctx.on("gemini:reply-turn-start", (e?: ResponseEvent) => {
       cancelPendingEnd();
       const cid = e?.conversationId ?? gemini.route().conversationId;
-      const startTs = e?.turnStartedAt ?? e?.startedAt ?? Date.now();
+      const nowTurn = Date.now();
+      const respSnap = e?.responseEl ? readIslandElementTurnSnapshot(e.responseEl) : null;
+      const preStampedResp = Number(e?.responseEl?.dataset?.ggppStartMs);
+      const authRespStart =
+        typeof respSnap?.timestampMs === "number" && respSnap.timestampMs > 0
+          ? respSnap.timestampMs
+          : typeof respSnap?.requestTimestampMs === "number" && respSnap.requestTimestampMs > 0
+            ? respSnap.requestTimestampMs
+            : Number.isFinite(preStampedResp) &&
+                preStampedResp > 100_000_000_000 &&
+                preStampedResp <= nowTurn + 5_000 &&
+                nowTurn - preStampedResp <= MAX_RESPONSE_DURATION_MS
+              ? preStampedResp
+              : undefined;
+      const rawTurnStart = e?.turnStartedAt ?? e?.startedAt ?? nowTurn;
+      const startTs =
+        typeof authRespStart === "number" && rawTurnStart - authRespStart > 2_000
+          ? authRespStart
+          : rawTurnStart;
       activeReplyStart = startTs;
       activeReplyIn = cid;
       if (e?.responseEl) {

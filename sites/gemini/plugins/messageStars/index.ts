@@ -588,6 +588,7 @@ export default definePlugin({
       list.hidden = true;
       pinned = false;
     }
+    window.addEventListener("ggpp:modal-open", closeList, { signal: ctx.signal });
 
     let syncHeaderMount = () => {};
 

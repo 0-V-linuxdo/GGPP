@@ -4133,4 +4133,443 @@ process.exit(0);
     expect(out.recoveredFromConvTsState).toBe("done");
     expect(out.recoveredFromConvTsText).toBe("35m 20s");
   });
+
+  test("v0.2.272: preserves 08:35 live turn start (20m 0s at 08:55, never 1m 15s) across reload and renders 6m 14s completed pill on 08:56 settled thinking-only turn before 09:02 continuation", () => {
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "./index.ts");
+    const driver = `
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin: (p) => p }));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({ I: new Proxy({}, { get: (_, n) => String(n) }) }));
+
+const t0810 = new Date(2026, 11, 27, 8, 10, 0).getTime();
+const t0822 = new Date(2026, 11, 27, 8, 22, 0).getTime();
+const t0835 = new Date(2026, 11, 27, 8, 35, 0).getTime();
+const t085345 = new Date(2026, 11, 27, 8, 53, 45).getTime(); // reload time (18m 45s into turn)
+const t0855 = new Date(2026, 11, 27, 8, 55, 0).getTime();    // screenshot time -> 20m 0s (NOT 1m 15s!)
+const t085636 = new Date(2026, 11, 27, 8, 56, 36).getTime(); // thinking-only turn_A start (08:56)
+const t0858 = new Date(2026, 11, 27, 8, 58, 0).getTime();    // completion time -> 23m 0s
+const t090250 = new Date(2026, 11, 27, 9, 2, 50).getTime();  // same-group continuation turn_B start (09:02, +6m 14s)
+const t092036 = new Date(2026, 11, 27, 9, 20, 36).getTime(); // screenshot 2 time -> 6m 14s done + 17m 46s running!
+let fakeNow = t0835;
+Date.now = () => fakeNow;
+
+const sessionMap = new Map();
+globalThis.sessionStorage = {
+  getItem: (k) => (sessionMap.has(k) ? sessionMap.get(k) : null),
+  setItem: (k, v) => { sessionMap.set(k, String(v)); },
+  removeItem: (k) => { sessionMap.delete(k); },
+  clear: () => { sessionMap.clear(); },
+};
+
+function makeEl(tag, attrs = {}) {
+  const attributes = new Map(Object.entries(attrs).filter(([k]) => k !== "text" && k !== "className"));
+  const el = {
+    tagName: tag.toUpperCase(),
+    localName: tag.toLowerCase(),
+    className: attrs.className ?? "",
+    dataset: {},
+    style: {},
+    textContent: attrs.text ?? "",
+    parentElement: null,
+    get parentNode() { return el.parentElement; },
+    children: [],
+    isConnected: true,
+    nodeType: 1,
+    get firstChild() { return el.children[0] ?? null; },
+    get nextElementSibling() {
+      const p = el.parentElement;
+      if (!p) return null;
+      const idx = p.children.indexOf(el);
+      return idx >= 0 ? (p.children[idx + 1] ?? null) : null;
+    },
+    setAttribute(k, v) {
+      attributes.set(k, String(v));
+      if (k === "data-state") el.dataset.state = String(v);
+      if (k === "data-elapsed-ms") el.dataset.elapsedMs = String(v);
+      if (k === "data-timer-source") el.dataset.timerSource = String(v);
+    },
+    getAttribute(k) { return attributes.has(k) ? attributes.get(k) : null; },
+    hasAttribute(k) { return attributes.has(k); },
+    removeAttribute(k) { attributes.delete(k); },
+    append(...nodes) {
+      for (const n of nodes) {
+        if (n && typeof n === "object") {
+          if (n.parentElement) {
+            const oi = n.parentElement.children.indexOf(n);
+            if (oi >= 0) n.parentElement.children.splice(oi, 1);
+          }
+          n.parentElement = el;
+          n.isConnected = true;
+          el.children.push(n);
+        }
+      }
+    },
+    appendChild(n) { el.append(n); return n; },
+    after(node) {
+      if (!el.parentElement) return;
+      if (node.parentElement) node.remove();
+      node.parentElement = el.parentElement;
+      node.isConnected = true;
+      const idx = el.parentElement.children.indexOf(el);
+      el.parentElement.children.splice(idx + 1, 0, node);
+    },
+    insertAdjacentElement(pos, node) {
+      if (pos === "afterend") {
+        el.after(node);
+        return node;
+      }
+      return null;
+    },
+    insertBefore(n, ref) {
+      if (n.parentElement) {
+        const oi = n.parentElement.children.indexOf(n);
+        if (oi >= 0) n.parentElement.children.splice(oi, 1);
+      }
+      n.parentElement = el;
+      n.isConnected = true;
+      const idx = el.children.indexOf(ref);
+      if (idx >= 0) el.children.splice(idx, 0, n);
+      else el.children.push(n);
+      return n;
+    },
+    remove() {
+      if (el.parentElement) {
+        const idx = el.parentElement.children.indexOf(el);
+        if (idx >= 0) el.parentElement.children.splice(idx, 1);
+        el.parentElement = null;
+      }
+      el.isConnected = false;
+    },
+    contains(other) {
+      let cur = other;
+      while (cur) {
+        if (cur === el) return true;
+        cur = cur.parentElement ?? null;
+      }
+      return false;
+    },
+    matches(sel) {
+      if (sel.includes("model-response")) return attributes.get("data-test-id") === "model-response";
+      if (sel.includes("user-query")) return attributes.get("data-test-id") === "user-query";
+      return false;
+    },
+    closest(sel) { return el.matches(sel) ? el : null; },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (node) => {
+        for (const c of node.children ?? []) {
+          const dtid = c.getAttribute?.("data-testid") ?? c.getAttribute?.("data-test-id") ?? "";
+          if (
+            (sel.includes("ggpp-response-timer") && typeof c.className === "string" && c.className.includes("ggpp-response-timer") && (!sel.includes('data-state="done"') || c.dataset?.state === "done")) ||
+            (sel.includes("structured-thinking-card-toggle") && dtid === "structured-thinking-card-toggle") ||
+            (sel.includes("chat-response-action-bar") && dtid === "chat-response-action-bar")
+          ) {
+            out.push(c);
+          }
+          walk(c);
+        }
+      };
+      walk(el);
+      return out;
+    },
+    querySelector(sel) { return el.querySelectorAll(sel)[0] ?? null; },
+  };
+  return el;
+}
+
+function buildTurn(id, startMs, settled = false) {
+  const sec = makeEl("section", {
+    "data-test-id": "model-response",
+    "data-turn-id": id,
+    "data-turn-status": settled ? "settled" : "streaming",
+    text: settled ? "Done " + id : "Webcodex 读取本地主题文件了解配置详情",
+  });
+  const row = makeEl("div");
+  const btn = makeEl("button", { "data-testid": "structured-thinking-card-toggle", text: "Thinking it through..." });
+  row.append(btn);
+  sec.append(row);
+  if (settled) sec.append(makeEl("div", { "data-testid": "chat-response-action-bar" }));
+  if (startMs) sec.dataset.ggppStartMs = String(startMs);
+  return { el: sec, btn };
+}
+
+globalThis.document = {
+  hidden: false,
+  documentElement: { nodeType: 1 },
+  body: { nodeType: 1 },
+  createElement: (tag) => makeEl(tag),
+  addEventListener() {},
+  removeEventListener() {},
+  querySelectorAll: () => [],
+  querySelector: () => null,
+};
+
+const plugin = (await import(pathToFileURL(target).href)).default;
+let currentConv = "c_0835_reload";
+let generating = true;
+let responses = [];
+let msgEntries = [];
+let persistedDurations = {};
+let persistedAuthKeys = [];
+
+const bootPlugin = async () => {
+  const listeners = new Map();
+  let intervalTick = null;
+  let watchRespCb = null;
+  globalThis.setInterval = (fn) => { intervalTick = fn; return 1; };
+  globalThis.clearInterval = () => {};
+  const geminiApi = {
+    SEL: {
+      modelResponse: "[data-test-id='model-response']",
+      userQuery: "[data-test-id='user-query']",
+      conversationTurn: "",
+      thoughts: "[data-testid='structured-thinking-card-toggle']",
+      messageContent: "[data-model-response-turn-id]",
+      responseActions: "[data-testid='chat-response-action-bar']",
+      sendButton: "button.send-button",
+      conversationRow: "[data-test-id='conversation']",
+      conversationLink: "a",
+      error: ".error-message",
+    },
+    route: () => ({ conversationId: currentConv }),
+    isGenerating: () => generating,
+    qa: (sel) => (sel.includes("model-response") ? [...responses] : []),
+    watch: (sel, fn) => {
+      if (sel.includes("model-response")) watchRespCb = fn;
+      return () => {};
+    },
+    responseId: (el) => el.getAttribute("data-turn-id"),
+    messages: () => msgEntries,
+    messageText: (el) => el.textContent,
+  };
+  await plugin.start({
+    settings: { keepAfterComplete: true, showTenths: false },
+    signal: new AbortController().signal,
+    css() {},
+    on(ev, fn) { listeners.set(ev, fn); },
+    cleanup() {},
+    setInterval(fn) { intervalTick = fn; return 1; },
+    clearInterval() {},
+    setTimeout(fn) { fn(); return 1; },
+    data: {
+      get: async (k) => (k === "authoritativeKeys" ? [...persistedAuthKeys] : { ...persistedDurations }),
+      set: async (k, v) => {
+        if (k === "authoritativeKeys") persistedAuthKeys = Array.isArray(v) ? [...v] : [];
+        else if (k === "durations" && v && typeof v === "object") persistedDurations = { ...v };
+      },
+    },
+    use() { return geminiApi; },
+  });
+  return { listeners, tick: () => intervalTick?.(), notifyResp: (el) => watchRespCb?.(el) };
+};
+
+// Track A: Turn starts at 08:35 in-tab -> runningByConv immediately persisted to sessionStorage ->
+// reload at 08:53:45 with empty-DOM Suspense flicker -> at 08:55 shows 20m 0s!
+const tLiveA = buildTurn("r_0835_a", undefined, false);
+responses = [tLiveA.el];
+msgEntries = [{ role: "model", el: tLiveA.el }];
+await bootPlugin();
+const savedSessionAfterStart = JSON.parse(sessionMap.get("ggpp:rt:conv-state:v1") || "{}");
+
+// Simulate page reload at 08:53:45 where DOM is initially empty and isGenerating flickers false -> true
+fakeNow = t085345;
+responses = [];
+msgEntries = [];
+generating = true;
+const bootedReloadA = await bootPlugin();
+generating = false;
+bootedReloadA.listeners.get("gemini:generating")(false); // empty-DOM hydration flicker must NOT wipe runningByConv!
+const tLiveAReloaded = buildTurn("r_0835_a", undefined, false);
+responses = [tLiveAReloaded.el];
+msgEntries = [{ role: "model", el: tLiveAReloaded.el }];
+generating = true;
+bootedReloadA.listeners.get("gemini:generating")(true);
+fakeNow = t0855;
+bootedReloadA.tick();
+const reloadFromSessionText = tLiveAReloaded.btn.nextElementSibling?.textContent ?? null;
+
+// Track B: Post-upgrade cold reload at 08:53:45 (empty sessionStorage!) on a subIndex = 2 post-subagent-update turn!
+// Initially starts at 08:53:45 before MessageTimestamps hydrates, then MessageTimestamps stamps 08:35 & emits ggpp:response-start-sync ->
+// at 08:55 live pill locks onto 20m 0s (NOT 1m 15s!), and settles at 08:58 as 23m 0s!
+sessionMap.clear();
+fakeNow = t085345;
+currentConv = "c_subidx_0835";
+const uInitial = makeEl("section", { "data-test-id": "user-query", text: "Audit UI occlusion" });
+const mSub0 = buildTurn("r_sub0", t0810, true);
+const mSub1 = buildTurn("r_sub1", t0822, true);
+const mSub2Live = buildTurn("r_sub2_0835", undefined, false); // ggppStartMs not stamped yet at t=0ms of reload!
+responses = [mSub0.el, mSub1.el, mSub2Live.el];
+msgEntries = [
+  { role: "user", el: uInitial },
+  { role: "model", el: mSub0.el },
+  { role: "model", el: mSub1.el },
+  { role: "model", el: mSub2Live.el }, // subIndex === 2!
+];
+generating = true;
+const bootedSub = await bootPlugin();
+// Now MessageTimestamps finishes hydrating 08:35 onto mSub2Live and emits ggpp:response-start-sync:
+mSub2Live.el.dataset.ggppStartMs = String(t0835);
+bootedSub.listeners.get("ggpp:response-start-sync")({
+  el: mSub2Live.el,
+  startMs: t0835,
+  conversationId: "c_subidx_0835",
+});
+fakeNow = t0855;
+bootedSub.tick();
+const subIdx2LiveAt0855Text = mSub2Live.btn.nextElementSibling?.textContent ?? null;
+const subIdx2LiveAt0855State = mSub2Live.btn.nextElementSibling?.dataset?.state ?? null;
+
+// Settle at 08:58 even if caller passes post-reload 4m15s duration: authTurnStart (08:35) locks final pill to 23m 0s!
+fakeNow = t0858;
+generating = false;
+mSub2Live.el.setAttribute("data-turn-status", "settled");
+mSub2Live.el.append(makeEl("div", { "data-testid": "chat-response-action-bar" }));
+bootedSub.listeners.get("gemini:response-end")({
+  conversationId: "c_subidx_0835",
+  responseEl: mSub2Live.el,
+  responseId: "r_sub2_0835",
+  startedAt: t085345,
+  duration: t0858 - t085345,
+});
+const subIdx2FinalAt0858Text = mSub2Live.btn.nextElementSibling?.textContent ?? null;
+const subIdx2FinalAt0858State = mSub2Live.btn.nextElementSibling?.dataset?.state ?? null;
+
+// Track C: Settled thinking-only / subagent-dispatch turn ("08:56 Finished thinking >", ZERO markdown body,
+// ZERO data-turn-id, ZERO chat-response-action-bar) followed directly by same-group continuation ("09:02 Thinking it through... > 17m 46s")!
+function buildThinkingOnlySettledTurn(startMs) {
+  const sec = makeEl("section", {
+    "data-test-id": "model-response",
+    "data-turn-status": "settled",
+  });
+  const row = makeEl("div");
+  const btn = makeEl("button", { "data-testid": "structured-thinking-card-toggle", text: "Finished thinking" });
+  row.append(btn);
+  sec.append(row);
+  if (startMs) sec.dataset.ggppStartMs = String(startMs);
+  return { el: sec, btn };
+}
+
+sessionMap.clear();
+persistedDurations = {};
+persistedAuthKeys = [];
+fakeNow = t092036;
+currentConv = "c_0856_thinking";
+const u0856 = makeEl("section", { "data-test-id": "user-query", text: "使用agents并行处理任务" });
+const m0856ThinkingOnly = buildThinkingOnlySettledTurn(t085636);
+const m0902Live = buildTurn("r_0902_live", t090250, false);
+responses = [m0856ThinkingOnly.el, m0902Live.el];
+msgEntries = [
+  { role: "user", el: u0856 },
+  { role: "model", el: m0856ThinkingOnly.el },
+  { role: "model", el: m0902Live.el },
+];
+generating = true;
+const bootedThinking = await bootPlugin();
+bootedThinking.notifyResp(m0856ThinkingOnly.el);
+bootedThinking.tick();
+const thinkingOnly0856State = m0856ThinkingOnly.btn.nextElementSibling?.dataset?.state ?? null;
+const thinkingOnly0856Text = m0856ThinkingOnly.btn.nextElementSibling?.textContent ?? null;
+const live0902State = m0902Live.btn.nextElementSibling?.dataset?.state ?? null;
+const live0902Text = m0902Live.btn.nextElementSibling?.textContent ?? null;
+const tsDurationKeySaved = Object.keys(persistedDurations).some((k) => k.includes(":ts:"));
+
+// Simulate punctualRefresh DOM <section> replacement + 1.2s Relay vs Date.now() clock skew on reload:
+const m0856Replaced = buildThinkingOnlySettledTurn(t085636 - 1200);
+responses = [m0856Replaced.el];
+msgEntries = [
+  { role: "user", el: u0856 },
+  { role: "model", el: m0856Replaced.el },
+];
+generating = false;
+const bootedAfterSwap = await bootPlugin();
+bootedAfterSwap.notifyResp(m0856Replaced.el);
+const swappedThinkingOnly0856State = m0856Replaced.btn.nextElementSibling?.dataset?.state ?? null;
+const swappedThinkingOnly0856Text = m0856Replaced.btn.nextElementSibling?.textContent ?? null;
+
+// Track D: Partial-DOM reload Suspense flicker where historical settled m0856 (responses.length === 1) mounts
+// before active subIndex=1 m0902 (saved in sessionStorage at t090250) + non-tail ggpp:response-start-sync immunity!
+sessionMap.clear();
+sessionMap.set("ggpp:rt:conv-state:v1", JSON.stringify({ run: { "0856_thinking": t090250 }, fin: {} }));
+fakeNow = t092036;
+currentConv = "c_0856_thinking";
+const m0856PartialOnly = buildThinkingOnlySettledTurn(t085636);
+responses = [m0856PartialOnly.el];
+msgEntries = [
+  { role: "user", el: u0856 },
+  { role: "model", el: m0856PartialOnly.el },
+];
+generating = true;
+const bootedPartialReload = await bootPlugin();
+generating = false;
+bootedPartialReload.listeners.get("gemini:generating")(false); // partial DOM flicker must NOT overwrite m0856 or drop t090250!
+const m0902Hydrated = buildTurn("r_0902_hydrated", t090250, false);
+responses = [m0856PartialOnly.el, m0902Hydrated.el];
+msgEntries = [
+  { role: "user", el: u0856 },
+  { role: "model", el: m0856PartialOnly.el },
+  { role: "model", el: m0902Hydrated.el },
+];
+// Older settled turn emitting ggpp:response-start-sync while !active must NOT hijack live timer:
+generating = true;
+bootedPartialReload.listeners.get("ggpp:response-start-sync")({
+  el: m0856PartialOnly.el,
+  startMs: t085636,
+  conversationId: "c_0856_thinking",
+});
+bootedPartialReload.listeners.get("gemini:generating")(true);
+bootedPartialReload.tick();
+const partialReload0902Text = m0902Hydrated.btn.nextElementSibling?.textContent ?? null;
+const partialReload0856Text = m0856PartialOnly.btn.nextElementSibling?.textContent ?? null;
+
+console.log(JSON.stringify({
+  persistedRunTs: savedSessionAfterStart?.run?.["0835_reload"] ?? savedSessionAfterStart?.run?.["c_0835_reload"] ?? null,
+  reloadFromSessionText,
+  subIdx2LiveAt0855State,
+  subIdx2LiveAt0855Text,
+  subIdx2FinalAt0858State,
+  subIdx2FinalAt0858Text,
+  thinkingOnly0856State,
+  thinkingOnly0856Text,
+  live0902State,
+  live0902Text,
+  tsDurationKeySaved,
+  swappedThinkingOnly0856State,
+  swappedThinkingOnly0856Text,
+  partialReload0902Text,
+  partialReload0856Text,
+}));
+process.exit(0);
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.persistedRunTs).toBeGreaterThan(0);
+    expect(out.reloadFromSessionText).toBe("20m 0s");
+    expect(out.subIdx2LiveAt0855State).toBe("running");
+    expect(out.subIdx2LiveAt0855Text).toBe("20m 0s");
+    expect(out.subIdx2FinalAt0858State).toBe("done");
+    expect(out.subIdx2FinalAt0858Text).toBe("23m 0s");
+    expect(out.thinkingOnly0856State).toBe("done");
+    expect(out.thinkingOnly0856Text).toBe("6m 14s");
+    expect(out.live0902State).toBe("running");
+    expect(out.live0902Text).toBe("17m 46s");
+    expect(out.tsDurationKeySaved).toBe(true);
+    expect(out.swappedThinkingOnly0856State).toBe("done");
+    expect(out.swappedThinkingOnly0856Text).toBe("6m 14s");
+    expect(out.partialReload0902Text).toBe("17m 46s");
+    expect(out.partialReload0856Text).toBe("6m 14s");
+  });
 });

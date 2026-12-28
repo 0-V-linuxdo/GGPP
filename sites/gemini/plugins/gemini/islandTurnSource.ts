@@ -276,6 +276,31 @@ export function parseGeminiTimestampMicrosToMs(raw: unknown): number | undefined
   return num >= MIN_VALID_EPOCH_MS && num < MIN_VALID_EPOCH_MICROS ? Math.round(num) : undefined;
 }
 
+const STREAMED_DEBUG_JSON_CACHE = new Map<string, Record<string, any> | null>();
+function parseCachedStreamedDebugJson(rawJson: unknown): Record<string, any> | null {
+  if (typeof rawJson !== "string" || !rawJson || rawJson.length > 524_288) return null;
+  const trimmed = rawJson.trim();
+  if (!trimmed.startsWith("{")) return null;
+  if (STREAMED_DEBUG_JSON_CACHE.has(trimmed)) {
+    return STREAMED_DEBUG_JSON_CACHE.get(trimmed) ?? null;
+  }
+  let result: Record<string, any> | null = null;
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (parsed && typeof parsed === "object" && !isArrayLikeList(parsed)) {
+      result = parsed as Record<string, any>;
+    }
+  } catch {
+    result = null;
+  }
+  if (STREAMED_DEBUG_JSON_CACHE.size >= 16) {
+    const oldest = STREAMED_DEBUG_JSON_CACHE.keys().next().value;
+    if (oldest !== undefined) STREAMED_DEBUG_JSON_CACHE.delete(oldest);
+  }
+  STREAMED_DEBUG_JSON_CACHE.set(trimmed, result);
+  return result;
+}
+
 interface ParsedServerDebugMetrics {
   e2eMs?: number;
   toolCalls?: number;
@@ -573,12 +598,16 @@ export function readIslandElementTurnSnapshot(
       ? responseTimestampMs - requestTimestampMs
       : undefined;
 
+  const streamedDbgObj = parseCachedStreamedDebugJson(respObj?.clientStreamedDebugInfoJson);
+
   const debugText =
     typeof xo?.toolsDebugOutput === "string" && xo.toolsDebugOutput
       ? xo.toolsDebugOutput
       : typeof deref(respObj?.debugInfo)?.toolsDebugOutput === "string"
         ? deref(respObj.debugInfo).toolsDebugOutput
-        : undefined;
+        : typeof streamedDbgObj?.toolsDebugOutput === "string" && streamedDbgObj.toolsDebugOutput
+          ? streamedDbgObj.toolsDebugOutput
+          : undefined;
   const parsedMetrics = parseServerDebugMetrics(debugText);
   const rawServerE2eMs =
     parsedMetrics?.e2eMs ??
@@ -830,7 +859,7 @@ export function readIslandElementTurnSnapshot(
   if (isTerminal && !isActivelyStreaming && responseTimestampMs === undefined && requestTimestampMs !== undefined) {
     try {
       const dbgObj = deref(respObj?.debugInfo);
-      const blocks = dbgObj?.lmPrefixBlocks;
+      const blocks = dbgObj?.lmPrefixBlocks ?? streamedDbgObj?.lmPrefixBlocks;
       let maxIsoMs = 0;
       const scanIsoAnchors = (txt: string) => {
         const re = /(?:Completed At|The current local time is):\s*(\d{4}-\d{2}-\d{2}T[0-9:.+-]+Z?)/g;

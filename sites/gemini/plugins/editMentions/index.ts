@@ -959,6 +959,7 @@ export default definePlugin({
       activeIndex = 0;
       seededForCurrentOpen = false;
     };
+    window.addEventListener("ggpp:modal-open", closePopup, { signal: ctx.signal });
 
     const hasVisibleNativeMentionPanel = (): boolean => {
       const panel = document.querySelector<HTMLElement>("#at-mentions-v2-panel");
