@@ -107,19 +107,20 @@ export default definePlugin({
       .ggpp-nav-ci {
         display: inline-flex; align-items: center; justify-content: center;
         width: 16px; height: 16px; margin-right: 4px; border-radius: 4px;
-        vertical-align: -3px; line-height: 1;
+        vertical-align: middle; position: relative; top: -1px; line-height: 1;
+        flex: none; contain: layout paint;
         color: var(--ggpp-ci-color, var(--ggpp-fg-2));
         background: color-mix(in srgb, var(--ggpp-ci-color, currentColor) 12%, transparent);
       }
       .ggpp-nav-ci[data-after-text="1"] { margin-left: 3px; }
-      .ggpp-nav-ci:last-child { margin-right: 0; }
-      .ggpp-nav-ci > img, .ggpp-nav-ci > svg { width: 13px; height: 13px; display: block; object-fit: contain; }
+      .ggpp-nav-ci > img, .ggpp-nav-ci > svg { width: 13px; height: 13px; display: block; object-fit: contain; pointer-events: none; }
       :where(body.dark-theme, html.dark-theme, :root[data-ggpp-theme="dark"], html[data-color-scheme="dark"], [data-root-style="dark"])
         .ggpp-nav-ci img.ggpp-ci-icon-adaptive { filter: invert(1) hue-rotate(180deg); }
       .ggpp-nav-ci-more {
         display: inline-flex; align-items: center; justify-content: center;
         height: 15px; padding: 0 4px; margin-right: 4px; border-radius: 4px;
-        font-size: 11px; line-height: 1; color: var(--ggpp-fg-2); background: var(--ggpp-hover); vertical-align: -1px;
+        font-size: 11px; line-height: 1; color: var(--ggpp-fg-2); background: var(--ggpp-hover);
+        vertical-align: middle; position: relative; top: -1px; contain: layout paint;
       }
       .ggpp-nav-flash { outline: 2px solid var(--ggpp-accent) !important; outline-offset: 4px; border-radius: 12px; transition: outline-color .3s; }
       @media (prefers-reduced-motion: reduce) {
@@ -136,12 +137,55 @@ export default definePlugin({
     document.body.append(rail);
     ctx.cleanup(() => rail.remove());
 
-    function renderRowLabel(m: Message): { labelEl: HTMLElement; ariaLabel: string } {
+    interface NavRowDomEntry {
+      tickEl: HTMLButtonElement;
+      rowEl: HTMLButtonElement;
+      roleGlyphEl: HTMLSpanElement;
+      labelEl: HTMLSpanElement;
+      iconPool: Map<string, { badge: HTMLSpanElement; renderSig: string }>;
+      labelSig: string;
+      ariaLabel: string;
+    }
+    const rowDomByEl = new WeakMap<HTMLElement, NavRowDomEntry>();
+    const pinnedThinkingConnectors = new WeakMap<HTMLElement, Array<{ name: string; toolId?: string }>>();
+
+    function reconcileContainerChildren(container: HTMLElement, desired: readonly HTMLElement[]) {
+      let cursor: ChildNode | null = container.firstChild;
+      for (let i = 0; i < desired.length; i++) {
+        const want = desired[i]!;
+        if (cursor === want) {
+          cursor = cursor.nextSibling;
+          continue;
+        }
+        container.insertBefore(want, cursor);
+      }
+      while (cursor) {
+        const next = cursor.nextSibling;
+        container.removeChild(cursor);
+        cursor = next;
+      }
+    }
+
+    function computeResolvedIconSig(resolved: ResolvedConnectorIcon | undefined): string {
+      if (!resolved) return "none";
+      if (resolved.kind === "url") return `url:${resolved.url}:${resolved.adaptive ? 1 : 0}:${resolved.color}`;
+      if (resolved.kind === "emoji") return `emoji:${resolved.emoji}:${resolved.color}`;
+      if (resolved.kind === "preset") return `preset:${resolved.presetId}:${resolved.color}`;
+      return `svg:${resolved.spec.id}:${resolved.color}`;
+    }
+
+    function syncRowLabelInPlace(m: Message, entry: NavRowDomEntry): string {
       const ci = ctx.tryUse?.<ConnectorIconsApi>("connectorIcons");
       const bm = ctx.tryUse?.<BetterMentionsApi>("betterMentions");
       if (ci && ci.isEnabled?.() === false) {
         const plain = label(m);
-        return { labelEl: h("span", { class: "ggpp-nav-label" }, plain), ariaLabel: plain };
+        const plainSig = `plain:${plain}`;
+        if (entry.labelSig !== plainSig) {
+          entry.labelSig = plainSig;
+          entry.labelEl.textContent = plain;
+        }
+        entry.ariaLabel = plain;
+        return plain;
       }
       const isStreamingModel = m.role === "model" && gemini.isGenerating();
       const rev = (ci?.getRevision?.() ?? 0) * 2 + (ci ? 1 : 0);
@@ -152,7 +196,7 @@ export default definePlugin({
               "[data-ggpp-ci-name], .ggpp-ci-badge, [data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip",
             ).length
           : 0;
-      let parsed = !isStreamingModel ? rowSegCache.get(m.el) : undefined;
+      let parsed = rowSegCache.get(m.el);
       if (
         !parsed ||
         parsed.raw !== m.text ||
@@ -171,13 +215,64 @@ export default definePlugin({
           generating: gemini.isGenerating(),
         });
         parsed = { raw: m.text, domTextLen, chipCount, rev, parsed: built };
-        if (!isStreamingModel) rowSegCache.set(m.el, parsed);
+        rowSegCache.set(m.el, parsed);
       }
-      const { segments, overflowIcons, plainLabel } = parsed.parsed;
+
+      let { segments, overflowIcons, plainLabel } = parsed.parsed;
+
+      // While a model response is streaming in its rolling `spark-thinking-steps-window` ticker (before final
+      // `message-content .markdown` mounts), pin seen connector icons cleanly at the front of the row so
+      // scrolling 2-line thought tickers never make connector icons pop in and out or jump mid-sentence!
+      if (m.role === "model" && m.el) {
+        const hasMountedMarkdown = Boolean(
+          typeof m.el.querySelector === "function" &&
+            (() => {
+              const md = m.el.querySelector(
+                "message-content .markdown-main-panel, message-content .markdown, [data-model-response-turn-id]",
+              );
+              return md && (md.textContent ?? "").trim().length > 0;
+            })(),
+        );
+        if (!hasMountedMarkdown && isStreamingModel) {
+          const seen = pinnedThinkingConnectors.get(m.el) ?? [];
+          let seenChanged = false;
+          for (const seg of segments) {
+            if (seg.type !== "connector") continue;
+            if (!seen.some((s) => s.name.toLowerCase() === seg.name.toLowerCase())) {
+              seen.push({ name: seg.name, toolId: seg.toolId });
+              seenChanged = true;
+            }
+          }
+          if (seenChanged) pinnedThinkingConnectors.set(m.el, seen);
+          if (seen.length > 0) {
+            const proseParts = segments
+              .filter((s): s is Extract<NavLabelSegment, { type: "text" }> => s.type === "text")
+              .map((s) => s.text.trim())
+              .filter(Boolean);
+            const combinedProse = truncate(proseParts.join(" "), Math.max(12, 61 - Math.min(seen.length, 6) * 2));
+            const pinnedConns: NavLabelSegment[] = seen.slice(0, 6).map((c) => ({
+              type: "connector",
+              name: c.name,
+              toolId: c.toolId,
+              raw: `@${c.name}`,
+            }));
+            overflowIcons = Math.max(0, seen.length - 6);
+            segments = combinedProse ? [...pinnedConns, { type: "text", text: combinedProse }] : pinnedConns;
+          }
+        }
+      }
+
       if (!segments.some((s) => s.type === "connector")) {
         const plain = segments.map((s) => (s.type === "text" ? s.text : s.raw)).join(" ") || label(m);
-        return { labelEl: h("span", { class: "ggpp-nav-label" }, plain), ariaLabel: plain };
+        const plainSig = `plain:${plain}`;
+        if (entry.labelSig !== plainSig) {
+          entry.labelSig = plainSig;
+          entry.labelEl.textContent = plain;
+        }
+        entry.ariaLabel = plain;
+        return plain;
       }
+
       const fallbackLookup = !ci
         ? {
             getCustomIcon: bm?.getCustomIcon ? (name: string) => bm.getCustomIcon(name) : undefined,
@@ -192,9 +287,36 @@ export default definePlugin({
             })(),
           }
         : undefined;
+
+      // Compute full deterministic signature before touching any DOM inside `entry.labelEl`
+      const resolvedPerSeg: Array<ResolvedConnectorIcon | undefined> = segments.map((seg) =>
+        seg.type === "connector"
+          ? ci?.resolveIcon
+            ? ci.resolveIcon(seg.name, seg.toolId)
+            : resolveConnectorIcon(seg.name, fallbackLookup)
+          : undefined,
+      );
+      const nextSig =
+        `rich:${overflowIcons}:` +
+        segments
+          .map((seg, i) =>
+            seg.type === "text"
+              ? `T(${seg.text})`
+              : `C(${seg.name}|${seg.toolId ?? ""}|${computeResolvedIconSig(resolvedPerSeg[i])})`,
+          )
+          .join(";");
+
+      if (entry.labelSig === nextSig) {
+        entry.ariaLabel = plainLabel;
+        return plainLabel;
+      }
+      entry.labelSig = nextSig;
+
       const children: (Node | string)[] = [];
       let prevWasText = false;
       let insertedOverflow = false;
+      const usedOccurrence = new Map<string, number>();
+
       for (let idx = 0; idx < segments.length; idx++) {
         const seg = segments[idx]!;
         if (seg.type === "text") {
@@ -202,44 +324,56 @@ export default definePlugin({
           prevWasText = true;
           continue;
         }
-        const resolved: ResolvedConnectorIcon | undefined = ci?.resolveIcon
-          ? ci.resolveIcon(seg.name, seg.toolId)
-          : resolveConnectorIcon(seg.name, fallbackLookup);
-        const iconNode =
-          (ci?.renderIcon
-            ? ci.renderIcon(seg.name, { size: 13, toolId: seg.toolId })
-            : resolved
-              ? renderResolvedConnectorIcon(resolved, { size: 13, adaptiveClass: "ggpp-ci-icon-adaptive" })
-              : null) ?? null;
-        if (!iconNode) {
-          children.push(prevWasText ? ` ${seg.name}` : seg.name);
-          prevWasText = true;
-          continue;
-        }
-        const badge = h(
-          "span",
-          {
-            class: "ggpp-nav-ci",
-            dataset: {
-              connector: seg.name,
-              ...(prevWasText ? { afterText: "1" } : {}),
+        const resolved = resolvedPerSeg[idx];
+        const renderSig = computeResolvedIconSig(resolved);
+        const baseKey = `${seg.name.toLowerCase()}::${seg.toolId ?? ""}`;
+        const occ = usedOccurrence.get(baseKey) ?? 0;
+        usedOccurrence.set(baseKey, occ + 1);
+        const poolKey = `${baseKey}#${occ}`;
+
+        let cached = entry.iconPool.get(poolKey);
+        if (!cached || cached.renderSig !== renderSig) {
+          const iconNode =
+            (ci?.renderIcon
+              ? ci.renderIcon(seg.name, { size: 13, toolId: seg.toolId })
+              : resolved
+                ? renderResolvedConnectorIcon(resolved, { size: 13, adaptiveClass: "ggpp-ci-icon-adaptive" })
+                : null) ?? null;
+          if (!iconNode) {
+            children.push(prevWasText ? ` ${seg.name}` : seg.name);
+            prevWasText = true;
+            continue;
+          }
+          const badge = h(
+            "span",
+            {
+              class: "ggpp-nav-ci",
+              dataset: { connector: seg.name },
+              title: `@${seg.name}`,
+              "aria-hidden": "true",
+              style: resolved?.color ? `--ggpp-ci-color: ${resolved.color}` : undefined,
             },
-            title: `@${seg.name}`,
-            "aria-hidden": "true",
-            style: resolved?.color ? `--ggpp-ci-color: ${resolved.color}` : undefined,
-          },
-          iconNode,
-        );
-        if (iconNode.tagName === "IMG") {
-          iconNode.addEventListener(
-            "error",
-            () => {
-              if (badge.isConnected) badge.replaceWith(document.createTextNode(seg.name));
-            },
-            { once: true },
-          );
+            iconNode,
+          ) as HTMLSpanElement;
+          if (iconNode.tagName === "IMG") {
+            iconNode.addEventListener(
+              "error",
+              () => {
+                entry.iconPool.delete(poolKey);
+                entry.labelSig = "";
+                if (badge.isConnected) badge.replaceWith(document.createTextNode(seg.name));
+              },
+              { once: true },
+            );
+          }
+          cached = { badge, renderSig };
+          entry.iconPool.set(poolKey, cached);
         }
-        children.push(badge);
+
+        if (prevWasText) cached.badge.dataset.afterText = "1";
+        else delete cached.badge.dataset.afterText;
+
+        children.push(cached.badge);
         prevWasText = false;
         const nextIsConnector = segments[idx + 1]?.type === "connector";
         if (!insertedOverflow && overflowIcons > 0 && !nextIsConnector) {
@@ -252,10 +386,33 @@ export default definePlugin({
       if (!insertedOverflow && overflowIcons > 0) {
         children.push(h("span", { class: "ggpp-nav-ci-more", "aria-hidden": "true" }, `+${overflowIcons}`));
       }
-      return {
-        labelEl: h("span", { class: "ggpp-nav-label" }, ...children),
-        ariaLabel: plainLabel,
-      };
+
+      // Preserve mounted `.ggpp-nav-ci` nodes across streaming text updates without destroying/recreating them
+      let cursor: ChildNode | null = entry.labelEl.firstChild;
+      for (const item of children) {
+        if (typeof item === "string") {
+          if (cursor && cursor.nodeType === 3) {
+            if (cursor.nodeValue !== item) cursor.nodeValue = item;
+            cursor = cursor.nextSibling;
+          } else {
+            entry.labelEl.insertBefore(document.createTextNode(item), cursor);
+          }
+        } else {
+          if (cursor === item) {
+            cursor = cursor.nextSibling;
+          } else {
+            entry.labelEl.insertBefore(item, cursor);
+          }
+        }
+      }
+      while (cursor) {
+        const next = cursor.nextSibling;
+        entry.labelEl.removeChild(cursor);
+        cursor = next;
+      }
+
+      entry.ariaLabel = plainLabel;
+      return plainLabel;
     }
 
     function label(m: Message) {
@@ -347,41 +504,81 @@ export default definePlugin({
       const waiting = allMessages.some((m) => isPermissionWaitText(m.text));
       const liveIdx = liveNavigatorIndex(items.length, gemini.isGenerating() && !waiting);
       const live = liveIdx >= 0 ? items[liveIdx] : undefined;
-      ticks.replaceChildren(
-        ...items.map((m, i) =>
-          h("button", {
-            class: `ggpp-nav-tick${i === current ? " ggpp-cur" : ""}${m === live ? " ggpp-live" : ""}${marks.has(m.el) ? " ggpp-marked" : ""}`,
+      const desiredTicks: HTMLElement[] = [];
+      const desiredRows: HTMLElement[] = [];
+      for (let i = 0; i < items.length; i++) {
+        const m = items[i]!;
+        let entry = rowDomByEl.get(m.el);
+        if (!entry) {
+          const roleGlyphEl = h("span", { "aria-hidden": "true" }, m.role === "user" ? "❓" : "🤖") as HTMLSpanElement;
+          const labelEl = h("span", { class: "ggpp-nav-label" }) as HTMLSpanElement;
+          const tickEl = h("button", {
+            class: "ggpp-nav-tick",
             type: "button",
             dataset: { role: m.role, i: String(i) },
-            "aria-label": `Go to message ${i + 1} of ${items.length}`,
-            onclick: () => jumpIndex(i),
-            onmouseenter: () => aim(i),
-          }),
-        ),
-      );
-      list.replaceChildren(
-        ...items.map((m, i) => {
-          const { labelEl, ariaLabel } = renderRowLabel(m);
-          return h(
+            onclick: () => jumpIndex(Number(tickEl.dataset.i ?? i)),
+            onmouseenter: () => aim(Number(tickEl.dataset.i ?? i)),
+          }) as HTMLButtonElement;
+          const rowEl = h(
             "button",
             {
-              class: `ggpp-nav-row${i === current ? " ggpp-cur" : ""}`,
+              class: "ggpp-nav-row",
               type: "button",
               role: "listitem",
-              "aria-label": ariaLabel,
               dataset: { i: String(i) },
-              onclick: () => jumpIndex(i),
+              onclick: () => jumpIndex(Number(rowEl.dataset.i ?? i)),
             },
-            h("span", { "aria-hidden": "true" }, m.role === "user" ? "❓" : "🤖"),
+            roleGlyphEl,
             labelEl,
-          );
-        }),
-      );
-      head.textContent = `${Math.max(current, 0) + 1} / ${items.length}`;
+          ) as HTMLButtonElement;
+          entry = {
+            tickEl,
+            rowEl,
+            roleGlyphEl,
+            labelEl,
+            iconPool: new Map(),
+            labelSig: "",
+            ariaLabel: "",
+          };
+          rowDomByEl.set(m.el, entry);
+        }
+
+        const idxStr = String(i);
+        if (entry.tickEl.dataset.i !== idxStr) entry.tickEl.dataset.i = idxStr;
+        if (entry.tickEl.dataset.role !== m.role) entry.tickEl.dataset.role = m.role;
+        const tickAria = `Go to message ${i + 1} of ${items.length}`;
+        if (entry.tickEl.getAttribute("aria-label") !== tickAria) {
+          entry.tickEl.setAttribute("aria-label", tickAria);
+        }
+        const wantTickCls = `ggpp-nav-tick${i === current ? " ggpp-cur" : ""}${m === live ? " ggpp-live" : ""}${marks.has(m.el) ? " ggpp-marked" : ""}`;
+        if (entry.tickEl.className !== wantTickCls) entry.tickEl.className = wantTickCls;
+
+        const wantGlyph = m.role === "user" ? "❓" : "🤖";
+        if (entry.roleGlyphEl.textContent !== wantGlyph) entry.roleGlyphEl.textContent = wantGlyph;
+        if (entry.rowEl.dataset.i !== idxStr) entry.rowEl.dataset.i = idxStr;
+        const ariaLabel = syncRowLabelInPlace(m, entry);
+        if (entry.rowEl.getAttribute("aria-label") !== ariaLabel) {
+          entry.rowEl.setAttribute("aria-label", ariaLabel);
+        }
+        const wasAimed = entry.rowEl.classList.contains("ggpp-aim");
+        const wantRowCls = `ggpp-nav-row${i === current ? " ggpp-cur" : ""}${wasAimed ? " ggpp-aim" : ""}`;
+        if (entry.rowEl.className !== wantRowCls) entry.rowEl.className = wantRowCls;
+
+        desiredTicks.push(entry.tickEl);
+        desiredRows.push(entry.rowEl);
+      }
+
+      reconcileContainerChildren(ticks, desiredTicks);
+      reconcileContainerChildren(list, desiredRows);
+      const nextHeadText = `${Math.max(current, 0) + 1} / ${items.length}`;
+      if (head.textContent !== nextHeadText) head.textContent = nextHeadText;
       place();
     }
 
     let hiddenByViewport = false;
+    let lastTickHPx = "";
+    let lastLeftPx = "";
+    let lastTopPx = "";
 
     function place() {
       if (items.length < 2) {
@@ -412,8 +609,13 @@ export default definePlugin({
       const per = items.length > 16 ? 0.45 : 0.75;
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const fit = Math.max(2, Math.min(per * rem, (height - 32) / items.length));
-      rail.dataset.ticks = String(items.length);
-      rail.style.setProperty("--ggpp-tick-h", `${fit}px`);
+      const ticksStr = String(items.length);
+      if (rail.dataset.ticks !== ticksStr) rail.dataset.ticks = ticksStr;
+      const tickHStr = `${fit}px`;
+      if (lastTickHPx !== tickHStr) {
+        lastTickHPx = tickHStr;
+        rail.style.setProperty("--ggpp-tick-h", tickHStr);
+      }
       let contentRight: number | null = null;
       for (const it of items) {
         const mr = it.el.getBoundingClientRect();
@@ -450,12 +652,20 @@ export default definePlugin({
         const o = other.getBoundingClientRect();
         if (o.width && o.left < left + railW && o.right > left) left = Math.max(0, o.left - railW - 8);
       }
-      rail.style.left = `${left}px`;
+      const nextLeftStr = `${Math.round(left * 2) / 2}px`;
+      if (lastLeftPx !== nextLeftStr) {
+        lastLeftPx = nextLeftStr;
+        rail.style.left = nextLeftStr;
+      }
       // Keep every tick on screen: clamp the centred rail inside the visible chat area.
       const total = fit * items.length;
       const lo = Math.max(r.top, 0) + total / 2 + 8;
       const hi = Math.min(bottom, innerHeight || bottom) - total / 2 - 8;
-      rail.style.top = `${Math.min(Math.max((Math.max(r.top, 0) + bottom) / 2, lo), Math.max(lo, hi))}px`;
+      const nextTopStr = `${Math.round(Math.min(Math.max((Math.max(r.top, 0) + bottom) / 2, lo), Math.max(lo, hi)) * 2) / 2}px`;
+      if (lastTopPx !== nextTopStr) {
+        lastTopPx = nextTopStr;
+        rail.style.top = nextTopStr;
+      }
     }
 
     function aim(i: number) {

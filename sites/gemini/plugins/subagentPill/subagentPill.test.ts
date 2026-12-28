@@ -700,6 +700,95 @@ describe("resolvePillMount & computePillAlignOffset", () => {
     expect(computePillAlignOffset(null, { left: 220, width: 760 })).toBe(0);
     expect(computePillAlignOffset({ left: 10.2, width: 1000 }, { left: 250.6, width: 500 })).toBe(240);
   });
+
+  it("v0.2.276: hoists beforeEl on Neon Island [data-chat-composer-dock] and steps above .ggpp-q-slot so SubagentPill sits above BetterQueue", async () => {
+    const { resolveQueueMount } = await import("../betterQueue/index");
+    const makeDockNode = (name: string, cls = "") => {
+      const node: Record<string, unknown> = {
+        id: name,
+        className: cls,
+        children: [] as unknown[],
+        parentElement: null as unknown,
+        previousElementSibling: null as unknown,
+        nextElementSibling: null as unknown,
+        classList: {
+          contains: (t: string) => cls.split(/\s+/).includes(t),
+        },
+        matches: (sel: string) => sel === "[data-chat-composer-dock]" && name === "dock",
+        getBoundingClientRect: () => ({
+          left: name === "form" ? 200 : 0,
+          width: name === "form" ? 760 : 1160,
+          top: 0,
+          right: name === "form" ? 960 : 1160,
+          bottom: 48,
+          height: 48,
+          x: name === "form" ? 200 : 0,
+          y: 0,
+          toJSON: () => ({}),
+        }),
+      };
+      const syncSibs = (parent: { children: Record<string, unknown>[] }) => {
+        for (let i = 0; i < parent.children.length; i++) {
+          parent.children[i].parentElement = parent;
+          parent.children[i].previousElementSibling = parent.children[i - 1] ?? null;
+          parent.children[i].nextElementSibling = parent.children[i + 1] ?? null;
+        }
+      };
+      node.append = (...kids: Record<string, unknown>[]) => {
+        for (const k of kids) (node.children as Record<string, unknown>[]).push(k);
+        syncSibs(node as unknown as { children: Record<string, unknown>[] });
+      };
+      node.before = (inserted: Record<string, unknown>) => {
+        const p = node.parentElement as { children: Record<string, unknown>[] } | null;
+        if (!p) return;
+        const oldIdx = p.children.indexOf(inserted);
+        if (oldIdx >= 0) p.children.splice(oldIdx, 1);
+        const idx = p.children.indexOf(node);
+        p.children.splice(idx, 0, inserted);
+        syncSibs(p);
+      };
+      return node as unknown as HTMLElement & { children: HTMLElement[]; append: (...n: HTMLElement[]) => void };
+    };
+
+    const dock = makeDockNode("dock");
+    const formWrapper = makeDockNode("formWrapper");
+    const form = makeDockNode("form");
+    formWrapper.append(form);
+    dock.append(formWrapper);
+    (dock as unknown as { querySelector: (s: string) => HTMLElement | null }).querySelector = (sel: string) => {
+      if (sel === "form" || sel === "[data-chat-composer-dock] form") return form;
+      return null;
+    };
+
+    // Order A: BetterQueue mounts .ggpp-q-slot first, then SubagentPill mounts .ggpp-subagent-pill-wrap
+    const qSlot = makeDockNode("qSlot", "ggpp-q-slot");
+    const pillWrap = makeDockNode("pillWrap", "ggpp-subagent-pill-wrap");
+    const qTarget1 = resolveQueueMount(dock);
+    expect(qTarget1.beforeEl).toBe(formWrapper);
+    qTarget1.beforeEl!.before(qSlot);
+
+    const pTarget1 = resolvePillMount(dock);
+    expect(pTarget1.beforeEl).toBe(qSlot);
+    expect(pTarget1.alignRef).toBe(form);
+    pTarget1.beforeEl!.before(pillWrap);
+    expect(dock.children.map((c) => c.id)).toEqual(["pillWrap", "qSlot", "formWrapper"]);
+
+    // Order B: SubagentPill mounts first, then BetterQueue mounts .ggpp-q-slot -> identical fixed point!
+    const dock2 = makeDockNode("dock");
+    const formWrapper2 = makeDockNode("formWrapper");
+    const form2 = makeDockNode("form");
+    formWrapper2.append(form2);
+    dock2.append(formWrapper2);
+    (dock2 as unknown as { querySelector: (s: string) => HTMLElement | null }).querySelector = (sel: string) => {
+      if (sel === "form" || sel === "[data-chat-composer-dock] form") return form2;
+      return null;
+    };
+    const pillWrap2 = makeDockNode("pillWrap", "ggpp-subagent-pill-wrap");
+    const qSlot2 = makeDockNode("qSlot", "ggpp-q-slot");
+    resolvePillMount(dock2).beforeEl!.before(pillWrap2);
+    resolveQueueMount(dock2).beforeEl!.before(qSlot2);
+    expect(dock2.children.map((c) => c.id)).toEqual(["pillWrap", "qSlot", "formWrapper"]);
+  });
 });
 
 describe("findActiveSubagentStatus ignores reply markdown prose", () => {
@@ -1126,6 +1215,39 @@ describe("subagentPill false-positive regressions", () => {
       findActiveSubagentStatus(settledNoBar as unknown as ParentNode, {
         modelSel: "[data-test-id='model-response']",
         turnSel: "[data-testid='latest-turn-exchange']",
+        actionsSel: "[data-testid='chat-response-action-bar']",
+      }),
+    ).toBeNull();
+  });
+
+  it("v0.2.276: ignores persisted '3 subagents running' thinking steps inside cold-loaded historical settled turns", () => {
+    const oldModel = createNode("section", {
+      attrs: { "data-test-id": "model-response", "data-turn-status": "settled" },
+      children: [
+        createNode("div", {
+          attrs: { "data-testid": "spark-thinking-steps" },
+          children: [createNode("span", { text: "3 subagents running" })],
+        }),
+        createNode("div", { attrs: { "data-testid": "chat-response-action-bar" } }),
+      ],
+    });
+    (oldModel as unknown as Record<string, unknown>).__reactFiber$cold = {
+      memoizedProps: {
+        value: {
+          turnId: "r_cat_hist",
+          timestampMs: Date.now() - 48 * 3600_000,
+          isSettled: true,
+          isColdLoadedTurn: true,
+          isPersistedTurn: true,
+          hasStreamedInMount: false,
+        },
+      },
+      return: null,
+    };
+    const tree = finalizeTree(createNode("div", { children: [oldModel] }));
+    expect(
+      findActiveSubagentStatus(tree as unknown as ParentNode, {
+        modelSel: "[data-test-id='model-response']",
         actionsSel: "[data-testid='chat-response-action-bar']",
       }),
     ).toBeNull();

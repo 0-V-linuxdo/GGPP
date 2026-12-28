@@ -47,6 +47,10 @@ export function renderResolvedConnectorIcon(
     return h("img", {
       src: resolved.url,
       alt: "",
+      width: size,
+      height: size,
+      decoding: "sync",
+      draggable: false,
       referrerpolicy: "no-referrer",
       class: resolved.adaptive ? adaptiveClass : undefined,
       style: {

@@ -472,4 +472,19 @@ describe("v0.2.275 buildNavRowSegments connector icon replacement", () => {
     expect(isChromeNavText("model", "思考完毕")).toBe(true);
     expect(isChromeNavText("model", "思考完畢")).toBe(true);
   });
+
+  test("v0.2.276: BetterNavigator reconciles rows and .ggpp-nav-ci icon pool in-place without replaceChildren jitter", () => {
+    const navSrc = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    const renderSrc = readFileSync(resolve(HERE, "../connectorIcons/render.ts"), "utf8");
+    const ciSrc = readFileSync(resolve(HERE, "../connectorIcons/index.ts"), "utf8");
+    expect(navSrc).toContain("reconcileContainerChildren(ticks, desiredTicks)");
+    expect(navSrc).toContain("reconcileContainerChildren(list, desiredRows)");
+    expect(navSrc).not.toContain("list.replaceChildren(");
+    expect(navSrc).not.toContain("ticks.replaceChildren(");
+    expect(navSrc).not.toContain(".ggpp-nav-ci:last-child");
+    expect(navSrc).toContain("contain: layout paint;");
+    expect(navSrc).toContain("entry.iconPool");
+    expect(renderSrc).toContain('decoding: "sync"');
+    expect(ciSrc).toContain(".ggpp-nav-rail, [data-ggpp-own]");
+  });
 });

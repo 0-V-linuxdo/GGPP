@@ -2313,18 +2313,21 @@ export default definePlugin({
           syncTimerState();
           const nextMount = resolveQueueMount(composer);
           const widthRefChanged = nextMount.widthRef !== widthRef;
+          beforeEl = nextMount.beforeEl;
           if (!widthRef.isConnected || !slot.isConnected || widthRef === composer || widthRefChanged) {
-            beforeEl = nextMount.beforeEl;
             widthRef = nextMount.widthRef;
             if (widthRefChanged && ro) {
               if (observedWidthRef && observedWidthRef !== composer) ro.unobserve(observedWidthRef);
               if (widthRef !== composer) ro.observe(widthRef);
               observedWidthRef = widthRef !== composer ? widthRef : null;
             }
-            if (!slot.isConnected || (beforeEl && beforeEl.isConnected && slot.nextElementSibling !== beforeEl)) {
-              if (beforeEl && beforeEl.isConnected) beforeEl.before(slot);
-              else if (!slot.isConnected) composer.prepend(slot);
-            }
+          }
+          if (
+            !slot.isConnected ||
+            (beforeEl && beforeEl.isConnected && (slot.parentElement !== beforeEl.parentElement || slot.nextElementSibling !== beforeEl))
+          ) {
+            if (beforeEl && beforeEl.isConnected) beforeEl.before(slot);
+            else if (!slot.isConnected) composer.prepend(slot);
           }
           if (slot.hidden) slot.hidden = false;
 
@@ -2385,7 +2388,7 @@ export default definePlugin({
           if (tray.hidden) return;
           for (const r of records) {
             const target = r.target as Element | null;
-            if (target?.closest?.("[data-lexical-editor='true']")) continue;
+            if (target?.closest?.("[data-lexical-editor='true'], .ggpp-subagent-pill-wrap")) continue;
             scheduleSyncPos();
             return;
           }

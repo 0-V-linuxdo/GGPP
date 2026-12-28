@@ -2,6 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { h, icon, isStreamingOrEditorNode, isVisible } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
+import { readIslandElementTurnSnapshot } from "../gemini/islandTurnSource";
 
 /**
  * Floating pill button above Gemini's composer showing how many subagents are
@@ -473,7 +474,32 @@ export function findActiveSubagentStatus(
     const responses = [...root.querySelectorAll<HTMLElement>(modelSel)];
     if (responses.length > 0) {
       for (const resp of responses) {
-        scopeSet.add(resolveTurnScope(resp, turnSel));
+        const snap = readIslandElementTurnSnapshot(resp);
+        const turnScope = resolveTurnScope(resp, turnSel);
+        if (snap?.hasFiberMeta) {
+          if (
+            typeof snap.dispatchedSubagentTotalCount === "number" &&
+            snap.dispatchedSubagentTotalCount > 0 &&
+            snap.dispatchedSubagentRunningCount === 0
+          ) {
+            continue;
+          }
+          const frozenIdleColdTranscript =
+            snap.isColdLoadedTurn === true &&
+            snap.hasStreamedInMount === false &&
+            snap.transcriptIsBusy === false;
+          if (
+            (frozenIdleColdTranscript ||
+              (snap.isHistoricalColdLoad &&
+                !(typeof snap.dispatchedSubagentRunningCount === "number" && snap.dispatchedSubagentRunningCount > 0) &&
+                snap.suppressCompleteForSubagents !== true &&
+                snap.transcriptIsBusy !== true)) &&
+            !hasVisibleProgressSpinner(turnScope, userSel)
+          ) {
+            continue;
+          }
+        }
+        scopeSet.add(turnScope);
       }
     } else {
       const turns = [...root.querySelectorAll<HTMLElement>(turnSel)];
@@ -650,7 +676,15 @@ export function resolvePillMount(composer: HTMLElement): PillMountTarget {
   const areaContainer = composer.querySelector<HTMLElement>(".input-area-container");
   const inputAreaV2 = composer.querySelector<HTMLElement>("input-area-v2");
   const islandForm = composer.querySelector<HTMLElement>("form");
-  const beforeEl = areaContainer ?? inputAreaV2 ?? islandForm ?? null;
+  let beforeEl = areaContainer ?? inputAreaV2 ?? islandForm ?? null;
+  if (composer.matches?.("[data-chat-composer-dock]")) {
+    while (beforeEl && beforeEl.parentElement && beforeEl.parentElement !== composer) {
+      beforeEl = beforeEl.parentElement;
+    }
+  }
+  while (beforeEl?.previousElementSibling?.classList?.contains?.("ggpp-q-slot")) {
+    beforeEl = beforeEl.previousElementSibling as HTMLElement;
+  }
 
   let firstMatch: HTMLElement | null = null;
   for (const sel of ALIGN_REF_SELECTORS) {
@@ -823,7 +857,7 @@ export default definePlugin({
       iconEl,
       textEl,
     );
-    const wrapEl = h("div", { class: "ggpp-subagent-pill-wrap" }, buttonEl);
+    const wrapEl = h("div", { class: "ggpp-subagent-pill-wrap", "data-ggpp-own": "1" }, buttonEl);
 
     let lastAlignOffset = -1;
     let observedComposer: HTMLElement | null = null;

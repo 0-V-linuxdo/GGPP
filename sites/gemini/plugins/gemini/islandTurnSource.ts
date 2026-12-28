@@ -744,6 +744,10 @@ export function readIslandElementTurnSnapshot(
     clientGenState === "COMPLETED" ||
     clientGenState === "FINISHED" ||
     clientGenState === "DONE";
+  const isFrozenColdIdleTranscript =
+    xo?.isColdLoadedTurn === true &&
+    xo?.hasStreamedInMount === false &&
+    transcriptProps?.isBusy === false;
   const isHandedOff =
     !isFailed &&
     !isStopped &&
@@ -755,9 +759,10 @@ export function readIslandElementTurnSnapshot(
       clientGenState === "WATCHING" ||
       xo?.isAwaitingTurnPunctualRefresh === true ||
       xo?.deepResearchProgress?.isInProgress === true ||
-      exchangeProps?.suppressCompleteForSubagents === true ||
-      (typeof exchangeProps?.dispatchedSubagentRunningCount === "number" &&
-        exchangeProps.dispatchedSubagentRunningCount > 0));
+      (!isFrozenColdIdleTranscript &&
+        (exchangeProps?.suppressCompleteForSubagents === true ||
+          (typeof exchangeProps?.dispatchedSubagentRunningCount === "number" &&
+            exchangeProps.dispatchedSubagentRunningCount > 0))));
 
   const hasLiveProcessingDom =
     !isFailed &&

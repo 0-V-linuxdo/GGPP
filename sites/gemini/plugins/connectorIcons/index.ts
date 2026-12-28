@@ -57,7 +57,7 @@ const CONSENT_BUTTON_SCOPE_SEL =
 const EXCLUDED_CHIP_ANCESTOR_SEL =
   "input-container, input-area-v2, [data-chat-composer-dock], #at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu, top-bar-actions, [data-testid='chat-mobile-header'], side-navigation-content, [data-sidenav-island-root], modular-zero-state";
 const MO_SKIP_ANCESTOR_SEL =
-  "input-container, [data-chat-composer-dock], [data-lexical-editor], #ggpp-layer";
+  "input-container, [data-chat-composer-dock], [data-lexical-editor], #ggpp-layer, .ggpp-nav-rail, [data-ggpp-own]";
 
 const CONSENT_ACTION_BUTTON_RE =
   /^(?:allow once|always allow|allow for this chat|don['’]t allow|deny|允许一次|始终允许|允许本次对话|不允许|允許一次|始終允許|一律允許|允許本次對話|不允許)$/i;

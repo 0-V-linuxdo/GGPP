@@ -664,4 +664,123 @@ console.log(JSON.stringify({
     expect(out.rotatesDuringTurnStream).toBe(true);
     expect(out.doneImmediatelyInTurnMode).toBe(true);
   });
+
+  test("v0.2.276: syncs rotate/done with chatListStatus & active sidebar progress_activity spinner even when isGenerating() is false", () => {
+    const target = resolve(HERE, "index.ts");
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.FAVICON_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+const headLinks = [];
+const sidebarLinks = [];
+globalThis.MutationObserver = class { observe() {} disconnect() {} };
+globalThis.requestAnimationFrame = (fn) => { fn(0); return 1; };
+globalThis.document = {
+  hidden: false,
+  head: {
+    append(el) { el.isConnected = true; headLinks.push(el); },
+  },
+  getElementById: (id) => (id === "_r_busy_" ? { textContent: "通话中" } : null),
+  createElement(tag) {
+    const el = {
+      tagName: tag.toUpperCase(),
+      id: "",
+      rel: "",
+      type: "",
+      dataset: {},
+      attrs: {},
+      isConnected: false,
+      setAttribute(k, v) { el.attrs[k] = String(v); },
+      getAttribute(k) { return el.attrs[k] ?? ""; },
+      remove() {
+        el.isConnected = false;
+        const i = headLinks.indexOf(el);
+        if (i >= 0) headLinks.splice(i, 1);
+      },
+    };
+    return el;
+  },
+  querySelector: () => null,
+  querySelectorAll: (sel) => {
+    if (String(sel).includes("aria-current")) return [...sidebarLinks];
+    return [...headLinks];
+  },
+  addEventListener() {},
+};
+
+let clsState = "live";
+let pollFn = null;
+const listeners = new Map();
+const mod = await import(pathToFileURL(target).href);
+const rotateBg = mod.faviconHref("bg", "rotate", 0);
+const doneBg = mod.faviconHref("bg", "done", 0);
+const idleBg = mod.faviconHref("bg", "idle", 0);
+
+mod.default.start({
+  settings: { style: "bg", waitMode: "full" },
+  signal: new AbortController().signal,
+  cleanup() {},
+  setInterval(fn) { pollFn = fn; return 1; },
+  use: () => ({
+    route: () => ({ conversationId: "51359461e5d644d4" }),
+    isGenerating: () => false,
+    isReplyStreaming: () => false,
+    isAwaitingSubagentSynthesis: () => false,
+    editorText: () => "",
+    editor: () => null,
+  }),
+  tryUse: (id) => (id === "chatListStatus" ? { getResolvedStatus: () => clsState } : undefined),
+  on(ev, fn) { listeners.set(ev, fn); },
+});
+
+// 1. Cold-loaded or >3m subagent workflow where isGenerating()===false but chatListStatus resolves "live" -> shows rotate blue tile, NEVER idle!
+const hrefWhileClsLive = headLinks.at(-1)?.getAttribute("href");
+
+// 2. Even if chatListStatus returns "idle", a live sidebar row with aria-describedby="通话中" keeps rotate active!
+clsState = "idle";
+sidebarLinks.push({
+  getAttribute: (k) => (k === "href" ? "/app/51359461e5d644d4" : k === "aria-describedby" ? "_r_busy_" : ""),
+  closest: () => null,
+  parentElement: { querySelector: () => null, querySelectorAll: () => [] },
+});
+pollFn();
+const hrefWhileSidebarSpinning = headLinks.at(-1)?.getAttribute("href");
+
+// 3. Once sidebar spinner clears and chatListStatus settles, transitions cleanly from rotate -> done!
+sidebarLinks.length = 0;
+listeners.get("chatListStatus:changed")?.();
+const hrefAfterExternalFinish = headLinks.at(-1)?.getAttribute("href");
+
+console.log(JSON.stringify({
+  rotateWhenClsLive: hrefWhileClsLive === rotateBg && hrefWhileClsLive !== idleBg,
+  rotateWhenSidebarSpins: hrefWhileSidebarSpinning === rotateBg,
+  doneWhenExternalFinishes: hrefAfterExternalFinish === doneBg,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(HERE, "../../../.."),
+      env: { ...process.env, FAVICON_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.rotateWhenClsLive).toBe(true);
+    expect(out.rotateWhenSidebarSpins).toBe(true);
+    expect(out.doneWhenExternalFinishes).toBe(true);
+  });
 });

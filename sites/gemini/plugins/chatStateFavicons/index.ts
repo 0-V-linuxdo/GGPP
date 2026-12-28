@@ -290,19 +290,23 @@ function paintOnCanvas(style: string, state: FaviconState, angle: number): strin
 const faviconHrefCache = new Map<string, string | null>();
 
 export function faviconHref(style: string, state: FaviconState, angle = 0): string | null {
-  const normAngle = state === "rotate" ? ((angle % 360) + 360) % 360 : 0;
+  const normAngle = state === "rotate" && style === "badge" ? ((angle % 360) + 360) % 360 : 0;
   const cacheKey = `${style}:${state}:${normAngle}`;
   if (faviconHrefCache.has(cacheKey)) {
     return faviconHrefCache.get(cacheKey)!;
   }
   let href: string | null;
+  let cacheable = true;
   try {
     href = paintOnCanvas(style, state, normAngle);
   } catch {
     const svg = svgFor(style, state, normAngle);
     href = svg ? pngFromSvg(svg) : null;
+    cacheable = false;
   }
-  faviconHrefCache.set(cacheKey, href);
+  if (cacheable) {
+    faviconHrefCache.set(cacheKey, href);
+  }
   return href;
 }
 
@@ -350,24 +354,95 @@ export default definePlugin({
     let justFinished = false;
     let lastError = false;
     let interrupted = false;
+    let interruptedAt = 0;
     let workflowHold = false;
     let workflowHoldSince = 0;
+    let sawExternalLiveForConv = false;
+    type ChatListStatusLike = {
+      getResolvedStatus?(id: string | null | undefined): "live" | "flag" | "error" | "done" | "idle";
+    };
+    const isConversationSpinningInDom = (convId: string | null | undefined): boolean => {
+      if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return false;
+      const routeId = gemini.route().conversationId;
+      const isCurrentRoute = !convId || !routeId || convId === routeId || sameConversationId(convId, routeId);
+      if (isCurrentRoute && typeof document.querySelector === "function") {
+        if (document.querySelector("[data-turn-status='streaming']")) return true;
+        const pill = document.querySelector(".ggpp-subagent-pill");
+        if (pill && !(pill as HTMLElement).hidden) return true;
+      }
+      const hex = String(convId ?? routeId ?? "").replace(/^c_/i, "").trim();
+      if (hex.length < 6) return false;
+      const links = document.querySelectorAll<HTMLAnchorElement>(
+        "a[aria-current='page'], a[data-conversation-id], a[href*='/app/']:not([href*='SignOutOptions']):not([href*='accounts.google.com'])",
+      );
+      for (const a of links) {
+        const href = a.getAttribute?.("href") || "";
+        if (href.includes("SignOutOptions") || href.includes("accounts.google.com")) continue;
+        const dc = (a.getAttribute?.("data-conversation-id") || "").replace(/^c_/i, "").trim();
+        if (dc !== hex && !href.includes(`/app/${hex}`)) continue;
+        const descId = a.getAttribute?.("aria-describedby") || "";
+        if (descId && typeof document.getElementById === "function") {
+          const descText = (document.getElementById(descId)?.textContent || "").trim();
+          if (/通话中|通話中|generating|in\s+progress|running|正在生成|生成中/i.test(descText)) return true;
+        }
+        const row =
+          (a.closest?.("[data-test-id='conversation'], .conversation-items-container") as HTMLElement | null) ??
+          a.parentElement ??
+          a;
+        if (
+          row.querySelector?.(
+            ".ggpp-cls[data-state='live'], [data-mat-icon-name='progress_activity'], [fonticon='progress_activity'], circular-progress, mat-progress-spinner, [role='progressbar']",
+          )
+        ) {
+          return true;
+        }
+        const symEls = row.querySelectorAll?.(".lumi-symbols, .google-symbols, mat-icon") ?? [];
+        for (const s of symEls) {
+          if ((s.textContent || "").trim() === "progress_activity") return true;
+        }
+      }
+      return false;
+    };
+    const isExternallyLive = (): boolean => {
+      if (interrupted && interruptedAt > 0 && Date.now() - interruptedAt < 4_000) return false;
+      const activeConv = gemini.route().conversationId ?? conversation;
+      const cls = ctx.tryUse?.<ChatListStatusLike>("chatListStatus");
+      const resolved = activeConv ? cls?.getResolvedStatus?.(activeConv) : undefined;
+      if (resolved === "live") return true;
+      return isConversationSpinningInDom(activeConv);
+    };
     const getWaitMode = (): "full" | "turn" => (ctx.settings?.waitMode === "turn" ? "turn" : "full");
     const isBusyForMode = (): boolean => {
       if (getWaitMode() === "turn") {
         return typeof gemini.isReplyStreaming === "function" ? gemini.isReplyStreaming() : gemini.isGenerating();
       }
+      const externalLive = isExternallyLive();
+      const holdMaxMs = externalLive ? 30 * 60_000 : 185_000;
       if (
         workflowHold &&
         !gemini.isGenerating() &&
         !gemini.isAwaitingSubagentSynthesis?.() &&
+        !externalLive &&
         workflowHoldSince > 0 &&
-        Date.now() - workflowHoldSince > 185_000
+        Date.now() - workflowHoldSince > holdMaxMs
       ) {
         workflowHold = false;
         workflowHoldSince = 0;
       }
-      return gemini.isGenerating() || Boolean(gemini.isAwaitingSubagentSynthesis?.()) || workflowHold;
+      const busy =
+        gemini.isGenerating() ||
+        Boolean(gemini.isAwaitingSubagentSynthesis?.()) ||
+        workflowHold ||
+        externalLive;
+      if (busy) {
+        if (externalLive) sawExternalLiveForConv = true;
+      } else if (sawExternalLiveForConv) {
+        sawExternalLiveForConv = false;
+        if (!interrupted && !lastError) {
+          justFinished = true;
+        }
+      }
+      return busy;
     };
     let current: FaviconState | null = null;
     let lastStyle: string | null = null;
@@ -429,7 +504,7 @@ export default definePlugin({
         if (o.rel) o.el.rel = o.rel;
         if (o.type) o.el.type = o.type;
         if (o.sizes) o.el.setAttribute("sizes", o.sizes);
-        if (!o.el.isConnected) document.head.append(o.el);
+        if (!o.el.isConnected && document.head) document.head.append(o.el);
       }
     }
 
@@ -438,6 +513,7 @@ export default definePlugin({
     }
 
     function apply(state: FaviconState, force = false) {
+      if (!document.head) return;
       const style = ctx.settings.style;
       if (style !== lastStyle) force = true;
       const extra = others();
@@ -464,9 +540,9 @@ export default definePlugin({
           link.type = "image/png";
           link.setAttribute("sizes", "any");
           link.dataset.ggpp = "favicon";
+          link.setAttribute("href", href);
           document.head.append(link);
-        }
-        if (link.getAttribute("href") !== href) {
+        } else if (link.getAttribute("href") !== href) {
           link.setAttribute("href", href);
         }
       } finally {
@@ -488,6 +564,7 @@ export default definePlugin({
       if (on) {
         lastError = false;
         interrupted = false;
+        interruptedAt = 0;
         justFinished = false;
         angle = 0;
       }
@@ -499,6 +576,7 @@ export default definePlugin({
       if (e?.conversationId && e.conversationId !== routeConvId && !sameConversationId(e.conversationId, routeConvId)) return;
       lastError = false;
       interrupted = false;
+      interruptedAt = 0;
       justFinished = false;
       cachedHasDraft = readHasDraft();
       update();
@@ -508,6 +586,7 @@ export default definePlugin({
       if (e?.conversationId && e.conversationId !== routeConvId && !sameConversationId(e.conversationId, routeConvId)) return;
       lastError = false;
       interrupted = false;
+      interruptedAt = 0;
       justFinished = false;
       cachedHasDraft = readHasDraft();
       update();
@@ -519,9 +598,11 @@ export default definePlugin({
       if (isBusyForMode()) return;
       workflowHold = false;
       workflowHoldSince = 0;
+      sawExternalLiveForConv = false;
       cachedHasDraft = readHasDraft();
       lastError = !!e?.error;
       interrupted = !!e?.interrupted;
+      interruptedAt = interrupted ? Date.now() : 0;
       justFinished = !e?.error && !e?.interrupted;
       apply(compute(), true);
     });
@@ -529,11 +610,15 @@ export default definePlugin({
       const routeConvId = gemini.route().conversationId;
       if (e.conversationId !== routeConvId && !sameConversationId(e.conversationId, routeConvId)) return;
       cachedHasDraft = readHasDraft();
+      if (e.interrupted) {
+        interrupted = true;
+        interruptedAt = Date.now();
+      }
       if (getWaitMode() === "full") {
         const holdSynthesis =
           !e.error &&
           !e.interrupted &&
-          (e.workflowComplete === false || Boolean(gemini.isAwaitingSubagentSynthesis?.()));
+          (e.workflowComplete === false || Boolean(gemini.isAwaitingSubagentSynthesis?.()) || isExternallyLive());
         if (gemini.isGenerating() || holdSynthesis) {
           if (holdSynthesis) {
             workflowHold = true;
@@ -548,8 +633,10 @@ export default definePlugin({
       }
       workflowHold = false;
       workflowHoldSince = 0;
+      sawExternalLiveForConv = false;
       lastError = !!e.error;
       interrupted = !!e.interrupted;
+      interruptedAt = interrupted ? Date.now() : 0;
       justFinished = !e.error && !e.interrupted;
       apply(compute(), true);
     });
@@ -558,6 +645,7 @@ export default definePlugin({
       if (e?.conversationId && e.conversationId !== routeConvId && !sameConversationId(e.conversationId, routeConvId)) return;
       workflowHold = false;
       workflowHoldSince = 0;
+      sawExternalLiveForConv = false;
       if (isBusyForMode()) return;
       if (getWaitMode() === "turn") {
         apply(compute());
@@ -566,8 +654,12 @@ export default definePlugin({
       cachedHasDraft = readHasDraft();
       lastError = false;
       interrupted = false;
+      interruptedAt = 0;
       justFinished = true;
       apply(compute(), true);
+    });
+    ctx.on("chatListStatus:changed", () => {
+      update();
     });
     ctx.on("settings:chatStateFavicons", () => {
       if (getWaitMode() === "turn") {
@@ -591,22 +683,26 @@ export default definePlugin({
       conversation = id;
       workflowHold = false;
       workflowHoldSince = 0;
+      sawExternalLiveForConv = false;
       typedSinceSwitch = false;
       cachedHasDraft = readHasDraft();
       justFinished = false;
       lastError = false;
       interrupted = false;
+      interruptedAt = 0;
       angle = 0;
       update();
     });
     ctx.on("gemini:new-chat", () => {
       workflowHold = false;
       workflowHoldSince = 0;
+      sawExternalLiveForConv = false;
       typedSinceSwitch = false;
       cachedHasDraft = readHasDraft();
       justFinished = false;
       lastError = false;
       interrupted = false;
+      interruptedAt = 0;
       angle = 0;
       update();
     });
@@ -657,17 +753,57 @@ export default definePlugin({
     });
     const headRoot = document.head ?? document.documentElement ?? document;
     if (headRoot) {
-      mo.observe(headRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ["href", "rel"] });
+      mo.observe(headRoot, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["href", "rel", "type", "sizes", "media"],
+      });
     }
     ctx.cleanup(() => mo.disconnect());
+
+    // Gecko (Firefox / Zen Browser) batches initial HTML <link rel="icon" sizes="512x512">
+    // entries in FaviconLoader until `pageshow` + 500ms (ICON_LOAD_DELAY) and ignores DOMLinkRemoved.
+    // Re-appending the existing #ggpp-favicon link after pageshow/load fires a fresh post-batch
+    // DOMLinkAdded without allocating a second <link> node.
+    const reassertFaviconLink = () => {
+      apply(compute(), true);
+      if (!link?.isConnected || !document.head) return;
+      applying = true;
+      try {
+        link.remove();
+        document.head.append(link);
+      } finally {
+        applying = false;
+      }
+    };
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      const onPageShowOrLoad = () => {
+        reassertFaviconLink();
+        ctx.setTimeout?.(reassertFaviconLink, 650);
+        ctx.setTimeout?.(reassertFaviconLink, 1600);
+      };
+      window.addEventListener("pageshow", onPageShowOrLoad, { signal: ctx.signal });
+      window.addEventListener("load", onPageShowOrLoad, { signal: ctx.signal });
+    }
+
     ctx.setInterval(() => {
       if (document.hidden && current !== "rotate" && !isBusyForMode()) return;
       const state = compute();
       if (state === "rotate") {
-        if (!(typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)) {
+        const animatesAngle = ctx.settings.style === "badge";
+        if (
+          animatesAngle &&
+          !(typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
+        ) {
           angle = (angle + 45) % 360;
+          apply(state, true);
+          return;
         }
-        apply(state, true);
+        if (state !== current || !link?.isConnected || headDirty || others().length > 0) {
+          headDirty = false;
+          apply(state, true);
+        }
         return;
       }
       if (state !== current || !link?.isConnected || headDirty) {

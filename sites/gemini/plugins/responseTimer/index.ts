@@ -763,6 +763,8 @@ export default definePlugin({
     const createBadge = (state: "running" | "done", elapsedMs: number): HTMLElement => {
       const b = document.createElement("span");
       b.className = TIMER_BADGE_CLASS;
+      b.dataset.ggppOwn = "1";
+      b.setAttribute?.("data-ggpp-own", "1");
       b.dataset.state = state;
       b.setAttribute?.("data-state", state);
       b.dataset.elapsedMs = String(Math.max(0, Math.round(elapsedMs)));
@@ -1246,6 +1248,7 @@ export default definePlugin({
       const tailSnap = readIslandElementTurnSnapshot(tail);
       if (cid && tailSnap?.conversationId && !sameConversationId(tailSnap.conversationId, cid)) return null;
       if (isStaleBeforeLatestUser(tail)) return null;
+      if (!allowCompletedResume && tailSnap?.isTerminal === true && !tailSnap?.isActivelyStreaming) return null;
       if (!allowCompletedResume && sendAtFor(bucketOf(cid)) > 0 && hasDoneBadgeOnResponse(tail)) return null;
       return tail;
     };
@@ -1323,12 +1326,13 @@ export default definePlugin({
         const hostSubIdx = resolveLogicalModelGroup(hostResp, gemini).subIndex;
         const hostSnap = readIslandElementTurnSnapshot(hostResp);
         const authStart = resolveAuthoritativeTurnStartMs(hostResp, hostSnap, hostSubIdx);
+        const hostIsCurrentTurn = !isStaleBeforeLatestUser(hostResp);
         const convSendAt = sendAtFor(active.convKey);
         if (
           typeof authStart === "number" &&
           now >= authStart - 5_000 &&
           now - authStart <= MAX_RUNNING_AGE_MS &&
-          (convSendAt <= 0 || authStart >= convSendAt - 5_000) &&
+          (hostIsCurrentTurn || convSendAt <= 0 || authStart >= convSendAt - 5_000) &&
           (active.startAt - authStart > 2_000 || authStart - active.startAt > 15_000)
         ) {
           active.startAt = authStart;
@@ -1393,6 +1397,22 @@ export default definePlugin({
       const allowResumePre = Boolean(opts?.resumed === true || (lastFinPre && convSendAt < lastFinPre.finishedAt));
       const connectedOptTarget = opts?.targetEl && opts.targetEl.isConnected !== false ? opts.targetEl : null;
       const targetEl = connectedOptTarget ?? pickLiveTargetResponse(responses, allowResumePre);
+      const rawTail = responses.length > 0 ? responses[responses.length - 1] : null;
+      if (
+        !targetEl &&
+        rawTail &&
+        !allowResumePre &&
+        !isStaleBeforeLatestUser(rawTail)
+      ) {
+        const rawTailSnap = readIslandElementTurnSnapshot(rawTail);
+        if (
+          rawTailSnap?.isTerminal === true &&
+          !rawTailSnap?.isActivelyStreaming &&
+          !(convSendAt > 0 && now - convSendAt <= 15_000)
+        ) {
+          return;
+        }
+      }
       const snap = targetEl ? readIslandElementTurnSnapshot(targetEl) : null;
       if (
         snap?.isHistoricalColdLoad === true &&
@@ -1403,12 +1423,15 @@ export default definePlugin({
       }
       const targetSubIdx = targetEl ? resolveLogicalModelGroup(targetEl, gemini).subIndex : 0;
       const rawAuthTurnStart = resolveAuthoritativeTurnStartMs(targetEl, snap, targetSubIdx);
+      const targetIsCurrentTurn = Boolean(targetEl && !isStaleBeforeLatestUser(targetEl));
 
       // Validate candidate start timestamp against fresh per-conversation sends, max age, and authoritative turn start
       const isValidLiveStart = (ts: number | undefined): ts is number => {
         if (typeof ts !== "number" || !Number.isFinite(ts) || ts <= 0) return false;
         if (ts > now + 5_000 || now - ts > MAX_RUNNING_AGE_MS) return false;
-        if (convSendAt > 0 && ts < convSendAt - 2_000) return false;
+        const isCurrentAuthTurnStart =
+          targetIsCurrentTurn && typeof rawAuthTurnStart === "number" && Math.abs(ts - rawAuthTurnStart) <= 1_000;
+        if (!isCurrentAuthTurnStart && convSendAt > 0 && ts < convSendAt - 2_000) return false;
         if (typeof rawAuthTurnStart === "number" && rawAuthTurnStart - ts > 15_000) return false;
         return true;
       };
@@ -1722,7 +1745,26 @@ export default definePlugin({
       (ctx as any).setTimeout?.(restoreCompletedBadges, 600);
     }
 
+    const isMentionPopupOpenForTimer = (): boolean => {
+      try {
+        for (const el of Array.from(
+          document.querySelectorAll<HTMLElement>(
+            "#at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu, .ggpp-bm-popup",
+          ) ?? [],
+        )) {
+          if (el.hidden || el.getAttribute?.("aria-hidden") === "true") continue;
+          if (el.closest?.("[hidden], [aria-hidden='true'], [data-closed], [data-ending-style]")) continue;
+          const r = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null;
+          if (!r || (r.width > 0 && r.height > 0)) return true;
+        }
+      } catch {
+        /* ignore minimal mocks */
+      }
+      return false;
+    };
+
     const markSendStart = () => {
+      if (gemini.isGenerating()) return;
       clearEndSettleRetry();
       const now = Date.now();
       const cid = gemini.route().conversationId;
@@ -1739,7 +1781,19 @@ export default definePlugin({
     document.addEventListener(
       "keydown",
       (e: KeyboardEvent) => {
-        if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+        if (
+          e.key !== "Enter" ||
+          e.shiftKey ||
+          e.altKey ||
+          e.ctrlKey ||
+          e.metaKey ||
+          e.isComposing ||
+          e.defaultPrevented ||
+          gemini.isGenerating() ||
+          isMentionPopupOpenForTimer()
+        ) {
+          return;
+        }
         const ed = typeof gemini.editor === "function" ? gemini.editor() : null;
         if (ed && e.target instanceof Node && ed.contains(e.target)) {
           markSendStart();
@@ -1751,12 +1805,19 @@ export default definePlugin({
     document.addEventListener(
       "click",
       (e: MouseEvent) => {
+        if (gemini.isGenerating()) return;
         const el = eventElement(e.target);
         if (!el || !gemini.SEL?.sendButton) return;
         const btn = el.closest?.<HTMLElement>(
-          `${gemini.SEL.sendButton}, [data-test-id='send-button-container'] button, [data-testid='send-button-container'] button, button.send-button, button[aria-label*='Send' i], button[aria-label*='Steer' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交']`,
+          `${gemini.SEL.sendButton}, [data-test-id='send-button-container'] button, [data-testid='send-button-container'] button, button.send-button, button[aria-label*='Send' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交']`,
         );
-        if (btn && isMainComposerSendButton(btn)) {
+        if (!btn) return;
+        if ((btn as HTMLButtonElement).disabled || btn.getAttribute?.("aria-disabled") === "true") return;
+        const hint = `${btn.getAttribute?.("aria-label") ?? ""} ${btn.getAttribute?.("data-test-id") ?? ""} ${btn.getAttribute?.("data-testid") ?? ""}`;
+        if (/\bsteer\b|引导|引導/i.test(hint) || btn.closest?.("[data-test-id*='steer' i], [data-testid*='steer' i]")) {
+          return;
+        }
+        if (isMainComposerSendButton(btn)) {
           markSendStart();
         }
       },
@@ -2158,19 +2219,35 @@ export default definePlugin({
     ctx.on(
       "ggpp:response-start-sync",
       (payload?: { el?: HTMLElement | null; startMs?: number; conversationId?: string | null }) => {
-        if (active) {
-          if (!active.targetEl && payload?.el && payload.el.isConnected !== false) {
-            active.targetEl = payload.el;
-          }
-          tick();
-          return;
-        }
         const curCid = gemini.route().conversationId;
         if (
           payload?.conversationId &&
           curCid &&
           !sameConversationId(payload.conversationId, curCid)
         ) {
+          return;
+        }
+        if (active) {
+          if (!active.targetEl && payload?.el && payload.el.isConnected !== false) {
+            active.targetEl = payload.el;
+          }
+          const nowSync = Date.now();
+          if (
+            payload?.el &&
+            active.targetEl === payload.el &&
+            !isStaleBeforeLatestUser(payload.el) &&
+            typeof payload.startMs === "number" &&
+            Number.isFinite(payload.startMs) &&
+            payload.startMs > 0 &&
+            nowSync >= payload.startMs - 5_000 &&
+            nowSync - payload.startMs <= MAX_RUNNING_AGE_MS &&
+            (active.startAt - payload.startMs > 2_000 || payload.startMs - active.startAt > 15_000)
+          ) {
+            active.startAt = payload.startMs;
+            runningByConv.set(active.convKey, payload.startMs);
+            writeSessionConvStateCache();
+          }
+          tick();
           return;
         }
         const elSnap = payload?.el ? readIslandElementTurnSnapshot(payload.el) : null;

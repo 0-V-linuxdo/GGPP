@@ -4660,4 +4660,270 @@ process.exit(0);
     expect(out.partialReload0902Text).toBe("17m 46s");
     expect(out.partialReload0856Text).toBe("6m 14s");
   });
+
+  test("v0.2.276: preserves 14:25 live turn elapsed time (52m 25s at 15:18, never 12m 6s) across mid-generation Enter / Queue / Steer at 15:06, stamps data-ggpp-own, and never attaches running pill to settled historical turns", async () => {
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "./index.ts");
+    const src = await Bun.file(target).text();
+    expect(src).toContain('b.dataset.ggppOwn = "1"');
+    expect(src).toContain("if (gemini.isGenerating()) return;");
+    expect(src).toContain("isMentionPopupOpenForTimer()");
+    expect(src).toContain("hostIsCurrentTurn || convSendAt <= 0 || authStart >= convSendAt - 5_000");
+    expect(src).toContain("!allowCompletedResume && tailSnap?.isTerminal === true && !tailSnap?.isActivelyStreaming");
+
+    const driver = `
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin: (p) => p }));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({ I: new Proxy({}, { get: (_, n) => String(n) }) }));
+
+const t142556 = 1798439156000; // 14:25:56
+const t150615 = t142556 + 40 * 60_000 + 19_000; // 15:06:15 (+40m 19s)
+const t151821 = t150615 + 12 * 60_000 + 6_000;  // 15:18:21 (+52m 25s total, +12m 6s since 15:06:15!)
+let fakeNow = t142556;
+Date.now = () => fakeNow;
+
+const sessionMap = new Map();
+globalThis.sessionStorage = {
+  getItem: (k) => (sessionMap.has(k) ? sessionMap.get(k) : null),
+  setItem: (k, v) => { sessionMap.set(k, String(v)); },
+  removeItem: (k) => { sessionMap.delete(k); },
+  clear: () => { sessionMap.clear(); },
+};
+
+function makeEl(tag, attrs = {}) {
+  const el = {
+    tagName: tag.toUpperCase(),
+    nodeType: 1,
+    dataset: {},
+    style: {},
+    className: attrs.class || "",
+    textContent: attrs.text || "",
+    children: [],
+    isConnected: true,
+    parentElement: null,
+    parentNode: null,
+    nextElementSibling: null,
+    previousElementSibling: null,
+    _attrs: new Map(Object.entries(attrs)),
+    getAttribute(k) { return this._attrs.has(k) ? String(this._attrs.get(k)) : null; },
+    setAttribute(k, v) {
+      this._attrs.set(k, String(v));
+      if (k === "class") this.className = String(v);
+      if (k.startsWith("data-")) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        this.dataset[camel] = String(v);
+      }
+    },
+    hasAttribute(k) { return this._attrs.has(k); },
+    append(...nodes) {
+      for (const n of nodes) {
+        n.parentElement = this;
+        n.parentNode = this;
+        n.isConnected = true;
+        const prev = this.children[this.children.length - 1] ?? null;
+        if (prev) { prev.nextElementSibling = n; n.previousElementSibling = prev; }
+        this.children.push(n);
+      }
+    },
+    insertBefore(node, ref) {
+      node.remove?.();
+      node.parentElement = this;
+      node.parentNode = this;
+      node.isConnected = true;
+      const idx = ref ? this.children.indexOf(ref) : -1;
+      if (idx >= 0) this.children.splice(idx, 0, node);
+      else this.children.push(node);
+      for (let i = 0; i < this.children.length; i++) {
+        this.children[i].previousElementSibling = this.children[i - 1] ?? null;
+        this.children[i].nextElementSibling = this.children[i + 1] ?? null;
+      }
+      return node;
+    },
+    insertAdjacentElement(pos, child) {
+      if (pos !== "afterend" || !this.parentElement) return null;
+      child.remove?.();
+      const idx = this.parentElement.children.indexOf(this);
+      this.parentElement.children.splice(idx + 1, 0, child);
+      child.parentElement = this.parentElement;
+      child.parentNode = this.parentElement;
+      child.isConnected = true;
+      for (let i = 0; i < this.parentElement.children.length; i++) {
+        this.parentElement.children[i].previousElementSibling = this.parentElement.children[i - 1] ?? null;
+        this.parentElement.children[i].nextElementSibling = this.parentElement.children[i + 1] ?? null;
+      }
+      return child;
+    },
+    remove() {
+      this.isConnected = false;
+      if (this.parentElement) {
+        const idx = this.parentElement.children.indexOf(this);
+        if (idx >= 0) this.parentElement.children.splice(idx, 1);
+        for (let i = 0; i < this.parentElement.children.length; i++) {
+          this.parentElement.children[i].previousElementSibling = this.parentElement.children[i - 1] ?? null;
+          this.parentElement.children[i].nextElementSibling = this.parentElement.children[i + 1] ?? null;
+        }
+      }
+    },
+    matches(sel) {
+      if (sel.includes("model-response") && this.getAttribute("data-test-id") === "model-response") return true;
+      if (sel.includes("user-query") && this.getAttribute("data-test-id") === "user-query") return true;
+      if (sel.includes("structured-thinking-card-toggle") && this.getAttribute("data-testid") === "structured-thinking-card-toggle") return true;
+      return false;
+    },
+    closest(sel) {
+      let cur = this;
+      while (cur) { if (cur.matches?.(sel)) return cur; cur = cur.parentElement; }
+      return null;
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => {
+        for (const c of n.children || []) {
+          if (c.matches?.(sel) || (sel.includes("ggpp-response-timer") && String(c.className).includes("ggpp-response-timer"))) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    },
+  };
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith("data-")) el.setAttribute(k, v);
+  }
+  return el;
+}
+
+const docListeners = [];
+const editorEl = makeEl("div", { "data-lexical-editor": "true" });
+editorEl.contains = (t) => t === editorEl;
+globalThis.Node = Object;
+globalThis.document = {
+  hidden: false,
+  documentElement: makeEl("html"),
+  body: makeEl("body"),
+  createElement: (t) => makeEl(t),
+  querySelectorAll: () => [],
+  addEventListener(ev, fn) { docListeners.push({ ev, fn }); },
+  removeEventListener() {},
+};
+globalThis.window = { addEventListener() {}, removeEventListener() {} };
+globalThis.MutationObserver = class { observe() {} disconnect() {} };
+
+let currentConv = "48a5a8020a77a5a3";
+let generating = true;
+let responses = [];
+let msgEntries = [];
+let nextTimerId = 1;
+const activeIntervals = new Map();
+globalThis.setInterval = (fn) => { const id = nextTimerId++; activeIntervals.set(id, fn); return id; };
+globalThis.clearInterval = (id) => { activeIntervals.delete(id); };
+const listeners = new Map();
+const mod = await import(pathToFileURL(target).href);
+const plugin = mod.default;
+
+await plugin.start({
+  settings: { keepAfterComplete: true, showTenths: false },
+  signal: new AbortController().signal,
+  css() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+  cleanup() {},
+  setInterval(fn) { tickFn = fn; return 1; },
+  clearInterval() {},
+  setTimeout: (fn) => { fn(); return 1; },
+  data: {
+    get: async (k) => (k === "authoritativeKeys" ? [] : {}),
+    set: async () => {},
+  },
+  use() {
+    return {
+      SEL: {
+        modelResponse: "[data-test-id='model-response']",
+        thoughts: "[data-testid='structured-thinking-card-toggle']",
+        conversationTurn: ".conversation-container",
+        userQuery: "[data-test-id='user-query']",
+        responseActions: "[data-testid='chat-response-action-bar']",
+        error: ".error-message",
+        sendButton: "[data-test-id='send-button']",
+      },
+      route: () => ({ conversationId: currentConv }),
+      isGenerating: () => generating,
+      editor: () => editorEl,
+      qa: (sel) => (sel.includes("model-response") ? [...responses] : []),
+      watch: () => () => {},
+      responseId: () => "r_askx_1425",
+      messages: () => [...msgEntries],
+      messageText: (el) => el.textContent,
+    };
+  },
+});
+
+const u1425 = makeEl("section", { "data-test-id": "user-query", text: "Ask X 底部会漏文字!" });
+const m1425 = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "streaming", "data-ggpp-start-ms": String(t142556) });
+const row = makeEl("div");
+const btn = makeEl("button", { "data-testid": "structured-thinking-card-toggle", text: "Thinking it through..." });
+row.append(btn);
+m1425.append(row);
+m1425.__reactFiber$neon = { memoizedProps: { value: { turnId: "r_askx_1425", timestampMs: t142556, isSettled: false } }, return: null };
+responses = [m1425];
+msgEntries = [{ role: "user", el: u1425 }, { role: "model", el: m1425 }];
+
+listeners.get("gemini:response-start")({ conversationId: "48a5a8020a77a5a3", startedAt: t142556, responseEl: m1425 });
+
+// At 15:06:15 (while generating === true!), user presses Enter in editor to queue a follow-up in BetterQueue:
+fakeNow = t150615;
+for (const l of docListeners) {
+  if (l.ev === "keydown") {
+    l.fn({ key: "Enter", shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, isComposing: false, defaultPrevented: false, target: editorEl });
+  }
+}
+// Even if gemini:send were erroneously emitted while generating, markSendStart must ignore it and tick() must keep 14:25:56!
+listeners.get("gemini:send")?.();
+
+// Advance clock to 15:18:21 (+52m 25s from 14:25:56; +12m 6s from 15:06:15):
+fakeNow = t151821;
+for (const fn of activeIntervals.values()) fn();
+const badgeAt1518 = btn.nextElementSibling ?? m1425.querySelector(".ggpp-response-timer");
+const textAt1518 = badgeAt1518?.textContent ?? null;
+const ggppOwnAt1518 = badgeAt1518?.getAttribute("data-ggpp-own") ?? null;
+
+// Now switch to a 2-day-old settled historical conversation ("cat_settled") while generating briefly lingers true:
+currentConv = "c1f9ab631a944465";
+const uCat = makeEl("section", { "data-test-id": "user-query", text: "汇总对齐" });
+const mCat = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "settled", text: "Cat侧边栏全模块深度对齐至rel83版本。" });
+const catRow = makeEl("div");
+const catBtn = makeEl("button", { "data-testid": "structured-thinking-card-toggle", text: "Cat侧边栏全模块深度对齐至rel83版本。" });
+catRow.append(catBtn);
+mCat.append(catRow, makeEl("div", { "data-testid": "chat-response-action-bar" }));
+mCat.__reactFiber$neon = {
+  memoizedProps: { value: { turnId: "r_cat_old", timestampMs: t142556 - 48 * 3600_000, isSettled: true, isColdLoadedTurn: true, isPersistedTurn: true, hasStreamedInMount: false } },
+  return: null,
+};
+responses = [mCat];
+msgEntries = [{ role: "user", el: uCat }, { role: "model", el: mCat }];
+listeners.get("gemini:route")({ prev: { conversationId: "48a5a8020a77a5a3" }, route: { conversationId: "c1f9ab631a944465" } });
+const catBadgeState = catBtn.nextElementSibling?.dataset?.state ?? null;
+
+console.log(JSON.stringify({ textAt1518, ggppOwnAt1518, catBadgeState }));
+process.exit(0);
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.textAt1518).toBe("52m 25s");
+    expect(out.ggppOwnAt1518).toBe("1");
+    expect(out.catBadgeState).toBeNull();
+  });
 });

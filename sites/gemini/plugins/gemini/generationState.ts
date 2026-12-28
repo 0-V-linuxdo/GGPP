@@ -567,6 +567,19 @@ export function hasRunningSubagents(
   };
 
   const startIdx = Math.max(0, responses.length - 2);
+  let chatSession: IslandChatSessionActivity | null | undefined;
+  const isChatSessionBusy = () => {
+    if (chatSession === undefined) {
+      chatSession = readIslandChatSessionActivity(root, modelResponseSel);
+    }
+    return Boolean(
+      chatSession &&
+        (chatSession.hasActiveStream ||
+          chatSession.isStreaming ||
+          chatSession.hasWatchingTurn ||
+          chatSession.hasRunningAgenticTask),
+    );
+  };
   for (let i = responses.length - 1; i >= startIdx; i--) {
     const resp = responses[i];
     const tStatus = (resp.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
@@ -576,6 +589,30 @@ export function hasRunningSubagents(
     const ft = readIslandTurnFiberActivity(resp);
     if (ft && (ft.isFailed || ft.isStopped)) {
       continue;
+    }
+    const snap = readIslandElementTurnSnapshot(resp);
+    if (snap?.hasFiberMeta) {
+      if (
+        typeof snap.dispatchedSubagentTotalCount === "number" &&
+        snap.dispatchedSubagentTotalCount > 0 &&
+        snap.dispatchedSubagentRunningCount === 0
+      ) {
+        continue;
+      }
+      const frozenIdleColdTranscript =
+        snap.isColdLoadedTurn === true &&
+        snap.hasStreamedInMount === false &&
+        snap.transcriptIsBusy === false;
+      if (
+        (frozenIdleColdTranscript ||
+          (snap.isHistoricalColdLoad &&
+            !(typeof snap.dispatchedSubagentRunningCount === "number" && snap.dispatchedSubagentRunningCount > 0) &&
+            snap.suppressCompleteForSubagents !== true &&
+            snap.transcriptIsBusy !== true)) &&
+        !isChatSessionBusy()
+      ) {
+        continue;
+      }
     }
     const isSettled = tStatus === "settled" || ft?.isSettled === true;
     const turnContainer = typeof resp.closest === "function" ? resp.closest(turnSel) : null;

@@ -3572,10 +3572,10 @@ export default definePlugin({
                 !responseHasFinalChrome(tailRespForStart, SEL.responseActions, SEL.error, SEL.conversationTurn),
             );
         if (
-          (convSentAt <= 0 || nowGuard - convSentAt > 10_000) &&
           tailLooksUnfinished &&
           typeof tailAuthStart === "number" &&
-          !isStaleAgainstSendOrTurn(tailAuthStart) &&
+          nowGuard - tailAuthStart <= 6 * 60 * 60_000 &&
+          tailAuthStart <= nowGuard + 5_000 &&
           (preservedStart === undefined || Math.abs(preservedStart - tailAuthStart) > 5_000)
         ) {
           preservedStart = tailAuthStart;
@@ -4860,9 +4860,15 @@ export default definePlugin({
             postSendAwaitClearTimers.add(t);
             return;
           }
-          onSend();
-          if (!isMentionMenuOpenNow() && !isRewritingBeforeSend()) {
-            scheduleBlurWhenComposerClears();
+          if (
+            !generating &&
+            !isMentionMenuOpenNow() &&
+            (hasComposerEditorContent(edNow) || composerHasStagedAttachments(compNow))
+          ) {
+            onSend();
+            if (!isRewritingBeforeSend()) {
+              scheduleBlurWhenComposerClears();
+            }
           }
         }
       },
@@ -4871,8 +4877,17 @@ export default definePlugin({
     document.addEventListener(
       "click",
       (e) => {
+        if (generating) return;
         const btn = eventElement(e.target)?.closest?.<HTMLElement>(SEL.sendButton);
-        if (btn && isMainComposerSendButton(btn)) {
+        if (
+          btn &&
+          !(btn as HTMLButtonElement).disabled &&
+          btn.getAttribute("aria-disabled") !== "true" &&
+          !/\bsteer\b|引导|引導/i.test(
+            `${btn.getAttribute("aria-label") ?? ""} ${btn.getAttribute("data-test-id") ?? ""} ${btn.getAttribute("data-testid") ?? ""}`,
+          ) &&
+          isMainComposerSendButton(btn)
+        ) {
           onSend();
           if (!isRewritingBeforeSend()) {
             scheduleBlurWhenComposerClears();
