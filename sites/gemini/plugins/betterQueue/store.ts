@@ -18,6 +18,10 @@ export interface NativeQuotePayload {
 
 export type LoopCount = number | "inf";
 
+export type ThinkingLevel = "low" | "medium" | "high";
+export const DEFAULT_THINKING_LEVEL: ThinkingLevel = "high";
+export const THINKING_LEVELS: readonly ThinkingLevel[] = ["low", "medium", "high"];
+
 export interface QueueLoopState {
   remaining: LoopCount;
   pendingIds?: string[];
@@ -34,6 +38,8 @@ export interface Item {
   quoteMeta?: NativeQuotePayload[];
   /** Model name selected when it was queued; empty when unknown. */
   model: string;
+  /** Model thinking level applied when sending; defaults to `"high"`. */
+  thinkingLevel?: ThinkingLevel;
   at: number;
   /** Optional epoch ms timestamp when this message should be sent immediately. */
   sendAt?: number;
@@ -110,6 +116,85 @@ export function parseLoopInput(raw: string): LoopCount | 1 | null {
 /** Format an active loop count for compact pill display (`"4×"`, `"∞"`). */
 export function formatLoopBadge(loop: LoopCount): string {
   return loop === "inf" ? "∞" : `${loop}×`;
+}
+
+/** Normalize raw/localized thinking level strings to `"low" | "medium" | "high"`. */
+export function normalizeThinkingLevel(raw: unknown): ThinkingLevel | undefined {
+  if (typeof raw !== "string") return undefined;
+  const s = raw.trim().toLowerCase();
+  if (!s) return undefined;
+  if (
+    s === "high" ||
+    s === "extended" ||
+    s === "deep think" ||
+    s === "deep_think" ||
+    s === "deepthink" ||
+    s === "thinking_level_extended" ||
+    s === "thinking_level_deep_think" ||
+    s === "高" ||
+    s === "深度思考" ||
+    s === "높음"
+  ) {
+    return "high";
+  }
+  if (
+    s === "medium" ||
+    s === "med" ||
+    s === "thinking_level_medium" ||
+    s === "中" ||
+    s === "중간"
+  ) {
+    return "medium";
+  }
+  if (
+    s === "low" ||
+    s === "standard" ||
+    s === "minimal" ||
+    s === "thinking_level_standard" ||
+    s === "低" ||
+    s === "标准" ||
+    s === "標準" ||
+    s === "极低" ||
+    s === "極低" ||
+    s === "낮음"
+  ) {
+    return "low";
+  }
+  return undefined;
+}
+
+/** Format canonical thinking level as display label (`"Low"`, `"Medium"`, `"High"`). */
+export function formatThinkingLevelLabel(level: ThinkingLevel): string {
+  if (level === "low") return "Low";
+  if (level === "medium") return "Medium";
+  return "High";
+}
+
+/** True for Gemini's Auto router option, which has no thinking level selector. */
+export function isAutoModelLabel(name: string | null | undefined): boolean {
+  const s = String(name ?? "").trim();
+  return /^(?:auto|自動|自动|自動選択|자동)$/i.test(s);
+}
+
+export function setItemThinkingLevel(items: Item[], id: string, level: ThinkingLevel): Item[] {
+  const norm = normalizeThinkingLevel(level) ?? DEFAULT_THINKING_LEVEL;
+  return items.map((x) => (x.id === id ? { ...x, thinkingLevel: norm } : x));
+}
+
+export function setItemModelAndThinking(
+  items: Item[],
+  id: string,
+  model: string,
+  level?: ThinkingLevel,
+): Item[] {
+  return items.map((x) => {
+    if (x.id !== id) return x;
+    const nextLevel =
+      level !== undefined
+        ? normalizeThinkingLevel(level) ?? DEFAULT_THINKING_LEVEL
+        : normalizeThinkingLevel(x.thinkingLevel) ?? DEFAULT_THINKING_LEVEL;
+    return { ...x, model, thinkingLevel: nextLevel };
+  });
 }
 
 /** Normalize a captured native quote string, returning undefined when empty. */
@@ -459,6 +544,17 @@ export function prune(q: Queues, now: number): Queues {
       } else if ("loopTotal" in cleaned) {
         const { loopTotal: _dropLoopTotal, ...rest } = cleaned;
         cleaned = rest;
+      }
+      if ("thinkingLevel" in cleaned) {
+        const normThinking = normalizeThinkingLevel(i.thinkingLevel);
+        if (normThinking !== undefined) {
+          if (cleaned.thinkingLevel !== normThinking) {
+            cleaned = { ...cleaned, thinkingLevel: normThinking };
+          }
+        } else {
+          const { thinkingLevel: _dropThinking, ...rest } = cleaned;
+          cleaned = rest;
+        }
       }
       fresh.push(cleaned);
       if (fresh.length >= MAX_ITEMS) break;

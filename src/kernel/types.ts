@@ -30,6 +30,8 @@ interface SettingBase<T> {
   default: T;
   /** Changing it only takes full effect after a page reload. */
   restartNeeded?: boolean;
+  /** Excluded from Backup exports unless "Include sensitive values" is turned on. */
+  sensitive?: boolean;
   /** Hide this field unless the predicate returns true for the current values. */
   showIf?: (values: Record<string, unknown>) => boolean;
 }

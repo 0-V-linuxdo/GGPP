@@ -235,6 +235,32 @@
 .ggpp-theme-section { padding-bottom: 12px; border-bottom: 1px solid var(--ggpp-border-soft); }
 .ggpp-searchbar[hidden] { display: none; }
 
+/* Backup tab (Userscript++ BackupTab parity) */
+.ggpp-backup-page { display: flex; flex-direction: column; gap: 16px; padding-top: 4px; }
+.ggpp-backup-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--ggpp-border-soft);
+  border-radius: 16px;
+  background: var(--ggpp-surface);
+}
+.ggpp-backup-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.ggpp-backup-row-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.ggpp-backup-row-title { font: 500 14px/20px var(--ggpp-font); color: var(--ggpp-fg); }
+.ggpp-backup-row-desc { font-size: 12px; line-height: 17px; color: var(--ggpp-fg-2); }
+.ggpp-backup-undo-slot { display: flex; flex-direction: column; padding-top: 12px; border-top: 1px solid var(--ggpp-border-soft); }
+.ggpp-backup-undo-slot[hidden] { display: none; }
+.ggpp-import-preview { display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 19px; color: var(--ggpp-fg-2); }
+.ggpp-import-preview p { margin: 0; }
+.ggpp-import-preview p:first-child { color: var(--ggpp-fg); }
+
 .ggpp-sidenav-settings {
   all: unset;
   pointer-events: auto;

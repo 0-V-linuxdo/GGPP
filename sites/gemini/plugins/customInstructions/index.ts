@@ -76,7 +76,32 @@ export default definePlugin({
     const ui = ctx.use<UiApi>("ui");
     let presets = await ctx.data.get<Preset[]>("presets", []);
     let assigned = await ctx.data.get<Record<string, string>>("assigned", {});
+    let activePanelEl: HTMLElement | null = null;
+    let activePanelDraw: (() => void) | null = null;
     const save = () => Promise.all([ctx.data.set("presets", presets), ctx.data.set("assigned", assigned)]);
+    ctx.on("data:changed", ({ key, value }: { key: string; value: unknown }) => {
+      if (key === "customInstructions:presets") {
+        presets = Array.isArray(value)
+          ? value.filter(
+              (p): p is Preset =>
+                Boolean(p) &&
+                typeof p === "object" &&
+                typeof (p as Preset).id === "string" &&
+                typeof (p as Preset).name === "string" &&
+                typeof (p as Preset).prompt === "string",
+            )
+          : [];
+      } else if (key === "customInstructions:assigned") {
+        assigned =
+          value && typeof value === "object" && !Array.isArray(value)
+            ? ({ ...(value as Record<string, string>) })
+            : {};
+      } else {
+        return;
+      }
+      ctx.tryUse<ChatBarApi>("chatBar")?.refresh();
+      if (activePanelEl?.isConnected) activePanelDraw?.();
+    });
 
     /** Key "new" holds the preset for the next new chat; it moves to the real id once Gemini assigns one. */
     const keyFor = () => {
@@ -621,6 +646,7 @@ export default definePlugin({
     // ---------- preset editor ----------
 
     ctx.provide("panel:customInstructions", (el: HTMLElement) => {
+      activePanelEl = el;
       const draw = () => {
         el.replaceChildren(
           h("div", { class: "ggpp-section-label" }, "Presets"),
@@ -670,6 +696,7 @@ export default definePlugin({
           ),
         );
       };
+      activePanelDraw = draw;
       draw();
     });
   },

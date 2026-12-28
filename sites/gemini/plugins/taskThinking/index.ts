@@ -37,6 +37,8 @@ const BARD_WEB_HOST_KEY = "__bbxboq-bard-web";
 export interface TaskThinkingController {
   active: boolean;
   targetLevel: number;
+  /** Temporary per-message thinking level override (`1 = Low`, `2 = High`, `4 = Medium`) set by BetterQueue while dispatching a queued message. */
+  queueOverrideLevel?: number | null;
   modelScope: TaskModelScope;
   includeCarbon: boolean;
   restoreTaskSubmenu: boolean;
@@ -107,7 +109,22 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
     bodyPatched: 0,
   };
 
+  const hasQueueOverride = (): boolean =>
+    ctrl.queueOverrideLevel === 1 || ctrl.queueOverrideLevel === 2 || ctrl.queueOverrideLevel === 4;
+
+  const effectiveTargetLevel = (): number =>
+    hasQueueOverride() ? (ctrl.queueOverrideLevel as number) : ctrl.targetLevel;
+
   const currentPatchOpts = (extra?: Partial<TaskPatchOptions>): TaskPatchOptions => {
+    if (hasQueueOverride()) {
+      return {
+        includeCarbon: true,
+        modelScope: "all",
+        overrideMode: "force",
+        relaySubmenuActive: ctrl.relaySubmenuActive,
+        ...extra,
+      };
+    }
     const effectiveScope: TaskModelScope =
       ctrl.modelScope !== "pro_ultra"
         ? ctrl.modelScope
@@ -248,7 +265,7 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
             ) {
               try {
                 const curLevel = opts.requestedThinkingLevel ?? opts.thinkingLevel;
-                const nextNum = resolveEffectiveThinkingLevel(curLevel, ctrl.targetLevel, pOpts);
+                const nextNum = resolveEffectiveThinkingLevel(curLevel, effectiveTargetLevel(), pOpts);
                 if (nextNum !== null) {
                   const targetEnum = thinkingLevelToEnumName(nextNum);
                   if (curLevel !== targetEnum) {
@@ -302,7 +319,7 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
                 try {
                   const patched = patchGraphqlJsonPayloadString(
                     message,
-                    ctrl.targetLevel,
+                    effectiveTargetLevel(),
                     () => {
                       ctrl.bodyPatched += 1;
                     },
@@ -362,7 +379,7 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
         if (kind === "process") {
           const patched = patchProcessSessionUrl(
             rawUrlStr,
-            ctrl.targetLevel,
+            effectiveTargetLevel(),
             currentPatchOpts({
               onPatched: () => {
                 ctrl.headerPatched += 1;
@@ -396,7 +413,7 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
           const kind = matchesTargetUrl(trackedUrl);
           if (kind === "process") {
             try {
-              const res = patchExt525Base64(value, ctrl.targetLevel, currentPatchOpts());
+              const res = patchExt525Base64(value, effectiveTargetLevel(), currentPatchOpts());
               if (res.modified) {
                 ctrl.headerPatched += 1;
                 return origSetHeader.call(this, name, res.b64);
@@ -439,7 +456,7 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
                 kind === "process"
                   ? patchWebChannelBody(
                       decoded.text,
-                      ctrl.targetLevel,
+                      effectiveTargetLevel(),
                       () => {
                         ctrl.bodyPatched += 1;
                       },
@@ -447,7 +464,7 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
                     )
                   : patchStreamGraphqlWebChannelBody(
                       decoded.text,
-                      ctrl.targetLevel,
+                      effectiveTargetLevel(),
                       () => {
                         ctrl.bodyPatched += 1;
                       },
@@ -472,7 +489,7 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
         let finalHdrVal = pendingHdr.value;
         if (ctrl.active && confirmedGraphqlNeonTask) {
           try {
-            const hdrTarget = resolvedGraphqlLevel ?? ctrl.targetLevel;
+            const hdrTarget = resolvedGraphqlLevel ?? effectiveTargetLevel();
             const res = patchExt525Base64(
               pendingHdr.value,
               hdrTarget,
@@ -531,7 +548,7 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
               kind === "process"
                 ? patchWebChannelBody(
                     decoded.text,
-                    ctrl.targetLevel,
+                    effectiveTargetLevel(),
                     () => {
                       ctrl.bodyPatched += 1;
                     },
@@ -539,7 +556,7 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
                   )
                 : patchStreamGraphqlWebChannelBody(
                     decoded.text,
-                    ctrl.targetLevel,
+                    effectiveTargetLevel(),
                     () => {
                       ctrl.bodyPatched += 1;
                     },
@@ -555,7 +572,7 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
             }
           }
 
-          const hdrTarget = resolvedGraphqlLevel ?? ctrl.targetLevel;
+          const hdrTarget = resolvedGraphqlLevel ?? effectiveTargetLevel();
           if (
             reqUrl.toLowerCase().includes("x-goog-ext-525001261-bin") &&
             (kind === "process" || confirmedGraphqlNeonTask)

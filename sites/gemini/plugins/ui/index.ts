@@ -59,7 +59,7 @@ export type MenuEntry =
 export interface UiApi {
   toast(o: ToastOptions): { close(): void };
   modal(o: ModalOptions): ModalHandle;
-  confirm(o: { title: string; body?: string; confirm?: string; danger?: boolean }): Promise<boolean>;
+  confirm(o: { title: string; body?: string | Node | Node[]; confirm?: string; cancel?: string; danger?: boolean; width?: number }): Promise<boolean>;
   prompt(o: { title: string; label?: string; value?: string; multiline?: boolean }): Promise<string | null>;
   switch(checked: boolean, onChange: (v: boolean) => void, disabled?: boolean): HTMLElement;
   button(label: string | Node, onClick: (e: MouseEvent) => void, kind?: "primary" | "ghost" | "danger" | "default"): HTMLButtonElement;
@@ -338,6 +338,8 @@ export default definePlugin({
     const onModalWindowFocusOut = (e: FocusEvent) => {
       const top = topModal();
       if (!top) return;
+      if (typeof document.hasFocus === "function" && !document.hasFocus()) return;
+      if (e.relatedTarget && toasts.contains(e.relatedTarget as Node)) return;
       if (shouldSuppressOutsideFocusLoss(top.backdrop, e.target, e.relatedTarget, Date.now() < modalFocusTransitionUntil)) {
         e.stopPropagation();
         e.stopImmediatePropagation();
@@ -378,6 +380,15 @@ export default definePlugin({
         }
         return;
       }
+      if (target && toasts.contains(target)) return;
+      if (
+        !e.isTrusted &&
+        e.type === "click" &&
+        target instanceof HTMLElement &&
+        (target.tagName === "INPUT" || target.tagName === "A")
+      ) {
+        return;
+      }
       if (isUsppOverlayTarget(target)) return;
       e.preventDefault();
       e.stopPropagation();
@@ -394,6 +405,7 @@ export default definePlugin({
         top.close();
         return;
       }
+      if (e.target && toasts.contains(e.target as Node)) return;
       if (shouldBlockOutsideInputEvent(top.backdrop, e.target)) {
         e.preventDefault();
         e.stopPropagation();
@@ -623,12 +635,16 @@ export default definePlugin({
             m.close();
             resolve(v);
           };
+          const content =
+            typeof o.body === "string"
+              ? h("p", { class: "ggpp-muted" }, o.body)
+              : o.body ?? [];
           const m = modal({
             title: o.title,
-            width: 420,
-            content: o.body ? h("p", { class: "ggpp-muted" }, o.body) : [],
+            width: o.width ?? 420,
+            content,
             footer: [
-              button("Cancel", () => finish(false), "ghost"),
+              button(o.cancel ?? "Cancel", () => finish(false), "ghost"),
               button(o.confirm ?? "OK", () => finish(true), o.danger ? "danger" : "primary"),
             ],
             onClose: () => finish(false),

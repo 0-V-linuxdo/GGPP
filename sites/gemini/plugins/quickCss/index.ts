@@ -21,6 +21,20 @@ export default definePlugin({
     const style = ctx.css("");
     const apply = () => (style.textContent = on ? css : "");
     apply();
+    let liveEditor: HTMLTextAreaElement | null = null;
+    let liveSwitch: HTMLElement | null = null;
+    ctx.on("data:changed", ({ key, value }: { key: string; value: unknown }) => {
+      if (key === "quickCss:css") {
+        css = typeof value === "string" ? value : "";
+        if (liveEditor && liveEditor.value !== css) liveEditor.value = css;
+        apply();
+      } else if (key === "quickCss:enabled") {
+        on = value === undefined ? true : Boolean(value);
+        if (liveEditor) liveEditor.disabled = !on;
+        if (liveSwitch) liveSwitch.setAttribute("aria-checked", String(on));
+        apply();
+      }
+    });
 
     ctx.cleanup(
       ctx.use<SettingsUiApi>("settingsUI").registerTab({
@@ -34,7 +48,15 @@ export default definePlugin({
             apply();
             void ctx.data.set("css", css);
           });
+          liveEditor = editor;
           editor.disabled = !on;
+          const sw = ui.switch(on, (v) => {
+            on = v;
+            editor.disabled = !v;
+            apply();
+            void ctx.data.set("enabled", v);
+          });
+          liveSwitch = sw;
           body.append(
             h(
               "div",
@@ -45,12 +67,7 @@ export default definePlugin({
                 h("div", { class: "ggpp-field-label" }, "Enable Quick CSS"),
                 h("div", { class: "ggpp-field-desc" }, "Applies instantly as you type. Stored only on this device. Turn off to keep the code without applying it."),
               ),
-              ui.switch(on, (v) => {
-                on = v;
-                editor.disabled = !v;
-                apply();
-                void ctx.data.set("enabled", v);
-              }),
+              sw,
             ),
             editor,
           );

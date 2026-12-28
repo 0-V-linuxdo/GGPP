@@ -27,7 +27,16 @@ export function findSidenavSettingsGear(footer: HTMLElement): HTMLElement | null
 export function placeSidenavSettingsEntry(btn: HTMLElement, footer: HTMLElement): void {
   const gear = findSidenavSettingsGear(footer);
   if (gear) {
-    if (gear.previousElementSibling !== btn) gear.before(btn);
+    let anchor: HTMLElement = gear;
+    while (
+      anchor.previousElementSibling &&
+      anchor.previousElementSibling !== btn &&
+      ((anchor.previousElementSibling as HTMLElement).classList?.contains("ggpp-sidenav-settings") ||
+        /\bggpp-sidenav-settings\b/.test((anchor.previousElementSibling as HTMLElement).className ?? ""))
+    ) {
+      anchor = anchor.previousElementSibling as HTMLElement;
+    }
+    if (anchor.previousElementSibling !== btn) anchor.before(btn);
     return;
   }
   const host =

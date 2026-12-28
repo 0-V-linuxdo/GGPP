@@ -8,6 +8,7 @@ import type { MenusApi } from "../menus";
 import type { UiApi } from "../ui";
 import { placeSidenavSettingsEntry } from "./placeSidenavSettingsEntry";
 import { DAY_MS as DAY, RECENT_DAYS, sortRecentPlugins } from "./recentSort";
+import { createBackupTabRenderer, PLUGIN_ID_RENAMES } from "./backup";
 import { settingField } from "./fields";
 import css from "./settings.css";
 
@@ -97,7 +98,6 @@ export default definePlugin({
     const firstSeen = await ctx.data.get<Record<string, number>>("firstSeen", {});
 
     // Remap renamed plugin IDs (`neonTaskHigh` -> `taskThinking`) seamlessly across favorites, pins, and firstSeen.
-    const PLUGIN_ID_RENAMES: ReadonlyArray<readonly [string, string]> = [["neonTaskHigh", "taskThinking"]];
     let favChanged = false;
     let pinChanged = false;
     let seenChanged = false;
@@ -120,6 +120,16 @@ export default definePlugin({
     }
     if (favChanged) void ctx.data.set("favorites", favorites);
     if (pinChanged) void ctx.data.set("pins", pins);
+
+    ctx.on("data:changed", ({ key, value }: { key: string; value: unknown }) => {
+      if (key === "settings:favorites") {
+        favorites = Array.isArray(value) ? value.map(String) : [];
+        kernel.emit("kernel:changed", "settings");
+      } else if (key === "settings:pins") {
+        pins = Array.isArray(value) ? value.map(String) : [];
+        kernel.emit("kernel:changed", "settings");
+      }
+    });
 
     const fresh = Object.keys(firstSeen).length === 0;
     for (const p of kernel.plugins()) {
@@ -463,14 +473,81 @@ export default definePlugin({
 
     // ---------- shell ----------
 
+    const syncReloadStateAfterImport = async (usppReloadNeeded: boolean) => {
+      let changedFromBoot = usppReloadNeeded;
+      for (const p of kernel.plugins()) {
+        if (!p.def.requiresRestart) continue;
+        const wasEnabled = bootState.get(p.def.id);
+        if (wasEnabled !== undefined && p.enabled !== wasEnabled) {
+          pendingReload.add(p.def.id);
+          changedFromBoot = true;
+        } else {
+          pendingReload.delete(p.def.id);
+        }
+      }
+      if (usppReloadNeeded && !pendingReload.size) {
+        for (const id of kernel.U?.reloadNeeded?.() ?? []) {
+          pendingReload.add(String(id));
+        }
+      }
+      ctx.emit("settings:reload-changed", pendingReload.size);
+      if (!changedFromBoot && !pendingReload.size) return;
+      reloadPrompted = true;
+      ctx.emit("settings:reload-changed", pendingReload.size || 1);
+      if (
+        await ui.confirm({
+          title: "Reload required",
+          body: "Some imported plugin changes require reloading the Gemini page to fully apply.",
+          confirm: "Reload",
+          cancel: "Later",
+        })
+      ) {
+        location.reload();
+      }
+    };
+
+    const backupTab = createBackupTabRenderer({
+      U: kernel.U,
+      kernel,
+      ui,
+      syncReloadStateAfterImport,
+    });
+
+    const normalizeTabId = (raw?: string): string | undefined => {
+      if (!raw) return undefined;
+      const low = raw.trim().toLowerCase().replace(/^uspp-tab-/, "");
+      if (low === "quick-css" || low === "quickcss") return "quickcss";
+      if (low === "backup") return "backup";
+      if (low === "themes") return "themes";
+      if (low === "plugins") return "plugins";
+      return raw;
+    };
+
     const allTabs = () =>
-      [{ id: "plugins", label: "Plugins", icon: I.puzzle, order: 0, hint: "Toggle features. Click the gear to configure.", render: pluginsTab }, ...tabs.values()].sort(
-        (a, b) => (a.order ?? 50) - (b.order ?? 50),
-      );
+      [
+        {
+          id: "plugins",
+          label: "Plugins",
+          icon: I.puzzle,
+          order: 0,
+          hint: "Toggle features. Click the gear to configure.",
+          render: pluginsTab,
+        },
+        ...tabs.values(),
+        {
+          id: "backup",
+          label: "Backup",
+          icon: I.archive,
+          order: 60,
+          hint: "Export your GG++ settings to a JSON file, or restore from a backup.",
+          render: backupTab,
+        },
+      ].sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 
     function openSettings(tabId = lastTab, pluginId?: string) {
+      const resolvedTabId = normalizeTabId(tabId) ?? lastTab;
       if (open) {
-        open.select(tabId);
+        open.select(resolvedTabId);
         if (pluginId) openPluginDialog(pluginId);
         return;
       }
@@ -530,7 +607,7 @@ export default definePlugin({
         },
       });
       open = { close: modal.close, select };
-      select(tabId);
+      select(resolvedTabId);
       if (pluginId) openPluginDialog(pluginId);
     }
 

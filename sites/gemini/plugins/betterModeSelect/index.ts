@@ -1,7 +1,7 @@
 import { definePlugin } from "../../shims/types";
 import {h, isEditable, nextFrame, sleep} from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import { cleanModelName, extractModelTriggerName, readableText, stripThinkingLevelSuffix, type GeminiApi } from "../gemini";
+import { cleanModelName, collectSpacedNodeText, extractModelTriggerName, readableText, stripThinkingLevelSuffix, type GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
 
 /** Pin models from Gemini's model picker as one-click chips next to it; Ctrl+M cycles the pinned ones. */
@@ -12,12 +12,21 @@ interface Mode {
   hint: string;
 }
 
+export type ModeThinkingLevel = "low" | "medium" | "high";
+
 export interface ModelsApi {
   /** Name of the selected model as the picker shows it. */
   current(): string;
+  /** Explicit thinking level badge shown on the model picker trigger, if any. */
+  currentThinkingLevel?(): ModeThinkingLevel | undefined;
   list(): { id: string; name: string; hint: string }[];
-  /** Switch to the model with this catalog name. False when it is not in the catalog. */
-  pickByName(name: string): Promise<boolean>;
+  /** Switch to the model with this catalog name, and optionally select its thinking level (`"low" | "medium" | "high"`). */
+  pickByName(name: string, thinkingLevel?: string): Promise<boolean>;
+  /** Switch model + thinking level and return the previously active thinking level for post-send restoration. */
+  pickModelAndThinking?(
+    name: string,
+    thinkingLevel?: string,
+  ): Promise<{ ok: boolean; switched: boolean; previousThinkingLevel?: ModeThinkingLevel }>;
 }
 
 const OPTION = "[data-test-id^='bard-mode-option-'], [data-testid^='bard-mode-option-']";
@@ -36,9 +45,119 @@ const CONCATENATED_TIER_MODEL_RE =
 const MODEL_OPTION_NOISE_SEL =
   "script, style, mat-icon, gem-icon, svg, [fonticon], [data-mat-icon-name], [aria-hidden='true'], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded, .cdk-visually-hidden, .sr-only, [class*='ggpp-'], [id^='ggpp-'], [data-ggpp-own]";
 const THINKING_LEVEL_OPTION_NAME_RE =
-  /^(?:low|medium|high|standard|extended|deep\s*think|minimal|低|中|高|標準|标准|深度思考|極低|极低)$/i;
+  /^(?:low|medium|med|high|standard|extended|deep\s*think|minimal|低|中|高|標準|标准|深度思考|極低|极低|낮음|중간|높음)$/i;
 const THINKING_SUBMENU_HEADER_RE =
-  /^(?:thinking\s+level|thinking\s+effort|思考程度|思考级别|思考級別|思考レベル|사고\s*수준)$/i;
+  /^(?:thinking\s+level|thinking\s+effort|思考等级|思考等級|思考程度|思考级别|思考級別|思考レベル|사고\s*수준)(?:$|\s|[:：]|low|medium|high|standard|extended|deep\s*think|minimal|低|中|高|標準|标准|深度思考|極低|极低|낮음|중간|높음)/i;
+const TRIGGER_ARIA_PATTERNS = [
+  /currently\s+(.+)$/i,
+  /^(?:selected\s+model|model|mode)\s*[:：]\s*(.+)$/i,
+  /^(?:所選模型|当前模型|目前模型|已选模型|模型)\s*[:：]\s*(.+)$/i,
+];
+const THINKING_SUFFIX_CAPTURE_RE =
+  /(?:\s+|[·•—–-]\s*|\(\s*)(deep\s+think|standard|extended|medium|med|high|low|minimal|低|中|高|標準|标准|深度思考|極低|极低|낮음|중간|높음)\s*\)?$/i;
+const THINKING_SUBMENU_PREFIX_TOKEN_RE =
+  /^(deep\s*think|standard|extended|medium|med|high|low|minimal|深度思考|標準|标准|極低|极低|低|中|高|낮음|중간|높음)(?:$|\s|快速|深度|超级|適合|适合|平衡|深入|faster|balanced|deeper)/i;
+
+export function normalizeModeThinkingLevel(raw: unknown): ModeThinkingLevel | undefined {
+  if (typeof raw !== "string") return undefined;
+  const s = cleanModelName(raw).toLowerCase();
+  if (!s) return undefined;
+  if (
+    s === "high" ||
+    s === "extended" ||
+    s === "deep think" ||
+    s === "deepthink" ||
+    s === "高" ||
+    s === "深度思考" ||
+    s === "높음"
+  ) {
+    return "high";
+  }
+  if (s === "medium" || s === "med" || s === "中" || s === "중간") {
+    return "medium";
+  }
+  if (
+    s === "low" ||
+    s === "standard" ||
+    s === "minimal" ||
+    s === "低" ||
+    s === "标准" ||
+    s === "標準" ||
+    s === "极低" ||
+    s === "極低" ||
+    s === "낮음"
+  ) {
+    return "low";
+  }
+  return undefined;
+}
+
+/**
+ * Extract explicit thinking level badge (`"low" | "medium" | "high"`) from Gemini's model picker trigger
+ * (`<bdi>Carbon</bdi> <bdi>高</bdi>` or `"Carbon High"`). Returns `undefined` when no badge is rendered
+ * (such as `Auto`, or Chat-mode `Low` where Gemini omits the secondary badge).
+ */
+export function extractTriggerThinkingLevel(btn: Element | null | undefined): ModeThinkingLevel | undefined {
+  if (!btn) return undefined;
+  let clone: Element | null = null;
+  if (typeof btn.cloneNode === "function") {
+    clone = btn.cloneNode(true) as Element;
+    try {
+      clone.querySelectorAll?.(MODEL_OPTION_NOISE_SEL).forEach((n) => n.remove());
+    } catch {
+      /* ignore minimal test DOMs */
+    }
+    try {
+      const bdis = clone.querySelectorAll ? Array.from(clone.querySelectorAll("bdi")) : [];
+      if (bdis.length >= 2) {
+        const secondary = normalizeModeThinkingLevel(bdis[bdis.length - 1].textContent);
+        if (secondary) return secondary;
+      }
+    } catch {
+      /* ignore minimal test DOMs */
+    }
+  }
+  const aria = (btn.getAttribute?.("aria-label") ?? "").trim();
+  for (const re of TRIGGER_ARIA_PATTERNS) {
+    const m = aria.match(re);
+    if (m?.[1]) {
+      const cleaned = cleanModelName(m[1]);
+      const cap = cleaned.match(THINKING_SUFFIX_CAPTURE_RE);
+      if (cap?.[1]) {
+        const lvl = normalizeModeThinkingLevel(cap[1]);
+        if (lvl) return lvl;
+      }
+    }
+  }
+  const raw = cleanModelName(clone ? collectSpacedNodeText(clone) : readableText(btn as HTMLElement));
+  const cap = raw.match(THINKING_SUFFIX_CAPTURE_RE);
+  return cap?.[1] ? normalizeModeThinkingLevel(cap[1]) : undefined;
+}
+
+export function matchThinkingSubmenuOptionLevel(el: HTMLElement | null | undefined): ModeThinkingLevel | undefined {
+  if (!el) return undefined;
+  const lines = collectModelOptionLines(el);
+  if (!lines.length) return undefined;
+  const direct = normalizeModeThinkingLevel(lines[0]);
+  if (direct) return direct;
+  const m = lines[0].match(THINKING_SUBMENU_PREFIX_TOKEN_RE);
+  return m?.[1] ? normalizeModeThinkingLevel(m[1]) : undefined;
+}
+
+export function extractSubmenuTriggerCurrentLevel(el: HTMLElement | null | undefined): ModeThinkingLevel | undefined {
+  if (!el) return undefined;
+  const lines = collectModelOptionLines(el);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const direct = normalizeModeThinkingLevel(lines[i]);
+    if (direct) return direct;
+    const stripped = lines[i]
+      .replace(/^(?:thinking\s+level|thinking\s+effort|思考等级|思考等級|思考程度|思考级别|思考級別|思考レベル|사고\s*수준)\s*[:：]?\s*/i, "")
+      .trim();
+    const afterHeader = normalizeModeThinkingLevel(stripped);
+    if (afterHeader) return afterHeader;
+  }
+  return undefined;
+}
 
 export function isThinkingLevelMenuOption(el: HTMLElement | null | undefined): boolean {
   if (!el) return false;
@@ -52,13 +171,11 @@ export function isThinkingLevelMenuOption(el: HTMLElement | null | undefined): b
   if (el.getAttribute?.("aria-haspopup") === "menu") return true;
   if (rawTestId.includes("thinking-level") || rawTestId.includes("thinking_level")) return true;
 
-  const lines = readableText(el)
-    .split("\n")
-    .map((l) => cleanModelName(l))
-    .filter(Boolean);
+  const lines = collectModelOptionLines(el);
   if (!lines.length) return false;
   if (THINKING_SUBMENU_HEADER_RE.test(lines[0])) return true;
-  return THINKING_LEVEL_OPTION_NAME_RE.test(lines[0]);
+  if (THINKING_LEVEL_OPTION_NAME_RE.test(lines[0])) return true;
+  return THINKING_SUBMENU_PREFIX_TOKEN_RE.test(lines[0]);
 }
 
 export function isThinkingLevelSubmenu(menu: HTMLElement | null | undefined): boolean {
@@ -572,6 +689,8 @@ export default definePlugin({
       void ctx.data.set("catalog", catalog);
     }
     let pins = await ctx.data.get<string[]>("pins", []);
+    let activePanelEl: HTMLElement | null = null;
+    let activePanelDraw: (() => void) | null = null;
     interface ModeMount {
       sw: HTMLElement;
       host: HTMLElement;
@@ -863,9 +982,57 @@ export default definePlugin({
       return [];
     }
 
-    async function pick(id: string) {
-      await silently(async () => {
-        const items = await waitOptions();
+    function findOpenCandidateMenus(): HTMLElement[] {
+      const out: HTMLElement[] = [];
+      const seen = new Set<HTMLElement>();
+      for (const menu of Array.from(
+        document.querySelectorAll<HTMLElement>(
+          "[data-base-ui-portal] [role='menu'], [data-floating-ui-portal] [role='menu'], .cdk-overlay-container [role='menu'], [role='menu']",
+        ),
+      )) {
+        if (seen.has(menu)) continue;
+        if (menu.closest?.(NON_MODEL_MENU_SEL) || isMenuContainerClosed(menu)) continue;
+        seen.add(menu);
+        out.push(menu);
+      }
+      return out;
+    }
+
+    function findThinkingSubmenuTriggerEl(): HTMLElement | null {
+      for (const menu of findOpenCandidateMenus()) {
+        if (isThinkingLevelSubmenu(menu)) continue;
+        const popupTrigger = menu.querySelector<HTMLElement>("[aria-haspopup='menu']");
+        if (popupTrigger && !isOptionLocked(popupTrigger)) return popupTrigger;
+        for (const item of Array.from(menu.querySelectorAll<HTMLElement>("[role='menuitem'], [role='menuitemradio']"))) {
+          const lines = collectModelOptionLines(item);
+          if (lines.length && THINKING_SUBMENU_HEADER_RE.test(lines[0]) && !isOptionLocked(item)) {
+            return item;
+          }
+        }
+      }
+      return null;
+    }
+
+    function findThinkingSubmenuRadios(): HTMLElement[] {
+      for (const menu of findOpenCandidateMenus()) {
+        if (!isThinkingLevelSubmenu(menu)) continue;
+        const radios = Array.from(menu.querySelectorAll<HTMLElement>("[role='menuitemradio'], [role='menuitem']")).filter(
+          (el) => !isOptionLocked(el) && matchThinkingSubmenuOptionLevel(el) !== undefined,
+        );
+        if (radios.length > 0) return radios;
+      }
+      return [];
+    }
+
+    async function pick(
+      id: string,
+      thinkingLevel?: string,
+    ): Promise<{ ok: boolean; switched: boolean; previousThinkingLevel?: ModeThinkingLevel }> {
+      const targetLevel = normalizeModeThinkingLevel(thinkingLevel);
+      const res = await silently(async () => {
+        let previousThinkingLevel = extractTriggerThinkingLevel(trigger());
+        let didSwitch = false;
+        let items = await waitOptions();
         learn(items);
         const curTrigger = currentName();
         const fallbackNameLower = cleanModelName(knownModesById.get(id)?.name ?? "").toLowerCase();
@@ -880,9 +1047,111 @@ export default definePlugin({
                 return cleanModelName(name).toLowerCase() === fallbackNameLower;
               })
             : undefined);
-        matched?.click();
+        if (!matched) {
+          return { ok: false, switched: false, previousThinkingLevel };
+        }
+        const matchedMeta = extractModelOptionMeta(matched, curTrigger);
+        const targetModelLower = cleanModelName(matchedMeta.name || fallbackNameLower).toLowerCase();
+        const alreadyThisModel =
+          matched.getAttribute("aria-checked") === "true" ||
+          matched.getAttribute("aria-selected") === "true" ||
+          (Boolean(targetModelLower) && stripThinkingLevelSuffix(curTrigger).toLowerCase() === targetModelLower);
+
+        if (previousThinkingLevel === undefined) {
+          const existingSub = findThinkingSubmenuTriggerEl();
+          if (existingSub) {
+            previousThinkingLevel = extractSubmenuTriggerCurrentLevel(existingSub);
+          }
+        }
+
+        if (!alreadyThisModel) {
+          matched.click();
+          didSwitch = true;
+          for (let i = 0; i < 10; i++) {
+            await sleep(45);
+            if (stripThinkingLevelSuffix(currentName()).toLowerCase() === targetModelLower) break;
+          }
+          await sleep(120);
+        }
+
+        if (targetLevel && !MODEL_AUTO_NAME_RE.test(targetModelLower)) {
+          const postSwitchBadge = extractTriggerThinkingLevel(trigger());
+          if (postSwitchBadge !== targetLevel) {
+            if (!findThinkingSubmenuTriggerEl() && findModelMenuOptions(document, trigger()).length === 0) {
+              trigger()?.click();
+              items = await waitOptions();
+              if (items.length) learn(items);
+            }
+            const subTrigger = findThinkingSubmenuTriggerEl();
+            if (subTrigger) {
+              const curSubLevel = extractSubmenuTriggerCurrentLevel(subTrigger);
+              if (previousThinkingLevel === undefined && alreadyThisModel) {
+                previousThinkingLevel = curSubLevel;
+              }
+              if (curSubLevel !== targetLevel) {
+                let radios = findThinkingSubmenuRadios();
+                if (!radios.length) {
+                  subTrigger.focus?.();
+                  try {
+                    subTrigger.dispatchEvent(
+                      new KeyboardEvent("keydown", { key: "ArrowRight", code: "ArrowRight", bubbles: true }),
+                    );
+                  } catch {
+                    /* ignore */
+                  }
+                  for (let i = 0; i < 6 && !radios.length; i++) {
+                    await sleep(35);
+                    radios = findThinkingSubmenuRadios();
+                  }
+                }
+                if (!radios.length) {
+                  try {
+                    if (typeof PointerEvent === "function") {
+                      subTrigger.dispatchEvent(new PointerEvent("pointerenter", { bubbles: true, pointerType: "mouse" }));
+                      subTrigger.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }));
+                    }
+                    subTrigger.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+                  } catch {
+                    /* ignore synthetic event constructor absence in test DOM */
+                  }
+                  for (let i = 0; i < 5 && !radios.length; i++) {
+                    await sleep(40);
+                    radios = findThinkingSubmenuRadios();
+                  }
+                }
+                if (!radios.length) {
+                  subTrigger.click();
+                  for (let i = 0; i < 6 && !radios.length; i++) {
+                    await sleep(45);
+                    radios = findThinkingSubmenuRadios();
+                  }
+                }
+                if (radios.length) {
+                  const prefOrder: ModeThinkingLevel[] =
+                    targetLevel === "high"
+                      ? ["high", "medium", "low"]
+                      : targetLevel === "medium"
+                        ? ["medium", "high", "low"]
+                        : ["low", "medium", "high"];
+                  let chosenRadio: HTMLElement | undefined;
+                  for (const pref of prefOrder) {
+                    chosenRadio = radios.find((r) => matchThinkingSubmenuOptionLevel(r) === pref);
+                    if (chosenRadio) break;
+                  }
+                  if (chosenRadio && chosenRadio.getAttribute("aria-checked") !== "true") {
+                    chosenRadio.click();
+                    didSwitch = true;
+                    await sleep(60);
+                  }
+                }
+              }
+            }
+          }
+        }
+        return { ok: true, switched: didSwitch, previousThinkingLevel };
       });
       setTimeout(render, 300);
+      return res ?? { ok: false, switched: false };
     }
 
     function clearHiddenMark(el: HTMLElement | null | undefined) {
@@ -908,8 +1177,18 @@ export default definePlugin({
           clearHiddenMark(mount.host);
           mount.host = nextHost;
         }
-        if (mount.host.parentElement && (!mount.bar.isConnected || mount.host.previousElementSibling !== mount.bar)) {
-          mount.host.before(mount.bar);
+        if (mount.host.parentElement) {
+          let anchor: HTMLElement = mount.host;
+          while (
+            anchor.previousElementSibling &&
+            anchor.previousElementSibling !== mount.bar &&
+            (anchor.previousElementSibling as HTMLElement).classList?.contains("ggpp-ms")
+          ) {
+            anchor = anchor.previousElementSibling as HTMLElement;
+          }
+          if (!mount.bar.isConnected || anchor.previousElementSibling !== mount.bar) {
+            anchor.before(mount.bar);
+          }
         }
         const hideThis = shouldHideNativeTrigger({
           hideNativeTrigger: !!ctx.settings.hideNativeTrigger,
@@ -1023,6 +1302,17 @@ export default definePlugin({
     ctx.on("gemini:new-chat", syncActiveWithSettle);
     ctx.cleanup(() => document.body.classList.remove("ggpp-ms-hide", "ggpp-ms-silent", "ggpp-ms-no-chevron", "ggpp-ms-compact-menu"));
     ctx.on("settings:betterModeSelect", render);
+    ctx.on("data:changed", ({ key, value }: { key: string; value: unknown }) => {
+      if (key === "betterModeSelect:pins") {
+        pins = Array.isArray(value) ? value.map((v) => String(v)).filter(Boolean) : [];
+        render();
+        if (activePanelEl?.isConnected) activePanelDraw?.();
+      } else if (key === "betterModeSelect:catalog") {
+        catalog = sanitizeModelCatalog(Array.isArray(value) ? (value as Mode[]) : []).modes;
+        render();
+        if (activePanelEl?.isConnected) activePanelDraw?.();
+      }
+    });
     render();
     if (initialCatalog.needsRefresh || (!catalog.length && pins.length > 0)) {
       ctx.setTimeout(() => {
@@ -1032,20 +1322,34 @@ export default definePlugin({
       }, 900);
     }
 
-    // Lets other plugins (BetterQueue) read and switch the model.
+    // Lets other plugins (BetterQueue) read and switch the model + thinking level.
+    const pickModelAndThinkingImpl = async (
+      name: string,
+      thinkingLevel?: string,
+    ): Promise<{ ok: boolean; switched: boolean; previousThinkingLevel?: ModeThinkingLevel }> => {
+      const target = stripThinkingLevelSuffix(name);
+      if (!target) return { ok: false, switched: false };
+      const m =
+        catalog.find((x) => stripThinkingLevelSuffix(x.name) === target) ??
+        catalog.find((x) => stripThinkingLevelSuffix(x.name).toLowerCase() === target.toLowerCase());
+      if (!m) return { ok: false, switched: false };
+      const wantedLvl = normalizeModeThinkingLevel(thinkingLevel);
+      const curBadge = extractTriggerThinkingLevel(trigger());
+      if (isCurrent(m) && (!wantedLvl || MODEL_AUTO_NAME_RE.test(target) || curBadge === wantedLvl)) {
+        return { ok: true, switched: false, previousThinkingLevel: curBadge };
+      }
+      return await pick(m.id, wantedLvl);
+    };
+
     ctx.provide("models", {
       current: () => catalog.find(isCurrent)?.name ?? currentName(),
+      currentThinkingLevel: () => extractTriggerThinkingLevel(trigger()),
       list: () => catalog,
-      async pickByName(name: string) {
-        const target = stripThinkingLevelSuffix(name);
-        if (!target) return false;
-        const m =
-          catalog.find((x) => stripThinkingLevelSuffix(x.name) === target) ??
-          catalog.find((x) => stripThinkingLevelSuffix(x.name).toLowerCase() === target.toLowerCase());
-        if (!m || isCurrent(m)) return !!m;
-        await pick(m.id);
-        return true;
+      async pickByName(name: string, thinkingLevel?: string) {
+        const res = await pickModelAndThinkingImpl(name, thinkingLevel);
+        return res.ok;
       },
+      pickModelAndThinking: pickModelAndThinkingImpl,
     } satisfies ModelsApi);
 
 
@@ -1066,6 +1370,7 @@ export default definePlugin({
 
     // Pin editor inside the plugin's settings dialog.
     ctx.provide("panel:betterModeSelect", (el: HTMLElement) => {
+      activePanelEl = el;
       const draw = () => {
         if (!catalog.length) {
           el.replaceChildren(
@@ -1103,6 +1408,7 @@ export default definePlugin({
           }),
         );
       };
+      activePanelDraw = draw;
       draw();
     });
   },

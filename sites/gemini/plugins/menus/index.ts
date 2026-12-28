@@ -288,6 +288,7 @@ export default definePlugin({
           [I.info, "info"],
           [I.share, "share"],
           [I.history, "history"],
+          [I.archive, "inventory_2"],
           [I.external, "arrow_outward"],
           [I.sparkles, "spark"],
           [I.bell, "notifications"],
@@ -359,6 +360,7 @@ export default definePlugin({
       "person_off",
       "replay",
       "block",
+      "inventory_2",
     ]);
     const lumiGlyphCache = new Map<string, boolean>();
     function measureLumiLigature(name: string): number {

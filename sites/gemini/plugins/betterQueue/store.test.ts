@@ -2,9 +2,16 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { adopt, adoptQueueLoops, advanceQueueAfterSend, findDueCountdownItem, findNextAutoSendCandidate,
-  findNextImmediateCandidate, formatCountdown, formatLoopBadge, formatQuotedSendText, MAX_AGE, MAX_COUNTDOWN_MS, MAX_ITEMS, MAX_LOOP_COUNT, move, normalizeQuote, parseCountdownInput, parseLoopInput, prune, pruneQueueLoops, setItemCountdown, setItemLoop, stripUnpersistable, updateItemText, type Item, type QueueLoopState } from "./store";
+import { adopt, adoptQueueLoops, advanceQueueAfterSend, DEFAULT_THINKING_LEVEL, findDueCountdownItem, findNextAutoSendCandidate,
+  findNextImmediateCandidate, formatCountdown, formatLoopBadge, formatQuotedSendText, formatThinkingLevelLabel, isAutoModelLabel, MAX_AGE, MAX_COUNTDOWN_MS, MAX_ITEMS, MAX_LOOP_COUNT, move, normalizeQuote, normalizeThinkingLevel, parseCountdownInput, parseLoopInput, prune, pruneQueueLoops, setItemCountdown, setItemLoop, setItemModelAndThinking, setItemThinkingLevel, stripUnpersistable, THINKING_LEVELS, updateItemText, type Item, type QueueLoopState } from "./store";
 import { computeTrayTop, hasQueueSendBeenAccepted, readComposerNativeQuote, resolveQueueMount } from "./index";
+import {
+  extractSubmenuTriggerCurrentLevel,
+  extractTriggerThinkingLevel,
+  isThinkingLevelMenuOption,
+  matchThinkingSubmenuOptionLevel,
+  normalizeModeThinkingLevel,
+} from "../betterModeSelect";
 import { isActionableSendButton } from "../gemini";
 
 const item = (id: string, at = 0): Item => ({ id, text: id, model: "", at });
@@ -587,4 +594,113 @@ test("v0.2.269: prune, pruneQueueLoops, adoptQueueLoops, and subgrid row column 
   expect(src).toContain("qDisabledIconSlot(moveTopPaths");
   expect(src).toContain("ggpp-q-loop-chip");
   expect(src).toContain("openLoopModal");
+});
+
+test("per-message thinking level defaults to High, normalizes EN/CJK labels, survives loops/edits/prune, and extracts live trigger/submenu states", () => {
+  expect(DEFAULT_THINKING_LEVEL).toBe("high");
+  expect(THINKING_LEVELS).toEqual(["low", "medium", "high"]);
+
+  expect(normalizeThinkingLevel("High")).toBe("high");
+  expect(normalizeThinkingLevel("extended")).toBe("high");
+  expect(normalizeThinkingLevel("高")).toBe("high");
+  expect(normalizeThinkingLevel("Medium")).toBe("medium");
+  expect(normalizeThinkingLevel("med")).toBe("medium");
+  expect(normalizeThinkingLevel("中")).toBe("medium");
+  expect(normalizeThinkingLevel("Low")).toBe("low");
+  expect(normalizeThinkingLevel("standard")).toBe("low");
+  expect(normalizeThinkingLevel("minimal")).toBe("low");
+  expect(normalizeThinkingLevel("低")).toBe("low");
+  expect(normalizeThinkingLevel("turbo")).toBeUndefined();
+  expect(normalizeThinkingLevel("")).toBeUndefined();
+
+  expect(formatThinkingLevelLabel("low")).toBe("Low");
+  expect(formatThinkingLevelLabel("medium")).toBe("Medium");
+  expect(formatThinkingLevelLabel("high")).toBe("High");
+
+  expect(isAutoModelLabel("Auto")).toBe(true);
+  expect(isAutoModelLabel("自动")).toBe(true);
+  expect(isAutoModelLabel("Carbon")).toBe(false);
+
+  const items: Item[] = [
+    { id: "q1", text: "first", model: "Carbon", thinkingLevel: "high", at: 1000, loop: 3, loopTotal: 3 },
+    { id: "q2", text: "second", model: "Neon", at: 1001 },
+  ];
+  const afterLevel = setItemThinkingLevel(items, "q1", "medium");
+  expect(afterLevel[0].thinkingLevel).toBe("medium");
+  expect(afterLevel[1].thinkingLevel).toBeUndefined();
+
+  const afterModel = setItemModelAndThinking(afterLevel, "q2", "Helium");
+  expect(afterModel[1]).toEqual({
+    id: "q2",
+    text: "second",
+    model: "Helium",
+    thinkingLevel: "high",
+    at: 1001,
+  });
+
+  // Loop & edit preserve thinkingLevel
+  const looped = advanceQueueAfterSend(afterLevel, "q1", undefined, 2000);
+  expect(looped.items[0].thinkingLevel).toBe("medium");
+  const edited = updateItemText(looped.items, "q1", "first updated");
+  expect(edited[0].thinkingLevel).toBe("medium");
+
+  // Prune normalizes valid thinkingLevel and drops corrupt values
+  const pruned = prune(
+    {
+      c1: [
+        { id: "a", text: "ok", model: "Carbon", thinkingLevel: "高" as any, at: 5000 },
+        { id: "b", text: "bad", model: "Carbon", thinkingLevel: "invalid" as any, at: 5000 },
+      ],
+    },
+    5010,
+  );
+  expect(pruned.c1[0].thinkingLevel).toBe("high");
+  expect("thinkingLevel" in pruned.c1[1]).toBe(false);
+
+  // BetterModeSelect live trigger & submenu extraction (English & Simplified Chinese Neon Island DOM)
+  expect(normalizeModeThinkingLevel("高")).toBe("high");
+  expect(
+    extractTriggerThinkingLevel({
+      getAttribute: (n: string) => (n === "aria-label" ? "已选模型：Carbon 高" : null),
+      textContent: "Carbon 高",
+    } as any),
+  ).toBe("high");
+  expect(
+    extractTriggerThinkingLevel({
+      getAttribute: (n: string) => (n === "aria-label" ? "Selected model: Neon Medium" : null),
+      textContent: "Neon Medium",
+    } as any),
+  ).toBe("medium");
+  expect(
+    extractTriggerThinkingLevel({
+      getAttribute: (n: string) => (n === "aria-label" ? "Selected model: Carbon" : null),
+      textContent: "Carbon",
+    } as any),
+  ).toBeUndefined();
+
+  // Concatenated CJK menuitemradio text from live Neon Island ("低快速、高效", "中深度适中", "高超级详尽") and header "思考等级高"
+  const mkMenuRow = (text: string, hasPopup = false) =>
+    ({
+      dataset: {},
+      getAttribute: (n: string) => (hasPopup && n === "aria-haspopup" ? "menu" : null),
+      textContent: text,
+      innerText: text,
+    }) as unknown as HTMLElement;
+
+  expect(isThinkingLevelMenuOption(mkMenuRow("思考等级\n高", true))).toBe(true);
+  expect(isThinkingLevelMenuOption(mkMenuRow("思考等级高"))).toBe(true);
+  expect(extractSubmenuTriggerCurrentLevel(mkMenuRow("思考等级\n高", true))).toBe("high");
+  expect(extractSubmenuTriggerCurrentLevel(mkMenuRow("Thinking level\nMedium", true))).toBe("medium");
+  expect(matchThinkingSubmenuOptionLevel(mkMenuRow("低快速、高效"))).toBe("low");
+  expect(matchThinkingSubmenuOptionLevel(mkMenuRow("中深度适中"))).toBe("medium");
+  expect(matchThinkingSubmenuOptionLevel(mkMenuRow("高超级详尽"))).toBe("high");
+  expect(matchThinkingSubmenuOptionLevel(mkMenuRow("High\nDeeper reasoning"))).toBe("high");
+
+  const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "index.ts"), "utf8");
+  expect(src).toContain("defaultThinkingLevel:");
+  expect(src).toContain('default: "high"');
+  expect(src).toContain("ggpp-q-model-name");
+  expect(src).toContain("ggpp-q-model-level");
+  expect(src).toContain('heading: "Thinking level"');
+  expect(src).toContain("switchModelAndThinking");
 });

@@ -53,6 +53,7 @@ function convertSettings(U: UsppLike, schema: SettingsSchema | undefined) {
       default: (s as any).default,
     };
     if ((s as any).restartNeeded) base.restartNeeded = true;
+    if ((s as any).sensitive) base.sensitive = true;
     if ((s as any).showIf) {
       base.disabled = (cfg?: Record<string, unknown>) => !(s as any).showIf(cfg ?? {});
     }
@@ -145,7 +146,7 @@ export function resolvePluginUpdated(
 
 /** Convert a GG++ PluginDef into a Userscript++ plugin factory. */
 export function definePlugin<S extends SettingsSchema>(def: GgPluginDef<S>) {
-  return (U: UsppLike) => {
+  const factory = (U: UsppLike) => {
     bindApi(U);
     registerGgSchema(def);
     const settings = convertSettings(U, def.settings as SettingsSchema | undefined);
@@ -193,5 +194,6 @@ export function definePlugin<S extends SettingsSchema>(def: GgPluginDef<S>) {
       },
     });
   };
+  return Object.assign(factory, { ggDef: def });
 }
 

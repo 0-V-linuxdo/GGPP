@@ -28,30 +28,39 @@ import {
   adopt,
   adoptQueueLoops,
   advanceQueueAfterSend,
+  DEFAULT_THINKING_LEVEL,
   findDueCountdownItem,
   findNextAutoSendCandidate,
   findNextImmediateCandidate,
   formatCountdown,
   formatLoopBadge,
   formatQuotedSendText,
+  formatThinkingLevelLabel,
+  isAutoModelLabel,
   MAX_ITEMS,
   MAX_LOOP_COUNT,
   MAX_TEXT,
   move,
+  normalizeThinkingLevel,
   parseCountdownInput,
   parseLoopInput,
   prune,
   pruneQueueLoops,
   setItemCountdown,
   setItemLoop,
+  setItemModelAndThinking,
+  setItemThinkingLevel,
   stripUnpersistable,
+  THINKING_LEVELS,
   updateItemText,
   type Item,
   type LoopCount,
   type QueueLoops,
   type QueueLoopState,
   type Queues,
+  type ThinkingLevel,
 } from "./store";
+import { resolveNetHookWindow } from "../../netHook";
 import {
   clearComposerNativeQuote,
   findComposerNativeQuoteEl,
@@ -222,8 +231,20 @@ export default definePlugin({
     showQueueMode: {
       type: "boolean",
       label: "Model per message",
-      description: "Remember and restore the selected model for each queued message (requires BetterModeSelect).",
+      description: "Remember and restore the selected model and thinking level for each queued message (requires BetterModeSelect).",
       default: true,
+    },
+    defaultThinkingLevel: {
+      type: "select",
+      label: "Default thinking level",
+      description: "Default thinking level assigned to newly queued messages.",
+      default: "high",
+      options: [
+        { label: "High", value: "high" },
+        { label: "Medium", value: "medium" },
+        { label: "Low", value: "low" },
+        { label: "Match composer", value: "composer" },
+      ],
     },
     persistAcrossRefresh: {
       type: "boolean",
@@ -244,11 +265,41 @@ export default definePlugin({
     const ui = ctx.use<UiApi>("ui");
     const models = () => (ctx.settings.showQueueMode ? ctx.tryUse<ModelsApi>("models") : undefined);
 
+    const resolveEnqueueThinkingLevel = (): ThinkingLevel => {
+      if (ctx.settings.defaultThinkingLevel === "composer") {
+        return normalizeThinkingLevel(models()?.currentThinkingLevel?.()) ?? DEFAULT_THINKING_LEVEL;
+      }
+      return normalizeThinkingLevel(ctx.settings.defaultThinkingLevel) ?? DEFAULT_THINKING_LEVEL;
+    };
+
+    const setTaskThinkingQueueOverride = (level: ThinkingLevel | null) => {
+      try {
+        const netWin = resolveNetHookWindow() as any;
+        const ctrl = netWin?.__ggppTaskThinkingController ?? (window as any)?.__ggppTaskThinkingController;
+        if (!ctrl || typeof ctrl !== "object") return;
+        if (!level) {
+          ctrl.queueOverrideLevel = null;
+          return;
+        }
+        ctrl.queueOverrideLevel = level === "low" ? 1 : level === "medium" ? 4 : 2;
+      } catch {
+        /* ignore compartment access errors */
+      }
+    };
+
     const sanitizeQueues = (raw: Queues): Queues => {
       const out: Queues = {};
       const cat = models()?.list();
       for (const [k, items] of Object.entries(raw)) {
-        out[k] = items.map((it) => (it.model ? { ...it, model: repairSavedModelLabel(it.model, cat) } : it));
+        out[k] = items.map((it) => {
+          const repairedModel = it.model ? repairSavedModelLabel(it.model, cat) : it.model;
+          const normLevel = normalizeThinkingLevel(it.thinkingLevel) ?? DEFAULT_THINKING_LEVEL;
+          return {
+            ...it,
+            model: repairedModel,
+            thinkingLevel: normLevel,
+          };
+        });
       }
       return out;
     };
@@ -353,13 +404,15 @@ export default definePlugin({
     ctx.cleanup(() => save.cancel());
     // Queued in another tab, or sent from it.
     ctx.on("data:changed", ({ key: k, value }: { key: string; value: unknown }) => {
-      if (sending || !value || typeof value !== "object") return;
+      if (sending) return;
       if (k === "betterQueue:queues") {
-        queues = sanitizeQueues({ ...(value as Queues), ...(queues.new ? { new: queues.new } : {}) });
+        const incoming = value && typeof value === "object" ? (value as Queues) : {};
+        queues = sanitizeQueues({ ...incoming, ...(queues.new ? { new: queues.new } : {}) });
         render();
       } else if (k === "betterQueue:queueLoops") {
+        const incoming = value && typeof value === "object" ? value : {};
         queueLoops = {
-          ...pruneQueueLoops(value, queues),
+          ...pruneQueueLoops(incoming, queues),
           ...(queueLoops.new && queues.new?.length ? { new: queueLoops.new } : {}),
         };
         render();
@@ -677,6 +730,7 @@ export default definePlugin({
             ...(quote ? { quote: quote.slice(0, MAX_TEXT) } : {}),
             ...(quoteMeta.length ? { quoteMeta } : {}),
             model: stripThinkingLevelSuffix(models()?.current()),
+            thinkingLevel: resolveEnqueueThinkingLevel(),
             at: Date.now(),
           },
         ]);
@@ -708,6 +762,7 @@ export default definePlugin({
             ...(quote ? { quote: quote.slice(0, MAX_TEXT) } : {}),
             ...(quoteMeta.length ? { quoteMeta } : {}),
             model: stripThinkingLevelSuffix(models()?.current()),
+            thinkingLevel: resolveEnqueueThinkingLevel(),
             at: Date.now(),
             attachments: files.map((f) => ({ name: f.name || "attachment", type: f.type, size: f.size })),
           },
@@ -849,8 +904,30 @@ export default definePlugin({
       const draft = isStaleQueuedResidue ? "" : rawDraftSnapshot;
       const m = models();
       const before = stripThinkingLevelSuffix(m?.current());
+      let beforeLevel = normalizeThinkingLevel(m?.currentThinkingLevel?.());
       const wantedModel = repairSavedModelLabel(it.model, m?.list());
+      const wantedLevel: ThinkingLevel = normalizeThinkingLevel(it.thinkingLevel) ?? DEFAULT_THINKING_LEVEL;
       let switchedModel = false;
+      const switchModelAndThinking = async (targetModel: string, targetLevel: ThinkingLevel) => {
+        if (!m || !targetModel) return false;
+        const curModelNow = stripThinkingLevelSuffix(m.current());
+        const curLevelNow = normalizeThinkingLevel(m.currentThinkingLevel?.());
+        const needsLevel = !isAutoModelLabel(targetModel);
+        if (
+          targetModel.toLowerCase() === curModelNow.toLowerCase() &&
+          (!needsLevel || curLevelNow === targetLevel)
+        ) {
+          return false;
+        }
+        if (typeof m.pickModelAndThinking === "function") {
+          const res = await m.pickModelAndThinking(targetModel, needsLevel ? targetLevel : undefined);
+          if (beforeLevel === undefined && res.previousThinkingLevel) {
+            beforeLevel = res.previousThinkingLevel;
+          }
+          return res.ok && res.switched;
+        }
+        return await m.pickByName(targetModel, needsLevel ? targetLevel : undefined);
+      };
       let endSilent: (() => void) | undefined;
       const releaseSilent = () => {
         const fn = endSilent;
@@ -871,8 +948,8 @@ export default definePlugin({
           window.setTimeout(finish, 34);
         });
       try {
-        if (!isReplyingNow() && m && wantedModel && wantedModel.toLowerCase() !== before.toLowerCase()) {
-          switchedModel = await m.pickByName(wantedModel);
+        if (!isReplyingNow() && m && wantedModel) {
+          switchedModel = await switchModelAndThinking(wantedModel, wantedLevel);
           if (switchedModel) await sleep(250);
         }
         if (key() !== resolveKey(k)) return;
@@ -1007,8 +1084,10 @@ export default definePlugin({
               return;
             }
             const curWantedModel = repairSavedModelLabel(curItem.model, m?.list());
-            if (!switchedModel && m && curWantedModel && curWantedModel.toLowerCase() !== stripThinkingLevelSuffix(m.current()).toLowerCase()) {
-              switchedModel = await m.pickByName(curWantedModel);
+            const curWantedLevel: ThinkingLevel =
+              normalizeThinkingLevel(curItem.thinkingLevel) ?? DEFAULT_THINKING_LEVEL;
+            if (!switchedModel && m && curWantedModel) {
+              switchedModel = await switchModelAndThinking(curWantedModel, curWantedLevel);
               if (switchedModel) await sleep(250);
             }
             if (key() !== resolveKey(k)) {
@@ -1076,6 +1155,11 @@ export default definePlugin({
           hadAttachments = files.length > 0 && composerHasAttachments();
           restoredQuoteSnap = nativeQuoteRestored ? (readComposerNativeQuote(gemini.composer()) ?? "") : "";
           hadNativeQuote = Boolean(restoredQuoteSnap);
+          const effectiveSendLevel: ThinkingLevel =
+            normalizeThinkingLevel(curItem.thinkingLevel) ?? DEFAULT_THINKING_LEVEL;
+          if (!isAutoModelLabel(curItem.model)) {
+            setTaskThinkingQueueOverride(effectiveSendLevel);
+          }
           bypassSendClick = true;
           try {
             clicked = gemini.send();
@@ -1225,11 +1309,26 @@ export default definePlugin({
         }
         await waitPaintFrame();
         releaseSilent();
-        if (switchedModel && m && cleanModelName(curItem.model) && before && before.toLowerCase() !== cleanModelName(curItem.model).toLowerCase() && key() === ak) await m.pickByName(before);
+        setTaskThinkingQueueOverride(null);
+        if (switchedModel && m && before && key() === ak) {
+          const curAfterSend = stripThinkingLevelSuffix(m.current());
+          const curLvlAfterSend = normalizeThinkingLevel(m.currentThinkingLevel?.());
+          const needRestoreModel = before.toLowerCase() !== curAfterSend.toLowerCase();
+          const needRestoreLevel =
+            !isAutoModelLabel(before) && beforeLevel !== undefined && beforeLevel !== curLvlAfterSend;
+          if (needRestoreModel || needRestoreLevel) {
+            if (typeof m.pickModelAndThinking === "function") {
+              await m.pickModelAndThinking(before, !isAutoModelLabel(before) ? beforeLevel : undefined);
+            } else {
+              await m.pickByName(before, !isAutoModelLabel(before) ? beforeLevel : undefined);
+            }
+          }
+        }
       } catch (e) {
         ctx.log.error("sending a queued message failed", e);
         paused.add(resolveKey(k));
       } finally {
+        setTaskThinkingQueueOverride(null);
         releaseSilent();
         if (internalStopUntil > Date.now()) {
           internalStopUntil = Math.min(internalStopUntil, Date.now() + 2000);
@@ -1388,7 +1487,9 @@ export default definePlugin({
       .ggpp-q-num { color: var(--ggpp-fg-3); font-size: 12px; font-variant-numeric: tabular-nums; min-width: 1.5em; }
       .ggpp-q-chip { all: unset; box-sizing: border-box; height: 24px; padding: 0 8px; border-radius: 12px; font-size: 12px; color: var(--ggpp-fg-2); box-shadow: inset 0 0 0 1px var(--ggpp-border); cursor: pointer; white-space: nowrap; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
       .ggpp-q-chip:hover { background: var(--ggpp-hover); }
-      .ggpp-q-model-chip { display: inline-flex; align-items: center; justify-content: center; justify-self: stretch; text-align: center; }
+      .ggpp-q-model-chip { display: inline-flex; align-items: center; justify-content: center; justify-self: stretch; text-align: center; gap: 4px; max-width: 12rem; }
+      .ggpp-q-model-name { font-weight: 500; }
+      .ggpp-q-model-level { color: var(--ggpp-fg-3); font-weight: 400; }
       .ggpp-q-mode-chip { display: inline-flex; align-items: center; gap: 4px; flex: none; max-width: 11.5rem; font-weight: 500; }
       .ggpp-q-mode-chip[data-mode="full"] { color: var(--ggpp-accent); background: color-mix(in srgb, var(--ggpp-accent) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ggpp-accent) 28%, transparent); }
       .ggpp-q-mode-chip[data-mode="full"]:hover { background: color-mix(in srgb, var(--ggpp-accent) 18%, transparent); }
@@ -1683,6 +1784,12 @@ export default definePlugin({
           : h("span", { class: "ggpp-q-empty-cell", "aria-hidden": "true" })
         : false;
 
+      const itemLevel: ThinkingLevel = normalizeThinkingLevel(it.thinkingLevel) ?? DEFAULT_THINKING_LEVEL;
+      const showThinking = Boolean(itemModel) && !isAutoModelLabel(itemModel);
+      const modelChipTip = showThinking
+        ? `Sent with ${itemModel} ${formatThinkingLevelLabel(itemLevel)}. Click to change.`
+        : `Sent with ${itemModel}. Click to change.`;
+
       const modelCell = layout.hasAnyModel
         ? m && itemModel
           ? h(
@@ -1690,29 +1797,43 @@ export default definePlugin({
               {
                 class: "ggpp-q-chip ggpp-q-model-chip",
                 type: "button",
-                "data-ggpp-tooltip": `Sent with ${itemModel}. Click to change.`,
+                dataset: showThinking ? { thinkingLevel: itemLevel } : undefined,
+                "data-ggpp-tooltip": modelChipTip,
                 "data-ggpp-tooltip-pos": "above",
-                "aria-label": `Sent with ${itemModel}. Click to change.`,
+                "aria-label": modelChipTip,
                 onclick: (e: MouseEvent) => {
                   e.preventDefault();
                   e.stopPropagation();
                   const liveChoices = m.list();
                   if (!liveChoices.length) return;
-                  const activeModel = cleanModelName(repairSavedModelLabel(it.model, liveChoices));
-                  ui.menu(
-                    e.currentTarget as HTMLElement,
-                    liveChoices.map((c) => {
-                      const choiceName = cleanModelName(repairSavedModelLabel(c.name, liveChoices));
-                      return {
-                        label: choiceName,
-                        checked: choiceName.toLowerCase() === activeModel.toLowerCase(),
-                        onClick: () => setList(k, list(k).map((x) => (x.id === it.id ? { ...x, model: choiceName } : x))),
-                      };
-                    }),
-                  );
+                  const activeItem = list(k).find((x) => x.id === it.id) ?? it;
+                  const activeModel = cleanModelName(repairSavedModelLabel(activeItem.model, liveChoices));
+                  const activeLevel: ThinkingLevel =
+                    normalizeThinkingLevel(activeItem.thinkingLevel) ?? DEFAULT_THINKING_LEVEL;
+                  const menuEntries: import("../ui").MenuEntry[] = liveChoices.map((c) => {
+                    const choiceName = cleanModelName(repairSavedModelLabel(c.name, liveChoices));
+                    return {
+                      label: choiceName,
+                      checked: choiceName.toLowerCase() === activeModel.toLowerCase(),
+                      onClick: () =>
+                        setList(k, setItemModelAndThinking(list(k), it.id, choiceName, activeLevel)),
+                    };
+                  });
+                  if (!isAutoModelLabel(activeModel)) {
+                    menuEntries.push(
+                      { heading: "Thinking level" },
+                      ...THINKING_LEVELS.map((lvl) => ({
+                        label: formatThinkingLevelLabel(lvl),
+                        checked: lvl === activeLevel,
+                        onClick: () => setList(k, setItemThinkingLevel(list(k), it.id, lvl)),
+                      })),
+                    );
+                  }
+                  ui.menu(e.currentTarget as HTMLElement, menuEntries);
                 },
               },
-              h("span", null, itemModel),
+              h("span", { class: "ggpp-q-model-name" }, itemModel),
+              showThinking && h("span", { class: "ggpp-q-model-level" }, formatThinkingLevelLabel(itemLevel)),
             )
           : h("span", { class: "ggpp-q-empty-cell", "aria-hidden": "true" })
         : false;

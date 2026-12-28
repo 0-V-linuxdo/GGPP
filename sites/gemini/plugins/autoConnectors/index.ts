@@ -895,7 +895,32 @@ export default definePlugin({
     ctx.on("data:changed", ({ key, value }: { key: string; value: unknown }) => {
       if (key === "betterMentions:state") {
         fallbackMentionState = normalizeMentionState(value);
+        return;
       }
+      if (key === "autoConnectors:assigned") {
+        if (value && typeof value === "object" && !Array.isArray(value)) {
+          const next: Record<string, string[]> = {};
+          for (const [k, list] of Object.entries(value as Record<string, unknown>)) {
+            if (Array.isArray(list)) next[k] = normalizeConnectorList(list as string[]);
+          }
+          assigned = next;
+        } else {
+          assigned = {};
+        }
+      } else if (key === "autoConnectors:manualCatalog") {
+        manualCatalog = Array.isArray(value) ? normalizeConnectorList(value as string[]) : [];
+      } else if (key === "autoConnectors:hiddenCatalog") {
+        hiddenCatalog = Array.isArray(value) ? normalizeConnectorList(value as string[]) : [];
+      } else if (key === "autoConnectors:catalog") {
+        catalog = Array.isArray(value) ? normalizeConnectorList(value as string[]) : [];
+      } else if (key === "autoConnectors:paused") {
+        paused = Boolean(value);
+        syncPausedButtonState();
+      } else {
+        return;
+      }
+      ctx.tryUse<ChatBarApi>("chatBar")?.refresh();
+      activePickerRedraw?.();
     });
 
     const relayIconCache = new Map<string, { light: string; dark?: string }>();

@@ -62,6 +62,19 @@ export default definePlugin({
       }
     }
     themes.forEach((t) => void apply(t));
+    ctx.on("data:changed", ({ key, value }: { key: string; value: unknown }) => {
+      if (key !== "themes:themes") return;
+      const next = Array.isArray(value) ? (value as Theme[]) : [];
+      const nextIds = new Set(next.map((t) => t?.id).filter(Boolean));
+      for (const [id, styleEl] of styles) {
+        if (!nextIds.has(id)) {
+          styleEl.remove();
+          styles.delete(id);
+        }
+      }
+      themes = next;
+      themes.forEach((t) => void apply(t));
+    });
     ctx.cleanup(() => {
       alive = false;
       styles.clear();

@@ -50,9 +50,14 @@ function searchRootOf(composer: HTMLElement, searchRoot?: QueryRoot | null): Que
   return null;
 }
 
-function anchorBeforeModeHost(host: HTMLElement): HTMLElement {
+function anchorBeforeModeHost(host: HTMLElement, selfBar?: HTMLElement): HTMLElement {
   let cur = host;
-  while (cur.previousElementSibling && (cur.previousElementSibling as HTMLElement).classList?.contains("ggpp-ms")) {
+  while (
+    cur.previousElementSibling &&
+    cur.previousElementSibling !== selfBar &&
+    ((cur.previousElementSibling as HTMLElement).classList?.contains("ggpp-ms") ||
+      (selfBar && (cur.previousElementSibling as HTMLElement).classList?.contains("ggpp-chatbar")))
+  ) {
     cur = cur.previousElementSibling as HTMLElement;
   }
   return cur;
@@ -71,7 +76,7 @@ export function placeComposerChatBar(
 ): void {
   const inComposer = modeHost(composer);
   if (inComposer && composer.contains(inComposer)) {
-    const anchor = anchorBeforeModeHost(inComposer);
+    const anchor = anchorBeforeModeHost(inComposer, bar);
     if (anchor.previousElementSibling !== bar) anchor.before(bar);
     return;
   }
