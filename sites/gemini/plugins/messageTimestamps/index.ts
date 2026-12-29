@@ -671,7 +671,7 @@ export default definePlugin({
       return !isModelFinalized(el);
     };
 
-    const persistStartToInfo = (info: ResolvedMsgKeyInfo, val: number) => {
+    const persistStartToInfo = (info: ResolvedMsgKeyInfo, val: number, replacePoisonedValue?: number) => {
       let dirty = false;
       for (const k of info.stableKeys) {
         if (stamps[k] !== val) {
@@ -679,7 +679,7 @@ export default definePlugin({
           dirty = true;
         }
       }
-      if (persistFallbackTimestamp(stamps, info.fallbackKeys, info.fallbackBases, val)) {
+      if (persistFallbackTimestamp(stamps, info.fallbackKeys, info.fallbackBases, val, replacePoisonedValue)) {
         dirty = true;
       }
       if (dirty) save();
@@ -862,6 +862,9 @@ export default definePlugin({
           }
           const starts: Array<number | undefined> = new Array(msgs.length).fill(undefined);
 
+          const effectiveFiberTimestamps: Array<number | undefined> = new Array(msgs.length).fill(undefined);
+          let maxPrevVerifiedTs: number | undefined;
+
           for (let i = 0; i < msgs.length; i++) {
             const m = msgs[i];
             const isUser = m.role === "user";
@@ -880,17 +883,37 @@ export default definePlugin({
               if (endPromoted.promoted) saveEnd();
             }
 
-            const fiberTs = snap?.timestampMs;
+            // Neon Island `<section data-test-id="user-query">` sits outside `<Qa.Provider value={Xo}>` (`xo === null`,
+            // `snap.isTerminal === false`); inherit its paired first `<model-response>`'s authoritative `timestampMs`
+            // when `user` lacks its own `timestampMs`, and reject copied parent timestamps that violate monotonicity.
+            let rawFiberTs = typeof snap?.timestampMs === "number" && snap.timestampMs > 0 ? snap.timestampMs : undefined;
+            if (rawFiberTs === undefined && isUser && i + 1 < msgs.length && msgs[i + 1].role === "model") {
+              const pairedSnap = snaps[i + 1];
+              if (typeof pairedSnap?.timestampMs === "number" && pairedSnap.timestampMs > 0) {
+                rawFiberTs = pairedSnap.timestampMs;
+              }
+            }
+            const fiberTs =
+              rawFiberTs !== undefined &&
+              (maxPrevVerifiedTs === undefined || rawFiberTs >= maxPrevVerifiedTs - 60_000)
+                ? rawFiberTs
+                : undefined;
+            effectiveFiberTimestamps[i] = fiberTs;
+
             if (typeof fiberTs === "number" && fiberTs > 0) {
               if (startVal === undefined) {
                 startVal = fiberTs;
                 if (info) persistStartToInfo(info, fiberTs);
-              } else if (
-                (snap?.isHistoricalColdLoad || snap?.isTerminal || coldLoadedEls.has(m.el)) &&
-                Math.abs(startVal - fiberTs) > 90_000
-              ) {
+              } else if (Math.abs(startVal - fiberTs) > 90_000) {
+                // Heal poisoned `pendingStamps` / `stamps` unconditionally (including live turns before reload where
+                // `user-query` has `isTerminal === false` and `!coldLoadedEls.has(m.el)`).
+                const prevPoisoned = startVal;
                 startVal = fiberTs;
-                if (info) persistStartToInfo(info, fiberTs);
+                if (pendingStamps.has(m.el)) pendingStamps.set(m.el, fiberTs);
+                if (info) persistStartToInfo(info, fiberTs, prevPoisoned);
+              }
+              if (maxPrevVerifiedTs === undefined || fiberTs > maxPrevVerifiedTs) {
+                maxPrevVerifiedTs = fiberTs;
               }
             } else if (startVal === undefined) {
               const preStamped = Number(m.el.dataset?.ggppStartMs);
@@ -898,7 +921,8 @@ export default definePlugin({
                 Number.isFinite(preStamped) &&
                 preStamped > 100_000_000_000 &&
                 preStamped <= now + 5_000 &&
-                now - preStamped <= MAX_RESPONSE_DURATION_MS
+                now - preStamped <= MAX_RESPONSE_DURATION_MS &&
+                (maxPrevVerifiedTs === undefined || preStamped >= maxPrevVerifiedTs - 60_000)
               ) {
                 startVal = preStamped;
               }
@@ -958,11 +982,13 @@ export default definePlugin({
                   hasFreshUnconsumedSend &&
                   (prevT === undefined || unconsumedSendAt >= prevT - 2_000)
                     ? unconsumedSendAt
-                    : pairedStart !== undefined
+                    : pairedStart !== undefined &&
+                        (prevT === undefined || pairedStart > prevT + 1_000)
                       ? pairedStart - 1000
                       : activeReplyStart > 0 &&
                           isSameOrAdoptedConversation(activeReplyIn, cid) &&
-                          (prevT === undefined || activeReplyStart >= prevT - 2_000)
+                          now - activeReplyStart <= 30 * 60_000 &&
+                          (prevT === undefined || activeReplyStart > prevT + 1_000)
                         ? activeReplyStart - 1000
                         : now;
                 unconsumedSendAt = 0;
@@ -991,7 +1017,11 @@ export default definePlugin({
               }
             }
 
-            if (starts[i] !== undefined && !snap?.timestampMs) {
+            const hasAuthoritativeMatch =
+              effectiveFiberTimestamps[i] !== undefined &&
+              starts[i] !== undefined &&
+              Math.abs(starts[i]! - effectiveFiberTimestamps[i]!) <= 90_000;
+            if (starts[i] !== undefined && !hasAuthoritativeMatch) {
               if (isUser) {
                 const nextModelT =
                   pairedFirstModelIdx >= 0 ? starts[pairedFirstModelIdx] : undefined;
@@ -1096,12 +1126,17 @@ export default definePlugin({
                     hasPostLoadSend: hasPostLoadSend && !isModelFinalized(m.el),
                   })
                 ) {
+                  const ownerStart = ownerUserIdx >= 0 ? starts[ownerUserIdx] : undefined;
                   const tLive =
                     activeReplyStart > 0 &&
                     isSameOrAdoptedConversation(activeReplyIn, cid) &&
-                    (prevT === undefined || activeReplyStart >= prevT - 2_000)
+                    now - activeReplyStart <= 30 * 60_000 &&
+                    (prevT === undefined || activeReplyStart >= prevT - 2_000) &&
+                    (ownerStart === undefined || activeReplyStart >= ownerStart - 5_000)
                       ? activeReplyStart
-                      : now;
+                      : ownerStart !== undefined && now - ownerStart <= 120_000
+                        ? Math.max(ownerStart, Math.min(now, ownerStart + 1_000))
+                        : now;
                   starts[i] = tLive;
                   pendingStamps.set(m.el, tLive);
                   persistStartToInfo(info, tLive);
@@ -1115,15 +1150,20 @@ export default definePlugin({
           // poisoned by a repeated-prompt hash collision such as 18:42 user vs 20:40 streaming reply).
           for (let i = 0; i < msgs.length; i++) {
             if (msgs[i].role !== "user" || !userHasContent[i]) continue;
-            if (starts[i] === undefined || snaps[i]?.timestampMs) continue;
+            const userMatchesFiber =
+              effectiveFiberTimestamps[i] !== undefined &&
+              starts[i] !== undefined &&
+              Math.abs(starts[i]! - effectiveFiberTimestamps[i]!) <= 90_000;
+            if (starts[i] === undefined || userMatchesFiber) continue;
             const pairedIdx = i + 1 < msgs.length && msgs[i + 1].role === "model" ? i + 1 : -1;
             const pairedModelT = pairedIdx >= 0 ? starts[pairedIdx] : undefined;
             if (pairedModelT === undefined) continue;
             const info = infos[i];
             if (!info) continue;
             const { prevT, nextT } = neighborVerifiedTimestamps(i, starts);
+            const prevBeforeHeal = starts[i]!;
             const res = resolveUserStoredTimestamp({
-              stored: starts[i]!,
+              stored: prevBeforeHeal,
               isFallback: info.isFallback,
               inMessageList: true,
               prevTimestamp: prevT,
@@ -1133,7 +1173,7 @@ export default definePlugin({
             if (res.corrupted && res.timestamp !== undefined) {
               starts[i] = res.timestamp;
               pendingStamps.set(msgs[i].el, res.timestamp);
-              persistStartToInfo(info, res.timestamp);
+              persistStartToInfo(info, res.timestamp, prevBeforeHeal);
             }
           }
 
@@ -1564,8 +1604,42 @@ export default definePlugin({
       const cid = e?.conversationId ?? gemini.route().conversationId;
       const msgs = rawMessages();
       const models = msgs.filter((m) => m.role === "model");
-      const tailModel = e?.responseEl ?? models[models.length - 1]?.el ?? null;
-      const snap = tailModel ? readIslandElementTurnSnapshot(tailModel) : null;
+      const rawTailModel = e?.responseEl ?? models[models.length - 1]?.el ?? null;
+      const tailModelIdx = rawTailModel ? msgs.findIndex((m) => m.el === rawTailModel) : -1;
+      let lastContentUserIdx = -1;
+      for (let u = msgs.length - 1; u >= 0; u--) {
+        if (msgs[u].role === "user" && hasUserPromptContent(msgs[u].el)) {
+          lastContentUserIdx = u;
+          break;
+        }
+      }
+      const rawSnap = rawTailModel ? readIslandElementTurnSnapshot(rawTailModel) : null;
+      // Never read `authTailStart` from an earlier turn's settled `<model-response>` sitting BEFORE the latest
+      // user prompt (e.g. right after send before the new `<model-response>` mounts in the DOM)!
+      const tailIsStalePreviousTurn =
+        !rawTailModel ||
+        (tailModelIdx >= 0 && lastContentUserIdx > tailModelIdx) ||
+        Boolean(!e?.resumed && (rawSnap?.isHistoricalColdLoad || rawSnap?.isTerminal || isModelFinalized(rawTailModel)));
+      const tailModel = tailIsStalePreviousTurn ? null : rawTailModel;
+      const snap = tailModel ? rawSnap : null;
+
+      let prevModelFloorTs: number | undefined;
+      const searchBeforeIdx = tailModelIdx >= 0 && !tailIsStalePreviousTurn ? tailModelIdx : msgs.length;
+      for (let j = searchBeforeIdx - 1; j >= 0; j--) {
+        if (msgs[j].role !== "model") continue;
+        const pSnap = readIslandElementTurnSnapshot(msgs[j].el);
+        const cand =
+          (typeof pSnap?.timestampMs === "number" && pSnap.timestampMs > 0 ? pSnap.timestampMs : undefined) ??
+          pendingStamps.get(msgs[j].el) ??
+          (() => {
+            const ds = Number(msgs[j].el.dataset?.ggppStartMs);
+            return Number.isFinite(ds) && ds > 100_000_000_000 ? ds : undefined;
+          })();
+        if (cand !== undefined) {
+          prevModelFloorTs = cand;
+          break;
+        }
+      }
 
       if (tailModel && !snap?.isHistoricalColdLoad && !isModelFinalized(tailModel)) {
         coldLoadedEls.delete(tailModel);
@@ -1585,8 +1659,9 @@ export default definePlugin({
             : now;
 
       const preStampedTail = Number(tailModel?.dataset?.ggppStartMs);
-      const authTailStart =
-        typeof snap?.timestampMs === "number" && snap.timestampMs > 0
+      const rawAuthTailStart = !tailModel
+        ? undefined
+        : typeof snap?.timestampMs === "number" && snap.timestampMs > 0
           ? snap.timestampMs
           : typeof snap?.requestTimestampMs === "number" && snap.requestTimestampMs > 0
             ? snap.requestTimestampMs
@@ -1596,12 +1671,27 @@ export default definePlugin({
                 now - preStampedTail <= MAX_RESPONSE_DURATION_MS
               ? preStampedTail
               : undefined;
+      const hasFreshSendForStart =
+        !e?.resumed &&
+        lastSendAt > 0 &&
+        isSameOrAdoptedConversation(lastSendIn, cid) &&
+        now - lastSendAt <= 120_000;
+      const authTailStart =
+        typeof rawAuthTailStart === "number" &&
+        (prevModelFloorTs === undefined || rawAuthTailStart > prevModelFloorTs + 1_000) &&
+        (!hasFreshSendForStart || rawAuthTailStart >= lastSendAt - 30_000)
+          ? rawAuthTailStart
+          : undefined;
 
+      const safeRawStart =
+        prevModelFloorTs !== undefined && rawStart <= prevModelFloorTs + 1_000
+          ? (hasFreshSendForStart ? lastSendAt : now)
+          : rawStart;
       const effectiveStart =
         typeof authTailStart === "number" &&
-        (rawStart - authTailStart > 2_000 || authTailStart - rawStart > 15_000)
+        (safeRawStart - authTailStart > 2_000 || authTailStart - safeRawStart > 15_000)
           ? authTailStart
-          : rawStart;
+          : safeRawStart;
 
       activeReplyStart = effectiveStart;
       activeReplyIn = cid;
@@ -1631,10 +1721,39 @@ export default definePlugin({
       cancelPendingEnd();
       const cid = e?.conversationId ?? gemini.route().conversationId;
       const nowTurn = Date.now();
-      const respSnap = e?.responseEl ? readIslandElementTurnSnapshot(e.responseEl) : null;
-      const preStampedResp = Number(e?.responseEl?.dataset?.ggppStartMs);
-      const authRespStart =
-        typeof respSnap?.timestampMs === "number" && respSnap.timestampMs > 0
+      const msgsTurn = rawMessages();
+      const respIdxTurn = e?.responseEl ? msgsTurn.findIndex((m) => m.el === e.responseEl) : -1;
+      let lastUserIdxTurn = -1;
+      for (let u = msgsTurn.length - 1; u >= 0; u--) {
+        if (msgsTurn[u].role === "user" && hasUserPromptContent(msgsTurn[u].el)) {
+          lastUserIdxTurn = u;
+          break;
+        }
+      }
+      const respSnapRaw = e?.responseEl ? readIslandElementTurnSnapshot(e.responseEl) : null;
+      const respIsStaleTurn =
+        !e?.responseEl ||
+        (respIdxTurn >= 0 && lastUserIdxTurn > respIdxTurn) ||
+        Boolean(respSnapRaw?.isHistoricalColdLoad || respSnapRaw?.isTerminal || isModelFinalized(e.responseEl));
+      const respElValid = respIsStaleTurn ? null : (e?.responseEl ?? null);
+      const respSnap = respElValid ? respSnapRaw : null;
+      let prevFloorTurn: number | undefined;
+      const scanFromTurn = respIdxTurn >= 0 && !respIsStaleTurn ? respIdxTurn : msgsTurn.length;
+      for (let j = scanFromTurn - 1; j >= 0; j--) {
+        if (msgsTurn[j].role !== "model") continue;
+        const pSnap = readIslandElementTurnSnapshot(msgsTurn[j].el);
+        const cand =
+          (typeof pSnap?.timestampMs === "number" && pSnap.timestampMs > 0 ? pSnap.timestampMs : undefined) ??
+          pendingStamps.get(msgsTurn[j].el);
+        if (cand !== undefined) {
+          prevFloorTurn = cand;
+          break;
+        }
+      }
+      const preStampedResp = Number(respElValid?.dataset?.ggppStartMs);
+      const rawAuthRespStart = !respElValid
+        ? undefined
+        : typeof respSnap?.timestampMs === "number" && respSnap.timestampMs > 0
           ? respSnap.timestampMs
           : typeof respSnap?.requestTimestampMs === "number" && respSnap.requestTimestampMs > 0
             ? respSnap.requestTimestampMs
@@ -1644,16 +1763,28 @@ export default definePlugin({
                 nowTurn - preStampedResp <= MAX_RESPONSE_DURATION_MS
               ? preStampedResp
               : undefined;
+      const freshSendTurn =
+        lastSendAt > 0 && isSameOrAdoptedConversation(lastSendIn, cid) && nowTurn - lastSendAt <= 120_000;
+      const authRespStart =
+        typeof rawAuthRespStart === "number" &&
+        (prevFloorTurn === undefined || rawAuthRespStart > prevFloorTurn + 1_000) &&
+        (!freshSendTurn || rawAuthRespStart >= lastSendAt - 30_000)
+          ? rawAuthRespStart
+          : undefined;
       const rawTurnStart = e?.turnStartedAt ?? e?.startedAt ?? nowTurn;
-      const startTs =
-        typeof authRespStart === "number" && rawTurnStart - authRespStart > 2_000
-          ? authRespStart
+      const safeTurnStart =
+        prevFloorTurn !== undefined && rawTurnStart <= prevFloorTurn + 1_000
+          ? (freshSendTurn ? lastSendAt : nowTurn)
           : rawTurnStart;
+      const startTs =
+        typeof authRespStart === "number" && safeTurnStart - authRespStart > 2_000
+          ? authRespStart
+          : safeTurnStart;
       activeReplyStart = startTs;
       activeReplyIn = cid;
-      if (e?.responseEl) {
-        activeReplyTargetEl = e.responseEl;
-        coldLoadedEls.delete(e.responseEl);
+      if (respElValid) {
+        activeReplyTargetEl = respElValid;
+        coldLoadedEls.delete(respElValid);
       }
       scheduleRelabel();
     });

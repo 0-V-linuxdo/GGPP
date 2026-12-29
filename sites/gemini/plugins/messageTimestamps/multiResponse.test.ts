@@ -1624,4 +1624,279 @@ console.log(JSON.stringify({
     expect(out.reloadTs).toContain("00:23");
     expect(out.reloadDur).toBe(2_120_000);
   });
+
+  test("v0.2.278: pre-mount response-start never copies hours-old tail model timestamp, and Neon Island user-query (xo===null) self-heals poisoned stamps", async () => {
+    const { persistFallbackTimestamp, resolveUserStoredTimestamp } = await import("./helpers");
+    const t1244 = new Date(2026, 11, 29, 12, 44, 11, 430).getTime();
+    const t1501 = new Date(2026, 11, 29, 15, 1, 23, 256).getTime();
+
+    // 1. resolveUserStoredTimestamp never drags a fresh 15:01 user timestamp back onto a stale 12:44 reply copy
+    const guardRes = resolveUserStoredTimestamp({
+      stored: t1501,
+      isFallback: false,
+      inMessageList: true,
+      prevTimestamp: t1244,
+      nextTimestamp: undefined,
+      pairedModelTimestamp: t1244,
+    });
+    expect(guardRes.corrupted).toBe(false);
+    expect(guardRes.timestamp).toBe(t1501);
+
+    // 2. persistFallbackTimestamp overwrites poisoned fallback slot in-place when replacePoisonedValue is supplied
+    const fbMap: Record<string, number> = { "conv:u:fb:abc": t1244 - 1000 };
+    expect(persistFallbackTimestamp(fbMap, ["conv:u:fb:abc"], ["conv:u:fb:abc"], t1501, t1244 - 1000)).toBe(true);
+    expect(fbMap["conv:u:fb:abc"]).toBe(t1501);
+    expect(fbMap["conv:u:fb:abc#1"]).toBeUndefined();
+
+    // 3. Full MessageTimestamps + ResponseTimer live pipeline across a 2h17m gap (12:44 -> 15:01):
+    //    - gemini:response-start fires BEFORE m1501 mounts (tail model is still settled m1244!)
+    //    - Neon Island u1501 sits outside Qa.Provider (xo === null, no data-turn-status)
+    //    - Also verifies self-healing of an already-poisoned 12:44 user send stamp in persisted storage!
+    const mtTarget = resolve(here, "./index.ts");
+    const rtTarget = resolve(here, "../responseTimer/index.ts");
+    const driver = `
+const t1244 = new Date(2026, 11, 29, 12, 44, 11, 430).getTime();
+const t1501 = new Date(2026, 11, 29, 15, 1, 23, 256).getTime();
+let now = t1501;
+Date.now = () => now;
+
+function makeEl(tag, attrs = {}) {
+  const attrMap = new Map(Object.entries(attrs).map(([k, v]) => [k, String(v)]));
+  const children = [];
+  const el = {
+    nodeType: 1,
+    tagName: tag.toUpperCase(),
+    id: attrs.id ?? "",
+    textContent: attrs.text ?? "",
+    innerText: attrs.text ?? "",
+    dataset: {},
+    style: { setProperty() {}, removeProperty() {} },
+    parentElement: null,
+    isConnected: true,
+    children,
+    classList: { add() {}, remove() {}, contains() { return false; } },
+    append(...kids) {
+      for (const k of kids) { k.parentElement = el; children.push(k); }
+    },
+    matches: (sel) => {
+      if (sel.includes("user-query") && (tag === "user-query" || attrMap.get("data-test-id") === "user-query")) return true;
+      if (sel.includes("model-response") && (tag === "model-response" || attrMap.get("data-test-id") === "model-response")) return true;
+      return false;
+    },
+    getAttribute: (n) => attrMap.get(n) ?? null,
+    setAttribute: (n, v) => {
+      attrMap.set(n, String(v));
+      if (n.startsWith("data-")) {
+        const camel = n.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        el.dataset[camel] = String(v);
+      }
+    },
+    hasAttribute: (n) => attrMap.has(n),
+    removeAttribute: (n) => { attrMap.delete(n); },
+    getBoundingClientRect: () => ({ top: 80, left: 40, right: 640, bottom: 160, width: 600, height: 80 }),
+    querySelector: (sel) => {
+      if (sel.includes("structured-thinking-card-toggle")) return children.find((c) => c.getAttribute?.("data-testid") === "structured-thinking-card-toggle") ?? null;
+      if (sel.includes("ggpp-response-timer")) return children.find((c) => (c.className || "").includes("ggpp-response-timer")) ?? null;
+      if (sel.includes("chat-response-action-bar") && attrMap.get("data-turn-status") === "settled") return { isConnected: true };
+      return null;
+    },
+    querySelectorAll: (sel) => {
+      if (sel.includes("ggpp-response-timer")) return children.filter((c) => (c.className || "").includes("ggpp-response-timer"));
+      return [];
+    },
+    closest: () => null,
+  };
+  for (const [k, v] of attrMap.entries()) {
+    if (k.startsWith("data-")) {
+      const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+      el.dataset[camel] = v;
+    }
+  }
+  return el;
+}
+
+const sessionMap = new Map();
+globalThis.sessionStorage = {
+  getItem: (k) => sessionMap.get(k) ?? null,
+  setItem: (k, v) => { sessionMap.set(k, String(v)); },
+  removeItem: (k) => { sessionMap.delete(k); },
+};
+globalThis.window = {
+  addEventListener() {},
+  removeEventListener() {},
+  getComputedStyle: () => ({ display: "block", visibility: "visible", paddingLeft: "0px", paddingRight: "0px" }),
+};
+globalThis.document = {
+  hidden: false,
+  documentElement: { clientWidth: 1000, dataset: {} },
+  body: { nodeType: 1 },
+  createElement: (t) => {
+    const n = makeEl(t);
+    n.remove = () => {
+      if (n.parentElement) {
+        const idx = n.parentElement.children.indexOf(n);
+        if (idx >= 0) n.parentElement.children.splice(idx, 1);
+        n.parentElement = null;
+      }
+    };
+    n.insertAdjacentElement = (_pos, child) => {
+      if (n.parentElement) {
+        child.parentElement = n.parentElement;
+        n.parentElement.children.push(child);
+      }
+    };
+    return n;
+  },
+  addEventListener() {},
+  removeEventListener() {},
+  querySelectorAll: () => [],
+  querySelector: () => null,
+};
+globalThis.MutationObserver = class { observe() {} disconnect() {} };
+
+const { mock } = await import("bun:test");
+const { dirname, resolve } = await import("node:path");
+const here = dirname(process.env.MT_INDEX);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin(d) { return d; } }));
+const mtMod = await import(process.env.MT_INDEX);
+const rtMod = await import(process.env.RT_INDEX);
+
+// Seed persisted stamps with an ALREADY-POISONED 12:44 stamp for r_poisoned_prev to prove live self-healing too!
+const mtData = {
+  stamps: {
+    "4939f8f20a0c78bc:u:id:r_629319a69c0befd4": t1244 - 1000,
+    "r_629319a69c0befd4:u": t1244 - 1000,
+  },
+  endStamps: {},
+};
+const rtData = { durations: {}, authoritativeKeys: [] };
+let generating = false;
+let msgList = [];
+
+const u1244 = makeEl("section", { "data-test-id": "user-query", text: "Earlier prompt at 12:44" });
+const m1244 = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "settled", text: "Settled at 12:44" });
+m1244.__reactFiber$neon = {
+  memoizedProps: { value: { turnId: "r_1d606a0105430dfd", requestId: "r_1d606a0105430dfd", timestampMs: t1244, isSettled: true, isColdLoadedTurn: true, isPersistedTurn: true } },
+  return: null,
+};
+
+// Poisoned turn where uHealed has xo === null (real Neon Island user-query!) while mHealed has xo.timestampMs = 15:00
+const t1500 = t1501 - 60_000;
+const uHealed = makeEl("section", { "data-test-id": "user-query", text: "Poisoned user prompt without own Xo" });
+uHealed.__reactFiber$neon = { memoizedProps: {}, return: null }; // xo === null!
+const mHealed = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "settled", "data-model-response-turn-id": "r_629319a69c0befd4", text: "Healed reply" });
+mHealed.__reactFiber$neon = {
+  memoizedProps: { value: { turnId: "r_629319a69c0befd4", requestId: "r_629319a69c0befd4", timestampMs: t1500, isSettled: true } },
+  return: null,
+};
+
+msgList = [
+  { role: "user", el: u1244 },
+  { role: "model", el: m1244 },
+  { role: "user", el: uHealed },
+  { role: "model", el: mHealed },
+];
+
+const bus = new Map();
+const emit = (ev, payload) => { for (const fn of bus.get(ev) ?? []) fn(payload); };
+const on = (ev, fn) => { bus.set(ev, [...(bus.get(ev) ?? []), fn]); };
+
+const gemini = {
+  SEL: {
+    userQuery: "section[data-test-id='user-query']",
+    userText: ".query-text",
+    modelText: ".markdown",
+    conversationTurn: ".conversation-container",
+    conversationRow: ".conv-row",
+    conversationLink: "a",
+    modelResponse: "section[data-test-id='model-response']",
+    thoughts: "[data-testid='structured-thinking-card-toggle']",
+    responseActions: "[data-testid='chat-response-action-bar']",
+    error: ".error-message",
+    sendButton: "[data-testid='send-button']",
+  },
+  route: () => ({ conversationId: "4939f8f20a0c78bc" }),
+  isGenerating: () => generating,
+  hasUserPromptContent: (el) => Boolean((el.textContent || "").trim()),
+  messages: () => [...msgList],
+  messageText: (el) => el.textContent,
+  qa: (sel) => msgList.filter((m) => (sel.includes("user-query") ? m.role === "user" : sel.includes("model-response") ? m.role === "model" : false)).map((m) => m.el),
+  q: () => null,
+  scroller: () => null,
+  watch: () => () => {},
+  responseId: (el) => el.getAttribute("data-model-response-turn-id"),
+};
+
+const makeCtx = (store) => ({
+  settings: { showDate: false, keepAfterComplete: true, showTenths: false },
+  signal: new AbortController().signal,
+  css() {},
+  cleanup() {},
+  on,
+  emit,
+  setInterval: () => 1,
+  clearInterval() {},
+  setTimeout: (fn) => setTimeout(fn, 0),
+  use: () => gemini,
+  data: {
+    get: async (k) => store[k],
+    set: async (k, v) => { store[k] = v; },
+  },
+});
+
+await mtMod.default.start(makeCtx(mtData));
+await rtMod.default.start(makeCtx(rtData));
+await new Promise((r) => setTimeout(r, 80));
+
+// Now at 15:01:23, user sends a brand-new prompt u1501, and gemini:response-start fires BEFORE m1501 mounts!
+const u1501 = makeEl("section", { "data-test-id": "user-query", text: "@Mini Rdc @Webcodex splite tab title bug" });
+u1501.__reactFiber$neon = { memoizedProps: {}, return: null }; // xo === null on user-query!
+msgList.push({ role: "user", el: u1501 });
+generating = true;
+emit("gemini:send");
+emit("gemini:response-start", { conversationId: "4939f8f20a0c78bc", startedAt: t1501, turnStartedAt: t1501 });
+await new Promise((r) => setTimeout(r, 40));
+
+// 40ms later, optimistic pending m1501 mounts (before server assigns xo.timestampMs!)
+const m1501 = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "streaming", text: "Thinking..." });
+const thinkBtn = document.createElement("button");
+thinkBtn.setAttribute("data-testid", "structured-thinking-card-toggle");
+thinkBtn.textContent = "Thinking...";
+m1501.append(thinkBtn);
+m1501.__reactFiber$neon = { memoizedProps: { value: { isSettled: false, hasStreamedInMount: true } }, return: null };
+msgList.push({ role: "model", el: m1501 });
+now = t1501 + 2_000;
+emit("gemini:response-start", { conversationId: "4939f8f20a0c78bc", startedAt: t1501, turnStartedAt: t1501, responseEl: m1501 });
+await new Promise((r) => setTimeout(r, 600));
+
+const timerBadge = m1501.querySelector(".ggpp-response-timer");
+console.log(JSON.stringify({
+  healedUserTs: uHealed.dataset.ggppTs,
+  healedStoredMs: mtData.stamps["r_629319a69c0befd4:u"],
+  expectedHealedMs: t1500,
+  liveUserTs: u1501.dataset.ggppTs,
+  liveModelTs: m1501.dataset.ggppTs,
+  liveTimerText: timerBadge?.textContent ?? null,
+  liveTimerElapsedMs: Number(timerBadge?.dataset?.elapsedMs ?? -1),
+}));
+process.exit(0);
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(mtTarget), "../../../.."),
+      env: { ...process.env, MT_INDEX: mtTarget, RT_INDEX: rtTarget },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.healedUserTs).toContain("15:00");
+    expect(out.healedStoredMs).toBe(out.expectedHealedMs);
+    expect(out.liveUserTs).toContain("15:01");
+    expect(out.liveModelTs).toContain("15:01");
+    expect(out.liveTimerText).toBe("2s");
+    expect(out.liveTimerElapsedMs).toBeLessThan(10_000);
+  });
 });

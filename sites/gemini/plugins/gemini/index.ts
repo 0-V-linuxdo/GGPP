@@ -3385,20 +3385,37 @@ export default definePlugin({
             } satisfies ResponseEvent);
           }
         } else if (curTailForTurn && (!lastReplyTurnRespEl || !lastReplyTurnRespEl.isConnected)) {
-          if (lastReplyTurnRespEl && lastReplyTurnRespEl !== curTailForTurn) {
-            const inheritedStart =
-              replyElementStartedAt.get(lastReplyTurnRespEl) ?? (replyTurnStartedAt || generatingSince);
-            if (typeof inheritedStart === "number" && inheritedStart > 0) {
-              replyElementStartedAt.set(curTailForTurn, inheritedStart);
+          const allContentUsersForInherit = qa(SEL.userQuery).filter(hasUserPromptContent);
+          const lastUserForInherit = allContentUsersForInherit[allContentUsersForInherit.length - 1] ?? null;
+          const tailIsBeforeLastUser = Boolean(
+            lastUserForInherit &&
+              typeof curTailForTurn.compareDocumentPosition === "function" &&
+              (curTailForTurn.compareDocumentPosition(lastUserForInherit) & 4) !== 0,
+          );
+          if (!tailIsBeforeLastUser) {
+            if (lastReplyTurnRespEl && lastReplyTurnRespEl !== curTailForTurn) {
+              const inheritedStart =
+                replyElementStartedAt.get(lastReplyTurnRespEl) ?? (replyTurnStartedAt || generatingSince);
+              const prevModelEl =
+                allModelElsForTurn.length >= 2 ? allModelElsForTurn[allModelElsForTurn.length - 2] : null;
+              const prevModelSnap = prevModelEl ? readIslandElementTurnSnapshot(prevModelEl) : null;
+              const prevModelTs = prevModelSnap?.responseTimestampMs ?? prevModelSnap?.timestampMs;
+              const inheritedIsStale =
+                typeof inheritedStart === "number" &&
+                typeof prevModelTs === "number" &&
+                inheritedStart <= prevModelTs + 1_000;
+              if (typeof inheritedStart === "number" && inheritedStart > 0 && !inheritedIsStale) {
+                replyElementStartedAt.set(curTailForTurn, inheritedStart);
+              }
             }
+            lastReplyTurnRespEl = curTailForTurn;
+            unfinalizedReplyRespEl = curTailForTurn;
+            unfinalizedReplyMeta = {
+              convId: route.conversationId,
+              subIdx: getModelSubIndex(curTailForTurn),
+              startedAt: replyElementStartedAt.get(curTailForTurn) ?? (replyTurnStartedAt || generatingSince),
+            };
           }
-          lastReplyTurnRespEl = curTailForTurn;
-          unfinalizedReplyRespEl = curTailForTurn;
-          unfinalizedReplyMeta = {
-            convId: route.conversationId,
-            subIdx: getModelSubIndex(curTailForTurn),
-            startedAt: replyElementStartedAt.get(curTailForTurn) ?? (replyTurnStartedAt || generatingSince),
-          };
         }
       } else if (prevReplyStreaming && replyEndTimer === undefined) {
         const endedRespSnapshot = lastReplyTurnRespEl ?? curTailForTurn;
@@ -3460,7 +3477,14 @@ export default definePlugin({
         if (endTimer) {
           clearTimeout(endTimer);
           endTimer = undefined;
-          if (route.conversationId === generatingIn) return;
+          const sentNewTurnDuringDebounce =
+            sentAt > 0 &&
+            generatingSince > 0 &&
+            sentAt > generatingSince + 2_000 &&
+            (lastSentConvId === "__new_chat__"
+              ? route.conversationId === null
+              : sameConversationId(lastSentConvId, route.conversationId));
+          if (route.conversationId === generatingIn && !sentNewTurnDuringDebounce) return;
         }
         const existingWf = subagentWorkflowByConv.get(unsettledKeyOf(route.conversationId));
         sawSubagentsInTurn = subagentsRunning || Boolean(existingWf?.awaitingSynthesis);
@@ -3475,11 +3499,45 @@ export default definePlugin({
             : sameConversationId(lastSentConvId, route.conversationId))
             ? sentAt
             : 0;
-        const tailRespForStart = qa(SEL.modelResponse).pop() ?? null;
-        const tailSnapForStart = tailRespForStart ? readIslandElementTurnSnapshot(tailRespForStart) : null;
+        const rawTailRespForStart = qa(SEL.modelResponse).pop() ?? null;
+        const contentUsersForStart = qa(SEL.userQuery).filter(hasUserPromptContent);
+        const latestUserForStart = contentUsersForStart[contentUsersForStart.length - 1] ?? null;
+        const rawTailIsBeforeLatestUser = Boolean(
+          rawTailRespForStart &&
+            latestUserForStart &&
+            typeof rawTailRespForStart.compareDocumentPosition === "function" &&
+            (rawTailRespForStart.compareDocumentPosition(latestUserForStart) & 4) !== 0,
+        );
+        const rawTailSnapForStart =
+          rawTailRespForStart && !rawTailIsBeforeLatestUser
+            ? readIslandElementTurnSnapshot(rawTailRespForStart)
+            : null;
+        const tailRespForStart =
+          rawTailRespForStart &&
+          !rawTailIsBeforeLatestUser &&
+          !(rawTailSnapForStart?.isTerminal === true && !rawTailSnapForStart?.isActivelyStreaming)
+            ? rawTailRespForStart
+            : null;
+        const tailSnapForStart = tailRespForStart ? rawTailSnapForStart : null;
         const tailSubIdxForStart = getModelSubIndex(tailRespForStart);
+        const prevModelFloorForStart = (() => {
+          const allModels = qa(SEL.modelResponse);
+          const stopIdx = tailRespForStart ? allModels.indexOf(tailRespForStart) : allModels.length;
+          const limit = stopIdx >= 0 ? stopIdx : allModels.length;
+          for (let i = limit - 1; i >= 0; i--) {
+            const m = allModels[i];
+            if (!m || m === tailRespForStart) continue;
+            const s = readIslandElementTurnSnapshot(m);
+            const ts = s?.responseTimestampMs ?? s?.timestampMs ?? s?.requestTimestampMs;
+            if (typeof ts === "number" && ts > 0) return ts;
+            const ds = Number(m.dataset?.ggppStartMs);
+            if (Number.isFinite(ds) && ds > 100_000_000_000) return ds;
+          }
+          return undefined;
+        })();
         const isStaleAgainstSendOrTurn = (ts: number): boolean => {
           if (nowGuard - ts > 6 * 60 * 60_000 || ts > nowGuard + 5_000) return true;
+          if (prevModelFloorForStart !== undefined && ts <= prevModelFloorForStart + 1_000) return true;
           if (convSentAt > 0 && (nowGuard - convSentAt <= 6_000 || ts < convSentAt - 2_000)) return true;
           if (typeof tailSnapForStart?.timestampMs === "number" && tailSnapForStart.timestampMs - ts > 10_000) {
             return true;
@@ -3574,8 +3632,7 @@ export default definePlugin({
         if (
           tailLooksUnfinished &&
           typeof tailAuthStart === "number" &&
-          nowGuard - tailAuthStart <= 6 * 60 * 60_000 &&
-          tailAuthStart <= nowGuard + 5_000 &&
+          !isStaleAgainstSendOrTurn(tailAuthStart) &&
           (preservedStart === undefined || Math.abs(preservedStart - tailAuthStart) > 5_000)
         ) {
           preservedStart = tailAuthStart;
@@ -3594,6 +3651,7 @@ export default definePlugin({
         } else if (
           resumed &&
           typeof tailAuthStart === "number" &&
+          !isStaleAgainstSendOrTurn(tailAuthStart) &&
           replyTurnStartedAt - tailAuthStart > 2_000
         ) {
           replyTurnStartedAt = tailAuthStart;

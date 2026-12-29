@@ -234,8 +234,34 @@ export function persistFallbackTimestamp(
   fallbackKeys: readonly string[],
   fallbackBases: readonly string[],
   t: number,
+  replacePoisonedValue?: number,
 ): boolean {
   let dirty = false;
+  if (typeof replacePoisonedValue === "number" && Number.isFinite(replacePoisonedValue) && replacePoisonedValue > 0) {
+    for (const fk of fallbackKeys) {
+      const existing = stamps[fk];
+      if (existing !== undefined && Math.abs(existing - replacePoisonedValue) <= 5_000 && existing !== t) {
+        stamps[fk] = t;
+        dirty = true;
+      }
+    }
+    for (const base of fallbackBases) {
+      const baseExisting = stamps[base];
+      if (baseExisting !== undefined && Math.abs(baseExisting - replacePoisonedValue) <= 5_000 && baseExisting !== t) {
+        stamps[base] = t;
+        dirty = true;
+      }
+      for (let occ = 1; occ <= 15; occ++) {
+        const slot = `${base}#${occ}`;
+        const existing = stamps[slot];
+        if (existing !== undefined && Math.abs(existing - replacePoisonedValue) <= 5_000 && existing !== t) {
+          stamps[slot] = t;
+          dirty = true;
+        }
+      }
+    }
+    if (dirty) return true;
+  }
   for (const fk of fallbackKeys) {
     if (stamps[fk] === undefined) {
       stamps[fk] = t;
@@ -438,7 +464,21 @@ export function resolveUserStoredTimestamp(opts: {
   pairedModelTimestamp: number | undefined;
 }): { timestamp: number | undefined; corrupted: boolean } {
   const { stored, isFallback, inMessageList, prevTimestamp, nextTimestamp, pairedModelTimestamp } = opts;
-  const fallbackFromReply = pairedModelTimestamp !== undefined ? pairedModelTimestamp - 1000 : undefined;
+  // Never let a stale/poisoned paired reply timestamp (copied from or older than `prevTimestamp` while
+  // `stored` is chronologically newer than `prevTimestamp`) drag a valid fresh user send timestamp backward!
+  const replyCopiedOrPredatesPrev =
+    pairedModelTimestamp !== undefined &&
+    prevTimestamp !== undefined &&
+    pairedModelTimestamp <= prevTimestamp + 1_500 &&
+    stored !== undefined &&
+    Number.isFinite(stored) &&
+    stored > prevTimestamp + 5_000;
+  const fallbackFromReply =
+    pairedModelTimestamp !== undefined &&
+    !replyCopiedOrPredatesPrev &&
+    (prevTimestamp === undefined || pairedModelTimestamp >= prevTimestamp - 5_000)
+      ? pairedModelTimestamp - 1000
+      : undefined;
 
   if (stored === undefined || !Number.isFinite(stored) || stored <= 0) {
     return { timestamp: undefined, corrupted: false };
@@ -446,6 +486,7 @@ export function resolveUserStoredTimestamp(opts: {
 
   const violatesPairedReply =
     pairedModelTimestamp !== undefined &&
+    !replyCopiedOrPredatesPrev &&
     (stored > pairedModelTimestamp + 5_000 || pairedModelTimestamp - stored > 5 * 60_000);
 
   if (isFallback) {

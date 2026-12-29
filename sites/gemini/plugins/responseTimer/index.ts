@@ -907,10 +907,50 @@ export default definePlugin({
         return s.requestTimestampMs;
       }
       const dsStart = Number(el.dataset?.ggppStartMs);
-      if (Number.isFinite(dsStart) && dsStart > 100_000_000_000) {
+      const nowDs = Date.now();
+      if (
+        Number.isFinite(dsStart) &&
+        dsStart > 100_000_000_000 &&
+        dsStart <= nowDs + 5_000 &&
+        nowDs - dsStart <= MAX_RUNNING_AGE_MS
+      ) {
         return dsStart;
       }
       return undefined;
+    };
+
+    const readPrecedingModelFloorMs = (
+      respEl: HTMLElement | null | undefined,
+      allResps = gemini.qa(gemini.SEL.modelResponse),
+    ): number | undefined => {
+      const idx = respEl ? allResps.indexOf(respEl) : allResps.length;
+      const limit = idx >= 0 ? idx : allResps.length;
+      let maxPrev: number | undefined;
+      for (let i = limit - 1; i >= 0; i--) {
+        const prev = allResps[i];
+        if (!prev || prev === respEl) continue;
+        const prevSnap = readIslandElementTurnSnapshot(prev);
+        const cand =
+          (typeof prevSnap?.responseTimestampMs === "number" && prevSnap.responseTimestampMs > 0
+            ? prevSnap.responseTimestampMs
+            : undefined) ?? readDirectTurnStartMs(prev, prevSnap);
+        if (cand !== undefined && (maxPrev === undefined || cand > maxPrev)) {
+          maxPrev = cand;
+          break;
+        }
+      }
+      if (respEl) {
+        const ownerUser = resolveLogicalModelGroup(respEl, gemini).ownerUserEl;
+        const ownerDs = Number(ownerUser?.dataset?.ggppStartMs);
+        if (
+          Number.isFinite(ownerDs) &&
+          ownerDs > 100_000_000_000 &&
+          (maxPrev === undefined || ownerDs - 5_000 > maxPrev)
+        ) {
+          maxPrev = ownerDs - 5_000;
+        }
+      }
+      return maxPrev;
     };
 
     const resolveAuthoritativeTurnStartMs = (
@@ -1239,6 +1279,7 @@ export default definePlugin({
     const pickLiveTargetResponse = (responses: HTMLElement[], allowCompletedResume = false): HTMLElement | null => {
       const cid = gemini.route().conversationId;
       for (let i = responses.length - 1; i >= 0; i--) {
+        if (isStaleBeforeLatestUser(responses[i])) continue;
         const snap = readIslandElementTurnSnapshot(responses[i]);
         if (cid && snap?.conversationId && !sameConversationId(snap.conversationId, cid)) continue;
         if (snap?.isActivelyStreaming) return responses[i];
@@ -1288,6 +1329,24 @@ export default definePlugin({
         active.anchoredToThinking = false;
         active.lastRehomeAt = 0;
         active.targetEl = candidateTarget ?? null;
+        if (candidateTarget) {
+          const prevFloorUnmount = readPrecedingModelFloorMs(candidateTarget, responses);
+          const candSnapUnmount = readIslandElementTurnSnapshot(candidateTarget);
+          if (
+            (prevFloorUnmount !== undefined && active.startAt <= prevFloorUnmount + 1_000) ||
+            (typeof candSnapUnmount?.timestampMs === "number" && candSnapUnmount.timestampMs - active.startAt > 15_000)
+          ) {
+            const resetStart =
+              typeof candSnapUnmount?.timestampMs === "number" &&
+              now >= candSnapUnmount.timestampMs - 5_000 &&
+              now - candSnapUnmount.timestampMs <= MAX_RUNNING_AGE_MS
+                ? candSnapUnmount.timestampMs
+                : now;
+            active.startAt = resetStart;
+            runningByConv.set(active.convKey, resetStart);
+            writeSessionConvStateCache();
+          }
+        }
       }
 
       // Multi-response subagent handoff: if a NEW model-response mounted after active.targetEl while active.targetEl stays connected,
@@ -1328,11 +1387,16 @@ export default definePlugin({
         const authStart = resolveAuthoritativeTurnStartMs(hostResp, hostSnap, hostSubIdx);
         const hostIsCurrentTurn = !isStaleBeforeLatestUser(hostResp);
         const convSendAt = sendAtFor(active.convKey);
+        const hasFreshConvSend = convSendAt > 0 && now - convSendAt <= 120_000;
+        const prevFloorTick = readPrecedingModelFloorMs(hostResp, responses);
         if (
+          hostIsCurrentTurn &&
+          (hostIsCurrentTurn || convSendAt <= 0 || authStart >= convSendAt - 5_000) &&
           typeof authStart === "number" &&
           now >= authStart - 5_000 &&
           now - authStart <= MAX_RUNNING_AGE_MS &&
-          (hostIsCurrentTurn || convSendAt <= 0 || authStart >= convSendAt - 5_000) &&
+          (prevFloorTick === undefined || authStart > prevFloorTick + 1_000) &&
+          (!hasFreshConvSend || authStart >= convSendAt - 30_000) &&
           (active.startAt - authStart > 2_000 || authStart - active.startAt > 15_000)
         ) {
           active.startAt = authStart;
@@ -1395,7 +1459,12 @@ export default definePlugin({
       const responses = gemini.qa(gemini.SEL.modelResponse);
       const lastFinPre = lastFinishedByConv.get(cKey);
       const allowResumePre = Boolean(opts?.resumed === true || (lastFinPre && convSendAt < lastFinPre.finishedAt));
-      const connectedOptTarget = opts?.targetEl && opts.targetEl.isConnected !== false ? opts.targetEl : null;
+      const connectedOptTarget =
+        opts?.targetEl &&
+        opts.targetEl.isConnected !== false &&
+        !isStaleBeforeLatestUser(opts.targetEl)
+          ? opts.targetEl
+          : null;
       const targetEl = connectedOptTarget ?? pickLiveTargetResponse(responses, allowResumePre);
       const rawTail = responses.length > 0 ? responses[responses.length - 1] : null;
       if (
@@ -1424,15 +1493,25 @@ export default definePlugin({
       const targetSubIdx = targetEl ? resolveLogicalModelGroup(targetEl, gemini).subIndex : 0;
       const rawAuthTurnStart = resolveAuthoritativeTurnStartMs(targetEl, snap, targetSubIdx);
       const targetIsCurrentTurn = Boolean(targetEl && !isStaleBeforeLatestUser(targetEl));
+      const prevModelFloor = readPrecedingModelFloorMs(targetEl, responses);
+      const hasFreshSendForStart = convSendAt > 0 && now - convSendAt <= 120_000;
 
-      // Validate candidate start timestamp against fresh per-conversation sends, max age, and authoritative turn start
+      // Validate candidate start timestamp against fresh per-conversation sends, preceding-turn floor, max age, and authoritative turn start
       const isValidLiveStart = (ts: number | undefined): ts is number => {
         if (typeof ts !== "number" || !Number.isFinite(ts) || ts <= 0) return false;
         if (ts > now + 5_000 || now - ts > MAX_RUNNING_AGE_MS) return false;
+        if (prevModelFloor !== undefined && ts <= prevModelFloor + 1_000) return false;
+        if (hasFreshSendForStart && ts < convSendAt - 30_000) return false;
         const isCurrentAuthTurnStart =
           targetIsCurrentTurn && typeof rawAuthTurnStart === "number" && Math.abs(ts - rawAuthTurnStart) <= 1_000;
         if (!isCurrentAuthTurnStart && convSendAt > 0 && ts < convSendAt - 2_000) return false;
-        if (typeof rawAuthTurnStart === "number" && rawAuthTurnStart - ts > 15_000) return false;
+        if (
+          typeof rawAuthTurnStart === "number" &&
+          (prevModelFloor === undefined || rawAuthTurnStart > prevModelFloor + 1_000) &&
+          rawAuthTurnStart - ts > 15_000
+        ) {
+          return false;
+        }
         return true;
       };
 
@@ -1872,15 +1951,30 @@ export default definePlugin({
       const evKey = bucketOf(ev?.conversationId ?? gemini.route().conversationId);
       const curKey = bucketOf(gemini.route().conversationId);
       if (evKey !== curKey) return;
-      if (ev?.responseEl && active && active.targetEl && ev.responseEl !== active.targetEl) {
+      if (
+        ev?.responseEl &&
+        !isStaleBeforeLatestUser(ev.responseEl) &&
+        active &&
+        active.targetEl &&
+        ev.responseEl !== active.targetEl
+      ) {
         const nextSubIdx = resolveLogicalModelGroup(ev.responseEl, gemini).subIndex;
         const nextSnap = readIslandElementTurnSnapshot(ev.responseEl);
-        const nextAuthStart = resolveAuthoritativeTurnStartMs(ev.responseEl, nextSnap, nextSubIdx);
+        if (nextSnap?.isTerminal === true && !nextSnap?.isActivelyStreaming) return;
+        const nextAuthStartRaw = resolveAuthoritativeTurnStartMs(ev.responseEl, nextSnap, nextSubIdx);
+        const prevFloorReply = readPrecedingModelFloorMs(ev.responseEl);
+        const nextAuthStart =
+          typeof nextAuthStartRaw === "number" &&
+          (prevFloorReply === undefined || nextAuthStartRaw > prevFloorReply + 1_000)
+            ? nextAuthStartRaw
+            : undefined;
+        const activePredatesPrevTurn = prevFloorReply !== undefined && active.startAt <= prevFloorReply + 1_000;
         const sameForkedTurn =
-          !active.targetEl.isConnected ||
-          (nextSubIdx === 0 &&
-            typeof nextAuthStart === "number" &&
-            (Math.abs(nextAuthStart - active.startAt) <= 5_000 || active.startAt > nextAuthStart + 2_000));
+          !activePredatesPrevTurn &&
+          (!active.targetEl.isConnected ||
+            (nextSubIdx === 0 &&
+              typeof nextAuthStart === "number" &&
+              Math.abs(nextAuthStart - active.startAt) <= 5_000));
         if (sameForkedTurn) {
           active.targetEl = ev.responseEl;
           active.anchor = null;
@@ -2232,6 +2326,9 @@ export default definePlugin({
             active.targetEl = payload.el;
           }
           const nowSync = Date.now();
+          const prevFloorSync = payload?.el ? readPrecedingModelFloorMs(payload.el) : undefined;
+          const convSendSync = sendAtFor(active.convKey);
+          const freshSendSync = convSendSync > 0 && nowSync - convSendSync <= 120_000;
           if (
             payload?.el &&
             active.targetEl === payload.el &&
@@ -2241,6 +2338,8 @@ export default definePlugin({
             payload.startMs > 0 &&
             nowSync >= payload.startMs - 5_000 &&
             nowSync - payload.startMs <= MAX_RUNNING_AGE_MS &&
+            (prevFloorSync === undefined || payload.startMs > prevFloorSync + 1_000) &&
+            (!freshSendSync || payload.startMs >= convSendSync - 30_000) &&
             (active.startAt - payload.startMs > 2_000 || payload.startMs - active.startAt > 15_000)
           ) {
             active.startAt = payload.startMs;

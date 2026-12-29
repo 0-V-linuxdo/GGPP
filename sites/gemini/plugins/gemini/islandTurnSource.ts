@@ -353,19 +353,40 @@ function isTurnContextValue(v: any): boolean {
   );
 }
 
-function findTurnContextInMemoCache(fiber: any): any {
+function matchesDomTurnIdentity(
+  cand: any,
+  domRequestId: string | undefined,
+  domTurnId: string | undefined,
+): boolean {
+  if (!cand || typeof cand !== "object") return false;
+  if (domRequestId) {
+    const candReq = cleanId(cand.requestId ?? cand.currentTurnIdentifiers?.requestId);
+    if (candReq && candReq !== domRequestId) return false;
+  }
+  if (domTurnId && !domTurnId.startsWith("r_")) {
+    const candTurn = cleanId(cand.turnId ?? cand.id);
+    if (candTurn && !candTurn.startsWith("r_") && candTurn !== domTurnId) return false;
+  }
+  return true;
+}
+
+function findTurnContextInMemoCache(
+  fiber: any,
+  domRequestId?: string,
+  domTurnId?: string,
+): any {
   const data = fiber?.updateQueue?.memoCache?.data;
   if (!isArrayLikeList(data)) return null;
   const outerLen = Math.min(Number(data.length) || 0, 256);
   for (let i = 0; i < outerLen; i++) {
     const row = data[i];
     if (!isArrayLikeList(row)) {
-      if (isTurnContextValue(row)) return row;
+      if (isTurnContextValue(row) && matchesDomTurnIdentity(row, domRequestId, domTurnId)) return row;
       continue;
     }
     const innerLen = Math.min(Number(row.length) || 0, 256);
     for (let j = 0; j < innerLen; j++) {
-      if (isTurnContextValue(row[j])) return row[j];
+      if (isTurnContextValue(row[j]) && matchesDomTurnIdentity(row[j], domRequestId, domTurnId)) return row[j];
     }
   }
   return null;
@@ -381,19 +402,23 @@ function isTurnRecordObject(v: any): boolean {
   );
 }
 
-function findTurnRecordInMemoCache(fiber: any): any {
+function findTurnRecordInMemoCache(
+  fiber: any,
+  domRequestId?: string,
+  domTurnId?: string,
+): any {
   const data = fiber?.updateQueue?.memoCache?.data;
   if (!isArrayLikeList(data)) return null;
   const outerLen = Math.min(Number(data.length) || 0, 256);
   for (let i = 0; i < outerLen; i++) {
     const row = data[i];
     if (!isArrayLikeList(row)) {
-      if (isTurnRecordObject(row)) return row;
+      if (isTurnRecordObject(row) && matchesDomTurnIdentity(row, domRequestId, domTurnId)) return row;
       continue;
     }
     const innerLen = Math.min(Number(row.length) || 0, 256);
     for (let j = 0; j < innerLen; j++) {
-      if (isTurnRecordObject(row[j])) return row[j];
+      if (isTurnRecordObject(row[j]) && matchesDomTurnIdentity(row[j], domRequestId, domTurnId)) return row[j];
     }
   }
   return null;
@@ -479,7 +504,7 @@ export function readIslandElementTurnSnapshot(
         const mp = cur.memoizedProps;
         if (mp && typeof mp === "object") {
           if (!passedExchangeBoundary) {
-            if (!xo && isTurnContextValue(mp.value)) {
+            if (!xo && isTurnContextValue(mp.value) && matchesDomTurnIdentity(mp.value, domRequestId, domTurnId)) {
               xo = mp.value;
             }
             if (!veMeta) {
@@ -491,7 +516,7 @@ export function readIslandElementTurnSnapshot(
             if (!exchangeProps && ("exchangeId" in mp || "suppressCompleteForSubagents" in mp || "dispatchedSubagentTotalCount" in mp)) {
               exchangeProps = mp;
             }
-            if (!turnPropObj && mp.turn && typeof mp.turn === "object") {
+            if (!turnPropObj && mp.turn && typeof mp.turn === "object" && matchesDomTurnIdentity(mp.turn, domRequestId, domTurnId)) {
               turnPropObj = mp.turn;
             }
           }
@@ -500,11 +525,11 @@ export function readIslandElementTurnSnapshot(
           }
         }
         if (!passedExchangeBoundary && !xo) {
-          const cachedXo = findTurnContextInMemoCache(cur);
+          const cachedXo = findTurnContextInMemoCache(cur, domRequestId, domTurnId);
           if (cachedXo) xo = cachedXo;
         }
         if (!passedExchangeBoundary && !turnPropObj) {
-          const cachedTurn = findTurnRecordInMemoCache(cur);
+          const cachedTurn = findTurnRecordInMemoCache(cur, domRequestId, domTurnId);
           if (cachedTurn) turnPropObj = cachedTurn;
         }
         if (mp && typeof mp === "object" && ("exchangeId" in mp || "publicTurnId" in mp)) {
