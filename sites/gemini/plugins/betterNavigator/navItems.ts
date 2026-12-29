@@ -245,6 +245,8 @@ const NAV_CHIP_SELECTOR = [
   ".query-mention-chip",
   "[data-mention-name]",
   ".mention-chip",
+  ".inline-chip",
+  "[data-chip-raw-text]",
 ].join(", ");
 
 const NAV_SKIP_SUBTREE_SELECTOR = [

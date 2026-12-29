@@ -1225,15 +1225,23 @@ export function extractCleanUserNodeText(el: Element | null | undefined, extraRe
   const removeSel = extraRemoveSel ? `${USER_NOISE_SEL}, ${extraRemoveSel}` : USER_NOISE_SEL;
   clone.querySelectorAll?.(removeSel).forEach((n) => n.remove());
 
-  const chips = clone.querySelectorAll?.("[data-at-mention-chip], .query-mention-chip");
+  const chips = clone.querySelectorAll?.("[data-at-mention-chip], .query-mention-chip, .inline-chip, [data-chip-raw-text]");
   if (chips && chips.length > 0) {
     chips.forEach((chip) => {
       const rawText = (chip.textContent ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
-      const titleText = chip.querySelector?.(".query-mention-chip-title")?.textContent?.trim() ?? "";
+      const titleText = (
+        chip.querySelector?.(".query-mention-chip-title, .inline-chip-label")?.textContent ??
+        chip.getAttribute?.("data-doc-chip-title") ??
+        ""
+      ).trim();
+      const chipRawAttr = (chip.getAttribute?.("data-chip-raw-text") ?? "").trim();
       let label = "";
       if (titleText) {
         const cleanTitle = titleText.replace(/^@+/, "").replace(/\s+/g, " ").trim();
-        label = rawText.startsWith("@") || chip.hasAttribute?.("data-at-mention-chip") ? `@${cleanTitle}` : cleanTitle;
+        label =
+          rawText.startsWith("@") || chipRawAttr.startsWith("@") || chip.hasAttribute?.("data-at-mention-chip")
+            ? `@${cleanTitle}`
+            : cleanTitle;
       } else {
         label = dedupeMentionChipText(rawText);
       }
@@ -1513,7 +1521,7 @@ export function elementHasUserPromptContent(
   if (cleanText.length > 0) return true;
   if (
     userEl.querySelector(
-      "img, video, audio, canvas, user-query-file-preview, uploader-file-preview, .uploaded-file-preview, [data-at-mention-chip], .query-mention-chip",
+      "img, video, audio, canvas, user-query-file-preview, uploader-file-preview, .uploaded-file-preview, [data-at-mention-chip], .query-mention-chip, .inline-chip, [data-chip-raw-text]",
     )
   ) {
     return true;

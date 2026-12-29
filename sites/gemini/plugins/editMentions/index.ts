@@ -613,7 +613,7 @@ export function extractRenderedMentionChipLabel(
 function harvestRenderedChatMentions(): MentionCatalogEntry[] {
   const titles = Array.from(
     document.querySelectorAll<HTMLElement>(
-      '[data-at-mention-chip="true"] .query-mention-chip-title, .query-mention-chip .query-mention-chip-title, [data-at-mention-chip], [data-mention-tool-name]',
+      '[data-at-mention-chip="true"] .query-mention-chip-title, .query-mention-chip .query-mention-chip-title, .inline-chip .inline-chip-label, [data-at-mention-chip], [data-mention-tool-name], .inline-chip, [data-chip-raw-text]',
     ),
   );
   const entries: MentionCatalogEntry[] = [];

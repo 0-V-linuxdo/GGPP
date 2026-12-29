@@ -193,7 +193,7 @@ export default definePlugin({
       const chipCount =
         typeof m.el?.querySelectorAll === "function"
           ? m.el.querySelectorAll(
-              "[data-ggpp-ci-name], .ggpp-ci-badge, [data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip",
+              "[data-ggpp-ci-name], .ggpp-ci-badge, [data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip, .inline-chip, [data-chip-raw-text]",
             ).length
           : 0;
       let parsed = rowSegCache.get(m.el);
