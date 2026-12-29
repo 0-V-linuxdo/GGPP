@@ -54,7 +54,8 @@ export interface AutoConnectorsApi {
 /** ChatBar order placed strictly to the left of `usageDisplay` (order: 1). */
 export const AUTO_CONNECTORS_CHATBAR_ORDER = 0;
 
-const EDITOR_CHIP_SEL = "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip";
+const EDITOR_CHIP_SEL =
+  "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip, .ql-mention, span.mention[data-denotation-char='@'], .extension-mention";
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -537,7 +538,9 @@ export async function bindLexicalConnectors({
         30,
       );
       const namesAfter = readEditorChipNames(editor);
-      if (namesAfter.length > chipsBefore || namesAfter.some((c) => c.toLowerCase() === targetLower)) {
+      const boundViaLegacyText =
+        !isAnyMentionPopupVisible(root, checkVisible) && hasConnectorMention(gemini.editorText(), name, namesAfter);
+      if (namesAfter.length > chipsBefore || namesAfter.some((c) => c.toLowerCase() === targetLower) || boundViaLegacyText) {
         boundCount++;
         continue;
       }
@@ -1630,7 +1633,7 @@ export default definePlugin({
               // When files/images are staged, Neon Island's `onSend` returns `"deferred-no-cooldown"` while
               // the upload finishes and defers `resetAfterSend()` gated on `snapshotToken`; allow up to 8s
               // so we never hit `!sent` rollback mid-upload and invalidate `snapshotToken`.
-              const clickAcceptEnd = Date.now() + (hadAttachmentsBefore ? 8000 : isLexical ? 1100 : 650);
+              const clickAcceptEnd = Date.now() + (hadAttachmentsBefore ? 8000 : 1100);
               while (Date.now() < clickAcceptEnd && !hasSendBeenAccepted()) {
                 await sleep(30);
               }
@@ -1640,7 +1643,6 @@ export default definePlugin({
             // (firing synthetic Enter while `Yp.current.kind === "upload"` triggers `$p()` upload cancellation in Neon Island).
             if (
               !accepted &&
-              isLexical &&
               ed &&
               (!clicked || (!hadAttachmentsBefore && isActionableSendButton(gemini.sendButton())))
             ) {

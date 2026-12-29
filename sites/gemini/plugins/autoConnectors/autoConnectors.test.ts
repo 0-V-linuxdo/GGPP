@@ -1004,4 +1004,28 @@ describe("autoConnectors Island UI mention chip extraction", () => {
     expect(acSrc).toContain("extractEnabledConnectorsFromRelayStore");
     expect(acSrc).toContain("popupSnap.isTruncatedPopup");
   });
+
+  test("v0.2.282: dual Legacy Angular UI (.ql-editor / input-container / at-mentions-menu-redesign-panel) & Neon Island parity across AutoConnectors, AutoConnectConnector, CustomInstructions, BetterQueue, and Gemini Core", () => {
+    const gemSrc = readFileSync(resolve(HERE, "../gemini/index.ts"), "utf8");
+    const accSrc = readFileSync(resolve(HERE, "../autoConnectConnector/index.ts"), "utf8");
+    const acSrc = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    const ciSrc = readFileSync(resolve(HERE, "../customInstructions/index.ts"), "utf8");
+    const bqSrc = readFileSync(resolve(HERE, "../betterQueue/index.ts"), "utf8");
+
+    // 1. Gemini Core SEL.sendButton / stop / mic cover Legacy input-container & input-area-v2 alongside Island dock
+    expect(gemSrc).toContain(":is(input-container, input-area-v2) button.send-button:not([class*='ggpp-'])");
+    expect(gemSrc).toContain(":is(input-container, input-area-v2) button[aria-label*='Send' i]");
+    expect(gemSrc).toContain("selectRange(append, false, false, !append);");
+
+    // 2. AutoConnectConnector silent-opacity whitelist covers Legacy .at-mentions-menu-redesign-panel & .mat-mdc-menu-panel
+    expect(accSrc).toContain(".at-mentions-menu-redesign-panel");
+    expect(accSrc).toContain(".at-mentions-v2-panel");
+    expect(accSrc).toContain(".cdk-overlay-pane .mat-mdc-menu-panel");
+
+    // 3. AutoConnectors & CustomInstructions & BetterQueue support Legacy Quill mention binding and Enter fallback
+    expect(acSrc).toContain("boundViaLegacyText");
+    expect(acSrc).toContain("const clickAcceptEnd = Date.now() + (hadAttachmentsBefore ? 8000 : 1100);");
+    expect(ciSrc).toContain("const clickAcceptEnd = Date.now() + (hadAttachmentsBefore ? 8000 : 1100);");
+    expect(bqSrc).toContain("[data-lexical-editor='true'], [enterkeyhint='send'], .ql-editor");
+  });
 });

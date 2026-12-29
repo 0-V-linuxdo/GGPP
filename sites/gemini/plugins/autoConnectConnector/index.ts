@@ -49,7 +49,7 @@ const CLOSED_OVERLAY_SEL =
   "[aria-hidden='true'], [hidden], [data-closed], [data-ending-style], [data-state='closed']";
 
 const MENTION_HOST_OR_POPUP_SEL =
-  "#at-mentions-v2-panel, [id^='at-mentions-'], at-mentions-menu, at-mention-menu, mention-menu";
+  "#at-mentions-v2-panel, [id^='at-mentions-'], .at-mentions-v2-panel, .at-mentions-menu-redesign-panel, at-mentions-menu, at-mention-menu, mention-menu, .cdk-overlay-pane .mat-mdc-menu-panel, .cdk-overlay-pane .mat-mdc-autocomplete-panel";
 
 const MO_SKIP_EDITOR_SEL = "[data-ggpp-silent-mask], [data-lexical-editor], rich-textarea, .ql-editor, #ggpp-layer";
 const MO_SKIP_COMPOSER_SEL = "input-container, input-area-v2, [data-chat-composer-dock]";
@@ -562,7 +562,11 @@ export function extractConnectorsFromDom(root: ParentNode = document): string[] 
       }
     }
   }
-  const chips = Array.from(root.querySelectorAll<HTMLElement>("[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip"));
+  const chips = Array.from(
+    root.querySelectorAll<HTMLElement>(
+      "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, .ql-mention, span.mention[data-denotation-char='@'], .extension-mention",
+    ),
+  );
   for (const chip of chips) {
     if (chip.closest?.("[data-ggpp-silent-mask]")) continue;
     const text = extractConnectorChipLabel(chip);

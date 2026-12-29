@@ -1,3 +1,10 @@
+## 0.2.282
+
+- **Restore Dual Legacy Angular UI (`.ql-editor` / `input-container`) & Neon Island UI Parity (`Gemini Core`, `AutoConnectors`, `AutoConnectConnector`, `CustomInstructions`, `BetterQueue`)**:
+  - **Legacy Angular Composer Button & Quill Mention Parity (`Gemini Core`)**: Extend `SEL.sendButton`, `SEL.stop`, and `SEL.mic` fallbacks from `[data-chat-composer-dock]` to also cover Legacy Angular `input-container` and `input-area-v2` (including direct `button.send-button` controls), expand `EDITOR_MENTION_CHIP_SEL` to recognize Legacy Quill mention blots (`.ql-mention`, `span.mention[data-denotation-char="@"]`, `.extension-mention`), and pass `useSelectAllCmd = true` on full replacements in the Quill path of `setEditorElementText()`.
+  - **Unblock Legacy `@` Mention Popups During Silent Rewrites & Probes (`AutoConnectConnector`, `AutoConnectors`)**: Add `.at-mentions-menu-redesign-panel`, `.at-mentions-v2-panel`, `.cdk-overlay-pane .mat-mdc-menu-panel`, and `.cdk-overlay-pane .mat-mdc-autocomplete-panel` to `MENTION_HOST_OR_POPUP_SEL` so `isOverlayElementVisible()` no longer rejects Legacy Angular `@` mention overlays hidden with `opacity: 0` during `beginSilentComposer()`, and accept Legacy Quill mention insertion (`!isAnyMentionPopupVisible && hasConnectorMention(...)`) in `bindLexicalConnectors()` so bound mentions are not misclassified as failed and wiped.
+  - **Equal Send-Acceptance Window & Enter Fallback on Legacy Quill (`AutoConnectors`, `CustomInstructions`, `BetterQueue`)**: Extend Legacy UI send-acceptance polling from `650ms` to `1100ms` and enable the synthetic `Enter` fallback for `.ql-editor` across `AutoConnectors`, `CustomInstructions`, and `BetterQueue`.
+
 ## 0.2.281
 
 - **Fix Native Reply Quote Banners Getting Stuck in the Composer After Send (`QuoteHelper`, `Gemini Core`, `AutoConnectors`, `CustomInstructions`, `BetterQueue`, `AutoConnectConnector`, `EditMentions`)**:

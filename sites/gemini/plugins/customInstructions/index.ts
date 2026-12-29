@@ -257,7 +257,7 @@ export default definePlugin({
           readEditorChipNames(curEd).length > 0 ||
           Boolean(
             curEd?.querySelector?.(
-              "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip",
+              "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip, .ql-mention, span.mention[data-denotation-char='@'], .extension-mention",
             ),
           )
         );
@@ -359,7 +359,7 @@ export default definePlugin({
             if (clicked) {
               dispatchTriggered = true;
               rewriteGuard.markDispatched(expanded);
-              const clickAcceptEnd = Date.now() + (hadAttachmentsBefore ? 8000 : isLexical ? 1100 : 650);
+              const clickAcceptEnd = Date.now() + (hadAttachmentsBefore ? 8000 : 1100);
               while (Date.now() < clickAcceptEnd && !hasSendBeenAccepted()) {
                 await sleep(30);
               }
@@ -367,7 +367,6 @@ export default definePlugin({
             }
             if (
               !accepted &&
-              isLexical &&
               ed &&
               (!clicked || (!hadAttachmentsBefore && isActionableSendButton(gemini.sendButton())))
             ) {

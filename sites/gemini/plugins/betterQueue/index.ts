@@ -1356,7 +1356,7 @@ export default definePlugin({
           !isReady &&
           editorHasExpectedText() &&
           (immediate || !isReplyingNow()) &&
-          !!gemini.editor()?.matches?.("[data-lexical-editor='true'], [enterkeyhint='send']");
+          !!gemini.editor()?.matches?.("[data-lexical-editor='true'], [enterkeyhint='send'], .ql-editor");
 
         if (isReady || canEnterFallback) {
           if (key() !== resolveKey(k)) {
