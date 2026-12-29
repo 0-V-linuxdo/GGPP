@@ -18,6 +18,7 @@ import {
 } from "../gemini/generationState";
 import type { UiApi } from "../ui";
 import { sanitizeTopicPreviewText } from "../recentTopics";
+import { createMultiTabNotifyBus, isCurrentTabVisible } from "../completeToast/multiTabBus";
 
 /** A chime and/or a system notification when Gemini finishes a reply. */
 
@@ -97,7 +98,39 @@ export default definePlugin({
     for (const ev of ["pointerdown", "keydown", "touchstart"]) {
       window.addEventListener(ev, onGesture, { capture: true, passive: true, signal: ctx.signal });
     }
-    ctx.cleanup(() => void audio?.close());
+    const rememberNotifiedKey = (k: string | null | undefined) => {
+      if (!k) return;
+      if (notified.size >= 120) {
+        const oldest = notified.values().next().value;
+        if (oldest !== undefined) notified.delete(oldest);
+      }
+      notified.add(k);
+    };
+    const canPlaySoundInCurrentTab = (): boolean =>
+      Boolean(ctx.settings.sound && gestured && (!audio || audio.state !== "suspended"));
+    const multiTabBus = createMultiTabNotifyBus({
+      signal: ctx.signal,
+      onMessage: (msg) => {
+        if (ctx.signal?.aborted) return;
+        if (msg.type === "notif:complete") {
+          const alreadySeen = notified.has(msg.dedupKey) || Boolean(msg.turnKey && notified.has(msg.turnKey));
+          rememberNotifiedKey(msg.dedupKey);
+          rememberNotifiedKey(msg.turnKey);
+          if (!alreadySeen && msg.needsAudio && ctx.settings.sound && isCurrentTabVisible() && gestured) {
+            play();
+            multiTabBus.publish({ type: "notif:audio-played", dedupKey: msg.dedupKey });
+          }
+          return;
+        }
+        if (msg.type === "notif:audio-played") {
+          rememberNotifiedKey(msg.dedupKey);
+        }
+      },
+    });
+    ctx.cleanup(() => {
+      multiTabBus.close();
+      void audio?.close();
+    });
 
     function chime() {
       const requestedAt = Date.now();
@@ -438,13 +471,19 @@ export default definePlugin({
       const key = `${mode}:${rawKey}`;
       if (ctx.settings.onlyWhenHidden && !document.hidden) return true;
       if (notified.has(key) || (turnKey && notified.has(turnKey))) return true;
-      if (notified.size >= 80) {
-        const oldest = notified.values().next().value;
-        if (oldest !== undefined) notified.delete(oldest);
-      }
-      notified.add(key);
-      if (turnKey) notified.add(turnKey);
+      rememberNotifiedKey(key);
+      rememberNotifiedKey(turnKey);
+      const playedHere = canPlaySoundInCurrentTab();
       if (ctx.settings.sound) play();
+      multiTabBus.publish({
+        type: "notif:complete",
+        dedupKey: key,
+        turnKey,
+        conversationId: normCid ?? null,
+        title: e.title || "Gemini",
+        text: trimmedText.slice(0, 200),
+        needsAudio: Boolean(ctx.settings.sound && !playedHere),
+      });
       notify(e);
       return true;
     };
@@ -486,12 +525,18 @@ export default definePlugin({
       const anchorTs = mode === "full" ? (e.workflowStartedAt ?? e.startedAt) : (e.turnStartedAt ?? e.startedAt);
       const key = `${mode}:${e.responseId ?? `${normCid}:${anchorTs ? `t:${anchorTs}` : "elsewhere"}`}`;
       if (notified.has(key)) return true;
-      if (notified.size >= 80) {
-        const oldest = notified.values().next().value;
-        if (oldest !== undefined) notified.delete(oldest);
-      }
-      notified.add(key);
+      rememberNotifiedKey(key);
+      const playedHere = canPlaySoundInCurrentTab();
       if (ctx.settings.sound) play();
+      multiTabBus.publish({
+        type: "notif:complete",
+        dedupKey: key,
+        turnKey: null,
+        conversationId: normCid ?? null,
+        title: e.title || "Gemini",
+        text: (e.text ?? "").trim().slice(0, 200),
+        needsAudio: Boolean(ctx.settings.sound && !playedHere),
+      });
       notify(e);
       return true;
     };

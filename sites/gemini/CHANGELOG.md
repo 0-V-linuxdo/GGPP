@@ -1,3 +1,10 @@
+## 0.2.280
+
+- **Multi-Tab Completion Toast & Audio Routing Across Open Gemini Tabs (`CompleteToast`, `ResponseNotification`)**:
+  - **Foreground Visible Gemini Tab Notification Delivery & Hidden Duplicate Suppression (`CompleteToast`, `multiTabBus`)**: Route background-tab reply completion toasts (`toast:show` over `BroadcastChannel("ggpp:multi-tab-notify:v1")` with JSON-string Gecko Xray safety and `localStorage` `storage` event fallback) directly onto whichever Gemini tab is currently visible in the browser (`!document.hidden`), prioritizing the focused window (`document.hasFocus()`) with a `40ms` yield fallback for unfocused split/secondary monitors, and automatically removing the unseen duplicate toast on the hidden source tab upon `toast:ack-visible`.
+  - **Cross-Tab Dismiss Sync & All-Hidden Tab Catch-Up (`CompleteToast`)**: Synchronize single-card `×` dismiss, click-to-jump navigation, `Dismiss all`, new reply starts, and direct tab-bar switches back to the finished conversation (`visibilitychange` -> `viewed-conv`) across all open Gemini tabs without clearing remote toasts on tab teardown; and persist short-TTL unread completion records (`ggpp:ct:pending:v1`, 10-minute TTL) when all Gemini tabs are in the background so whichever Gemini tab the user returns to first surfaces the completion toast immediately.
+  - **Cross-Tab Audio Chime Delegation & Deduplication (`ResponseNotification`)**: Deduplicate completion notifications across open Gemini tabs (`notif:complete`) and delegate built-in/custom sound chime playback to the active visible user-gestured Gemini tab whenever the background source tab's `AudioContext` is ungestured or suspended—ensuring reliable single-chime playback without double chimes.
+
 ## 0.2.279
 
 - **Stop `ResponseTimer` Thinking Timer Immediately Upon Official Thinking Duration Display & Start Subsequent Post-Thinking Timing When Needed (`ResponseTimer`)**:

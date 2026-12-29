@@ -18,6 +18,16 @@ import {
 } from "../gemini/generationState";
 import { sanitizeTopicPreviewText } from "../recentTopics";
 import type { UiApi } from "../ui";
+import {
+  clearAllPendingCrossTabToasts,
+  createMultiTabNotifyBus,
+  FOCUSED_TAB_YIELD_MS,
+  isCurrentTabFocused,
+  isCurrentTabVisible,
+  readPendingCrossTabToasts,
+  removePendingCrossTabToast,
+  upsertPendingCrossTabToast,
+} from "./multiTabBus";
 
 /**
  * A toast when a reply finishes somewhere you are not looking: in a chat you
@@ -135,12 +145,17 @@ export default definePlugin({
       el: HTMLElement;
       id: string | null;
       normId: string | null;
+      toastId?: string;
+      fromRemoteTab?: boolean;
       timer?: ReturnType<typeof setTimeout>;
       remaining: number;
       started: number;
       hovered: boolean;
     }
     const cards = new Map<string, ToastCard>();
+    const remoteAckedConvs = new Set<string>();
+    const focusedAckedToastIds = new Set<string>();
+    const pendingTier2Timers = new Map<string, ReturnType<typeof setTimeout>>();
     const stack = h("div", { class: "ggpp-ct-stack" });
     let clearAllBar: HTMLElement | null = null;
 
@@ -223,7 +238,7 @@ export default definePlugin({
                 type: "button",
                 onclick: (ev: Event) => {
                   ev.stopPropagation();
-                  hideAll();
+                  hideAll({ broadcast: true });
                 },
               },
               clearLabel,
@@ -238,37 +253,81 @@ export default definePlugin({
       }
     }
 
-    function dismissCard(key: string) {
+    function dismissCard(
+      key: string,
+      opts: { broadcast?: boolean; reason?: "user-close" | "user-click" | "viewed-conv" | "new-reply-started" } = {},
+    ) {
       const c = cards.get(key);
       if (!c) return;
       clearTimeout(c.timer);
       cards.delete(key);
       c.el.remove();
       syncStackChrome();
+      const targetConv = c.normId ?? (c.id ? c.id.trim() : "");
+      if (targetConv || c.toastId) {
+        removePendingCrossTabToast({ toastId: c.toastId, conversationId: targetConv || null });
+      }
+      if (opts.broadcast && targetConv) {
+        multiTabBus.publish({
+          type: "toast:dismiss",
+          conversationId: targetConv,
+          ...(c.toastId ? { toastId: c.toastId } : {}),
+          reason: opts.reason ?? "user-close",
+        });
+      }
     }
 
-    function dismissForConversation(id: string | null | undefined, includeNullCard = false) {
+    function dismissForConversation(
+      id: string | null | undefined,
+      includeNullCard = false,
+      opts: { broadcast?: boolean; reason?: "user-close" | "user-click" | "viewed-conv" | "new-reply-started" } = {},
+    ) {
       if (id) {
         const key = cardKeyOf(id);
-        if (cards.has(key)) dismissCard(key);
+        let dismissedLocal = false;
+        if (cards.has(key)) {
+          dismissCard(key, { broadcast: false });
+          dismissedLocal = true;
+        }
         for (const [k, c] of [...cards]) {
-          if (c.id && sameConversationId(c.id, id)) dismissCard(k);
+          if (c.id && sameConversationId(c.id, id)) {
+            dismissCard(k, { broadcast: false });
+            dismissedLocal = true;
+          }
+        }
+        const norm = normalizeConversationId(id) ?? id.trim();
+        removePendingCrossTabToast({ conversationId: norm });
+        if (opts.broadcast && norm && (dismissedLocal || remoteAckedConvs.delete(norm))) {
+          multiTabBus.publish({
+            type: "toast:dismiss",
+            conversationId: norm,
+            reason: opts.reason ?? "viewed-conv",
+          });
         }
       }
       if (includeNullCard && cards.has("__current__")) {
-        dismissCard("__current__");
+        dismissCard("__current__", { broadcast: false });
       }
     }
 
-    function hideAll() {
+    function hideAll(opts: { broadcast?: boolean } = {}) {
       for (const c of cards.values()) {
         clearTimeout(c.timer);
         c.el.remove();
       }
       cards.clear();
       syncStackChrome();
+      if (opts.broadcast) {
+        clearAllPendingCrossTabToasts();
+        multiTabBus.publish({ type: "toast:dismiss-all" });
+      }
     }
-    ctx.cleanup(hideAll);
+    ctx.cleanup(() => {
+      for (const t of pendingTier2Timers.values()) clearTimeout(t);
+      pendingTier2Timers.clear();
+      multiTabBus.close();
+      hideAll({ broadcast: false });
+    });
 
     function armCard(c: ToastCard) {
       clearTimeout(c.timer);
@@ -319,7 +378,12 @@ export default definePlugin({
       }
     });
 
-    function show(id: string | null, title: string, text: string) {
+    function show(
+      id: string | null,
+      title: string,
+      text: string,
+      meta: { toastId?: string; fromRemoteTab?: boolean } = {},
+    ) {
       const cleanedPreview = ctx.settings.showPreview
         ? sanitizeTopicPreviewText(text, 120) || preview(text)
         : "";
@@ -333,6 +397,8 @@ export default definePlugin({
       if (existing) {
         existing.id = id;
         existing.normId = normId;
+        if (meta.toastId) existing.toastId = meta.toastId;
+        if (meta.fromRemoteTab !== undefined) existing.fromRemoteTab = meta.fromRemoteTab;
         const titleEl = existing.el.querySelector(".ggpp-ct-title");
         const bodyEl = existing.el.querySelector(".ggpp-ct-body");
         if (titleEl) titleEl.textContent = name;
@@ -345,7 +411,7 @@ export default definePlugin({
       // In timed mode only, cap stack at 3 so short-lived toasts don't overflow; in persistent mode NEVER auto-evict!
       if (!ctx.settings.keepUntilDismissed && cards.size >= 3) {
         const oldestKey = cards.keys().next().value;
-        if (oldestKey !== undefined) dismissCard(oldestKey);
+        if (oldestKey !== undefined) dismissCard(oldestKey, { broadcast: false });
       }
 
       const mode = waitMode();
@@ -369,7 +435,7 @@ export default definePlugin({
             type: "button",
             onclick: () => {
               const targetId = normId ?? (id ? id.trim() : null);
-              dismissCard(key);
+              dismissCard(key, { broadcast: true, reason: "user-click" });
               if (targetId) gemini.navigate(`${gemini.newChatUrl()}/${targetId}`);
             },
           },
@@ -421,7 +487,7 @@ export default definePlugin({
               "aria-label": "Dismiss",
               onclick: (ev: Event) => {
                 ev?.stopPropagation?.();
-                dismissCard(key);
+                dismissCard(key, { broadcast: true, reason: "user-close" });
               },
             },
             icon(I.x, 14),
@@ -434,6 +500,8 @@ export default definePlugin({
         el,
         id,
         normId,
+        toastId: meta.toastId,
+        fromRemoteTab: meta.fromRemoteTab,
         remaining: durMs,
         started: Date.now(),
         hovered: false,
@@ -460,7 +528,15 @@ export default definePlugin({
     }
 
     const seenReplies = new Set<string>();
-    const claimReply = (e: ResponseEvent, phase: ToastWaitMode = waitMode()) => {
+    const rememberSeenKey = (key: string) => {
+      if (!key) return;
+      if (seenReplies.size >= 120) {
+        const oldest = seenReplies.values().next().value;
+        if (oldest !== undefined) seenReplies.delete(oldest);
+      }
+      seenReplies.add(key);
+    };
+    const computeReplyDedupKey = (e: ResponseEvent, phase: ToastWaitMode = waitMode()): string | null => {
       const textSample = (e.text ?? "").trim().slice(0, 48);
       const normCid = e.conversationId ? e.conversationId.trim().replace(/^c_/i, "").toLowerCase() : null;
       const anchorTs =
@@ -478,15 +554,203 @@ export default definePlugin({
                   ? `${normCid}:t:${anchorTs}`
                   : null
               : null));
-      if (!rawKey) return true;
-      const key = `${phase}:${rawKey}`;
-      if (seenReplies.has(key)) return false;
-      if (seenReplies.size >= 80) {
-        const oldest = seenReplies.values().next().value;
-        if (oldest !== undefined) seenReplies.delete(oldest);
+      return rawKey ? `${phase}:${rawKey}` : null;
+    };
+    const claimReply = (e: ResponseEvent, phase: ToastWaitMode = waitMode()): string | null => {
+      const key = computeReplyDedupKey(e, phase);
+      if (!key) return `${phase}:anon:${Date.now().toString(36)}`;
+      if (seenReplies.has(key)) return null;
+      rememberSeenKey(key);
+      return key;
+    };
+
+    const publishBackgroundCompletionIfNeeded = (
+      e: ResponseEvent,
+      mode: ToastWaitMode,
+      toastId: string,
+      text: string,
+    ) => {
+      if (isCurrentTabVisible()) return;
+      const normCid = normalizeConversationId(e.conversationId) ?? (e.conversationId?.trim() || "");
+      const title = e.title || "Chat";
+      if (normCid) {
+        upsertPendingCrossTabToast({
+          toastId,
+          conversationId: normCid,
+          title,
+          text,
+          mode,
+          originTabId: multiTabBus.tabId,
+          createdAt: Date.now(),
+        });
       }
-      seenReplies.add(key);
-      return true;
+      multiTabBus.publish({
+        type: "toast:show",
+        toastId,
+        conversationId: normCid,
+        title,
+        text: text.slice(0, 280),
+        mode,
+      });
+    };
+
+    const multiTabBus = createMultiTabNotifyBus({
+      signal: ctx.signal,
+      onMessage: (msg) => {
+        if (ctx.signal?.aborted) return;
+        if (msg.type === "toast:show") {
+          if (!ctx.settings.whenHidden || !isCurrentTabVisible()) return;
+          if (seenReplies.has(msg.toastId)) return;
+          const curId = gemini.route().conversationId;
+          if (msg.conversationId && curId && sameConversationId(msg.conversationId, curId)) {
+            rememberSeenKey(msg.toastId);
+            removePendingCrossTabToast({ toastId: msg.toastId, conversationId: msg.conversationId });
+            multiTabBus.publish({
+              type: "toast:ack-visible",
+              toastId: msg.toastId,
+              conversationId: msg.conversationId,
+              action: "already-viewing",
+              focused: isCurrentTabFocused(),
+            });
+            return;
+          }
+          const deliverRemoteToast = (focusedNow: boolean) => {
+            if (ctx.signal?.aborted || !isCurrentTabVisible()) return;
+            if (seenReplies.has(msg.toastId)) return;
+            if (!focusedNow && focusedAckedToastIds.has(msg.toastId)) return;
+            rememberSeenKey(msg.toastId);
+            removePendingCrossTabToast({ toastId: msg.toastId, conversationId: msg.conversationId });
+            show(msg.conversationId || null, msg.title, msg.text, {
+              toastId: msg.toastId,
+              fromRemoteTab: true,
+            });
+            multiTabBus.publish({
+              type: "toast:ack-visible",
+              toastId: msg.toastId,
+              conversationId: msg.conversationId,
+              action: "rendered",
+              focused: focusedNow,
+            });
+          };
+          if (isCurrentTabFocused()) {
+            deliverRemoteToast(true);
+          } else if (!pendingTier2Timers.has(msg.toastId)) {
+            const t = setTimeout(() => {
+              pendingTier2Timers.delete(msg.toastId);
+              deliverRemoteToast(isCurrentTabFocused());
+            }, FOCUSED_TAB_YIELD_MS);
+            (t as { unref?: () => void }).unref?.();
+            pendingTier2Timers.set(msg.toastId, t);
+          }
+          return;
+        }
+
+        if (msg.type === "toast:ack-visible") {
+          if (msg.focused) {
+            focusedAckedToastIds.add(msg.toastId);
+            if (focusedAckedToastIds.size > 120) {
+              const oldest = focusedAckedToastIds.values().next().value;
+              if (oldest !== undefined) focusedAckedToastIds.delete(oldest);
+            }
+          }
+          const tier2Timer = pendingTier2Timers.get(msg.toastId);
+          if (tier2Timer !== undefined && msg.focused) {
+            clearTimeout(tier2Timer);
+            pendingTier2Timers.delete(msg.toastId);
+          }
+          removePendingCrossTabToast({ toastId: msg.toastId, conversationId: msg.conversationId });
+          const normAckCid = normalizeConversationId(msg.conversationId) ?? msg.conversationId;
+          // Hidden source tab yields its unseen duplicate card once an active visible Gemini tab took over display!
+          if (!isCurrentTabVisible()) {
+            if (normAckCid) remoteAckedConvs.add(normAckCid);
+            for (const [k, c] of [...cards]) {
+              if (
+                (c.toastId && c.toastId === msg.toastId) ||
+                (normAckCid && c.id && sameConversationId(c.id, normAckCid))
+              ) {
+                dismissCard(k, { broadcast: false });
+              }
+            }
+          } else if (msg.focused && !isCurrentTabFocused()) {
+            // Dual-window split tie-break: unfocused visible window yields if a focused Gemini window rendered it
+            for (const [k, c] of [...cards]) {
+              if (c.fromRemoteTab && c.toastId === msg.toastId) {
+                dismissCard(k, { broadcast: false });
+              }
+            }
+          }
+          return;
+        }
+
+        if (msg.type === "toast:dismiss") {
+          removePendingCrossTabToast({ toastId: msg.toastId, conversationId: msg.conversationId });
+          if (msg.conversationId) {
+            remoteAckedConvs.delete(normalizeConversationId(msg.conversationId) ?? msg.conversationId);
+            dismissForConversation(msg.conversationId, false, { broadcast: false });
+          }
+          if (msg.toastId) {
+            for (const [k, c] of [...cards]) {
+              if (c.toastId === msg.toastId) dismissCard(k, { broadcast: false });
+            }
+          }
+          return;
+        }
+
+        if (msg.type === "toast:dismiss-all") {
+          clearAllPendingCrossTabToasts();
+          remoteAckedConvs.clear();
+          hideAll({ broadcast: false });
+        }
+      },
+    });
+
+    const flushPendingCrossTabToastsOnVisible = () => {
+      if (!isCurrentTabVisible() || !ctx.settings.whenHidden) return;
+      const curId = gemini.route().conversationId;
+      const normCur = normalizeConversationId(curId) ?? (curId?.trim() || "");
+      // If user saw the toast on Tab B and switched directly to Tab A where that chat is already open,
+      // clear Tab B's remote toast now that the user is looking directly at the conversation!
+      if (normCur && remoteAckedConvs.delete(normCur)) {
+        removePendingCrossTabToast({ conversationId: normCur });
+        multiTabBus.publish({
+          type: "toast:dismiss",
+          conversationId: normCur,
+          reason: "viewed-conv",
+        });
+      }
+      const pending = readPendingCrossTabToasts();
+      for (const rec of pending) {
+        if (rec.originTabId === multiTabBus.tabId) continue;
+        if (seenReplies.has(rec.toastId)) {
+          removePendingCrossTabToast({ toastId: rec.toastId, conversationId: rec.conversationId });
+          continue;
+        }
+        if (normCur && sameConversationId(rec.conversationId, normCur)) {
+          rememberSeenKey(rec.toastId);
+          removePendingCrossTabToast({ toastId: rec.toastId, conversationId: rec.conversationId });
+          multiTabBus.publish({
+            type: "toast:ack-visible",
+            toastId: rec.toastId,
+            conversationId: rec.conversationId,
+            action: "already-viewing",
+            focused: isCurrentTabFocused(),
+          });
+          continue;
+        }
+        rememberSeenKey(rec.toastId);
+        removePendingCrossTabToast({ toastId: rec.toastId, conversationId: rec.conversationId });
+        show(rec.conversationId, rec.title, rec.text, {
+          toastId: rec.toastId,
+          fromRemoteTab: true,
+        });
+        multiTabBus.publish({
+          type: "toast:ack-visible",
+          toastId: rec.toastId,
+          conversationId: rec.conversationId,
+          action: "rendered",
+          focused: isCurrentTabFocused(),
+        });
+      }
     };
 
     const findSidebarRow = (id: string | null | undefined): Element | null => {
@@ -684,8 +948,10 @@ export default definePlugin({
         return false;
       }
       clearPendingRetry(e.conversationId);
-      if (!claimReply(e, mode)) return true;
-      show(e.conversationId, e.title, "");
+      const toastId = claimReply(e, mode);
+      if (!toastId) return true;
+      show(e.conversationId, e.title, "", { toastId });
+      publishBackgroundCompletionIfNeeded(e, mode, toastId, "");
       return true;
     };
 
@@ -776,8 +1042,11 @@ export default definePlugin({
         return false;
       }
       clearPendingRetry(e.conversationId);
-      if (!claimReply(e, mode)) return true;
-      show(e.conversationId, e.title, e.text ?? "");
+      const toastId = claimReply(e, mode);
+      if (!toastId) return true;
+      const textBody = e.text ?? "";
+      show(e.conversationId, e.title, textBody, { toastId });
+      publishBackgroundCompletionIfNeeded(e, mode, toastId, textBody);
       return true;
     };
 
@@ -816,42 +1085,71 @@ export default definePlugin({
     ctx.on("gemini:response-start", (e?: ResponseEvent) => {
       const id = e?.conversationId ?? gemini.route().conversationId;
       clearPendingRetry(id);
-      if (!cards.size) return;
-      dismissForConversation(id, Boolean(id && sameConversationId(id, gemini.route().conversationId)));
+      dismissForConversation(id, Boolean(id && sameConversationId(id, gemini.route().conversationId)), {
+        broadcast: true,
+        reason: "new-reply-started",
+      });
     });
 
     ctx.on("gemini:generating", (on: boolean) => {
       if (!on) return;
       const curId = gemini.route().conversationId;
       clearPendingRetry(curId);
-      if (!cards.size) return;
-      dismissForConversation(curId, true);
+      dismissForConversation(curId, true, { broadcast: true, reason: "new-reply-started" });
     });
 
     ctx.on("gemini:stream-start", (e?: ResponseEvent) => {
       clearPendingRetry(e?.conversationId);
-      if (cards.size && e?.conversationId) dismissForConversation(e.conversationId);
+      if (e?.conversationId) {
+        dismissForConversation(e.conversationId, false, { broadcast: true, reason: "new-reply-started" });
+      }
     });
 
     document.addEventListener(
       "visibilitychange",
       () => {
-        if (!document.hidden && cards.size && !ctx.settings.keepUntilDismissed) {
-          for (const c of [...cards.values()]) {
-            if (!c.timer && !c.hovered) {
-              if (c.remaining <= 0) dismissCard(c.key);
-              else armCard(c);
+        if (!document.hidden) {
+          flushPendingCrossTabToastsOnVisible();
+          if (cards.size && !ctx.settings.keepUntilDismissed) {
+            for (const c of [...cards.values()]) {
+              if (!c.timer && !c.hovered) {
+                if (c.remaining <= 0) dismissCard(c.key, { broadcast: false });
+                else armCard(c);
+              }
             }
           }
         }
       },
-      { signal: ctx.signal },
+      { signal: ctx.signal as AbortSignal },
     );
+
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      const onWinFocus = () => {
+        if (!ctx.signal?.aborted) flushPendingCrossTabToastsOnVisible();
+      };
+      try {
+        window.addEventListener("focus", onWinFocus);
+        ctx.cleanup(() => {
+          try {
+            window.removeEventListener("focus", onWinFocus);
+          } catch {
+            /* ignore */
+          }
+        });
+      } catch {
+        /* ignore */
+      }
+    }
 
     ctx.on("gemini:route", () => {
       const id = gemini.route().conversationId;
       clearPendingRetry(id);
-      if (cards.size && id) dismissForConversation(id);
+      if (id) {
+        dismissForConversation(id, false, {
+          broadcast: isCurrentTabVisible(),
+          reason: "viewed-conv",
+        });
+      }
     });
   },
 });
