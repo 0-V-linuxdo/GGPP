@@ -1,3 +1,8 @@
+## 0.2.296
+
+- **Fix Dual-Highlight Row in Legacy Angular `@` Mention Menu (`BetterMentions`)**:
+  - **Suppress Native `.at-mentions-v2-item--active` When GG++ Active Row Differs**: Legacy Angular's redesigned `@` mention menu highlights its default row with `.at-mentions-v2-item--active` rather than `[data-highlighted]`. Extended `BetterMentions`'s dual-highlight suppression CSS and overlay watcher selectors to cover `.at-mentions-v2-item--active`, `.at-mentions-v2-panel`, and `.at-mentions-menu-redesign-panel` so pinned items and keyboard navigation never leave two rows highlighted at once.
+
 ## 0.2.295
 
 - **Complete Legacy Angular `<thinking-dots-animation>` & `<spark-thinking-steps>` Tag Parity (`Gemini Core`, `BetterNavigator`, `RecentTopics`)**:

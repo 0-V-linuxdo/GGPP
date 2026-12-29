@@ -87,14 +87,15 @@ const CSS = `
 .ggpp-bm-kbd-nav [data-ggpp-bm-row="1"]:not([data-ggpp-bm-default-active="1"]),
 .ggpp-bm-kbd-nav .ggpp-bm-proxy-row:not(.ggpp-bm-default-active),
 .ggpp-bm-kbd-nav [role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active):not([data-ggpp-bm-default-active="1"]),
-:is(#at-mentions-v2-panel, [id^="at-mentions-"], [role="menu"], [role="listbox"]):has(.ggpp-bm-default-active, [data-ggpp-bm-default-active="1"]) [role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active):not([data-ggpp-bm-default-active="1"]) {
+.ggpp-bm-kbd-nav .at-mentions-v2-item--active:not(.ggpp-bm-default-active):not([data-ggpp-bm-default-active="1"]),
+:is(#at-mentions-v2-panel, .at-mentions-v2-panel, .at-mentions-menu-redesign-panel, [id^="at-mentions-"], [role="menu"], [role="listbox"]):has(.ggpp-bm-default-active, [data-ggpp-bm-default-active="1"]) :is([role="menuitem"][data-highlighted], .at-mentions-v2-item--active):not(.ggpp-bm-default-active):not([data-ggpp-bm-default-active="1"]) {
   background: transparent !important;
   box-shadow: none !important;
   outline: none !important;
 }
 .ggpp-bm-kbd-nav .ggpp-bm-row:not(.ggpp-bm-default-active)::before,
-.ggpp-bm-kbd-nav [role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active)::before,
-:is(#at-mentions-v2-panel, [id^="at-mentions-"], [role="menu"], [role="listbox"]):has(.ggpp-bm-default-active) [role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active)::before,
+.ggpp-bm-kbd-nav :is([role="menuitem"][data-highlighted], .at-mentions-v2-item--active):not(.ggpp-bm-default-active)::before,
+:is(#at-mentions-v2-panel, .at-mentions-v2-panel, .at-mentions-menu-redesign-panel, [id^="at-mentions-"], [role="menu"], [role="listbox"]):has(.ggpp-bm-default-active) :is([role="menuitem"][data-highlighted], .at-mentions-v2-item--active):not(.ggpp-bm-default-active)::before,
 .ggpp-bm-kbd-nav .ggpp-bm-row:not(.ggpp-bm-default-active) .mat-mdc-focus-indicator::before,
 .ggpp-bm-kbd-nav .ggpp-bm-row:not(.ggpp-bm-default-active) .mdc-list-item__ripple::before {
   opacity: 0 !important;
@@ -3325,10 +3326,10 @@ export default definePlugin({
 
     const EDITOR_INPUT_SEL = "[data-lexical-editor], [data-test-id='prompt-input'], [data-testid='prompt-input'], .ql-editor, rich-textarea";
     const OVERLAY_CONTAINER_SEL =
-      "#at-mentions-v2-panel, [id^='at-mentions-'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']";
+      "#at-mentions-v2-panel, [id^='at-mentions-'], .at-mentions-v2-panel, .at-mentions-menu-redesign-panel, .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']";
     const OVERLAY_NODE_SEL =
-      "#at-mentions-v2-panel, [id^='at-mentions-'], .cdk-overlay-pane, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']";
-    const OVERLAY_DESCENDANT_SEL = "#at-mentions-v2-panel, [id^='at-mentions-'], [role='listbox'], [role='menu']";
+      "#at-mentions-v2-panel, [id^='at-mentions-'], .at-mentions-v2-panel, .at-mentions-menu-redesign-panel, .cdk-overlay-pane, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']";
+    const OVERLAY_DESCENDANT_SEL = "#at-mentions-v2-panel, [id^='at-mentions-'], .at-mentions-v2-panel, .at-mentions-menu-redesign-panel, [role='listbox'], [role='menu']";
 
     const nodeMatchesOverlay = (n: Node): boolean => {
       if (n.nodeType !== 1) return false;
