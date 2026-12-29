@@ -1474,7 +1474,14 @@ export default definePlugin({
     let sendSeq = 0;
     let userInputSeq = 0;
 
-    function computePendingRewrite() {
+    const shouldYieldToBetterQueue = (altKey = false): boolean =>
+      Boolean(
+        ctx
+          .tryUse<{ shouldInterceptSubmit?: (opts?: { altKey?: boolean }) => boolean }>("betterQueue")
+          ?.shouldInterceptSubmit?.({ altKey }),
+      );
+
+    function computePendingRewrite(altKey = false) {
       if (paused || bypass || inFlight) return null;
       if (
         document.documentElement.dataset.ggppCiSending === "1" ||
@@ -1482,6 +1489,7 @@ export default definePlugin({
       ) {
         return null;
       }
+      if (shouldYieldToBetterQueue(altKey)) return null;
       const list = selectedFor(keyFor());
       if (!list.length) return null;
       if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return null;
@@ -1499,7 +1507,9 @@ export default definePlugin({
     function intercept(e: Event): boolean {
       if (e.defaultPrevented || paused || bypass || inFlight) return false;
       if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return false;
-      const plan = computePendingRewrite();
+      const altKey = "altKey" in e && Boolean((e as KeyboardEvent | MouseEvent).altKey);
+      if (shouldYieldToBetterQueue(altKey)) return false;
+      const plan = computePendingRewrite(altKey);
       if (!plan) return false;
       const { rawDraft, convKey, raw, existingChips, missing, expanded } = plan;
       e.preventDefault();
@@ -1875,6 +1885,7 @@ export default definePlugin({
     const suppressSpeculativeSendPointer = (e: Event) => {
       if (!e.isTrusted || e.defaultPrevented) return;
       if ("button" in e && typeof (e as MouseEvent).button === "number" && (e as MouseEvent).button !== 0) return;
+      if (shouldYieldToBetterQueue(Boolean((e as MouseEvent).altKey))) return;
       const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
       if (!btn || !isMainComposerSendButton(btn)) return;
       if (!inFlight && document.documentElement.dataset.ggppAcSending !== "1" && !computePendingRewrite()) return;

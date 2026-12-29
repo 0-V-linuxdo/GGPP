@@ -4790,6 +4790,36 @@ export default definePlugin({
             clearPostSendBlurTimers();
           }
         }
+        const compForEnter = edNow?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
+        const targetInComposerWithAttachment =
+          !edNow?.contains(e.target as Node) &&
+          Boolean(edNow && compForEnter && composerHasStagedAttachments(compForEnter)) &&
+          (() => {
+            const tEl = eventElement(e.target);
+            if (
+              tEl?.closest?.(
+                "button, a, input, select, textarea, [contenteditable='true'], [role='menu'], [role='listbox'], [role='dialog'], [role='alertdialog'], #ggpp-layer",
+              )
+            ) {
+              return false;
+            }
+            if (compForEnter.contains(e.target as Node) || tEl?.closest?.("[data-chat-composer-dock]")) return true;
+            if (
+              e.target === document.body ||
+              e.target === document.documentElement ||
+              e.target === document ||
+              e.target === window
+            ) {
+              return !Array.from(
+                document.querySelectorAll<HTMLElement>(
+                  "[role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox'], .ggpp-modal, .ggpp-backdrop",
+                ),
+              ).some(
+                (m) => isVisible(m) && m.getAttribute("data-closed") === null && m.getAttribute("aria-hidden") !== "true",
+              );
+            }
+            return false;
+          })();
         if (
           e.key === "Enter" &&
           !e.shiftKey &&
@@ -4799,21 +4829,30 @@ export default definePlugin({
           !e.isComposing &&
           e.keyCode !== 229 &&
           !e.defaultPrevented &&
-          edNow?.contains(e.target as Node)
+          (edNow?.contains(e.target as Node) || targetInComposerWithAttachment)
         ) {
           const ds = document.documentElement?.dataset;
           if (isRewritingBeforeSend() || ds?.ggppAcSending === "1" || ds?.ggppCiSending === "1") {
             return;
           }
-          const compNow = edNow.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
+          const compNow = edNow!.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
           // Image/file-attached Enter submission guard:
           // 1) When an attachment is staged with empty Lexical text (image-only prompt), Neon Island's
           //    Lexical `Enter` handler inserts `<p><br></p>` or ignores `Enter` instead of submitting.
           // 2) When an attachment is still mid-upload (`uploadsPending`) right after paste/drop, Neon Island
           //    drops `Enter` because `[data-test-id="send-button"]` is temporarily disabled.
           // Bridge both cleanly to `sendButton().click()` as soon as upload finishes!
+          const betterQueueShouldIntercept = Boolean(
+            ctx
+              .tryUse?.<{ shouldInterceptSubmit?: (opts?: { altKey?: boolean }) => boolean }>("betterQueue")
+              ?.shouldInterceptSubmit?.({ altKey: e.altKey }),
+          );
           if (
             e.isTrusted &&
+            !generating &&
+            !isAwaitingSubagentSynthesis() &&
+            !e.altKey &&
+            !betterQueueShouldIntercept &&
             !isMentionMenuOpenNow() &&
             composerHasStagedAttachments(compNow) &&
             (!hasComposerEditorContent(edNow) || composerHasPendingAttachmentUpload(compNow))
@@ -4823,6 +4862,17 @@ export default definePlugin({
             const sendSeqAtEnter = ++postSendBlurSeq;
             postSendUserReengaged = false;
             const clickSendNow = (): boolean => {
+              if (
+                generating ||
+                isAwaitingSubagentSynthesis() ||
+                Boolean(
+                  ctx
+                    .tryUse?.<{ shouldInterceptSubmit?: (opts?: { altKey?: boolean }) => boolean }>("betterQueue")
+                    ?.shouldInterceptSubmit?.({ altKey: false }),
+                )
+              ) {
+                return false;
+              }
               const isMainSend = (b: HTMLElement) =>
                 (isVisible(b) || Boolean(b.closest?.('[data-ggpp-silent-shell="1"]'))) && isMainComposerSendButton(b);
               const curComp = editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
@@ -4843,6 +4893,8 @@ export default definePlugin({
             const pollDeferredImageEnter = () => {
               if (
                 ctx.signal.aborted ||
+                generating ||
+                isAwaitingSubagentSynthesis() ||
                 sendSeqAtEnter !== postSendBlurSeq ||
                 postSendUserReengaged ||
                 Date.now() > deadline

@@ -165,7 +165,13 @@ export default definePlugin({
     let inFlight = false;
     let sendSeq = 0;
     let userInputSeq = 0;
-    function canInterceptNow(isTrusted: boolean) {
+    const shouldYieldToBetterQueue = (altKey = false): boolean =>
+      Boolean(
+        ctx
+          .tryUse<{ shouldInterceptSubmit?: (opts?: { altKey?: boolean }) => boolean }>("betterQueue")
+          ?.shouldInterceptSubmit?.({ altKey }),
+      );
+    function canInterceptNow(isTrusted: boolean, altKey = false) {
       if (bypass || inFlight || !isTrusted) return null;
       if (
         document.documentElement.dataset.ggppAcSending === "1" ||
@@ -173,6 +179,7 @@ export default definePlugin({
       ) {
         return null;
       }
+      if (shouldYieldToBetterQueue(altKey)) return null;
       if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return null;
       const raw = gemini.editorText();
       const text = raw.trim();
@@ -183,7 +190,8 @@ export default definePlugin({
     }
     function intercept(e: Event) {
       if (e.defaultPrevented) return false;
-      const plan = canInterceptNow(e.isTrusted);
+      const altKey = "altKey" in e && Boolean((e as KeyboardEvent | MouseEvent).altKey);
+      const plan = canInterceptNow(e.isTrusted, altKey);
       if (!plan) return false;
       const { raw, convKey, expanded } = plan;
       e.preventDefault();
@@ -581,6 +589,7 @@ export default definePlugin({
     const suppressSpeculativeSendPointer = (e: Event) => {
       if (!e.isTrusted || e.defaultPrevented) return;
       if ("button" in e && typeof (e as MouseEvent).button === "number" && (e as MouseEvent).button !== 0) return;
+      if (shouldYieldToBetterQueue(Boolean((e as MouseEvent).altKey))) return;
       const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
       if (!btn || !isMainComposerSendButton(btn)) return;
       if (!inFlight && document.documentElement.dataset.ggppCiSending !== "1" && !canInterceptNow(e.isTrusted)) return;

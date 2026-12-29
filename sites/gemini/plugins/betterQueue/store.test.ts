@@ -6,6 +6,14 @@ import { adopt, adoptQueueLoops, advanceQueueAfterSend, DEFAULT_THINKING_LEVEL, 
   findNextImmediateCandidate, formatCountdown, formatLoopBadge, formatQuotedSendText, formatThinkingLevelLabel, isAutoModelLabel, MAX_AGE, MAX_COUNTDOWN_MS, MAX_ITEMS, MAX_LOOP_COUNT, move, normalizeQuote, normalizeThinkingLevel, parseCountdownInput, parseLoopInput, prune, pruneQueueLoops, setItemCountdown, setItemLoop, setItemModelAndThinking, setItemThinkingLevel, stripUnpersistable, THINKING_LEVELS, updateItemText, type Item, type QueueLoopState } from "./store";
 import { computeTrayTop, hasQueueSendBeenAccepted, readComposerNativeQuote, resolveQueueMount } from "./index";
 import {
+  clearAllPersistedQueueAttachments,
+  deletePersistedQueueAttachments,
+  isQueueFileStoreSupported,
+  loadPersistedQueueAttachments,
+  savePersistedQueueAttachment,
+  syncPersistedQueueAttachmentIds,
+} from "./fileStore";
+import {
   extractModelOptionMeta,
   extractSubmenuTriggerCurrentLevel,
   extractThinkingSubmenuCopyFromRadios,
@@ -776,4 +784,147 @@ test("native Gemini cascading model + thinking-level copy and 28px/20px layout c
   expect(uiCss).toContain(".ggpp-menu-sublabel");
   expect(uiSrc).toContain('el.dataset.submenuOpen = "true"');
   expect(uiSrc).toContain("it.dividerBefore");
+});
+
+test("v0.2.277 image-attached queue persistence, 300ms self-echo immunity, and window-capture yield contracts", async () => {
+  const baseDir = dirname(fileURLToPath(import.meta.url));
+  const bqSrc = readFileSync(resolve(baseDir, "./index.ts"), "utf8");
+  const acSrc = readFileSync(resolve(baseDir, "../autoConnectors/index.ts"), "utf8");
+  const ciSrc = readFileSync(resolve(baseDir, "../customInstructions/index.ts"), "utf8");
+  const gmSrc = readFileSync(resolve(baseDir, "../gemini/index.ts"), "utf8");
+
+  // 1. 300ms save() -> ctx.data.set -> data:changed self-echo must never wipe queued attachment items
+  expect(bqSrc).toContain("selfSaveDepth++;");
+  expect(bqSrc).toContain("if (sending || selfSaveDepth > 0) return;");
+  expect(bqSrc).toContain("curItems.filter((it) => it?.attachments?.length && itemFiles.has(it.id))");
+
+  // 2. BetterQueueApi.shouldInterceptSubmit yields AutoConnectors, CustomInstructions, and Gemini Core image bridge
+  expect(bqSrc).toContain("shouldInterceptSubmit:");
+  expect(acSrc).toContain("?.shouldInterceptSubmit?.({ altKey })");
+  expect(acSrc).toContain("if (shouldYieldToBetterQueue(altKey)) return null;");
+  expect(acSrc).toContain("if (shouldYieldToBetterQueue(altKey)) return false;");
+  expect(ciSrc).toContain("?.shouldInterceptSubmit?.({ altKey })");
+  expect(ciSrc).toContain("if (shouldYieldToBetterQueue(altKey)) return null;");
+  expect(gmSrc).toContain("!generating &&");
+  expect(gmSrc).toContain("!isAwaitingSubagentSynthesis() &&");
+  expect(gmSrc).toContain("!betterQueueShouldIntercept &&");
+
+  // 3. Async native attachment removal before fallback reset, page-realm DataTransfer, uploadsPending gate, and thumbnail preview
+  expect(bqSrc).toContain("await until(() => !composerHasAttachments(), 360);");
+  expect(bqSrc).toContain("resolveNetHookWindow()");
+  expect(bqSrc).toContain("composerHasPendingAttachmentUpload(gemini.composer())");
+  expect(bqSrc).toContain("withInstructions || files.length > 0");
+  expect(bqSrc).toContain("ggpp-q-att-thumb");
+
+  // 4. Safe no-op fallback when indexedDB is absent, plus full round-trip with an in-memory IDB mock
+  const prevIdb = (globalThis as Record<string, unknown>).indexedDB;
+  try {
+    (globalThis as Record<string, unknown>).indexedDB = undefined;
+    expect(isQueueFileStoreSupported()).toBe(false);
+    const dummyFile = new File([new Uint8Array([137, 80, 78, 71])], "shot.png", { type: "image/png" });
+    const dummyItem: Item = {
+      id: "q_att_1",
+      text: "check screenshot",
+      model: "Carbon",
+      thinkingLevel: "high",
+      at: 100_000,
+      attachments: [{ name: "shot.png", type: "image/png", size: 4 }],
+    };
+    expect(await savePersistedQueueAttachment("conv123", dummyItem, [dummyFile])).toBe(false);
+
+    // Install lightweight mock IndexedDB to verify binary ArrayBuffer round-trip, sync, and TTL pruning
+    const records = new Map<string, unknown>();
+    const makeStore = () => ({
+      put: (val: { id: string }) => {
+        records.set(val.id, structuredClone(val));
+      },
+      delete: (id: string) => {
+        records.delete(id);
+      },
+      clear: () => {
+        records.clear();
+      },
+      getAll: () => {
+        const req: { result: unknown[]; onsuccess: (() => void) | null; onerror: (() => void) | null } = {
+          result: Array.from(records.values()).map((v) => structuredClone(v)),
+          onsuccess: null,
+          onerror: null,
+        };
+        queueMicrotask(() => req.onsuccess?.());
+        return req;
+      },
+    });
+    const fakeDb = {
+      objectStoreNames: { contains: () => true },
+      createObjectStore: () => makeStore(),
+      transaction: () => {
+        const tx: {
+          objectStore: () => ReturnType<typeof makeStore>;
+          oncomplete: (() => void) | null;
+          onerror: (() => void) | null;
+          onabort: (() => void) | null;
+        } = {
+          objectStore: () => makeStore(),
+          oncomplete: null,
+          onerror: null,
+          onabort: null,
+        };
+        queueMicrotask(() => {
+          queueMicrotask(() => tx.oncomplete?.());
+        });
+        return tx;
+      },
+    };
+    (globalThis as Record<string, unknown>).indexedDB = {
+      open: () => {
+        const req: {
+          result: typeof fakeDb;
+          onupgradeneeded: (() => void) | null;
+          onsuccess: (() => void) | null;
+          onerror: (() => void) | null;
+          onblocked: (() => void) | null;
+        } = {
+          result: fakeDb,
+          onupgradeneeded: null,
+          onsuccess: null,
+          onerror: null,
+          onblocked: null,
+        };
+        queueMicrotask(() => {
+          req.onupgradeneeded?.();
+          req.onsuccess?.();
+        });
+        return req;
+      },
+    };
+
+    expect(isQueueFileStoreSupported()).toBe(true);
+    expect(await savePersistedQueueAttachment("new", dummyItem, [dummyFile])).toBe(false);
+    expect(await savePersistedQueueAttachment("conv123", dummyItem, [dummyFile])).toBe(true);
+
+    const loaded = await loadPersistedQueueAttachments(100_500);
+    expect(loaded).toHaveLength(1);
+    expect(loaded[0].convKey).toBe("conv123");
+    expect(loaded[0].item.text).toBe("check screenshot");
+    expect(loaded[0].files).toHaveLength(1);
+    expect(loaded[0].files[0].name).toBe("shot.png");
+    expect(loaded[0].files[0].type).toBe("image/png");
+    expect(new Uint8Array(await loaded[0].files[0].arrayBuffer())).toEqual(new Uint8Array([137, 80, 78, 71]));
+
+    // Sync metadata edit (e.g. text edited in queue) & prune deleted item
+    const editedItem: Item = { ...dummyItem, text: "edited prompt" };
+    await syncPersistedQueueAttachmentIds(new Map([["q_att_1", editedItem]]));
+    const reloaded = await loadPersistedQueueAttachments(100_600);
+    expect(reloaded[0].item.text).toBe("edited prompt");
+
+    // Expired beyond MAX_AGE is skipped and purged
+    const expired = await loadPersistedQueueAttachments(100_000 + MAX_AGE + 10);
+    expect(expired).toHaveLength(0);
+
+    await deletePersistedQueueAttachments(["q_att_1"]);
+    await clearAllPersistedQueueAttachments();
+    expect(records.size).toBe(0);
+  } finally {
+    (globalThis as Record<string, unknown>).indexedDB = prevIdb;
+  }
 });
