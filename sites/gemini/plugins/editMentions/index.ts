@@ -3,7 +3,7 @@ import { getKernelFacade } from "../../runtime";
 import { eventElement, h, icon, isStreamingOrEditorNode } from "../../../../src/lib/dom";
 import { isCspAllowedGeminiImageUrl } from "../../../../src/lib/externalImage";
 import { extractEnabledConnectorsFromRelayStore } from "../autoConnectConnector";
-import { composerHasStagedAttachments, type GeminiApi } from "../gemini";
+import { composerHasQuoteBanner, composerHasStagedAttachments, type GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
 import {
   collectPopupSections,
@@ -809,7 +809,8 @@ export default definePlugin({
       const editor = gemini.editor?.();
       if (!editor || editor === activeInput || activeInput?.contains(editor)) return 0;
       const beforeText = (gemini.editorText?.() ?? editor.textContent ?? "").trim();
-      if (beforeText.length > 0 || composerHasStagedAttachments(gemini.composer?.() ?? editor)) {
+      const comp = gemini.composer?.() ?? editor;
+      if (beforeText.length > 0 || composerHasStagedAttachments(comp) || composerHasQuoteBanner(comp)) {
         if (!silentIfBusy) {
           ui.toast({
             title: t("无法自动同步 @ 菜单", "Cannot auto-sync @ menu"),

@@ -9,7 +9,7 @@ import {
   isUnconnectedSectionHeader,
   MENTION_POPUP_SEL,
 } from "../betterMentions/dom";
-import { composerHasStagedAttachments, type GeminiApi } from "../gemini";
+import { composerHasQuoteBanner, composerHasStagedAttachments, type GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
 
 /**
@@ -891,8 +891,11 @@ export default definePlugin({
       const editor = gemini?.editor?.();
       if (!editor) return immediate.length;
       const beforeText = (gemini?.editorText?.() ?? editor.textContent ?? "").trim();
-      // Never disturb an active user draft or staged image/file attachment; only probe when composer is completely empty.
-      if (beforeText.length > 0 || composerHasStagedAttachments(gemini?.composer?.() ?? editor)) return immediate.length;
+      // Never disturb an active user draft, staged attachment, or staged native quote; only probe when composer is completely empty.
+      const comp = gemini?.composer?.() ?? editor;
+      if (beforeText.length > 0 || composerHasStagedAttachments(comp) || composerHasQuoteBanner(comp)) {
+        return immediate.length;
+      }
 
       const wasEditorFocused = Boolean(
         document.activeElement && (document.activeElement === editor || editor.contains(document.activeElement)),

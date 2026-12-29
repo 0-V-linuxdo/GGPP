@@ -962,4 +962,30 @@ describe("v0.2.205 post-send composer clear integrity & cross-plugin draft prote
     expect(activeEl).toBeNull();
     expect(focusCalls).toBe(2);
   });
+
+  test("v0.2.281: native quote post-send recovery protects snapshotToken, survives outside-composer pointerdown, uses subset matching, and guards silent @ probes", () => {
+    const gemSrc = readFileSync(resolve(PLUGINS_DIR, "gemini/index.ts"), "utf8");
+    const acSrc = readFileSync(resolve(PLUGINS_DIR, "autoConnectors/index.ts"), "utf8");
+    const ciSrc = readFileSync(resolve(PLUGINS_DIR, "customInstructions/index.ts"), "utf8");
+    const bqSrc = readFileSync(resolve(PLUGINS_DIR, "betterQueue/index.ts"), "utf8");
+    const accSrc = readFileSync(resolve(PLUGINS_DIR, "autoConnectConnector/index.ts"), "utf8");
+    const emSrc = readFileSync(resolve(PLUGINS_DIR, "editMentions/index.ts"), "utf8");
+
+    // 1. Gemini Core captures structured quote payloads, latches quotesClearedOnce, protects snapshotToken for stillHasQuote,
+    //    recovers stuck quotes even after postSendUserReengaged, and handles quote-only Enter sends.
+    expect(gemSrc).toContain("const sentQuotePayloads = hadQuoteAtSend ? readComposerNativeQuotePayloads(compAtSend) : [];");
+    expect(gemSrc).toContain("let quotesClearedOnce = !hadQuoteAtSend;");
+    expect(gemSrc).toContain("(stillHasAttachments || stillHasQuote)");
+    expect(gemSrc).toContain("areComposerQuotesSubsetOf(compNow, sentQuotePayloads)");
+    expect(gemSrc).toContain("hasComposerEditorContent(edNow) || composerHasStagedAttachments(compNow) || composerHasQuoteBanner(compNow)");
+
+    // 2. AutoConnectors, CustomInstructions, and BetterQueue use structured subset matching + quotesClearedOnce latch
+    expect(acSrc).toContain("areComposerQuotesSubsetOf(compNow, quotesBeforeSend)");
+    expect(ciSrc).toContain("areComposerQuotesSubsetOf(compNow, quotesBeforeSend)");
+    expect(bqSrc).toContain("areComposerQuotesSubsetOf(compNow, restoredQuotePayloads)");
+
+    // 3. AutoConnectConnector and EditMentions never run silent @ probes when a native quote banner is staged
+    expect(accSrc).toContain("composerHasQuoteBanner(comp)");
+    expect(emSrc).toContain("composerHasQuoteBanner(comp)");
+  });
 });

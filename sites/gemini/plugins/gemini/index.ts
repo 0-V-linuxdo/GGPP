@@ -36,7 +36,11 @@ import {
 } from "./reloadTurnHealer";
 import { readIslandElementTurnSnapshot, resolveLogicalModelGroup } from "./islandTurnSource";
 import { extractConversationIdFromHref, readSidebarConversations } from "./sidebarSync";
-import { clearComposerNativeQuote } from "../betterQueue/quoteHelper";
+import {
+  areComposerQuotesSubsetOf,
+  clearComposerNativeQuote,
+  readComposerNativeQuotePayloads,
+} from "../betterQueue/quoteHelper";
 
 /**
  * Page adapter: the only plugin that knows Gemini's DOM. Other plugins ask it
@@ -4705,6 +4709,8 @@ export default definePlugin({
       const compAtSend = edAtSend?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
       const hadAttachmentsAtSend = composerHasStagedAttachments(compAtSend);
       const hadQuoteAtSend = composerHasQuoteBanner(compAtSend);
+      const sentQuotePayloads = hadQuoteAtSend ? readComposerNativeQuotePayloads(compAtSend) : [];
+      let quotesClearedOnce = !hadQuoteAtSend;
       const sentConvId = parseRoute().conversationId;
       let sentWriteEpoch = edAtSend ? (editorWriteEpochs.get(edAtSend) ?? 0) : 0;
       const contentUsers = () => qa(SEL.userQuery).filter((u) => hasUserPromptContent(u));
@@ -4725,7 +4731,6 @@ export default definePlugin({
           if (
             ctx.signal.aborted ||
             seq !== postSendBlurSeq ||
-            postSendUserReengaged ||
             isRewritingBeforeSend() ||
             ds?.ggppAcSending === "1" ||
             ds?.ggppCiSending === "1"
@@ -4734,18 +4739,52 @@ export default definePlugin({
           }
           const ed = editor();
           const compNow = ed?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
+          if (hadQuoteAtSend && !composerHasQuoteBanner(compNow)) {
+            quotesClearedOnce = true;
+          }
           const stillHasAttachments = hadAttachmentsAtSend && composerHasStagedAttachments(compNow);
-          const stillHasQuote = hadQuoteAtSend && composerHasQuoteBanner(compNow);
+          const stillHasQuote = hadQuoteAtSend && !quotesClearedOnce && composerHasQuoteBanner(compNow);
           const curUsers = contentUsers();
           const hasNewTurn =
             curUsers.length > prevUserCount ||
             (curUsers.length > 0 && curUsers[curUsers.length - 1] !== prevLastUser);
           const accepted = hasNewTurn || (!wasGeneratingBefore && isGenerating());
-
           const curConvId = parseRoute().conversationId;
           const sentDraftKey = sentConvId ?? "__new_chat__";
           const onSameRoute = !sentConvId ? curConvId === null : Boolean(curConvId && sameConversationId(curConvId, sentConvId));
           const promotedFromNew = !sentConvId && curConvId !== null && accepted;
+
+          // If the user clicked elsewhere on the page (setting postSendUserReengaged), stop blurring/text-wiping,
+          // but still recover a verified residual quote banner from the just-accepted send without stealing focus.
+          if (postSendUserReengaged) {
+            if (
+              stillHasQuote &&
+              accepted &&
+              delay >= 540 &&
+              (!ed || !hasComposerEditorContent(ed)) &&
+              (onSameRoute || promotedFromNew) &&
+              (!sentConvId || !curConvId || sameConversationId(curConvId, sentConvId)) &&
+              (sentQuotePayloads.length === 0 || areComposerQuotesSubsetOf(compNow, sentQuotePayloads))
+            ) {
+              const curEpoch = ed ? (editorWriteEpochs.get(ed) ?? 0) : 0;
+              if (!ed || (ed === edAtSend ? curEpoch === sentWriteEpoch : curEpoch === 0)) {
+                clearComposerNativeQuote(compNow);
+                if (!composerHasQuoteBanner(compNow)) quotesClearedOnce = true;
+                const activeKey = promotedFromNew && curConvId ? curConvId : sentDraftKey;
+                for (const settleDelay of [80, 260]) {
+                  const st = setTimeout(() => {
+                    if (ctx.signal.aborted || seq !== postSendBlurSeq || isRewritingBeforeSend()) return;
+                    const curEd = editor();
+                    if (curEd && !hasComposerEditorContent(curEd)) {
+                      syncEmptyComposerPostSend(curEd, activeKey);
+                    }
+                  }, settleDelay);
+                  ctx.cleanup(() => clearTimeout(st));
+                }
+              }
+            }
+            return;
+          }
           const schedulePostDebounceDraftSweep = (promotedId?: string | null) => {
             for (const extraDelay of [380, 900]) {
               const st = setTimeout(() => {
@@ -4795,8 +4834,16 @@ export default definePlugin({
               }
             }
             if (stillHasQuote) {
-              if (delay < 2200 || !accepted) return;
-              if (!sentConvId || !curConvId || sameConversationId(curConvId, sentConvId)) clearComposerNativeQuote(compNow);
+              if (delay < 540 || !accepted) return;
+              if (
+                (!sentConvId || !curConvId || sameConversationId(curConvId, sentConvId)) &&
+                (sentQuotePayloads.length === 0 || areComposerQuotesSubsetOf(compNow, sentQuotePayloads))
+              ) {
+                clearComposerNativeQuote(compNow);
+                if (!composerHasQuoteBanner(compNow)) quotesClearedOnce = true;
+              }
+              // React Fiber `onDismissReplyQuote()` commits asynchronously; keep polling if the banner is still mounted.
+              if (composerHasQuoteBanner(compNow) && delay < 2300) return;
             }
             const activeKey = promotedFromNew && curConvId ? curConvId : sentDraftKey;
             if (ed) syncEmptyComposerPostSend(ed, activeKey);
@@ -4809,10 +4856,13 @@ export default definePlugin({
             return;
           }
           if (delay < 480 || !hadContentAtSend || wipeAttempts >= 3) return;
-          // CRITICAL: Never wipe Lexical text at 540ms-1650ms while a staged attachment is still awaiting
+          // CRITICAL: Never wipe Lexical text at 540ms-1650ms while a staged attachment or quote is still awaiting
           // Neon Island's deferred `resetAfterSend()`, or `getSendSnapshotToken()` increments and aborts
-          // Gemini's attachment clear (leaving the sent image stuck in the composer!).
-          if (stillHasAttachments && (delay < 2200 || composerHasPendingAttachmentUpload(compNow))) {
+          // Gemini's clear (leaving the sent image or quote stuck in the composer!).
+          if (
+            (stillHasAttachments || stillHasQuote) &&
+            (delay < 2200 || (stillHasAttachments && composerHasPendingAttachmentUpload(compNow)))
+          ) {
             return;
           }
           if (sentConvId && curConvId && !sameConversationId(curConvId, sentConvId)) return;
@@ -4827,8 +4877,9 @@ export default definePlugin({
             if (stillHasAttachments) {
               clearComposerStagedAttachments(compNow, ed);
             }
-            if (stillHasQuote) {
+            if (stillHasQuote && (sentQuotePayloads.length === 0 || areComposerQuotesSubsetOf(compNow, sentQuotePayloads))) {
               clearComposerNativeQuote(compNow);
+              if (!composerHasQuoteBanner(compNow)) quotesClearedOnce = true;
             }
             if (hasComposerEditorContent(ed)) {
               setEditorElementText(ed, "");
@@ -5004,14 +5055,14 @@ export default definePlugin({
             !betterQueueShouldIntercept &&
             !isMentionMenuOpenNow() &&
             !isRewritingBeforeSend() &&
-            (hasComposerEditorContent(edNow) || composerHasStagedAttachments(compNow))
+            (hasComposerEditorContent(edNow) || composerHasStagedAttachments(compNow) || composerHasQuoteBanner(compNow))
           ) {
             snapshotAndRecordSendBreadcrumb();
           }
           if (
             !generating &&
             !isMentionMenuOpenNow() &&
-            (hasComposerEditorContent(edNow) || composerHasStagedAttachments(compNow))
+            (hasComposerEditorContent(edNow) || composerHasStagedAttachments(compNow) || composerHasQuoteBanner(compNow))
           ) {
             onSend();
             if (!isRewritingBeforeSend()) {

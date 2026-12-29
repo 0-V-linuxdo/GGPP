@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  areComposerQuotesSubsetOf,
   cleanNativeQuoteText,
   clearComposerNativeQuote,
   findComposerNativeQuoteEl,
@@ -428,4 +429,135 @@ test("body/html ggpp-* modifier classes (e.g. body.ggpp-ms-no-chevron) never blo
   expect(clearComposerNativeQuote(asEl(dock))).toBe(true);
   expect(dismissBtn.clicks).toBe(1);
   expect(findComposerNativeQuoteEl(asEl(dock))).toBeNull();
+});
+
+test("v0.2.281: clearComposerNativeQuote invokes React Fiber onDismissReplyQuote/clearQuotes atomically without clicking DOM dismiss buttons", () => {
+  let onDismissCalls = 0;
+  let dismissSnackId = "";
+  let capAlertCalls = 0;
+  let banner1!: MockEl;
+  let banner2!: MockEl;
+
+  const btn1 = new MockEl(
+    "button",
+    { attrs: { "data-testid": "composer-quote-banner-dismiss" }, onClick: () => banner1.remove() },
+    [new MockEl("span", { attrs: { "aria-hidden": "true" }, text: "close" })],
+  );
+  const btn2 = new MockEl(
+    "button",
+    { attrs: { "data-testid": "composer-quote-banner-dismiss" }, onClick: () => banner2.remove() },
+    [new MockEl("span", { attrs: { "aria-hidden": "true" }, text: "close" })],
+  );
+  banner1 = new MockEl("div", { attrs: { "data-testid": "composer-quote-banner" } }, [
+    new MockEl("span", { text: "First staged quote" }),
+    btn1,
+  ]);
+  banner2 = new MockEl("div", { attrs: { "data-testid": "composer-quote-banner" } }, [
+    new MockEl("span", { text: "Second staged quote" }),
+    btn2,
+  ]);
+  const capAlert = new MockEl("div", { attrs: { "data-testid": "composer-quote-cap-alert" } }, [
+    new MockEl("span", { text: "You can quote up to 5 snippets" }),
+  ]);
+  const list = new MockEl("div", { attrs: { "data-testid": "composer-quote-banner-list" } }, [
+    capAlert,
+    banner1,
+    banner2,
+  ]);
+  const editor = new MockEl("div", { attrs: { "data-lexical-editor": "true" } });
+  const form = new MockEl("form", {}, [list, editor]);
+  const dock = new MockEl("div", { attrs: { "data-chat-composer-dock": "" } }, [form]);
+
+  // Attach React Fiber behind Gecko Xray wrappedJSObject wrapper
+  (form as any).wrappedJSObject = {
+    __reactFiber$island: {
+      memoizedProps: {
+        onDismissReplyQuote: () => {
+          onDismissCalls++;
+          banner1.remove();
+          banner2.remove();
+        },
+        onDismissReplyQuotesCapAlert: () => {
+          capAlertCalls++;
+          capAlert.remove();
+        },
+        dismissSnack: (id: string) => {
+          dismissSnackId = id;
+        },
+      },
+      return: null,
+    },
+  };
+
+  expect(readComposerNativeQuote(asEl(dock))).toBe("First staged quote\nSecond staged quote");
+  expect(clearComposerNativeQuote(asEl(dock))).toBe(true);
+  expect(onDismissCalls).toBe(1);
+  expect(capAlertCalls).toBe(1);
+  expect(dismissSnackId).toBe("composer-quote-removed-snackbar");
+  // Must NOT click DOM dismiss buttons (avoids 5s undo snackbar and focus steal)
+  expect(btn1.clicks).toBe(0);
+  expect(btn2.clicks).toBe(0);
+  expect(findComposerNativeQuoteEl(asEl(dock))).toBeNull();
+});
+
+test("v0.2.281: multi-quote DOM fallback clicks all dismiss buttons in reverse order and areComposerQuotesSubsetOf guards new quotes", () => {
+  const clickOrder: number[] = [];
+  let b1!: MockEl;
+  let b2!: MockEl;
+  let b3!: MockEl;
+
+  const mkBanner = (idx: number, text: string, refSetter: (el: MockEl) => void) => {
+    let el!: MockEl;
+    const btn = new MockEl(
+      "button",
+      {
+        attrs: { "data-testid": "composer-quote-banner-dismiss" },
+        onClick: () => {
+          clickOrder.push(idx);
+          el.remove();
+        },
+      },
+      [new MockEl("span", { attrs: { "aria-hidden": "true" }, text: "close" })],
+    );
+    el = new MockEl("div", { attrs: { "data-testid": "composer-quote-banner" } }, [
+      new MockEl("span", { text }),
+      btn,
+    ]);
+    refSetter(el);
+    return el;
+  };
+
+  mkBanner(1, "Alpha quote text", (e) => (b1 = e));
+  mkBanner(2, "Beta quote text", (e) => (b2 = e));
+  mkBanner(3, "Gamma quote text", (e) => (b3 = e));
+
+  const list = new MockEl("div", { attrs: { "data-testid": "composer-quote-banner-list" } }, [b1, b2, b3]);
+  const editor = new MockEl("div", { attrs: { "data-lexical-editor": "true" } });
+  const dock = new MockEl("div", { attrs: { "data-chat-composer-dock": "" } }, [
+    new MockEl("form", {}, [list, editor]),
+  ]);
+
+  const snap = [
+    { quotedText: "Alpha quote text" },
+    { quotedText: "Beta quote text" },
+    { quotedText: "Gamma quote text" },
+  ];
+  expect(areComposerQuotesSubsetOf(asEl(dock), snap)).toBe(true);
+
+  // Partial residual (after b1 cleared): still a subset -> safe to clear
+  b1.remove();
+  expect(areComposerQuotesSubsetOf(asEl(dock), snap)).toBe(true);
+
+  // Clear remaining banners via DOM fallback in reverse order (3 then 2)
+  expect(clearComposerNativeQuote(asEl(dock))).toBe(true);
+  expect(clickOrder).toEqual([3, 2]);
+  expect(findComposerNativeQuoteEl(asEl(dock))).toBeNull();
+
+  // Brand-new quote staged after send: NOT a subset -> must NOT be cleared
+  const freshBanner = new MockEl("div", { attrs: { "data-testid": "composer-quote-banner" } }, [
+    new MockEl("span", { text: "Brand new follow-up quote" }),
+  ]);
+  freshBanner.parentElement = list;
+  list.children.push(freshBanner);
+  expect(areComposerQuotesSubsetOf(asEl(dock), snap)).toBe(false);
 });

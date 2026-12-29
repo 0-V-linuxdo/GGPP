@@ -1,5 +1,9 @@
 /** Helpers for locating, reading, and dismissing Gemini's native composer quote pill (`↳ ...`). */
 
+const EXPLICIT_QUOTE_BANNER_SEL = "[data-testid='composer-quote-banner'], [data-test-id='composer-quote-banner']";
+const QUOTE_CONTAINER_ONLY_SEL =
+  "[data-testid='composer-quote-banner-list'], [data-test-id='composer-quote-banner-list'], [data-testid='composer-quote-cap-alert'], [data-test-id='composer-quote-cap-alert']";
+
 const NATIVE_QUOTE_SEL = [
   "[data-testid='composer-quote-banner']",
   "[data-test-id='composer-quote-banner']",
@@ -260,9 +264,36 @@ function collectSearchRoots(composer: Element): Element[] {
   return roots;
 }
 
-function findQuoteInRoot(root: Element): HTMLElement | null {
-  for (const cand of queryAllMatches(root, NATIVE_QUOTE_SEL)) {
+function isQuoteContainerOnlyEl(el: Element): boolean {
+  const tid = `${el.getAttribute?.("data-testid") ?? ""} ${el.getAttribute?.("data-test-id") ?? ""}`.toLowerCase();
+  if (tid.includes("composer-quote-cap-alert")) return true;
+  if (tid.includes("composer-quote-banner-list")) {
+    try {
+      return Boolean(el.querySelector?.(EXPLICIT_QUOTE_BANNER_SEL));
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+function findQuoteBannersInRoot(root: Element): HTMLElement[] {
+  const explicit: HTMLElement[] = [];
+  for (const cand of queryAllMatches(root, EXPLICIT_QUOTE_BANNER_SEL)) {
     if (isIgnored(cand) || isStandaloneControl(cand)) continue;
+    if (cand.querySelector?.(EDITOR_WRAPPER_SEL)) continue;
+    if (extractCleanTextFromEl(cand)) explicit.push(cand);
+  }
+  if (explicit.length > 0) return explicit;
+  return [];
+}
+
+function findQuoteInRoot(root: Element): HTMLElement | null {
+  const explicit = findQuoteBannersInRoot(root);
+  if (explicit.length > 0) return explicit[0];
+
+  for (const cand of queryAllMatches(root, NATIVE_QUOTE_SEL)) {
+    if (isIgnored(cand) || isStandaloneControl(cand) || isQuoteContainerOnlyEl(cand)) continue;
     if (cand.querySelector?.(EDITOR_WRAPPER_SEL)) continue;
     if (extractCleanTextFromEl(cand)) return cand;
   }
@@ -296,8 +327,16 @@ export function findComposerNativeQuoteEl(composer: Element | null | undefined):
   return null;
 }
 
-/** Extract clean quoted text from Gemini's native composer quote pill, or empty string if absent. */
+/** Extract clean quoted text from Gemini's native composer quote pill(s), or empty string if absent. */
 export function readComposerNativeQuote(composer: Element | null | undefined): string {
+  if (!composer) return "";
+  for (const root of collectSearchRoots(composer)) {
+    const banners = findQuoteBannersInRoot(root);
+    if (banners.length > 0) {
+      const texts = banners.map((b) => extractCleanTextFromEl(b)).filter(Boolean);
+      if (texts.length > 0) return texts.join("\n");
+    }
+  }
   const el = findComposerNativeQuoteEl(composer);
   if (!el) return "";
   return extractCleanTextFromEl(el);
@@ -355,50 +394,235 @@ function findDismissButton(container: Element, opts?: { requireExplicitOrLabel?:
   return unlabeledFallback;
 }
 
-/** Dismiss Gemini's native composer quote pill if it exposes a close/remove button (inline or on its immediate wrapper). */
-export function clearComposerNativeQuote(composer: Element | null | undefined): boolean {
-  if (!composer) return false;
-  for (const root of collectSearchRoots(composer)) {
+function callPageFn(target: any, fn: unknown, ...args: unknown[]): boolean {
+  if (typeof fn !== "function") return false;
+  try {
+    (fn as (...a: unknown[]) => unknown).apply(target, args);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function clearComposerNativeQuoteViaFiber(composer: Element): boolean {
+  const roots = collectSearchRoots(composer);
+  const seeds: Element[] = [];
+  const seenSeeds = new Set<Element>();
+  const addSeed = (el: Element | null | undefined) => {
+    if (!el || seenSeeds.has(el)) return;
+    seenSeeds.add(el);
+    seeds.push(el);
+  };
+
+  for (const r of roots) {
     try {
-      const explicit = root.querySelector?.<HTMLElement>(EXPLICIT_DISMISS_BTN_SEL);
-      if (
-        explicit &&
-        !isHiddenEl(explicit) &&
-        !isOwnGgppWidgetAncestor(explicit) &&
-        !explicit.closest?.(IGNORED_ANCESTOR_SEL)
-      ) {
-        explicit.click();
-        return true;
+      const listEl = r.querySelector?.(QUOTE_CONTAINER_ONLY_SEL);
+      if (listEl && !isOwnGgppWidgetAncestor(listEl) && !listEl.closest?.(IGNORED_ANCESTOR_SEL)) {
+        addSeed(listEl);
       }
+      const banners = r.querySelectorAll?.(EXPLICIT_QUOTE_BANNER_SEL) ?? [];
+      for (const b of Array.from(banners)) {
+        if (!isHiddenEl(b) && !isOwnGgppWidgetAncestor(b) && !b.closest?.(IGNORED_ANCESTOR_SEL)) {
+          addSeed(b);
+        }
+      }
+      addSeed(r.querySelector?.("[data-lexical-editor='true']"));
+      addSeed(r.querySelector?.("form"));
+      addSeed(r.closest?.("[data-chat-composer-dock], form"));
     } catch {
       /* ignore */
     }
+    addSeed(r);
   }
 
-  const el = findComposerNativeQuoteEl(composer);
-  if (!el) return false;
+  let cleared = false;
+  let dismissedSnack = false;
+  let dismissedCap = false;
 
-  const directBtn = findDismissButton(el);
-  if (directBtn) {
-    directBtn.click();
-    return true;
-  }
-
-  let parent = el.parentElement;
-  for (let depth = 0; parent && depth < 3; depth++, parent = parent.parentElement) {
-    if (parent === composer) break;
-    if (isIgnored(parent)) break;
-    const isInputContainer = (parent.tagName ?? "").toUpperCase() === "INPUT-CONTAINER";
-    const sharesEditor = isInputContainer || !!parent.querySelector?.(EDITOR_WRAPPER_SEL);
-    const siblingBtn = findDismissButton(parent, { requireExplicitOrLabel: sharesEditor });
-    if (siblingBtn) {
-      siblingBtn.click();
-      return true;
+  const inspectObject = (obj: any) => {
+    if (!obj || typeof obj !== "object") return;
+    if (!cleared && typeof obj.onDismissReplyQuote === "function") {
+      if (callPageFn(obj, obj.onDismissReplyQuote)) cleared = true;
     }
-    if (sharesEditor) break;
+    if (
+      !cleared &&
+      typeof obj.clearQuotes === "function" &&
+      (Array.isArray(obj.quotes) || typeof obj.stageQuote === "function" || typeof obj.removeQuoteAt === "function")
+    ) {
+      if (callPageFn(obj, obj.clearQuotes)) cleared = true;
+    }
+    if (!dismissedCap && typeof obj.onDismissReplyQuotesCapAlert === "function") {
+      if (callPageFn(obj, obj.onDismissReplyQuotesCapAlert)) dismissedCap = true;
+    }
+    if (
+      !dismissedCap &&
+      typeof obj.dismissCapAlert === "function" &&
+      (Array.isArray(obj.quotes) || typeof obj.clearQuotes === "function")
+    ) {
+      if (callPageFn(obj, obj.dismissCapAlert)) dismissedCap = true;
+    }
+    if (!dismissedSnack && typeof obj.dismissSnack === "function") {
+      if (callPageFn(obj, obj.dismissSnack, "composer-quote-removed-snackbar")) dismissedSnack = true;
+    }
+  };
+
+  for (const seed of seeds) {
+    let f = getReactFiberFromNode(seed);
+    let step = 0;
+    while (f && step < 95) {
+      try {
+        inspectObject(f.memoizedProps);
+        if (f.ref && typeof f.ref === "object") inspectObject(f.ref.current);
+        if (f.memoizedProps?.ref && typeof f.memoizedProps.ref === "object") {
+          inspectObject(f.memoizedProps.ref.current);
+        }
+        let h = f.memoizedState;
+        let hi = 0;
+        while (h && hi < 60 && !cleared) {
+          const ms = h.memoizedState;
+          if (ms && typeof ms === "object") {
+            inspectObject(ms);
+            if (ms.current && typeof ms.current === "object") inspectObject(ms.current);
+          }
+          h = h.next;
+          hi++;
+        }
+      } catch {
+        /* ignore */
+      }
+      if (cleared && (dismissedSnack || step > 45)) break;
+      f = f.return;
+      step++;
+    }
+    if (cleared) return true;
   }
 
   return false;
+}
+
+/**
+ * Dismiss Gemini's native composer quote pill(s).
+ * Prefers invoking Neon Island's React Fiber `onDismissReplyQuote` / `clearQuotes` directly
+ * (clearing all staged quotes atomically without triggering the 5s undo snackbar or stealing focus),
+ * and falls back to clicking all matching DOM dismiss buttons in reverse order.
+ */
+export function clearComposerNativeQuote(composer: Element | null | undefined): boolean {
+  if (!composer) return false;
+
+  if (clearComposerNativeQuoteViaFiber(composer)) {
+    return true;
+  }
+
+  const clickedBtns = new Set<HTMLElement>();
+  let clickedAny = false;
+
+  // Click explicit dismiss buttons in reverse order so multi-quote list indices don't shift in batched React updates.
+  for (let round = 0; round < 8; round++) {
+    const roundBtns: HTMLElement[] = [];
+    const seenRoundBtns = new Set<HTMLElement>();
+    for (const root of collectSearchRoots(composer)) {
+      try {
+        const matches = queryAllMatches(root, EXPLICIT_DISMISS_BTN_SEL);
+        for (const btn of matches) {
+          if (
+            clickedBtns.has(btn) ||
+            seenRoundBtns.has(btn) ||
+            isHiddenEl(btn) ||
+            isOwnGgppWidgetAncestor(btn) ||
+            btn.closest?.(IGNORED_ANCESTOR_SEL)
+          ) {
+            continue;
+          }
+          seenRoundBtns.add(btn);
+          roundBtns.push(btn);
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    if (roundBtns.length === 0) break;
+    for (let i = roundBtns.length - 1; i >= 0; i--) {
+      const btn = roundBtns[i];
+      clickedBtns.add(btn);
+      btn.click();
+      clickedAny = true;
+    }
+    if (!findComposerNativeQuoteEl(composer)) break;
+  }
+  if (clickedAny) return true;
+
+  for (let round = 0; round < 8; round++) {
+    const el = findComposerNativeQuoteEl(composer);
+    if (!el) break;
+
+    let clickedRound = false;
+    const directBtn = findDismissButton(el);
+    if (directBtn && !clickedBtns.has(directBtn)) {
+      clickedBtns.add(directBtn);
+      directBtn.click();
+      clickedAny = true;
+      clickedRound = true;
+    } else {
+      let parent = el.parentElement;
+      for (let depth = 0; parent && depth < 3; depth++, parent = parent.parentElement) {
+        if (parent === composer) break;
+        if (isIgnored(parent)) break;
+        const isInputContainer = (parent.tagName ?? "").toUpperCase() === "INPUT-CONTAINER";
+        const sharesEditor = isInputContainer || !!parent.querySelector?.(EDITOR_WRAPPER_SEL);
+        const siblingBtn = findDismissButton(parent, { requireExplicitOrLabel: sharesEditor });
+        if (siblingBtn && !clickedBtns.has(siblingBtn)) {
+          clickedBtns.add(siblingBtn);
+          siblingBtn.click();
+          clickedAny = true;
+          clickedRound = true;
+          break;
+        }
+        if (sharesEditor) break;
+      }
+    }
+    if (!clickedRound) break;
+  }
+
+  return clickedAny;
+}
+
+export function normalizeQuoteComparableText(raw: string): string {
+  return cleanNativeQuoteText(raw).replace(/\s+/g, " ").trim();
+}
+
+function quotePayloadsMatch(
+  cur: import("./store").NativeQuotePayload,
+  snap: import("./store").NativeQuotePayload,
+): boolean {
+  if (cur.requestId && snap.requestId && cur.requestId !== snap.requestId) return false;
+  if (cur.conversationId && snap.conversationId && cur.conversationId !== snap.conversationId) return false;
+  const a = normalizeQuoteComparableText(cur.quotedText);
+  const b = normalizeQuoteComparableText(snap.quotedText);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  // Tolerate DOM ellipsis truncation on long quotes when fiber metadata was unavailable on one side.
+  const stripEllipsis = (s: string) => s.replace(/(?:\.\.\.|…)+$/, "").trim();
+  const sa = stripEllipsis(a);
+  const sb = stripEllipsis(b);
+  if (sa.length >= 12 && sb.length >= 12) {
+    return sa.startsWith(sb) || sb.startsWith(sa);
+  }
+  return false;
+}
+
+/**
+ * Return `true` when the composer currently has one or more native quote(s) and EVERY staged quote
+ * belongs to `snapshotPayloads` captured before send. This safely allows clearing full or partial
+ * residual quotes from a multi-quote send while never dismissing a brand-new quote staged by the user.
+ */
+export function areComposerQuotesSubsetOf(
+  composer: Element | null | undefined,
+  snapshotPayloads: readonly import("./store").NativeQuotePayload[],
+): boolean {
+  if (!composer || snapshotPayloads.length === 0) return false;
+  const current = readComposerNativeQuotePayloads(composer);
+  if (current.length === 0) return false;
+  return current.every((cur) => snapshotPayloads.some((snap) => quotePayloadsMatch(cur, snap)));
 }
 
 function unwrapDomNode(el: Element | null | undefined): any {

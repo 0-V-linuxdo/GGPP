@@ -68,6 +68,7 @@ import {
 } from "./store";
 import { resolveNetHookWindow } from "../../netHook";
 import {
+  areComposerQuotesSubsetOf,
   clearComposerNativeQuote,
   findComposerNativeQuoteEl,
   readComposerNativeQuote,
@@ -1345,7 +1346,7 @@ export default definePlugin({
         let hadEditorText = false;
         let hadAttachments = false;
         let hadNativeQuote = false;
-        let restoredQuoteSnap = "";
+        let restoredQuotePayloads: import("./store").NativeQuotePayload[] = [];
         let prevCount = 0;
         let prevLastUser: HTMLElement | null = null;
         let wasReplying = isReplyingNow();
@@ -1389,8 +1390,8 @@ export default definePlugin({
           wasReplying = isReplyingNow();
           hadEditorText = !!gemini.editorText().trim();
           hadAttachments = files.length > 0 && composerHasAttachments();
-          restoredQuoteSnap = nativeQuoteRestored ? (readComposerNativeQuote(gemini.composer()) ?? "") : "";
-          hadNativeQuote = Boolean(restoredQuoteSnap);
+          restoredQuotePayloads = nativeQuoteRestored ? readComposerNativeQuotePayloads(gemini.composer()) : [];
+          hadNativeQuote = restoredQuotePayloads.length > 0 || (nativeQuoteRestored && !!findComposerNativeQuoteEl(gemini.composer()));
           const effectiveSendLevel: ThinkingLevel =
             normalizeThinkingLevel(curItem.thinkingLevel) ?? DEFAULT_THINKING_LEVEL;
           if (!isAutoModelLabel(curItem.model)) {
@@ -1477,8 +1478,27 @@ export default definePlugin({
           ui.toast({ title: "Queued message not sent", body: "Gemini didn't accept it. The queue is paused; press Resume to try again.", icon: I.list });
           return;
         }
-        if (restoredQuoteSnap && readComposerNativeQuote(gemini.composer()) === restoredQuoteSnap) {
-          clearComposerNativeQuote(gemini.composer());
+        let quotesClearedOnce = !hadNativeQuote;
+        const dismissResidualQuote = () => {
+          if (sending || key() !== ak) return;
+          const compNow = gemini.composer();
+          if (!findComposerNativeQuoteEl(compNow)) {
+            quotesClearedOnce = true;
+            return;
+          }
+          if (quotesClearedOnce) return;
+          if (restoredQuotePayloads.length > 0 && !areComposerQuotesSubsetOf(compNow, restoredQuotePayloads)) return;
+          clearComposerNativeQuote(compNow);
+          if (!findComposerNativeQuoteEl(compNow)) quotesClearedOnce = true;
+        };
+        if (hadNativeQuote) {
+          const compNow = gemini.composer();
+          if (!findComposerNativeQuoteEl(compNow)) {
+            quotesClearedOnce = true;
+          } else if (restoredQuotePayloads.length === 0 || areComposerQuotesSubsetOf(compNow, restoredQuotePayloads)) {
+            clearComposerNativeQuote(compNow);
+            if (!findComposerNativeQuoteEl(compNow)) quotesClearedOnce = true;
+          }
         }
         const advanced = advanceQueueAfterSend(list(ak), curItem.id, getQueueLoop(ak), Date.now());
         if (!advanced.keepFiles) {
@@ -1541,7 +1561,15 @@ export default definePlugin({
             if (!composerHasTextOrChips() && !composerHasAttachments()) syncEmptyComposerPostSend(gemini.editor(), ak);
             gemini.blurComposer?.();
           } else purgePersistedGeminiChatDraft(gemini.editor(), ak, { clearAttachments: true });
-          setTimeout(() => { if (!sending) { if (key() === ak) { if (!composerHasTextOrChips() && !composerHasAttachments()) syncEmptyComposerPostSend(gemini.editor(), ak); } else purgePersistedGeminiChatDraft(gemini.editor(), ak, { clearAttachments: true }); } }, 380);
+          setTimeout(() => { if (!sending) { if (key() === ak) { if (hadNativeQuote) dismissResidualQuote(); if (!composerHasTextOrChips() && !composerHasAttachments()) syncEmptyComposerPostSend(gemini.editor(), ak); } else purgePersistedGeminiChatDraft(gemini.editor(), ak, { clearAttachments: true }); } }, 380);
+          if (hadNativeQuote) {
+            setTimeout(() => {
+              if (!sending && key() === ak) {
+                dismissResidualQuote();
+                if (!composerHasTextOrChips() && !composerHasAttachments()) collapseIslandComposerPill(gemini.editor());
+              }
+            }, 900);
+          }
         }
         await waitPaintFrame();
         releaseSilent();

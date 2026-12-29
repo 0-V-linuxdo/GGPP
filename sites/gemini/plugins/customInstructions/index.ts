@@ -13,9 +13,10 @@ import type { ChatBarApi } from "../chatBar";
 import type { ConnectorIconsApi } from "../connectorIcons";
 import { BUILTIN_CONNECTOR_NAMES } from "../connectorIcons/registry";
 import {
+  areComposerQuotesSubsetOf,
   clearComposerNativeQuote,
   findComposerNativeQuoteEl,
-  readComposerNativeQuote,
+  readComposerNativeQuotePayloads,
 } from "../betterQueue/quoteHelper";
 import {
   clearComposerStagedAttachments,
@@ -217,7 +218,7 @@ export default definePlugin({
       document.documentElement.dataset.ggppRewriting = "1";
       const compBefore = gemini.composer();
       const hadNativeQuote = !!findComposerNativeQuoteEl(compBefore);
-      const quoteBeforeSend = hadNativeQuote ? readComposerNativeQuote(compBefore) : "";
+      const quotesBeforeSend = hadNativeQuote ? readComposerNativeQuotePayloads(compBefore) : [];
       const hadAttachmentsBefore = composerHasStagedAttachments(compBefore);
       const contentUsers = () =>
         gemini.qa(gemini.SEL.userQuery).filter((u) => gemini.hasUserPromptContent(u));
@@ -472,13 +473,22 @@ export default definePlugin({
                 }
               }
             }
+            let quotesClearedOnce = !hadNativeQuote;
             const dismissResidualQuote = () => {
               if (sendSeq !== mySeq || hasEditorText()) return;
               const compNow = gemini.composer();
-              if (!findComposerNativeQuoteEl(compNow)) return;
-              if (quoteBeforeSend && readComposerNativeQuote(compNow) !== quoteBeforeSend) return;
+              if (!findComposerNativeQuoteEl(compNow)) {
+                quotesClearedOnce = true;
+                return;
+              }
+              if (quotesClearedOnce) return;
+              if (quotesBeforeSend.length > 0 && !areComposerQuotesSubsetOf(compNow, quotesBeforeSend)) return;
               clearComposerNativeQuote(compNow);
+              if (!findComposerNativeQuoteEl(compNow)) quotesClearedOnce = true;
               gemini.blurComposer?.();
+              if (!hasEditorText() && !hasResidualAttachments()) {
+                collapseIslandComposerPill(gemini.editor());
+              }
             };
             if (hadNativeQuote) {
               dismissResidualQuote();
@@ -541,6 +551,7 @@ export default definePlugin({
               dismissResidualQuote();
               window.setTimeout(dismissResidualQuote, 240);
               window.setTimeout(dismissResidualQuote, 600);
+              window.setTimeout(dismissResidualQuote, 1100);
             }
           }
         } finally {
