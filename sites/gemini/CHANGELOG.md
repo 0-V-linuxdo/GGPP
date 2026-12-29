@@ -1,3 +1,8 @@
+## 0.2.288
+
+- **Fix Model Timestamp Horizontal Offset on Legacy Angular `<spark-thinking-steps>` & Indented Lists (`MessageTimestamps`)**:
+  - **Stop Skipping Visible `aria-hidden="true"` Thinking Header Labels (`MessageTimestamps`)**: Legacy Angular `<spark-thinking-steps>` renders its visible `"Finished thinking"` label inside `<span aria-hidden="true" class="gds-body-l">` because the parent `.thinking-header` holds `aria-label`; `isIgnoredTextParent()` previously skipped that span and anchored the timestamp to an indented list or block in the reply body below (~24px to the right). Non-icon text inside `.thinking-header` / thinking-header toggles is now kept as the anchor, and indented `ul`/`ol`/`blockquote` first blocks snap back to their container's left edge.
+
 ## 0.2.287
 
 - **Legacy Angular `.ql-editor` Parity for `CustomInstructions` & `PreferTask`**:

@@ -13,13 +13,14 @@ const IGNORED_TEXT_ANCESTOR_SEL = [
   ".sr-only",
   ".visually-hidden",
   "[hidden]",
-  "[aria-hidden='true']",
   "[style*='font-variation-settings']",
   "script",
   "style",
   "svg",
   "mat-icon",
   "gem-icon",
+  "[fonticon]",
+  "[data-mat-icon-name]",
   ".lumi-symbols",
   ".material-icons",
   ".material-symbols-outlined",
@@ -35,10 +36,27 @@ const IGNORED_TEXT_ANCESTOR_SEL = [
   ".avatar-gutter",
 ].join(", ");
 
+const THINKING_HEADER_LABEL_ANCESTOR_SEL = [
+  "spark-thinking-steps .thinking-header",
+  ".thinking-header",
+  "[data-testid='spark-thinking-steps-header']",
+  "[data-test-id='spark-thinking-steps-header']",
+  ".thoughts-header-button",
+  "[data-test-id='thoughts-header-button']",
+].join(", ");
+
 function isIgnoredTextParent(el: Element, host: Element): boolean {
   try {
     const match = el.closest?.(IGNORED_TEXT_ANCESTOR_SEL);
     if (match && match !== host) return true;
+    const ariaHidden = el.closest?.("[aria-hidden='true']");
+    if (ariaHidden && ariaHidden !== host) {
+      // Legacy Angular `<spark-thinking-steps>` renders its visible "Finished thinking" label
+      // inside `<span aria-hidden="true" class="gds-body-l">` because the parent `.thinking-header`
+      // carries `aria-label`. Keep that visible label instead of skipping into an indented reply body.
+      const inThinkingHeader = el.closest?.(THINKING_HEADER_LABEL_ANCESTOR_SEL);
+      if (!inThinkingHeader || inThinkingHeader === host) return true;
+    }
   } catch {
     /* stub / detached */
   }
@@ -75,7 +93,7 @@ function snapToLeadingHeaderControl(
   let left = textRect.left;
   let snapped = false;
   try {
-    const btn = parent.closest?.("button, [role='button'], .thoughts-header-button, [data-test-id='thoughts-header-button'], [data-testid='spark-thinking-steps-header']");
+    const btn = parent.closest?.("button, [role='button'], spark-thinking-steps .thinking-header, .thinking-header, .thoughts-header-button, [data-test-id='thoughts-header-button'], [data-testid='spark-thinking-steps-header']");
     if (btn && btn !== hostEl && typeof btn.getBoundingClientRect === "function") {
       const br = btn.getBoundingClientRect();
       const gap = textRect.left - br.left;
@@ -113,6 +131,15 @@ function snapToLeadingHeaderControl(
           left = cr.left;
           snapped = true;
         }
+      }
+    }
+    const indentedBlock = parent.closest?.("ul, ol, blockquote");
+    if (indentedBlock && indentedBlock !== hostEl && typeof indentedBlock.getBoundingClientRect === "function") {
+      const br = indentedBlock.getBoundingClientRect();
+      const gap = left - br.left;
+      if (br.width > 0 && br.height > 0 && gap > 0 && gap <= 48) {
+        left = br.left;
+        snapped = true;
       }
     }
   } catch {

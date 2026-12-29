@@ -345,6 +345,63 @@ describe("resolveModelTimestampStart", () => {
       (globalThis as unknown as { getComputedStyle: typeof origGetComputedStyle }).getComputedStyle = origGetComputedStyle;
     }
   });
+
+  test("aligns to Legacy Angular <spark-thinking-steps> aria-hidden label instead of indented list body", () => {
+    const thinkingHeader = {
+      closest: (s: string) => (s.includes("thinking-header") || s.includes("[role='button']") ? thinkingHeader : null),
+      getBoundingClientRect: () => ({ left: 530, right: 1238, top: 100, bottom: 128, width: 708, height: 28 }),
+    };
+    const labelSpan = {
+      closest: (s: string) => {
+        if (s.includes("aria-hidden")) return labelSpan;
+        if (s.includes("thinking-header") || s.includes("[role='button']")) return thinkingHeader;
+        return null;
+      },
+      parentElement: thinkingHeader,
+      getBoundingClientRect: () => ({ left: 530, right: 680, top: 102, bottom: 126, width: 150, height: 24 }),
+    };
+    const ulEl = {
+      getBoundingClientRect: () => ({ left: 530, right: 1238, top: 140, bottom: 200, width: 708, height: 60 }),
+    };
+    const liEl = {
+      closest: (s: string) => (s.includes("ul") ? ulEl : null),
+      getBoundingClientRect: () => ({ left: 554, right: 1238, top: 140, bottom: 164, width: 684, height: 24 }),
+    };
+    const nodes = [
+      { nodeValue: "Finished thinking", parentElement: labelSpan },
+      { nodeValue: "Indented list item", parentElement: liEl },
+    ];
+    let idx = 0;
+    let activeNode: (typeof nodes)[number] | null = null;
+    const host = {
+      querySelectorAll: () => [],
+      ownerDocument: {
+        createTreeWalker: () => ({
+          nextNode: () => (idx < nodes.length ? nodes[idx++] : null),
+        }),
+        createRange: () => ({
+          setStart(n: (typeof nodes)[number]) {
+            activeNode = n;
+          },
+          setEnd() {},
+          getBoundingClientRect: () =>
+            activeNode === nodes[0]
+              ? { left: 530, right: 540, top: 102, bottom: 126, width: 10, height: 24 }
+              : { left: 554, right: 564, top: 140, bottom: 164, width: 10, height: 24 },
+        }),
+      },
+    };
+    const origGetComputedStyle = globalThis.getComputedStyle;
+    (globalThis as unknown as { getComputedStyle: (el: unknown) => { paddingLeft?: string; fontFamily?: string } }).getComputedStyle = (el: unknown) => {
+      if (el === host) return { paddingLeft: "0px" };
+      return { fontFamily: "Google Sans, sans-serif" };
+    };
+    try {
+      expect(resolveModelTimestampStart(host as unknown as Parameters<typeof resolveModelTimestampStart>[0], 300, SEL)).toBe(230);
+    } finally {
+      (globalThis as unknown as { getComputedStyle: typeof origGetComputedStyle }).getComputedStyle = origGetComputedStyle;
+    }
+  });
 });
 
 describe("buildUserFallbackKey & chronological guard", () => {
