@@ -381,7 +381,7 @@ export function composerHasPendingAttachmentUpload(root: ParentNode | Element | 
   if (!root || typeof (root as ParentNode).querySelectorAll !== "function") return false;
   const el = root as Element;
   const scope =
-    (typeof el.closest === "function" ? el.closest("[data-chat-composer-dock], input-container, form") : null) ??
+    (typeof el.closest === "function" ? el.closest("[data-chat-composer-dock], input-container, input-area-v2, form") : null) ??
     el;
   if (typeof scope.querySelectorAll !== "function") return false;
   if (findIslandComposerUploadPending(scope)) return true;
@@ -533,7 +533,7 @@ export function clearComposerStagedAttachments(
   if (!root || typeof (root as ParentNode).querySelectorAll !== "function") return true;
   const el = root as Element;
   const scope =
-    (typeof el.closest === "function" ? el.closest("[data-chat-composer-dock], input-container, form") : null) ??
+    (typeof el.closest === "function" ? el.closest("[data-chat-composer-dock], input-container, input-area-v2, form") : null) ??
     el;
   if (typeof scope.querySelectorAll !== "function") return true;
 
@@ -591,7 +591,7 @@ export function clearComposerStagedAttachments(
   for (const node of anchorNodes) {
     if (
       node.closest?.(
-        "[data-ggpp-silent-mask], .ggpp-chatbar, [data-ggpp-own], [data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input'], button[aria-label*='Avatar' i]",
+        "[data-ggpp-silent-mask], .ggpp-chatbar, [data-ggpp-own], [data-lexical-editor='true'], .ql-editor, rich-textarea, [data-test-id='prompt-input'], [data-testid='prompt-input'], button[aria-label*='Avatar' i]",
       )
     ) {
       continue;
@@ -599,7 +599,7 @@ export function clearComposerStagedAttachments(
     let cur: HTMLElement | null = node.parentElement;
     for (let depth = 0; cur && cur !== scope && depth < 5; depth++, cur = cur.parentElement) {
       if (
-        cur.matches?.("[data-chat-composer-dock], form, input-container") ||
+        cur.matches?.("[data-chat-composer-dock], form, input-container, input-area-v2") ||
         cur.querySelector?.("[data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input'], rich-textarea")
       ) {
         break;
@@ -986,7 +986,7 @@ function invokeCollapsePillPreservingFocus(
 
 export function collapseIslandComposerPill(ed: HTMLElement | null): void {
   if (!ed || hasComposerEditorContent(ed)) return;
-  const dock = ed.closest?.<HTMLElement>("[data-chat-composer-dock], form") ?? ed;
+  const dock = ed.closest?.<HTMLElement>("[data-chat-composer-dock], input-container, input-area-v2, form") ?? ed;
   if (composerHasStagedAttachments(dock) || composerHasQuoteBanner(dock)) return;
   invokeCollapsePillPreservingFocus(ed, findIslandComposerControllerRefs(ed));
 }
@@ -999,7 +999,7 @@ export function syncEmptyComposerPostSend(ed: HTMLElement | null, convId?: strin
   if (!ed || hasComposerEditorContent(ed)) return;
   const docEl = ed.ownerDocument?.documentElement ?? (typeof document !== "undefined" ? document.documentElement : null);
   if (docEl?.dataset?.ggppRewriting === "1") return;
-  const dock = ed.closest?.<HTMLElement>("[data-chat-composer-dock], form") ?? ed;
+  const dock = ed.closest?.<HTMLElement>("[data-chat-composer-dock], input-container, input-area-v2, form") ?? ed;
   const hasAttach = composerHasStagedAttachments(dock);
   const hasQuote = composerHasQuoteBanner(dock);
   const refs = findIslandComposerControllerRefs(ed);
@@ -4960,7 +4960,7 @@ export default definePlugin({
             ) {
               return false;
             }
-            if (compForEnter.contains(e.target as Node) || tEl?.closest?.("[data-chat-composer-dock]")) return true;
+            if (compForEnter.contains(e.target as Node) || tEl?.closest?.("[data-chat-composer-dock], input-container, input-area-v2")) return true;
             if (
               e.target === document.body ||
               e.target === document.documentElement ||
