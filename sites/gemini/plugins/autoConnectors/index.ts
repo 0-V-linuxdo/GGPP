@@ -1562,6 +1562,8 @@ export default definePlugin({
       const ed = gemini.editor();
       const isLexical =
         !!ed?.hasAttribute?.("data-lexical-editor") ||
+        !!ed?.classList?.contains?.("ql-editor") ||
+        !!ed?.closest?.("rich-textarea") ||
         ((ed?.getAttribute?.("data-test-id") === "prompt-input" || ed?.getAttribute?.("data-testid") === "prompt-input") &&
           !!ed?.closest?.("[data-chat-composer-dock]"));
       const hasEditorText = () => {

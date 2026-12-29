@@ -1,3 +1,8 @@
+## 0.2.300
+
+- **Verify Rollback Draft Restoration on Legacy Angular `.ql-editor` (`AutoConnectors`)**:
+  - **Extend Verified Rollback & `skipPaste` Fallback to Legacy Quill**: Include `.ql-editor` and `rich-textarea` in `AutoConnectors`'s post-failure draft rollback verification loop (matching `BetterQueue` and `CustomInstructions`) so an unaccepted send never drops the user's original draft on Legacy Angular UI.
+
 ## 0.2.299
 
 - **Complete Legacy Angular `.ql-editor` & `input-area-v2` Guards (`BetterQueue`, `SubagentPill`, `Gemini Core`)**:
