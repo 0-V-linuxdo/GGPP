@@ -1134,4 +1134,25 @@ describe("responseMenuCleaner Island UI fallback item alignment", () => {
     expect(rowCtx.location).toBe("conversation");
     expect(rowCtx.conversationId).toBe("557e078cb4736ca1");
   });
+
+  test("proactively hides Legacy Angular message-actions More (...) button when all 4 core overflow items are hidden", async () => {
+    const { isLegacyMoreMenuGuaranteedEmpty } = await import("./rules");
+    const indexSrc = (await import("node:fs")).readFileSync(
+      new URL("./index.ts", import.meta.url),
+      "utf8",
+    );
+
+    expect(
+      isLegacyMoreMenuGuaranteedEmpty(
+        new Set(["hideListen", "hideExportToDocs", "hideDraftInGmail", "hideReportLegal"]),
+      ),
+    ).toBe(true);
+    expect(
+      isLegacyMoreMenuGuaranteedEmpty(
+        new Set(["hideExportToDocs", "hideDraftInGmail", "hideReportLegal"]),
+      ),
+    ).toBe(false);
+    expect(indexSrc).toContain('message-actions gem-icon-button:has(.ggpp-rmc-empty-trigger:not([aria-expanded="true"]))');
+    expect(indexSrc).toContain('message-actions .more-menu-button-container:has(.ggpp-rmc-empty-trigger:not([aria-expanded="true"]))');
+  });
 });

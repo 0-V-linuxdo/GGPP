@@ -14,6 +14,7 @@ import {
   findStarButton,
   isLikeButtonActive,
   isProtectedGgppElement,
+  isLegacyMoreMenuGuaranteedEmpty,
   isResponseDividerElement,
   isResponseMoreTrigger,
   isResponseOverflowMenu,
@@ -50,6 +51,8 @@ const CSS = `
 .ggpp-rmc-hidden.ggpp-native-sep,
 .ggpp-rmc-moved-inline,
 .ggpp-rmc-empty-trigger:not([aria-expanded="true"]),
+message-actions gem-icon-button:has(.ggpp-rmc-empty-trigger:not([aria-expanded="true"])),
+message-actions .more-menu-button-container:has(.ggpp-rmc-empty-trigger:not([aria-expanded="true"])),
 :is([role="menu"], .mat-mdc-menu-content, gem-menu) > :is(div, li):not([role^="menuitem"]):not(.ggpp-native-item):not(.ggpp-rmc-moved-item):has(> .ggpp-rmc-hidden):not(:has(> :not(.ggpp-rmc-hidden))),
 :is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):not([data-testid="chat-response-action-bar"] > div):not(.buttons-container-v2):not(.actions-container-v2):not(.response-actions):not(:has(button:not(.ggpp-rmc-moved-inline):not(.ggpp-rmc-empty-trigger), .ggpp-reply-model, .ggpp-star-btn)):has(> .ggpp-rmc-moved-inline:only-child),
 :is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):not([data-testid="chat-response-action-bar"] > div):not(.buttons-container-v2):not(.actions-container-v2):not(.response-actions):not(:has(button:not(.ggpp-rmc-moved-inline):not(.ggpp-rmc-empty-trigger), .ggpp-reply-model, .ggpp-star-btn)):has(> .ggpp-rmc-empty-trigger:not([aria-expanded="true"]):only-child),
@@ -534,6 +537,7 @@ export default definePlugin({
     let lastMoreTriggerEl: HTMLElement | null = null;
     const panelFirstVisible = new WeakMap<HTMLElement, HTMLElement>();
     const confirmedEmptyTriggers = new WeakMap<HTMLElement, string>();
+    let legacyConfirmedEmptySig: string | null = null;
 
     // Swallow spurious focusout events ONLY while we are synchronously hiding a focused row
     // inside processPanel (mutating === true). Never intercept real user outside-clicks.
@@ -723,7 +727,13 @@ export default definePlugin({
       }
 
       const confirmedSig = confirmedEmptyTriggers.get(moreBtn);
-      moreBtn.classList.toggle("ggpp-rmc-empty-trigger", confirmedSig === sig);
+      const isLegacyBar = bar.matches("message-actions, .response-actions") || Boolean(bar.closest("message-actions"));
+      const proactiveLegacyEmpty = isLegacyBar && isLegacyMoreMenuGuaranteedEmpty(getEnabledBuiltInKeys());
+      const shouldHide =
+        confirmedSig === sig ||
+        (isLegacyBar && legacyConfirmedEmptySig === sig) ||
+        proactiveLegacyEmpty;
+      moreBtn.classList.toggle("ggpp-rmc-empty-trigger", shouldHide);
     }
 
     function syncInlineBar(bar: HTMLElement) {
@@ -973,11 +983,20 @@ export default definePlugin({
       panel.classList.toggle("ggpp-rmc-empty-panel", isEmptyPanel);
       if (menusReady && lastMoreTriggerEl && lastMoreTriggerEl.isConnected) {
         if (visibleRemaining === 0) {
-          confirmedEmptyTriggers.set(lastMoreTriggerEl, computeEmptyTriggerSig());
+          const sig = computeEmptyTriggerSig();
+          confirmedEmptyTriggers.set(lastMoreTriggerEl, sig);
           lastMoreTriggerEl.classList.add("ggpp-rmc-empty-trigger");
+          if (lastActionBarEl?.matches?.("message-actions, .response-actions") || lastActionBarEl?.closest?.("message-actions")) {
+            legacyConfirmedEmptySig = sig;
+            syncInlineButtons();
+          }
         } else {
           confirmedEmptyTriggers.delete(lastMoreTriggerEl);
           lastMoreTriggerEl.classList.remove("ggpp-rmc-empty-trigger");
+          if (legacyConfirmedEmptySig !== null) {
+            legacyConfirmedEmptySig = null;
+            syncInlineButtons();
+          }
         }
       }
 

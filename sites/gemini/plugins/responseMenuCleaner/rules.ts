@@ -694,7 +694,7 @@ export function readIslandMoreMenuFiberItems(
   }
   let f = fiber;
   let step = 0;
-  while (f && step < 24) {
+  while (f && step < 40) {
     try {
       const props = f.memoizedProps;
       if (props && typeof props === "object") {
@@ -757,4 +757,24 @@ export function countVisibleFiberResponseMenuItems(
     if (!hidden) visible++;
   }
   return visible;
+}
+
+const LEGACY_CORE_OVERFLOW_KEYS = [
+  "hideListen",
+  "hideExportToDocs",
+  "hideDraftInGmail",
+  "hideReportLegal",
+] as const;
+
+/**
+ * On Legacy Angular UI (`message-actions`), `<mat-menu>` is lazy-rendered so there is no
+ * React fiber `items` prop to inspect before opening. When all 4 standard Legacy overflow
+ * items (`Listen`, `Export to Docs`, `Draft in Gmail`, `Report legal issue`) are hidden,
+ * the `...` button can be hidden proactively on load (unless Like/Star/GG++ items are moved into it).
+ */
+export function isLegacyMoreMenuGuaranteedEmpty(enabledBuiltInKeys: ReadonlySet<string>): boolean {
+  for (const key of LEGACY_CORE_OVERFLOW_KEYS) {
+    if (!enabledBuiltInKeys.has(key)) return false;
+  }
+  return true;
 }
