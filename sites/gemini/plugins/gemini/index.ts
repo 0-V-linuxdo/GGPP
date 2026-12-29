@@ -17,6 +17,7 @@ import {
   readIslandChatSessionActivity,
   readIslandTurnFiberActivity,
   readRelayConversationState,
+  readRelayConversationTurnsWindow,
   responseHasCompletedSubagentsBanner,
   responseHasFinalChrome,
   responseHasSubstantiveBody,
@@ -27,6 +28,12 @@ import {
   SUBAGENT_SETTLE_MS,
   type AwayEntry,
 } from "./generationState";
+import {
+  consumeInterruptedRewriteDraft,
+  createReloadMissingTurnHealer,
+  promoteRecentSendBreadcrumbs,
+  recordRecentSendBreadcrumb,
+} from "./reloadTurnHealer";
 import { readIslandElementTurnSnapshot, resolveLogicalModelGroup } from "./islandTurnSource";
 import { extractConversationIdFromHref, readSidebarConversations } from "./sidebarSync";
 import { clearComposerNativeQuote } from "../betterQueue/quoteHelper";
@@ -4530,6 +4537,27 @@ export default definePlugin({
     // request that starts right after you send, or while a reply is on screen, is treated as a reply.
     let sentAt = 0;
     let lastSentConvId: string | null = null;
+    const snapshotAndRecordSendBreadcrumb = (promptOverride?: string) => {
+      try {
+        const activeCid = parseRoute().conversationId;
+        const relayTurns = activeCid ? readRelayConversationTurnsWindow(document, activeCid, SEL.modelResponse) : [];
+        let prevTopRequestId = relayTurns.find((t) => Boolean(t.requestId))?.requestId ?? null;
+        if (!prevTopRequestId) {
+          const tailResp = qa(SEL.modelResponse).pop() ?? null;
+          prevTopRequestId = tailResp ? (readIslandElementTurnSnapshot(tailResp)?.requestId ?? null) : null;
+        }
+        const prevUserCount = qa(SEL.userQuery).filter((u) => hasUserPromptContent(u)).length;
+        const promptText = promptOverride ?? editorText();
+        recordRecentSendBreadcrumb({
+          convId: activeCid,
+          promptText,
+          prevTopRequestId,
+          prevUserCount,
+        });
+      } catch {
+        /* ignore breadcrumb errors */
+      }
+    };
     const onSend = () => {
       sentAt = Date.now();
       const activeCid = parseRoute().conversationId;
@@ -4938,6 +4966,7 @@ export default definePlugin({
                 (curComp ? qa(SEL.sendButton, curComp).find(isMainSend) : undefined) ??
                 qa(SEL.sendButton).find(isMainSend);
               if (!btn) return false;
+              snapshotAndRecordSendBreadcrumb();
               onSend();
               ctx.emit("gemini:send");
               btn.click();
@@ -4971,6 +5000,15 @@ export default definePlugin({
             return;
           }
           if (
+            !e.defaultPrevented &&
+            !betterQueueShouldIntercept &&
+            !isMentionMenuOpenNow() &&
+            !isRewritingBeforeSend() &&
+            (hasComposerEditorContent(edNow) || composerHasStagedAttachments(compNow))
+          ) {
+            snapshotAndRecordSendBreadcrumb();
+          }
+          if (
             !generating &&
             !isMentionMenuOpenNow() &&
             (hasComposerEditorContent(edNow) || composerHasStagedAttachments(compNow))
@@ -4987,8 +5025,24 @@ export default definePlugin({
     document.addEventListener(
       "click",
       (e) => {
-        if (generating) return;
         const btn = eventElement(e.target)?.closest?.<HTMLElement>(SEL.sendButton);
+        const betterQueueInterceptClick = Boolean(
+          ctx
+            .tryUse?.<{ shouldInterceptSubmit?: (opts?: { altKey?: boolean }) => boolean }>("betterQueue")
+            ?.shouldInterceptSubmit?.({ altKey: e.altKey }),
+        );
+        if (
+          btn &&
+          !e.defaultPrevented &&
+          !betterQueueInterceptClick &&
+          !isRewritingBeforeSend() &&
+          !(btn as HTMLButtonElement).disabled &&
+          btn.getAttribute("aria-disabled") !== "true" &&
+          isMainComposerSendButton(btn)
+        ) {
+          snapshotAndRecordSendBreadcrumb();
+        }
+        if (generating) return;
         if (
           btn &&
           !(btn as HTMLButtonElement).disabled &&
@@ -5045,6 +5099,40 @@ export default definePlugin({
       }
       ctx.emit("gemini:stream-start", { conversationId: id === "new" ? null : id, title: streams.get(id)!.title, hidden: document.hidden } satisfies ResponseEvent);
     });
+    const reloadTurnHealer = createReloadMissingTurnHealer({
+      getRoot: () => document,
+      getCurrentConvId: () => parseRoute().conversationId,
+      isBusyOrRewriting: () => generating || isRewritingBeforeSend(),
+      readDomUserTexts: () =>
+        qa(SEL.userQuery)
+          .filter((u) => hasUserPromptContent(u))
+          .map((u) => messageText(u)),
+      modelResponseSel: SEL.modelResponse,
+    });
+    ctx.cleanup(() => reloadTurnHealer.cancel());
+
+    const tryRestoreInterruptedRewriteDraft = (convId: string | null) => {
+      const pendingDraft = consumeInterruptedRewriteDraft(convId ?? "new");
+      if (!pendingDraft) return;
+      let attempts = 0;
+      const attemptRestore = () => {
+        if (ctx.signal.aborted) return;
+        if (!isRouteMatchingTarget(convId ?? "new")) return;
+        const ed = editor();
+        if (!ed) {
+          if (++attempts <= 20) ctx.setTimeout(attemptRestore, 120);
+          return;
+        }
+        if (!hasComposerEditorContent(ed)) {
+          setEditorText(pendingDraft, false);
+        }
+      };
+      attemptRestore();
+    };
+
+    reloadTurnHealer.scheduleForConversation(route.conversationId);
+    tryRestoreInterruptedRewriteDraft(route.conversationId);
+
     ctx.on("gemini:route", ({ route: r, prev }: { route: Route; prev: Route }) => {
       if (prev.conversationId === null && r.conversationId && streams.has("new")) {
         streams.set(r.conversationId, streams.get("new")!);
@@ -5052,7 +5140,10 @@ export default definePlugin({
       }
       if (prev.conversationId === null && r.conversationId) {
         for (const [rid, owner] of requests) if (owner === "new") requests.set(rid, r.conversationId);
+        promoteRecentSendBreadcrumbs(r.conversationId);
       }
+      reloadTurnHealer.scheduleForConversation(r.conversationId);
+      tryRestoreInterruptedRewriteDraft(r.conversationId);
     });
     ctx.on("net:stream-end", (e: { conversationId: string | null; requestId: string; error: boolean }) => {
       checkRoute();
@@ -5380,6 +5471,7 @@ export default definePlugin({
         const comp = editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
         const btn = (comp ? qa(SEL.sendButton, comp).find(isMainSend) : undefined) ?? qa(SEL.sendButton).find(isMainSend);
         if (!btn) return false;
+        snapshotAndRecordSendBreadcrumb();
         onSend();
         ctx.emit("gemini:send");
         btn.click();

@@ -4926,4 +4926,471 @@ process.exit(0);
     expect(out.ggppOwnAt1518).toBe("1");
     expect(out.catBadgeState).toBeNull();
   });
+
+  test("v0.2.279: stops GG++ thinking timer immediately when official thinking duration (Thought for 1820s / 思考了 X 秒) appears, starts fresh 0.0s subsequent timer only when needed, and prevents 30m 56s pull-back", async () => {
+    const {
+      extractNativeThinkingDurationText,
+      findThinkingAnchor,
+      hasOfficialThinkingDuration,
+      parseOfficialThinkingDurationMs,
+    } = await import("./helpers");
+
+    expect(hasOfficialThinkingDuration("Thought for 1820s >")).toBe(true);
+    expect(parseOfficialThinkingDurationMs("Thought for 1820s >")).toBe(1_820_000);
+    expect(hasOfficialThinkingDuration("Thought for 35skeyboard_arrow_down")).toBe(true);
+    expect(parseOfficialThinkingDurationMs("Thought for 35skeyboard_arrow_down")).toBe(35_000);
+    expect(hasOfficialThinkingDuration("思考了 35 秒keyboard_arrow_down")).toBe(true);
+    expect(hasOfficialThinkingDuration("Thought for 3 seconds")).toBe(true);
+    expect(parseOfficialThinkingDurationMs("Thought for 1m 20s")).toBe(80_000);
+    expect(hasOfficialThinkingDuration("Thought for <1s")).toBe(true);
+    expect(hasOfficialThinkingDuration("思考了 1820 秒 keyboard_arrow_down")).toBe(true);
+    expect(parseOfficialThinkingDurationMs("思考了 1820 秒 keyboard_arrow_down")).toBe(1_820_000);
+    expect(hasOfficialThinkingDuration("已思考 12 秒")).toBe(true);
+    expect(hasOfficialThinkingDuration("12 秒間思考しました")).toBe(true);
+    expect(hasOfficialThinkingDuration("12초 동안 생각함")).toBe(true);
+    expect(hasOfficialThinkingDuration("Pensé pendant 12 s")).toBe(true);
+    expect(hasOfficialThinkingDuration("12 Sek. nachgedacht")).toBe(true);
+
+    expect(hasOfficialThinkingDuration("Finished thinking")).toBe(false);
+    expect(hasOfficialThinkingDuration("思考完毕")).toBe(false);
+    expect(hasOfficialThinkingDuration("Thinking it through...")).toBe(false);
+    expect(hasOfficialThinkingDuration("正在深入思考…")).toBe(false);
+    expect(hasOfficialThinkingDuration("Verified the requested queue thinking level for v0.2.273.")).toBe(false);
+    expect(hasOfficialThinkingDuration("GG++ v0.2.267修复计时器与蓝点显示问题。")).toBe(false);
+
+    const ownBadge = makeNode("span", { className: TIMER_BADGE_CLASS });
+    ownBadge.textContent = "12.4s";
+    (ownBadge as any).dataset = { ggppOwn: "1" };
+    const spanLbl = makeNode("span");
+    spanLbl.textContent = "Thought for";
+    const insideHeader = makeNode("thought-header", {
+      children: [spanLbl, ownBadge],
+    });
+    expect(extractNativeThinkingDurationText(insideHeader as unknown as HTMLElement)).toBe("Thought for");
+    expect(hasOfficialThinkingDuration(insideHeader as unknown as HTMLElement)).toBe(false);
+    expect(findThinkingAnchor(makeNode("model-response", { children: [insideHeader] }) as unknown as ParentNode)?.el).toBe(
+      insideHeader as unknown as HTMLElement,
+    );
+
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "./index.ts");
+    const driver = `
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin: (p) => p }));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({ I: new Proxy({}, { get: (_, n) => String(n) }) }));
+
+const t172100 = 1798507260000;
+const t175120 = t172100 + 1820_000;
+const t175156 = t175120 + 36_000;
+let fakeNow = t172100;
+Date.now = () => fakeNow;
+
+const sessionMap = new Map();
+globalThis.sessionStorage = {
+  getItem: (k) => (sessionMap.has(k) ? sessionMap.get(k) : null),
+  setItem: (k, v) => { sessionMap.set(k, String(v)); },
+  removeItem: (k) => { sessionMap.delete(k); },
+  clear: () => { sessionMap.clear(); },
+};
+
+const moInstances = [];
+globalThis.MutationObserver = class {
+  constructor(cb) { this.cb = cb; this.target = null; moInstances.push(this); }
+  observe(t) { this.target = t; }
+  disconnect() { this.target = null; }
+};
+
+function makeEl(tag, attrs = {}) {
+  const el = {
+    tagName: tag.toUpperCase(),
+    nodeType: 1,
+    dataset: {},
+    style: {},
+    className: attrs.class || "",
+    _ownText: attrs.text || "",
+    children: [],
+    isConnected: true,
+    parentElement: null,
+    parentNode: null,
+    nextElementSibling: null,
+    previousElementSibling: null,
+    get nextSibling() { return this.nextElementSibling; },
+    get firstChild() { return this.children[0] ?? null; },
+    get lastElementChild() { return this.children[this.children.length - 1] ?? null; },
+    get textContent() {
+      if (this.children.length === 0) return this._ownText;
+      return (this._ownText ? this._ownText + " " : "") + this.children.map((c) => c.textContent).join(" ");
+    },
+    set textContent(v) {
+      this.children = [];
+      this._ownText = String(v ?? "");
+    },
+    _attrs: new Map(Object.entries(attrs)),
+    getAttribute(k) { return this._attrs.has(k) ? String(this._attrs.get(k)) : null; },
+    setAttribute(k, v) {
+      this._attrs.set(k, String(v));
+      if (k === "class") this.className = String(v);
+      if (k.startsWith("data-")) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        this.dataset[camel] = String(v);
+      }
+    },
+    removeAttribute(k) { this._attrs.delete(k); },
+    hasAttribute(k) { return this._attrs.has(k); },
+    contains(n) { return n === this || this.children.some((c) => c.contains?.(n)); },
+    compareDocumentPosition(other) {
+      const flat = [];
+      const collect = (arr) => { for (const x of arr) { flat.push(x); if (x.children) collect(x.children); } };
+      collect(allTranscriptNodes);
+      const a = flat.indexOf(this);
+      const b = flat.indexOf(other);
+      if (a < 0 || b < 0 || a === b) return 0;
+      return a < b ? 4 : 2;
+    },
+    syncSiblings() {
+      for (let i = 0; i < this.children.length; i++) {
+        this.children[i].previousElementSibling = this.children[i - 1] ?? null;
+        this.children[i].nextElementSibling = this.children[i + 1] ?? null;
+      }
+    },
+    append(...nodes) {
+      for (const n of nodes) {
+        n.remove?.();
+        n.parentElement = this;
+        n.parentNode = this;
+        n.isConnected = true;
+        this.children.push(n);
+      }
+      this.syncSiblings();
+    },
+    appendChild(n) { this.append(n); return n; },
+    insertBefore(node, ref) {
+      node.remove?.();
+      node.parentElement = this;
+      node.parentNode = this;
+      node.isConnected = true;
+      const idx = ref ? this.children.indexOf(ref) : -1;
+      if (idx >= 0) this.children.splice(idx, 0, node);
+      else this.children.push(node);
+      this.syncSiblings();
+      return node;
+    },
+    insertAdjacentElement(pos, child) {
+      if (pos !== "afterend" || !this.parentElement) return null;
+      child.remove?.();
+      const idx = this.parentElement.children.indexOf(this);
+      this.parentElement.children.splice(idx + 1, 0, child);
+      child.parentElement = this.parentElement;
+      child.parentNode = this.parentElement;
+      child.isConnected = true;
+      this.parentElement.syncSiblings();
+      return child;
+    },
+    remove() {
+      this.isConnected = false;
+      if (this.parentElement) {
+        const p = this.parentElement;
+        const idx = p.children.indexOf(this);
+        if (idx >= 0) p.children.splice(idx, 1);
+        this.parentElement = null;
+        this.parentNode = null;
+        p.syncSiblings();
+      }
+    },
+    matches(sel) {
+      const dtid = this.getAttribute("data-testid") || this.getAttribute("data-test-id") || "";
+      if (sel.includes("model-response") && this.getAttribute("data-test-id") === "model-response") return true;
+      if (sel.includes("user-query") && this.getAttribute("data-test-id") === "user-query") return true;
+      if (sel.includes("spark-thinking-steps-header") && dtid === "spark-thinking-steps-header") return true;
+      if (sel.includes("spark-thinking-steps") && !sel.includes("-header") && dtid === "spark-thinking-steps") return true;
+      if (sel.includes("structured-thinking-card-toggle") && dtid === "structured-thinking-card-toggle") return true;
+      if (sel.includes("data-model-response-turn-id") && this.hasAttribute("data-model-response-turn-id")) return true;
+      if (sel.includes("chat-response-action-bar") && dtid === "chat-response-action-bar") return true;
+      if (sel.includes("optimistic-steering-thinking") && dtid === "optimistic-steering-thinking") return true;
+      if (sel.includes("ggpp-timer-fallback-row") && String(this.className).includes("ggpp-timer-fallback-row")) return true;
+      if (sel.includes("ggpp-response-timer") && String(this.className).includes("ggpp-response-timer")) {
+        if (sel.includes('data-state="done"')) return this.dataset.state === "done";
+        return true;
+      }
+      return false;
+    },
+    closest(sel) {
+      let cur = this;
+      while (cur) { if (cur.matches?.(sel)) return cur; cur = cur.parentElement; }
+      return null;
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => {
+        for (const c of n.children || []) {
+          if (c.matches?.(sel)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    },
+  };
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith("data-")) el.setAttribute(k, v);
+  }
+  return el;
+}
+
+let allTranscriptNodes = [];
+let extraDocNodes = [];
+globalThis.Node = Object;
+globalThis.document = {
+  hidden: false,
+  documentElement: makeEl("html"),
+  body: makeEl("body"),
+  createElement: (t) => makeEl(t),
+  querySelectorAll: (sel) => {
+    const out = [];
+    for (const root of [...allTranscriptNodes, ...extraDocNodes]) {
+      if (root.matches?.(sel)) out.push(root);
+      out.push(...(root.querySelectorAll?.(sel) ?? []));
+    }
+    return out;
+  },
+  addEventListener() {},
+  removeEventListener() {},
+};
+globalThis.window = { addEventListener() {}, removeEventListener() {} };
+
+let currentConv = "c_1721_thought";
+let generating = true;
+let responses = [];
+let userNodes = [];
+let nextIv = 1;
+const activeIntervals = new Map();
+globalThis.setInterval = (fn) => { const id = nextIv++; activeIntervals.set(id, fn); return id; };
+globalThis.clearInterval = (id) => { activeIntervals.delete(id); };
+const tickAll = () => { for (const fn of [...activeIntervals.values()]) fn(); };
+
+let persistedDurations = {};
+let persistedAuth = [];
+const mod = await import(pathToFileURL(target).href);
+const plugin = mod.default;
+
+async function boot() {
+  const listeners = new Map();
+  await plugin.start({
+    settings: { keepAfterComplete: true, showTenths: false },
+    signal: new AbortController().signal,
+    css() {},
+    on(ev, fn) { listeners.set(ev, fn); },
+    cleanup() {},
+    setTimeout: (fn) => { fn(); return 1; },
+    clearTimeout() {},
+    data: {
+      get: async (k) => (k === "authoritativeKeys" ? [...persistedAuth] : { ...persistedDurations }),
+      set: async (k, v) => {
+        if (k === "authoritativeKeys") persistedAuth = [...v];
+        if (k === "durations") persistedDurations = { ...v };
+      },
+    },
+    use() {
+      return {
+        SEL: {
+          modelResponse: "[data-test-id='model-response']",
+          thoughts: "[data-testid='spark-thinking-steps-header'], [data-testid='structured-thinking-card-toggle']",
+          conversationTurn: ".conversation-container",
+          userQuery: "[data-test-id='user-query']",
+          responseActions: "[data-testid='chat-response-action-bar']",
+          error: ".error-message",
+          sendButton: "[data-test-id='send-button']",
+        },
+        route: () => ({ conversationId: currentConv }),
+        isGenerating: () => generating,
+        editor: () => null,
+        qa: (sel) => (sel.includes("model-response") ? [...responses] : sel.includes("user-query") ? [...userNodes] : []),
+        watch: () => () => {},
+        responseId: (el) => el?.getAttribute?.("data-response-id") ?? null,
+        hasUserPromptContent: (u) => Boolean((u.textContent || "").trim()),
+        messages: () => allTranscriptNodes.map((el) => ({ role: el.getAttribute("data-test-id") === "user-query" ? "user" : "model", el })),
+        messageText: (el) => el.textContent,
+      };
+    },
+  });
+  return listeners;
+}
+
+const u1 = makeEl("section", { "data-test-id": "user-query", text: "Analyze architecture" });
+const m1 = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "streaming", "data-response-id": "r_1721_turn1", "data-ggpp-start-ms": String(t172100) });
+const steps1 = makeEl("div", { "data-testid": "spark-thinking-steps" });
+const row1 = makeEl("div");
+const btn1 = makeEl("button", { "data-testid": "spark-thinking-steps-header", text: "Thinking deeply..." });
+row1.append(btn1);
+steps1.append(row1);
+const body1 = makeEl("div", { "data-model-response-turn-id": "r_1721_turn1", text: "" });
+m1.append(steps1, body1);
+m1.__reactFiber$neon = { memoizedProps: { value: { turnId: "r_1721_turn1", requestId: "r_1721_turn1", timestampMs: t172100, hasStreamedInMount: true, isSettled: false } }, return: null };
+
+userNodes = [u1];
+responses = [m1];
+allTranscriptNodes = [u1, m1];
+const listenersA = await boot();
+
+fakeNow = t175120 - 1000;
+tickAll();
+const beforeOfficialNextText = btn1.nextElementSibling?.textContent ?? null;
+
+fakeNow = t175120;
+btn1.textContent = "Thought for 1820s";
+for (const mo of moInstances) {
+  if (mo.target === btn1) mo.cb([{ target: btn1, type: "characterData" }]);
+}
+const immediateAfterOfficialNext = btn1.nextElementSibling;
+const fallbackSlotA = m1.querySelector(".ggpp-timer-fallback-row");
+const slotPlacedBelowStepsAndAboveBody =
+  m1.children.indexOf(fallbackSlotA) > m1.children.indexOf(steps1) &&
+  m1.children.indexOf(fallbackSlotA) < m1.children.indexOf(body1);
+
+fakeNow = t175156;
+body1.textContent = "Detailed synthesis output...";
+listenersA.get("ggpp:response-start-sync")({ el: m1, startMs: t172100, conversationId: currentConv });
+tickAll();
+const livePostAt36sNextToThinking = btn1.nextElementSibling;
+const livePostAt36sSlotText = fallbackSlotA?.querySelector(".ggpp-response-timer")?.textContent ?? null;
+const livePostAt36sSlotState = fallbackSlotA?.querySelector(".ggpp-response-timer")?.dataset?.state ?? null;
+
+generating = false;
+m1.setAttribute("data-turn-status", "settled");
+m1.append(makeEl("div", { "data-testid": "chat-response-action-bar" }));
+m1.__reactFiber$neon = {
+  memoizedProps: {
+    value: {
+      turnId: "r_1721_turn1",
+      requestId: "r_1721_turn1",
+      timestampMs: t172100,
+      hasStreamedInMount: true,
+      isSettled: true,
+      relayWallDurationMs: 1_856_000,
+    },
+  },
+  return: null,
+};
+listenersA.get("gemini:response-end")({
+  conversationId: currentConv,
+  responseEl: m1,
+  responseId: "r_1721_turn1",
+  startedAt: t172100,
+  duration: 1_856_000,
+});
+const doneNextToThinkingA = btn1.nextElementSibling;
+const donePostBadgeA = m1.querySelector(".ggpp-timer-fallback-row")?.querySelector(".ggpp-response-timer");
+const donePostSlotTextA = donePostBadgeA?.textContent ?? null;
+const donePostSlotStateA = donePostBadgeA?.dataset?.state ?? null;
+
+sessionMap.clear();
+currentConv = "c_steer_flow";
+fakeNow = t172100;
+generating = true;
+const uS1 = makeEl("section", { "data-test-id": "user-query", text: "Initial task" });
+const mS1 = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "streaming", "data-response-id": "r_steer_1", "data-ggpp-start-ms": String(t172100) });
+const sRow1 = makeEl("div");
+const sBtn1 = makeEl("button", { "data-testid": "spark-thinking-steps-header", text: "正在深入思考…" });
+sRow1.append(sBtn1);
+mS1.append(sRow1);
+userNodes = [uS1];
+responses = [mS1];
+allTranscriptNodes = [uS1, mS1];
+await boot();
+
+fakeNow = t175120;
+sBtn1.textContent = "思考了 1820 秒";
+const uS2 = makeEl("section", { "data-test-id": "user-query", text: "Steer instruction" });
+const optSteer = makeEl("div", { "data-testid": "optimistic-steering-thinking", text: "正在深入思考…" });
+userNodes = [uS1, uS2];
+allTranscriptNodes = [uS1, mS1, uS2];
+extraDocNodes = [optSteer];
+tickAll();
+const steerOldBtnSibling = sBtn1.nextElementSibling;
+const optSteerHasRunningBadge = Boolean(optSteer.querySelector(".ggpp-response-timer"));
+
+fakeNow = t175156;
+extraDocNodes = [];
+const mS2 = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "streaming", "data-response-id": "r_steer_2" });
+const sRow2 = makeEl("div");
+const sBtn2 = makeEl("button", { "data-testid": "spark-thinking-steps-header", text: "正在深入思考…" });
+sRow2.append(sBtn2);
+mS2.append(sRow2);
+mS2.__reactFiber$neon = { memoizedProps: { value: { turnId: "r_steer_2", timestampMs: t172100, isSettled: false } }, return: null };
+responses = [mS1, mS2];
+allTranscriptNodes = [uS1, mS1, uS2, mS2];
+tickAll();
+const steerNewBtnText = sBtn2.nextElementSibling?.textContent ?? null;
+const steerOldBtnStillClean = sBtn1.nextElementSibling === null && mS1.querySelectorAll(".ggpp-response-timer").length === 0;
+
+sessionMap.clear();
+currentConv = "c_instant_done";
+fakeNow = t172100;
+generating = true;
+const uC = makeEl("section", { "data-test-id": "user-query", text: "Quick math" });
+const mC = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "streaming", "data-response-id": "r_quick_c" });
+const cRow = makeEl("div");
+const cBtn = makeEl("button", { "data-testid": "structured-thinking-card-toggle", text: "Thinking..." });
+cRow.append(cBtn);
+mC.append(cRow);
+userNodes = [uC];
+responses = [mC];
+allTranscriptNodes = [uC, mC];
+await boot();
+fakeNow = t172100 + 12_000;
+generating = false;
+mC.setAttribute("data-turn-status", "settled");
+cBtn.textContent = "Thought for 12s";
+tickAll();
+const quickTurnBadgeCount = mC.querySelectorAll(".ggpp-response-timer").length + (cBtn.nextElementSibling ? 1 : 0);
+
+console.log(JSON.stringify({
+  beforeOfficialNextText,
+  immediateAfterOfficialNext: immediateAfterOfficialNext?.textContent ?? null,
+  slotPlacedBelowStepsAndAboveBody,
+  livePostAt36sNextToThinking: livePostAt36sNextToThinking?.textContent ?? null,
+  livePostAt36sSlotText,
+  livePostAt36sSlotState,
+  doneNextToThinkingA: doneNextToThinkingA?.textContent ?? null,
+  donePostSlotTextA,
+  donePostSlotStateA,
+  steerOldBtnSibling: steerOldBtnSibling?.textContent ?? null,
+  optSteerHasRunningBadge,
+  steerNewBtnText,
+  steerOldBtnStillClean,
+  quickTurnBadgeCount,
+}));
+process.exit(0);
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.beforeOfficialNextText).toBe("30m 19s");
+    expect(out.immediateAfterOfficialNext).toBeNull();
+    expect(out.slotPlacedBelowStepsAndAboveBody).toBe(true);
+    expect(out.livePostAt36sNextToThinking).toBeNull();
+    expect(out.livePostAt36sSlotText).toBe("36s");
+    expect(out.livePostAt36sSlotState).toBe("running");
+    expect(out.doneNextToThinkingA).toBeNull();
+    expect(out.donePostSlotTextA).toBe("36s");
+    expect(out.donePostSlotStateA).toBe("done");
+    expect(out.steerOldBtnSibling).toBeNull();
+    expect(out.optSteerHasRunningBadge).toBe(true);
+    expect(out.steerNewBtnText).toBe("36s");
+    expect(out.steerOldBtnStillClean).toBe(true);
+    expect(out.quickTurnBadgeCount).toBe(0);
+  });
 });

@@ -1824,6 +1824,7 @@ export function probeAndHealStalledIslandTurn(
         const mcData = cur.updateQueue?.memoCache?.data;
         if (isArrayLikeList(mcData)) {
           const outerLen = Math.min(Number(mcData.length) || 0, 256);
+          let fallbackRefreshFn: ((onDone?: () => void) => any) | null = null;
           for (let i = 0; i < outerLen && !refreshTurnsFn; i++) {
             const slot = mcData[i];
             if (isArrayLikeList(slot)) {
@@ -1831,15 +1832,22 @@ export function probeAndHealStalledIslandTurn(
               for (let j = 0; j < innerLen; j++) {
                 const entry = slot[j];
                 if (entry && typeof entry === "object" && typeof entry.refreshTurns === "function") {
-                  refreshTurnsFn = entry.refreshTurns;
-                  break;
+                  if ("loadedTurnRequestIds" in entry || "onConnectConversation" in entry) {
+                    refreshTurnsFn = entry.refreshTurns;
+                    break;
+                  }
+                  if (!fallbackRefreshFn) fallbackRefreshFn = entry.refreshTurns;
                 }
               }
             } else if (slot && typeof slot === "object" && typeof slot.refreshTurns === "function") {
-              refreshTurnsFn = slot.refreshTurns;
-              break;
+              if ("loadedTurnRequestIds" in slot || "onConnectConversation" in slot) {
+                refreshTurnsFn = slot.refreshTurns;
+                break;
+              }
+              if (!fallbackRefreshFn) fallbackRefreshFn = slot.refreshTurns;
             }
           }
+          if (!refreshTurnsFn && fallbackRefreshFn) refreshTurnsFn = fallbackRefreshFn;
         }
       }
       if (!refreshTurnsFn && cur.memoizedState && typeof cur.memoizedState === "object") {
@@ -2081,4 +2089,256 @@ export function readIslandChatSessionActivity(
         isSubagentAwaitingInput,
       }
     : null;
+}
+
+export interface RelayTurnWindowEntry {
+  requestId: string | null;
+  clientLocalTurnId: string | null;
+  queryText: string;
+  timestampMs: number | null;
+  isRequestHidden: boolean;
+}
+
+function parseRelayIsoOrEpochMs(raw: unknown): number | null {
+  if (typeof raw === "number" && Number.isFinite(raw) && raw > 0) {
+    return raw > 1e14 ? Math.round(raw / 1000) : raw < 1e11 ? Math.round(raw * 1000) : raw;
+  }
+  if (typeof raw === "string" && raw.trim()) {
+    const trimmed = raw.trim();
+    if (/^\d{10,17}$/.test(trimmed)) {
+      const n = Number(trimmed);
+      return n > 1e14 ? Math.round(n / 1000) : n < 1e11 ? Math.round(n * 1000) : n;
+    }
+    const parsed = Date.parse(trimmed);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return null;
+}
+
+export function readRelayConversationTurnsWindow(
+  root: ParentNode | null | undefined,
+  conversationId: string | null | undefined,
+  modelResponseSel = "model-response",
+): RelayTurnWindowEntry[] {
+  const normId = normalizeConversationId(conversationId);
+  if (!normId) return [];
+
+  let env: any = cachedSidebarRelayEnv;
+  if (!env && root && typeof (root as ParentNode & { querySelector?: (s: string) => Element | null }).querySelector === "function") {
+    const seedSel = `${modelResponseSel}, [data-test-id='user-query'], [data-testid='user-query'], [data-chat-island-root], [data-chat-container], [data-chat-composer-dock], main`;
+    try {
+      const seed = (root as ParentNode & { querySelector: (s: string) => Element | null }).querySelector(seedSel);
+      if (seed) env = extractRelayFromTarget(seed).env ?? cachedSidebarRelayEnv;
+    } catch {
+      /* ignore selector errors */
+    }
+    if (!env) {
+      try {
+        const pageDoc = typeof unsafeWindow !== "undefined" && unsafeWindow?.document ? unsafeWindow.document : null;
+        if (pageDoc && typeof pageDoc.querySelector === "function") {
+          const pageSeed = pageDoc.querySelector(seedSel);
+          if (pageSeed) env = extractRelayFromTarget(pageSeed).env ?? cachedSidebarRelayEnv;
+        }
+      } catch {
+        /* ignore cross-compartment errors */
+      }
+    }
+  }
+  const src = env?.getStore?.()?.getSource?.();
+  if (!src || typeof src.get !== "function") return [];
+
+  const connKeys = [
+    `client:root:viewer:__usePersistedChatSession_conversationTurns_connection(conversationId:"c_${normId}")`,
+    `client:root:viewer:__usePersistedChatSession_conversationTurns_connection(conversationId:"${normId}")`,
+    `client:root:viewer:conversationTurns(conversationId:"c_${normId}",first:10)`,
+    `client:root:viewer:conversationTurns(conversationId:"${normId}",first:10)`,
+  ];
+
+  let connRec: any = null;
+  try {
+    for (const ck of connKeys) {
+      const cand = src.get(ck);
+      if (cand && typeof cand === "object" && cand.edges) {
+        connRec = cand;
+        break;
+      }
+    }
+  } catch {
+    return [];
+  }
+  if (!connRec) return [];
+
+  const out: RelayTurnWindowEntry[] = [];
+  try {
+    const rawEdges = isArrayLikeList(connRec.edges?.__refs)
+      ? connRec.edges.__refs
+      : isArrayLikeList(connRec.edges)
+        ? connRec.edges
+        : [];
+    const len = Math.min(Number(rawEdges.length) || 0, 64);
+    for (let i = 0; i < len; i++) {
+      const item = rawEdges[i];
+      const edgeRec = typeof item === "string" ? src.get(item) : item?.__ref ? src.get(item.__ref) : item;
+      const nodeId = edgeRec?.node?.__ref;
+      const node = typeof nodeId === "string" ? src.get(nodeId) : edgeRec?.node;
+      if (!node || typeof node !== "object") continue;
+
+      const ident = node.currentTurnIdentifiers?.__ref
+        ? src.get(node.currentTurnIdentifiers.__ref)
+        : node.currentTurnIdentifiers;
+      const vis = node.visibilityOption?.__ref ? src.get(node.visibilityOption.__ref) : node.visibilityOption;
+      const req = node.request?.__ref ? src.get(node.request.__ref) : node.request;
+      const query = req?.query?.__ref ? src.get(req.query.__ref) : req?.query;
+
+      const requestId = typeof ident?.requestId === "string" && ident.requestId.trim() ? ident.requestId.trim() : null;
+      const clientLocalTurnId =
+        typeof node.clientLocalTurnId === "string" && node.clientLocalTurnId.trim()
+          ? node.clientLocalTurnId.trim()
+          : null;
+      const queryText = typeof query?.text === "string" ? query.text : "";
+      const timestampMs = parseRelayIsoOrEpochMs(node.timestamp ?? req?.timestamp);
+      const isRequestHidden = Boolean(vis?.hideRequestOnClient || vis?.hideRequestFromUser);
+
+      out.push({
+        requestId,
+        clientLocalTurnId,
+        queryText,
+        timestampMs,
+        isRequestHidden,
+      });
+    }
+  } catch {
+    /* ignore store traversal errors */
+  }
+  return out;
+}
+
+export function triggerIslandRefreshTurns(
+  root: ParentNode | null | undefined,
+  conversationId: string | null | undefined,
+  modelResponseSel = "model-response",
+  onComplete?: () => void,
+): boolean {
+  const normConvId = normalizeConversationId(conversationId);
+  if (!normConvId || !root) return false;
+
+  const findSeedFiber = (docRoot: ParentNode): any => {
+    try {
+      if (typeof docRoot.querySelectorAll === "function") {
+        const resps = docRoot.querySelectorAll(modelResponseSel);
+        if (resps.length > 0) {
+          const f = findReactFiberOnNode(resps[resps.length - 1]);
+          if (f) return f;
+        }
+        const users = docRoot.querySelectorAll("[data-test-id='user-query'], [data-testid='user-query']");
+        if (users.length > 0) {
+          const f = findReactFiberOnNode(users[users.length - 1]);
+          if (f) return f;
+        }
+      }
+      if (typeof (docRoot as ParentNode & { querySelector?: (s: string) => Element | null }).querySelector === "function") {
+        const seeds = [
+          "[data-chat-composer-dock] form",
+          "[data-chat-composer-dock]",
+          "[data-chat-island-root]",
+          "[data-chat-container]",
+          "main",
+        ];
+        for (const sel of seeds) {
+          const el = (docRoot as ParentNode & { querySelector: (s: string) => Element | null }).querySelector(sel);
+          const f = el ? findReactFiberOnNode(el) : null;
+          if (f) return f;
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+    return null;
+  };
+
+  let fiber = findSeedFiber(root);
+  if (!fiber) {
+    try {
+      const pageDoc = typeof unsafeWindow !== "undefined" && unsafeWindow?.document ? unsafeWindow.document : null;
+      if (pageDoc && pageDoc !== root) fiber = findSeedFiber(pageDoc);
+    } catch {
+      /* ignore cross-compartment errors */
+    }
+  }
+  if (!fiber) return false;
+
+  let preferredFn: ((cb?: () => void) => any) | null = null;
+  let fallbackFn: ((arg?: any) => any) | null = null;
+  let fallbackTakesCallback = false;
+
+  const inspectEntry = (entry: any, fromContext = false) => {
+    if (!entry || typeof entry !== "object" || typeof entry.refreshTurns !== "function") return;
+    if ("loadedTurnRequestIds" in entry || "onConnectConversation" in entry || "pendingConnects" in entry) {
+      if (!preferredFn) preferredFn = entry.refreshTurns;
+      return;
+    }
+    if (!fallbackFn) {
+      fallbackFn = entry.refreshTurns;
+      fallbackTakesCallback = fromContext && ("hasActiveStream" in entry || "isStreaming" in entry);
+    }
+  };
+
+  try {
+    for (let cur = fiber, d = 0; cur && d < 220 && !preferredFn; cur = cur.return, d++) {
+      for (let cl = cur.dependencies?.firstContext; cl; cl = cl.next) {
+        inspectEntry(cl.memoizedValue ?? cl.context?._currentValue, true);
+      }
+      if (cur.memoizedState && typeof cur.memoizedState === "object") {
+        for (let hk = cur.memoizedState, hg = 0; hk && hg < 60 && !preferredFn; hk = hk.next, hg++) {
+          inspectEntry(hk.memoizedState?.current, false);
+        }
+      }
+      const mcData = cur.updateQueue?.memoCache?.data;
+      if (isArrayLikeList(mcData)) {
+        const outerLen = Math.min(Number(mcData.length) || 0, 256);
+        for (let i = 0; i < outerLen && !preferredFn; i++) {
+          const slot = mcData[i];
+          if (isArrayLikeList(slot)) {
+            const innerLen = Math.min(Number(slot.length) || 0, 256);
+            for (let j = 0; j < innerLen && !preferredFn; j++) {
+              inspectEntry(slot[j], false);
+            }
+          } else {
+            inspectEntry(slot, false);
+          }
+        }
+      }
+    }
+  } catch {
+    /* ignore Xray / fiber walk errors */
+  }
+
+  const targetFn = preferredFn ?? fallbackFn;
+  if (!targetFn) return false;
+  const passCallback = Boolean(preferredFn || fallbackTakesCallback);
+
+  let settled = false;
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    try {
+      onComplete?.();
+    } catch {
+      /* ignore callback errors */
+    }
+  };
+
+  try {
+    const pageWin = getPageWindow();
+    if (passCallback) {
+      targetFn(toPageCallback(() => finish(), pageWin));
+      setTimeout(finish, 6_000);
+    } else {
+      targetFn();
+      setTimeout(finish, 500);
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }

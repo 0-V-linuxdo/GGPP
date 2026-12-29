@@ -39,7 +39,8 @@ import {
   syncEmptyComposerPostSend,
   type GeminiApi,
 } from "../gemini";
-import { normalizeConversationId } from "../gemini/generationState";
+import { normalizeConversationId, readRelayConversationTurnsWindow } from "../gemini/generationState";
+import { beginPreSendRewriteGuard } from "../gemini/reloadTurnHealer";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { UiApi } from "../ui";
 import { computeNativeTooltipPosition } from "../ui/nativeTooltip";
@@ -1541,6 +1542,18 @@ export default definePlugin({
       const prevUsers = contentUsers();
       const prevUserCount = prevUsers.length;
       const prevLastUser = prevUsers[prevUsers.length - 1] ?? null;
+      const prevTopRequestId =
+        convKey !== "new"
+          ? (readRelayConversationTurnsWindow(document, convKey, gemini.SEL.modelResponse).find((t) =>
+              Boolean(t.requestId),
+            )?.requestId ?? null)
+          : null;
+      const rewriteGuard = beginPreSendRewriteGuard({
+        convKey,
+        rawDraft,
+        prevTopRequestId,
+        prevUserCount,
+      });
       const wasGeneratingBefore = gemini.isGenerating();
       const ed = gemini.editor();
       const isLexical =
@@ -1612,6 +1625,7 @@ export default definePlugin({
             clicked = gemini.send();
             if (clicked) {
               dispatchTriggered = true;
+              rewriteGuard.markDispatched(expanded);
               // When files/images are staged, Neon Island's `onSend` returns `"deferred-no-cooldown"` while
               // the upload finishes and defers `resetAfterSend()` gated on `snapshotToken`; allow up to 8s
               // so we never hit `!sent` rollback mid-upload and invalidate `snapshotToken`.
@@ -1630,6 +1644,7 @@ export default definePlugin({
               (!clicked || (!hadAttachmentsBefore && isActionableSendButton(gemini.sendButton())))
             ) {
               dispatchTriggered = true;
+              rewriteGuard.markDispatched(expanded);
               ed.focus?.();
               ed.dispatchEvent(
                 new KeyboardEvent("keydown", {
@@ -1820,6 +1835,7 @@ export default definePlugin({
             }
           }
         } finally {
+          rewriteGuard.release();
           endSilent?.();
           delete document.documentElement.dataset.ggppRewriting;
           delete document.documentElement.dataset.ggppAcSending;

@@ -65,6 +65,260 @@ export const FALLBACK_HEADER_SELECTORS = [
   "[data-testid='model-response-header']",
 ] as const;
 
+const NATIVE_THINKING_NOISE_TAG_RE = /^(?:svg|mat-icon|gem-icon|style|script)$/i;
+const NATIVE_THINKING_NOISE_CLASS_RE =
+  /\b(?:ggpp-response-timer|google-symbols|lumi-symbols|material-icons|material-symbols-outlined|material-symbols-rounded|material-symbols-sharp)\b/i;
+const ICON_LIGATURE_WORD_RE =
+  /(?:\b|(?<=\d[a-zA-Z]?)|(?<=[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]))(?:chevron_right|chevron_left|expand_more|expand_less|keyboard_arrow_down|keyboard_arrow_up|keyboard_arrow_right|keyboard_arrow_left|arrow_forward_ios|arrow_drop_down|arrow_drop_up|progress_activity|auto_awesome|psychology)\b/gi;
+const ZERO_WIDTH_CHAR_RE = /[\u200B-\u200D\u2060\uFEFF]+/g;
+const NBSP_CHAR_RE = /[\u00A0\u202F]+/g;
+const LEADING_CHEVRON_CHAR_RE = /^[‹«❮›»❯⌃⌄▾▴▼▲→←\s]+/;
+const TRAILING_CHEVRON_CHAR_RE = /[>›»❯⌃⌄▾▴▼▲‹«❮→←\s]+$/;
+
+function isNativeThinkingNoiseElement(node: any): boolean {
+  if (!node || typeof node !== "object") return false;
+  const tag = typeof node.tagName === "string" ? node.tagName : "";
+  if (tag && NATIVE_THINKING_NOISE_TAG_RE.test(tag)) return true;
+  if (node.dataset?.ggppOwn || node.getAttribute?.("data-ggpp-own") || node.hasAttribute?.("data-ggpp-own")) {
+    return true;
+  }
+  if (node.hasAttribute?.("data-icon") || node.getAttribute?.("data-icon")) return true;
+  const cls = typeof node.className === "string" ? node.className : "";
+  if (cls && NATIVE_THINKING_NOISE_CLASS_RE.test(cls)) return true;
+  return false;
+}
+
+function readCleanNodeText(node: any, depth = 0): string {
+  if (!node || depth > 12) return "";
+  const nt = node.nodeType;
+  if (nt === 3) return typeof node.nodeValue === "string" ? node.nodeValue : (node.textContent ?? "");
+  if (nt !== undefined && nt !== 1 && nt !== 11) return "";
+  if (isNativeThinkingNoiseElement(node)) return "";
+
+  const childNodes = node.childNodes;
+  if (childNodes && typeof childNodes.length === "number" && childNodes.length > 0) {
+    let acc = "";
+    for (let i = 0; i < childNodes.length; i++) {
+      const child = childNodes[i];
+      const sub = readCleanNodeText(child, depth + 1);
+      if (!sub) continue;
+      acc += child?.nodeType === 1 ? ` ${sub} ` : sub;
+    }
+    return acc;
+  }
+
+  const children = node.children;
+  if (Array.isArray(children) || (children && typeof children.length === "number" && children.length > 0)) {
+    let hasNoise = false;
+    let childAcc = "";
+    for (let i = 0; i < children.length; i++) {
+      if (isNativeThinkingNoiseElement(children[i])) {
+        hasNoise = true;
+      } else {
+        childAcc += ` ${readCleanNodeText(children[i], depth + 1)}`;
+      }
+    }
+    if (hasNoise) return childAcc;
+    if (childAcc.trim().length > 0) return childAcc;
+  }
+
+  return typeof node.textContent === "string" ? node.textContent : "";
+}
+
+function normalizeThinkingHeaderLabel(raw: string): string {
+  return raw
+    .replace(ZERO_WIDTH_CHAR_RE, "")
+    .replace(NBSP_CHAR_RE, " ")
+    .replace(ICON_LIGATURE_WORD_RE, " ")
+    .replace(/\s+/g, " ")
+    .replace(LEADING_CHEVRON_CHAR_RE, "")
+    .replace(TRAILING_CHEVRON_CHAR_RE, "")
+    .trim();
+}
+
+export function extractNativeThinkingDurationText(
+  anchorEl: HTMLElement | null | undefined,
+): string {
+  if (!anchorEl) return "";
+  return normalizeThinkingHeaderLabel(readCleanNodeText(anchorEl));
+}
+
+const EN_OFFICIAL_DUR =
+  "(?:<\\s*1\\s*(?:s|sec|secs|second|seconds)|less\\s+than\\s+(?:a|1)\\s+second|a\\s+few\\s+seconds|a\\s+(?:second|minute)|\\d+\\s*(?:h|hr|hrs|hour|hours)(?:\\s*\\d+\\s*(?:m|min|mins|minute|minutes))?(?:\\s*\\d+\\s*(?:s|sec|secs|second|seconds))?|\\d+\\s*(?:m|min|mins|minute|minutes)(?:\\s*\\d+\\s*(?:s|sec|secs|second|seconds))?|\\d+(?:\\.\\d+)?\\s*(?:s|sec|secs|second|seconds))";
+const ZH_OFFICIAL_DUR =
+  "(?:(?:不到|少于|少於|<)\\s*1\\s*(?:秒[钟鐘]?|s)|(?:几|幾|数|數)\\s*秒[钟鐘]?|\\d+\\s*(?:小[时時]|h)(?:\\s*\\d+\\s*分[钟鐘]?)?(?:\\s*\\d+\\s*(?:秒[钟鐘]?|s))?|\\d+\\s*分[钟鐘]?(?:\\s*\\d+\\s*(?:秒[钟鐘]?|s))?|\\d+(?:\\.\\d+)?\\s*(?:秒[钟鐘]?|s))";
+const JA_OFFICIAL_DUR =
+  "(?:1\\s*秒未[満满]|数秒|\\d+\\s*時間(?:\\s*\\d+\\s*分)?(?:\\s*\\d+\\s*秒)?|\\d+\\s*分(?:\\s*\\d+\\s*秒)?|\\d+(?:\\.\\d+)?\\s*秒)";
+const KO_OFFICIAL_DUR =
+  "(?:1초\\s*미만|몇\\s*초|\\d+시간(?:\\s*\\d+분)?(?:\\s*\\d+초)?|\\d+분(?:\\s*\\d+초)?|\\d+(?:\\.\\d+)?초)";
+const FR_OFFICIAL_DUR =
+  "(?:moins\\s+d['’]une\\s+seconde|quelques\\s+secondes|<\\s*1\\s*s|\\d+\\s*h(?:\\s*\\d+\\s*min)?(?:\\s*\\d+\\s*s)?|\\d+\\s*(?:min|minute|minutes)(?:\\s*\\d+\\s*(?:s|sec|seconde|secondes))?|\\d+(?:[.,]\\d+)?\\s*(?:s|sec|seconde|secondes))";
+const DE_OFFICIAL_DUR =
+  "(?:weniger\\s+als\\s+1\\s*(?:Sek\\.?|Sekunde|s)|einige\\s+Sekunden|<\\s*1\\s*s|\\d+\\s*(?:Std\\.?|Stunde|Stunden|h)(?:\\s*\\d+\\s*(?:Min\\.?|Minute|Minuten|m))?(?:\\s*\\d+\\s*(?:Sek\\.?|Sekunde|Sekunden|s))?|\\d+\\s*(?:Min\\.?|Minute|Minuten|m)(?:\\s*\\d+\\s*(?:Sek\\.?|Sekunde|Sekunden|s))?|\\d+(?:[.,]\\d+)?\\s*(?:Sek\\.?|Sekunde|Sekunden|s))";
+const ES_OFFICIAL_DUR =
+  "(?:menos\\s+de\\s+(?:1|un)\\s*(?:s|seg\\.?|segundo)|unos\\s+segundos|algunos\\s+segundos|<\\s*1\\s*s|\\d+\\s*h(?:\\s*\\d+\\s*min)?(?:\\s*\\d+\\s*(?:s|seg\\.?|segundos?))?|\\d+\\s*(?:min|minuto|minutos)(?:\\s*\\d+\\s*(?:s|seg\\.?|segundos?))?|\\d+(?:[.,]\\d+)?\\s*(?:s|seg\\.?|segundo|segundos))";
+const IT_OFFICIAL_DUR =
+  "(?:meno\\s+di\\s+(?:1|un)\\s*(?:s|sec\\.?|secondo)|qualche\\s+secondo|alcuni\\s+secondi|<\\s*1\\s*s|\\d+\\s*h(?:\\s*\\d+\\s*min)?(?:\\s*\\d+\\s*(?:s|sec\\.?|secondi?))?|\\d+\\s*(?:min|minuto|minuti)(?:\\s*\\d+\\s*(?:s|sec\\.?|secondi?))?|\\d+(?:[.,]\\d+)?\\s*(?:s|sec\\.?|secondo|secondi))";
+const PT_OFFICIAL_DUR =
+  "(?:menos\\s+de\\s+(?:1|um)\\s*(?:s|seg\\.?|segundo)|alguns\\s+segundos|<\\s*1\\s*s|\\d+\\s*h(?:\\s*\\d+\\s*min)?(?:\\s*\\d+\\s*(?:s|seg\\.?|segundos?))?|\\d+\\s*(?:min|minuto|minutos)(?:\\s*\\d+\\s*(?:s|seg\\.?|segundos?))?|\\d+(?:[.,]\\d+)?\\s*(?:s|seg\\.?|segundo|segundos))";
+
+export const OFFICIAL_THINKING_DURATION_PATTERNS: readonly RegExp[] = [
+  new RegExp(`^Thought\\s+for\\s+(${EN_OFFICIAL_DUR})$`, "i"),
+  new RegExp(`^(?:已思考|思考了|思考耗[时時]|思考用[时時])\\s*(${ZH_OFFICIAL_DUR})$`),
+  new RegExp(`^(${JA_OFFICIAL_DUR})(?:間)?思考(?:しました|済み)?$`),
+  new RegExp(`^(${KO_OFFICIAL_DUR})\\s*(?:동안\\s*)?생각(?:함|했음|했습니다)$`),
+  new RegExp(`^(?:Pensé|Réfléchi)\\s+pendant\\s+(${FR_OFFICIAL_DUR})$`, "i"),
+  new RegExp(`^(?:Für\\s+)?(${DE_OFFICIAL_DUR})\\s+nachgedacht$`, "i"),
+  new RegExp(`^Pens[óo]\\s+durante\\s+(${ES_OFFICIAL_DUR})$`, "i"),
+  new RegExp(`^Ha\\s+riflettuto\\s+per\\s+(${IT_OFFICIAL_DUR})$`, "i"),
+  new RegExp(`^Pensou\\s+(?:por|durante)\\s+(${PT_OFFICIAL_DUR})$`, "i"),
+];
+
+export function hasOfficialThinkingDuration(
+  anchorElOrText: HTMLElement | string | null | undefined,
+): boolean {
+  const text =
+    typeof anchorElOrText === "string"
+      ? normalizeThinkingHeaderLabel(anchorElOrText)
+      : extractNativeThinkingDurationText(anchorElOrText);
+  if (!text || text.length > 96) return false;
+  return OFFICIAL_THINKING_DURATION_PATTERNS.some((re) => re.test(text));
+}
+
+export function parseOfficialThinkingDurationMs(
+  anchorElOrText: HTMLElement | string | null | undefined,
+): number | null {
+  const text =
+    typeof anchorElOrText === "string"
+      ? normalizeThinkingHeaderLabel(anchorElOrText)
+      : extractNativeThinkingDurationText(anchorElOrText);
+  if (!text || text.length > 96) return null;
+
+  let dur: string | null = null;
+  for (const re of OFFICIAL_THINKING_DURATION_PATTERNS) {
+    const m = re.exec(text);
+    if (m) {
+      dur = m[1];
+      break;
+    }
+  }
+  if (!dur) return null;
+
+  if (
+    /<|less\s+than|a\s+few|a\s+second|a\s+minute|不到|少于|少於|几|幾|数|數|未満|未满|미만|몇|moins|quelques|weniger|einige|menos|unos|algunos|meno|qualche|alcuni|alguns/i.test(
+      dur,
+    )
+  ) {
+    return null;
+  }
+
+  let totalSec = 0;
+  let matched = false;
+  const hr = /(\d+)\s*(?:hours?|hrs?|hr|h|小[时時]|時間|시간|Std\.?|Stunden?)/i.exec(dur);
+  if (hr) {
+    totalSec += Number(hr[1]) * 3600;
+    matched = true;
+  }
+  const min = /(\d+)\s*(?:minutes?|mins?|min|m(?!s|i|o|e)|分[钟鐘]?|분|Min\.?|Minuten?)/i.exec(dur);
+  if (min) {
+    totalSec += Number(min[1]) * 60;
+    matched = true;
+  }
+  const sec =
+    /(\d+(?:[.,]\d+)?)\s*(?:seconds?|secs?|sec|seg\.?|secondes?|secondi?|secondo|segundos?|Sek\.?|Sekunden?|秒[钟鐘]?|초|s(?!t|e))/i.exec(
+      dur,
+    );
+  if (sec) {
+    totalSec += Number(sec[1].replace(",", "."));
+    matched = true;
+  }
+  return matched ? Math.round(totalSec * 1000) : null;
+}
+
+const THINKING_ANCHOR_EXCLUDE_SEL =
+  "user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-testid='user-prompt-bubble'], message-content, [data-model-response-turn-id], .markdown, .model-response-text, pre, code, blockquote, message-actions, [data-testid='chat-response-action-bar'], [data-testid='user-turn-actions'], .ggpp-response-timer";
+
+function containerHasOfficialThinkingDurationButton(container: HTMLElement): boolean {
+  if (hasOfficialThinkingDuration(container)) return true;
+  if (typeof container.querySelector !== "function") return false;
+  for (const sel of THINKING_BUTTON_SELECTORS) {
+    try {
+      if (typeof container.querySelectorAll === "function") {
+        for (const btn of container.querySelectorAll<HTMLElement>(sel)) {
+          if (hasOfficialThinkingDuration(btn)) return true;
+        }
+      } else {
+        const btn = container.querySelector<HTMLElement>(sel);
+        if (btn && hasOfficialThinkingDuration(btn)) return true;
+      }
+    } catch {
+      /* ignore unsupported selector in minimal test mocks */
+    }
+  }
+  if (typeof container.querySelectorAll === "function") {
+    try {
+      for (const btn of container.querySelectorAll<HTMLElement>("button, [role='button']")) {
+        if (btn.closest?.(THINKING_ANCHOR_EXCLUDE_SEL)) continue;
+        if (hasOfficialThinkingDuration(btn)) return true;
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  return false;
+}
+
+export function findOfficialThinkingDurationAnchor(
+  root: ParentNode | null | undefined,
+): { el: HTMLElement; durationMs: number | null } | null {
+  if (!root || typeof root.querySelector !== "function") return null;
+
+  for (const sel of THINKING_BUTTON_SELECTORS) {
+    try {
+      const el = root.querySelector<HTMLElement>(sel);
+      if (!el) continue;
+      if (hasOfficialThinkingDuration(el)) {
+        return { el, durationMs: parseOfficialThinkingDurationMs(el) };
+      }
+      if (typeof root.querySelectorAll === "function") {
+        const list = root.querySelectorAll<HTMLElement>(sel);
+        for (let i = 0; i < list.length; i++) {
+          if (list[i] !== el && hasOfficialThinkingDuration(list[i])) {
+            return { el: list[i], durationMs: parseOfficialThinkingDurationMs(list[i]) };
+          }
+        }
+      }
+    } catch {
+      /* ignore minimal test mocks */
+    }
+  }
+
+  if (typeof root.querySelectorAll === "function") {
+    try {
+      for (const el of root.querySelectorAll<HTMLElement>("button, [role='button']")) {
+        if (el.closest?.(THINKING_ANCHOR_EXCLUDE_SEL)) continue;
+        if (hasOfficialThinkingDuration(el)) {
+          return { el, durationMs: parseOfficialThinkingDurationMs(el) };
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  for (const sel of THINKING_HEADER_SELECTORS) {
+    try {
+      const el = root.querySelector<HTMLElement>(sel);
+      if (el && hasOfficialThinkingDuration(el)) {
+        return { el, durationMs: parseOfficialThinkingDurationMs(el) };
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  return null;
+}
+
 export function formatElapsed(ms: number, showTenths = true): string {
   const clamped = Number.isFinite(ms) && ms > 0 ? ms : 0;
 
@@ -92,20 +346,47 @@ export function findThinkingAnchor(root: ParentNode | null | undefined): Thinkin
 
   for (const sel of THINKING_BUTTON_SELECTORS) {
     const el = root.querySelector<HTMLElement>(sel);
-    if (el) return { el, mode: "after", isThinking: true };
+    if (!el) continue;
+    if (!hasOfficialThinkingDuration(el)) return { el, mode: "after", isThinking: true };
+    if (typeof root.querySelectorAll === "function") {
+      try {
+        const matches = root.querySelectorAll<HTMLElement>(sel);
+        for (let i = 0; i < matches.length; i++) {
+          if (matches[i] !== el && !hasOfficialThinkingDuration(matches[i])) {
+            return { el: matches[i], mode: "after", isThinking: true };
+          }
+        }
+      } catch {
+        /* ignore minimal test mocks */
+      }
+    }
   }
   for (const sel of THINKING_HEADER_SELECTORS) {
     const el = root.querySelector<HTMLElement>(sel);
-    if (el) return { el, mode: "inside", isThinking: true };
+    if (!el) continue;
+    if (!containerHasOfficialThinkingDurationButton(el)) {
+      return { el, mode: "inside", isThinking: true };
+    }
+    if (typeof root.querySelectorAll === "function") {
+      try {
+        const matches = root.querySelectorAll<HTMLElement>(sel);
+        for (let i = 0; i < matches.length; i++) {
+          if (matches[i] !== el && !containerHasOfficialThinkingDurationButton(matches[i])) {
+            return { el: matches[i], mode: "inside", isThinking: true };
+          }
+        }
+      } catch {
+        /* ignore minimal test mocks */
+      }
+    }
   }
   if (typeof root.querySelectorAll === "function") {
     try {
-      const anchorExcludeSel =
-        "user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-testid='user-prompt-bubble'], message-content, [data-model-response-turn-id], .markdown, .model-response-text, pre, code, blockquote, message-actions, [data-testid='chat-response-action-bar'], [data-testid='user-turn-actions'], .ggpp-response-timer";
       const iconNoiseSel =
         "mat-icon, gem-icon, svg, style, [aria-hidden='true'], [style*='font-variation-settings'], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded";
       for (const el of root.querySelectorAll<HTMLElement>("button, [role='button']")) {
-        if (el.closest?.(anchorExcludeSel)) continue;
+        if (el.closest?.(THINKING_ANCHOR_EXCLUDE_SEL)) continue;
+        if (hasOfficialThinkingDuration(el)) continue;
         let rawText = el.textContent ?? "";
         if (typeof el.cloneNode === "function" && el.querySelector?.(iconNoiseSel)) {
           const clone = el.cloneNode(true) as HTMLElement;
@@ -192,6 +473,9 @@ export function isValidDurationMs(ms: unknown): ms is number {
 
 export function isValidDurationKey(key: string): boolean {
   if (!key || typeof key !== "string") return false;
+  if (key.startsWith("post:")) {
+    return isValidDurationKey(key.slice(5));
+  }
   if (key.startsWith("hex:")) {
     const rawHex = key.slice(4).replace(/#\d+$/, "");
     return /^[0-9a-f]{8,}$/i.test(rawHex);

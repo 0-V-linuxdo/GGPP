@@ -19,8 +19,10 @@ import { readSidebarConversations } from "../gemini/sidebarSync";
 import {
   canonicalizeRelayOrDomTimerId,
   extractModelBodyTextForHash,
+  findOfficialThinkingDurationAnchor,
   findThinkingAnchor,
   formatElapsed,
+  hasOfficialThinkingDuration,
   isStableTimerId,
   isTimerBadgeCorrectlyPlaced,
   isValidDurationKey,
@@ -42,9 +44,13 @@ const SESSION_RT_DURATIONS_KEY = "ggpp:rt:recent_durations:v1";
 const SESSION_RT_AUTH_KEY = "ggpp:rt:recent_auth:v1";
 const NEW_CONV_BUCKET = "__new__";
 const REHOME_THROTTLE_MS = 650;
+const MIN_POST_THINKING_DISPLAY_MS = 250;
 
 interface ActiveTimer {
   startAt: number;
+  turnStartAt: number;
+  postThinking: boolean;
+  postThinkingFloorMs: number;
   convKey: string;
   targetEl: HTMLElement | null;
   badge: HTMLElement;
@@ -130,6 +136,8 @@ export default definePlugin({
     const durations: Record<string, number> = {};
     const authoritativeKeys = new Set<string>();
     const elDurations = new WeakMap<HTMLElement, { durationMs: number; authoritative: boolean }>();
+    const elPostDurations = new WeakMap<HTMLElement, number>();
+    const postThinkingFloorByConv = new Map<string, number>();
     const runningByConv = new Map<string, number>();
     const pendingCompletedByConv = new Map<string, number>();
     type RecentCompletedConvTurn = { startAt: number; durationMs: number; subIndex: number; sourceKeys?: string[] };
@@ -712,14 +720,73 @@ export default definePlugin({
     ) => {
       if (!respEl) return;
       elDurations.delete(respEl);
+      elPostDurations.delete(respEl);
       if (respEl.dataset?.ggppDurationMs) delete respEl.dataset.ggppDurationMs;
       respEl.removeAttribute?.("data-ggpp-duration-ms");
       const rk = resolveKeys(respEl, cid);
       let dirty = false;
-      for (const k of [...rk.allStableKeys, ...rk.fallbackKeys]) {
-        authoritativeKeys.delete(k);
-        if (durations[k] !== undefined) {
-          delete durations[k];
+      for (const baseKey of [...rk.allStableKeys, ...rk.fallbackKeys]) {
+        for (const k of [baseKey, `post:${baseKey}`]) {
+          authoritativeKeys.delete(k);
+          if (durations[k] !== undefined) {
+            delete durations[k];
+            dirty = true;
+          }
+        }
+      }
+      if (dirty) scheduleSave();
+    };
+
+    const lookupPostThinkingDuration = (
+      respEl: HTMLElement,
+      cid: string | null | undefined,
+      allResponses?: HTMLElement[],
+    ): number | undefined => {
+      const mem = elPostDurations.get(respEl);
+      const rk = resolveKeys(respEl, cid, allResponses);
+      const postPerm = rk.permanentKeys.map((k) => `post:${k}`);
+      const postStable = rk.allStableKeys.map((k) => `post:${k}`);
+      const { value: promotedVal, promoted } = promoteAliasedStorageKeys(durations, postPerm, postStable);
+      if (promoted) scheduleSave();
+      if (isValidDurationMs(promotedVal)) return promotedVal;
+      if (isValidDurationMs(mem)) return mem;
+      for (const fk of rk.fallbackKeys) {
+        const fv = durations[`post:${fk}`];
+        if (isValidDurationMs(fv)) {
+          let dirty = false;
+          for (const pk of postPerm) {
+            if (durations[pk] === undefined) {
+              durations[pk] = fv;
+              authoritativeKeys.add(pk);
+              dirty = true;
+            }
+          }
+          if (dirty) scheduleSave();
+          return fv;
+        }
+      }
+      return undefined;
+    };
+
+    const storePostThinkingDurationForElement = (
+      respEl: HTMLElement | null | undefined,
+      postDurationMs: number,
+      cid: string | null | undefined,
+    ) => {
+      if (!respEl || !isValidDurationMs(postDurationMs)) return;
+      elPostDurations.set(respEl, postDurationMs);
+      const allResponses = gemini.qa(gemini.SEL.modelResponse);
+      const rk = resolveKeys(respEl, cid, allResponses);
+      const writeKeys = rk.allStableKeys.map((k) => `post:${k}`);
+      if (rk.fallbackKeys.length > 0 && !rk.fallbackKeys[0].endsWith(":mh:empty#" + rk.subIndex)) {
+        const fbKey = `post:${rk.fallbackKeys[0]}`;
+        if (!writeKeys.includes(fbKey)) writeKeys.push(fbKey);
+      }
+      let dirty = false;
+      for (const k of writeKeys) {
+        authoritativeKeys.add(k);
+        if (durations[k] !== postDurationMs) {
+          durations[k] = postDurationMs;
           dirty = true;
         }
       }
@@ -753,11 +820,96 @@ export default definePlugin({
       return false;
     };
 
+    let thinkingAnchorMo: MutationObserver | null = null;
+    let thinkingAnchorMoTarget: HTMLElement | null = null;
+    const disconnectThinkingAnchorObserver = () => {
+      if (thinkingAnchorMo) {
+        try {
+          thinkingAnchorMo.disconnect();
+        } catch {
+          /* ignore */
+        }
+        thinkingAnchorMo = null;
+      }
+      thinkingAnchorMoTarget = null;
+    };
+
     const clearTimerInterval = (t: ActiveTimer | null) => {
+      disconnectThinkingAnchorObserver();
       if (t && t.intervalId !== null) {
         clearInterval(t.intervalId);
         t.intervalId = null;
       }
+    };
+
+    const removeBadgesOnOfficialThinkingHeaders = (
+      root: ParentNode | null | undefined,
+      preserveBadge?: HTMLElement | null,
+    ) => {
+      if (!root || typeof root.querySelector !== "function") return;
+      try {
+        const checkBtn = (el: HTMLElement | null | undefined) => {
+          if (!el || !hasOfficialThinkingDuration(el)) return;
+          const next = el.nextElementSibling as HTMLElement | null;
+          if (
+            next &&
+            next !== preserveBadge &&
+            typeof next.className === "string" &&
+            next.className.includes(TIMER_BADGE_CLASS)
+          ) {
+            next.remove?.();
+          }
+          const parent = el.parentElement ?? (el as any).parentNode;
+          if (parent && Array.isArray(parent.children)) {
+            for (const sib of [...parent.children]) {
+              if (
+                sib !== el &&
+                sib !== preserveBadge &&
+                typeof sib?.className === "string" &&
+                sib.className.includes(TIMER_BADGE_CLASS)
+              ) {
+                sib.remove?.();
+              }
+            }
+          }
+          el.querySelectorAll?.<HTMLElement>(`.${TIMER_BADGE_CLASS}`).forEach((b) => {
+            if (b !== preserveBadge) b.remove?.();
+          });
+        };
+        if (typeof root.querySelectorAll === "function") {
+          root
+            .querySelectorAll<HTMLElement>(
+              "button, [role='button'], thought-header, [data-testid='spark-thinking-steps-header'], [data-testid='structured-thinking-card-toggle'], .thoughts-header-button",
+            )
+            .forEach(checkBtn);
+        } else {
+          const hit = findOfficialThinkingDurationAnchor(root);
+          if (hit) checkBtn(hit.el);
+        }
+      } catch {
+        /* ignore minimal test mocks */
+      }
+    };
+
+    const findOptimisticSteeringAnchor = (): ThinkingAnchor | null => {
+      try {
+        if (typeof document?.querySelectorAll !== "function") return null;
+        const nodes = Array.from(
+          document.querySelectorAll<HTMLElement>(
+            "[data-testid='optimistic-steering-thinking'], [data-test-id='optimistic-steering-thinking']",
+          ) ?? [],
+        );
+        for (let i = nodes.length - 1; i >= 0; i--) {
+          const n = nodes[i];
+          if (!n || n.hidden || n.getAttribute?.("aria-hidden") === "true") continue;
+          if (!hasOfficialThinkingDuration(n)) {
+            return { el: n, mode: "inside", isThinking: true };
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+      return null;
     };
 
     const createBadge = (state: "running" | "done", elapsedMs: number): HTMLElement => {
@@ -805,16 +957,58 @@ export default definePlugin({
       }
     };
 
+    const findLastDirectThinkingChild = (
+      respEl: HTMLElement,
+      bodyOrChrome: HTMLElement | null,
+    ): HTMLElement | null => {
+      try {
+        const kids: any[] = Array.from((respEl as any).children ?? []);
+        const thinkSel =
+          "model-thoughts, thinking-overlay, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking']";
+        let last: HTMLElement | null = null;
+        for (let i = 0; i < kids.length; i++) {
+          const k = kids[i];
+          if (!k || k === bodyOrChrome) continue;
+          if (typeof k.className === "string" && k.className.includes(TIMER_SLOT_CLASS)) continue;
+          if (bodyOrChrome && typeof k.contains === "function" && k.contains(bodyOrChrome)) continue;
+          const matchesSelf = Boolean(k.matches?.(thinkSel));
+          const matchesDesc = Boolean(!matchesSelf && k.querySelector?.(thinkSel));
+          if (matchesSelf || matchesDesc) last = k as HTMLElement;
+        }
+        return last;
+      } catch {
+        return null;
+      }
+    };
+
     const ensureFallbackTimerAnchor = (respEl: HTMLElement, isLiveActive = false): ThinkingAnchor | null => {
       try {
-        const existing = respEl.querySelector?.<HTMLElement>(`.${TIMER_SLOT_CLASS}`);
-        if (existing) {
-          return { el: existing, mode: "inside", isThinking: false };
-        }
         const bodyOrChrome =
           respEl.querySelector?.<HTMLElement>(
             "[data-model-response-turn-id], [data-testid='collapsible-response-content'], message-content, .markdown, .model-response-text, [data-testid='image-generation-shimmer'], [data-testid='chat-response-action-bar'], message-actions",
           ) ?? null;
+        const lastThinkingChild = findLastDirectThinkingChild(respEl, bodyOrChrome);
+        const existing = respEl.querySelector?.<HTMLElement>(`.${TIMER_SLOT_CLASS}`);
+        if (existing) {
+          if (
+            lastThinkingChild &&
+            (existing.parentElement === respEl || (existing as any).parentNode === respEl) &&
+            typeof respEl.insertBefore === "function"
+          ) {
+            const kids: any[] = Array.from((respEl as any).children ?? []);
+            const slotIdx = kids.indexOf(existing);
+            const thinkIdx = kids.indexOf(lastThinkingChild);
+            if (slotIdx >= 0 && thinkIdx >= 0 && slotIdx < thinkIdx) {
+              const refNode =
+                bodyOrChrome && (bodyOrChrome.parentElement === respEl || (bodyOrChrome as any).parentNode === respEl)
+                  ? bodyOrChrome
+                  : (lastThinkingChild as any).nextSibling ?? (lastThinkingChild as any).nextElementSibling ?? null;
+              if (refNode) respEl.insertBefore(existing, refNode);
+              else respEl.appendChild?.(existing);
+            }
+          }
+          return { el: existing, mode: "inside", isThinking: false };
+        }
         const hasText = (respEl.textContent ?? "").replace(/\s+/g, " ").trim().length > 0;
         if (!isLiveActive && !bodyOrChrome && !hasText) return null;
         if (typeof document?.createElement !== "function") return null;
@@ -828,12 +1022,26 @@ export default definePlugin({
           typeof respEl.insertBefore === "function"
         ) {
           respEl.insertBefore(slot, bodyOrChrome);
+        } else if (lastThinkingChild && typeof respEl.insertBefore === "function") {
+          const afterThink =
+            (lastThinkingChild as any).nextSibling ?? (lastThinkingChild as any).nextElementSibling ?? null;
+          if (afterThink) respEl.insertBefore(slot, afterThink);
+          else if (typeof respEl.appendChild === "function") respEl.appendChild(slot);
+          else (respEl as any).append?.(slot);
         } else if (typeof respEl.insertBefore === "function" && (respEl as any).firstChild) {
           respEl.insertBefore(slot, (respEl as any).firstChild);
         } else if (Array.isArray((respEl as any).children) && typeof respEl.insertBefore !== "function") {
-          (slot as any).parentNode = respEl;
-          (slot as any).isConnected = true;
-          (respEl as any).children.unshift(slot);
+          if (lastThinkingChild) {
+            const idx = (respEl as any).children.indexOf(lastThinkingChild);
+            (slot as any).parentNode = respEl;
+            (slot as any).parentElement = respEl;
+            (slot as any).isConnected = true;
+            (respEl as any).children.splice(idx + 1, 0, slot);
+          } else {
+            (slot as any).parentNode = respEl;
+            (slot as any).isConnected = true;
+            (respEl as any).children.unshift(slot);
+          }
         } else if (typeof respEl.appendChild === "function") {
           respEl.appendChild(slot);
         } else if (typeof (respEl as any).append === "function") {
@@ -1035,6 +1243,24 @@ export default definePlugin({
         const snap = snaps[i];
         if (cid && snap?.conversationId && !sameConversationId(snap.conversationId, cid)) continue;
         if (snap?.isActivelyStreaming) continue;
+
+        const respSearchRoot = findAnchorSearchRoot(resp);
+        const officialThinkingOnResp = findOfficialThinkingDurationAnchor(respSearchRoot);
+        const unfinishedThinkingOnResp =
+          findThinkingAnchor(resp) ?? (respSearchRoot !== resp ? findThinkingAnchor(respSearchRoot) : null);
+        if (officialThinkingOnResp && !unfinishedThinkingOnResp?.isThinking) {
+          removeBadgesOnOfficialThinkingHeaders(respSearchRoot, active?.badge ?? null);
+          const postDur = lookupPostThinkingDuration(resp, cid, responses);
+          if (isValidDurationMs(postDur) && postDur >= MIN_POST_THINKING_DISPLAY_MS) {
+            paintCompletedBadgeOnResponse(resp, postDur, "live");
+          } else {
+            (respSearchRoot as HTMLElement)
+              .querySelectorAll?.<HTMLElement>(`.${TIMER_BADGE_CLASS}[data-state="done"]`)
+              .forEach((b) => b.remove());
+            cleanupEmptyFallbackSlot(resp);
+          }
+          continue;
+        }
 
         const respSubIdx = subIndices[i];
         const authStart = turnStarts[i];
@@ -1294,6 +1520,32 @@ export default definePlugin({
       return tail;
     };
 
+    const syncThinkingAnchorObserver = (anchorEl: HTMLElement | null) => {
+      if (!active || active.postThinking || !anchorEl || typeof MutationObserver !== "function") {
+        disconnectThinkingAnchorObserver();
+        return;
+      }
+      if (thinkingAnchorMo && thinkingAnchorMoTarget === anchorEl) return;
+      disconnectThinkingAnchorObserver();
+      try {
+        if (typeof (anchorEl as any).nodeType !== "number") return;
+        const obs = new MutationObserver(() => {
+          if (!active || active.postThinking) return;
+          if (
+            hasOfficialThinkingDuration(anchorEl) ||
+            Boolean(active.targetEl && findOfficialThinkingDurationAnchor(findAnchorSearchRoot(active.targetEl)))
+          ) {
+            tick();
+          }
+        });
+        obs.observe(anchorEl, { characterData: true, childList: true, subtree: true });
+        thinkingAnchorMo = obs;
+        thinkingAnchorMoTarget = anchorEl;
+      } catch {
+        disconnectThinkingAnchorObserver();
+      }
+    };
+
     const startInterval = () => {
       if (!active || document.hidden || active.intervalId !== null) return;
       const elapsed = Date.now() - active.startAt;
@@ -1333,19 +1585,89 @@ export default definePlugin({
           const prevFloorUnmount = readPrecedingModelFloorMs(candidateTarget, responses);
           const candSnapUnmount = readIslandElementTurnSnapshot(candidateTarget);
           if (
-            (prevFloorUnmount !== undefined && active.startAt <= prevFloorUnmount + 1_000) ||
-            (typeof candSnapUnmount?.timestampMs === "number" && candSnapUnmount.timestampMs - active.startAt > 15_000)
+            !active.postThinking &&
+            ((prevFloorUnmount !== undefined && active.startAt <= prevFloorUnmount + 1_000) ||
+              (typeof candSnapUnmount?.timestampMs === "number" && candSnapUnmount.timestampMs - active.startAt > 15_000))
           ) {
+            const floorMs = Math.max(prevFloorUnmount ?? 0, active.postThinkingFloorMs);
             const resetStart =
               typeof candSnapUnmount?.timestampMs === "number" &&
+              candSnapUnmount.timestampMs >= floorMs - 1_000 &&
               now >= candSnapUnmount.timestampMs - 5_000 &&
               now - candSnapUnmount.timestampMs <= MAX_RUNNING_AGE_MS
                 ? candSnapUnmount.timestampMs
                 : now;
             active.startAt = resetStart;
+            active.turnStartAt = resetStart;
             runningByConv.set(active.convKey, resetStart);
             writeSessionConvStateCache();
           }
+        }
+      }
+
+      // Steer / follow-up user query landed below `active.targetEl` before the new `<model-response>` mounted (`candidateTarget === null`):
+      // if `active.targetEl` displays official thinking duration (`Thought for 1820s >`) or settled, stop counting on `active.targetEl`
+      // immediately and pivot to subsequent timing if generation continues!
+      if (active.targetEl && active.targetEl.isConnected && !candidateTarget && isStaleBeforeLatestUser(active.targetEl)) {
+        const staleTarget = active.targetEl;
+        const staleSearchRoot = findAnchorSearchRoot(staleTarget);
+        const staleOfficial = findOfficialThinkingDurationAnchor(staleSearchRoot);
+        const staleSnap = readIslandElementTurnSnapshot(staleTarget);
+        if (staleOfficial || staleSnap?.isTerminal === true) {
+          const cidNow = gemini.route().conversationId;
+          const steerAnchor = findOptimisticSteeringAnchor();
+          const needNextTimer = Boolean(steerAnchor || gemini.isGenerating());
+          if (staleOfficial) {
+            disconnectThinkingAnchorObserver();
+            active.badge.remove();
+            removeBadgesOnOfficialThinkingHeaders(staleSearchRoot);
+            const baseTurnDur = Math.max(100, now - (active.turnStartAt || active.startAt));
+            storeDurationForElement(staleTarget, baseTurnDur, cidNow, { authoritative: true });
+            if (active.postThinking) {
+              const postElapsed = Math.max(0, now - active.startAt);
+              if (postElapsed >= MIN_POST_THINKING_DISPLAY_MS) {
+                storePostThinkingDurationForElement(staleTarget, postElapsed, cidNow);
+                if (keepAfterComplete()) paintCompletedBadgeOnResponse(staleTarget, postElapsed, "live");
+              } else {
+                cleanupEmptyFallbackSlot(staleTarget);
+              }
+            } else {
+              cleanupEmptyFallbackSlot(staleTarget);
+            }
+          } else {
+            const prevDur = Math.max(100, now - active.startAt);
+            finalizeActiveTimer({
+              durationMs: prevDur,
+              targetOverride: staleTarget,
+              authoritative: true,
+            });
+            if (needNextTimer) {
+              postThinkingFloorByConv.set(bucketOf(cidNow), now);
+              startTimer({ startedAt: now, targetEl: null });
+            }
+            return;
+          }
+          postThinkingFloorByConv.set(active.convKey, now);
+          if (!needNextTimer) {
+            clearTimerInterval(active);
+            runningByConv.delete(active.convKey);
+            writeSessionConvStateCache();
+            active = null;
+            return;
+          }
+          active.targetEl = null;
+          active.startAt = now;
+          active.turnStartAt = now;
+          active.postThinking = false;
+          active.postThinkingFloorMs = now;
+          active.badge = createBadge("running", 0);
+          active.anchor = null;
+          active.anchoredToThinking = false;
+          active.lastRehomeAt = 0;
+          runningByConv.set(active.convKey, now);
+          writeSessionConvStateCache();
+          clearTimerInterval(active);
+          startInterval();
         }
       }
 
@@ -1365,8 +1687,12 @@ export default definePlugin({
           authoritative: true,
         });
         const nextSnap = readIslandElementTurnSnapshot(candidateTarget);
+        const convFloor = postThinkingFloorByConv.get(bucketOf(gemini.route().conversationId)) ?? 0;
         const nextStart =
-          nextSnap?.timestampMs && now >= nextSnap.timestampMs - 2_000 && now - nextSnap.timestampMs <= 120_000
+          nextSnap?.timestampMs &&
+          nextSnap.timestampMs >= convFloor - 1_000 &&
+          now >= nextSnap.timestampMs - 2_000 &&
+          now - nextSnap.timestampMs <= 120_000
             ? nextSnap.timestampMs
             : now;
         startTimer({ startedAt: nextStart, targetEl: candidateTarget });
@@ -1375,13 +1701,70 @@ export default definePlugin({
 
       if (candidateTarget && !active.targetEl) {
         active.targetEl = candidateTarget;
+        active.anchor = null;
+        active.anchoredToThinking = false;
+        active.lastRehomeAt = 0;
       }
 
-      // Re-anchor / mount badge onto the active response's thinking header
+      // Re-anchor / mount badge onto the active response's thinking header (or post-thinking subsequent slot once official duration appears)
       const hostResp = active.targetEl;
       if (hostResp) {
+        const searchRoot = findAnchorSearchRoot(hostResp);
+        const officialOnHost = findOfficialThinkingDurationAnchor(searchRoot);
+        const unfinishedThinkingOnHost =
+          findThinkingAnchor(hostResp) ?? (searchRoot !== hostResp ? findThinkingAnchor(searchRoot) : null);
+        const activeAnchorTurnedOfficial = Boolean(
+          active.anchor?.isThinking && hasOfficialThinkingDuration(active.anchor.el),
+        );
+
+        // Immediately stop the GG++ thinking timer as soon as Gemini's official thinking duration (`Thought for Xs` / `思考了 X 秒`) appears,
+        // and start a fresh subsequent timer from 0.0s ONLY if generation/streaming is still ongoing!
+        if (
+          (!active.postThinking && officialOnHost && !unfinishedThinkingOnHost?.isThinking) ||
+          (activeAnchorTurnedOfficial && !unfinishedThinkingOnHost?.isThinking)
+        ) {
+          const cidNow = gemini.route().conversationId;
+          const origTurnStart = active.turnStartAt || active.startAt;
+          disconnectThinkingAnchorObserver();
+          active.badge.remove();
+          removeBadgesOnOfficialThinkingHeaders(searchRoot);
+          postThinkingFloorByConv.set(active.convKey, now);
+
+          const hostSnapNow = readIslandElementTurnSnapshot(hostResp);
+          const needSubsequentTimer =
+            !hostSnapNow?.isTerminal &&
+            (Boolean(hostSnapNow?.isActivelyStreaming) || gemini.isGenerating());
+
+          if (!needSubsequentTimer) {
+            const totalElapsed = Math.max(100, now - origTurnStart);
+            storeDurationForElement(hostResp, totalElapsed, cidNow, { authoritative: true });
+            cleanupEmptyFallbackSlot(hostResp);
+            clearTimerInterval(active);
+            runningByConv.delete(active.convKey);
+            writeSessionConvStateCache();
+            active = null;
+            return;
+          }
+
+          active.turnStartAt = origTurnStart;
+          active.startAt = now;
+          active.postThinking = true;
+          active.postThinkingFloorMs = now;
+          active.badge = createBadge("running", 0);
+          active.anchor = null;
+          active.anchoredToThinking = false;
+          active.lastRehomeAt = 0;
+          runningByConv.set(active.convKey, now);
+          writeSessionConvStateCache();
+          clearTimerInterval(active);
+          startInterval();
+        } else if (officialOnHost) {
+          removeBadgesOnOfficialThinkingHeaders(searchRoot, active.badge);
+        }
+
         // Keep `active.startAt` bidirectionally locked to the authoritative turn start timestamp (`now - startAt`):
         // pulls back post-reload / late resets (`1m 15s` -> `08:35` = `20m`) AND pulls forward stale prior-turn leaks (`22:46` -> `23:25`)!
+        // Guarded by `!active.postThinking` and `postThinkingFloorMs` so a subsequent post-thinking timer never snaps back to the thinking start!
         const hostSubIdx = resolveLogicalModelGroup(hostResp, gemini).subIndex;
         const hostSnap = readIslandElementTurnSnapshot(hostResp);
         const authStart = resolveAuthoritativeTurnStartMs(hostResp, hostSnap, hostSubIdx);
@@ -1390,9 +1773,11 @@ export default definePlugin({
         const hasFreshConvSend = convSendAt > 0 && now - convSendAt <= 120_000;
         const prevFloorTick = readPrecedingModelFloorMs(hostResp, responses);
         if (
+          !active.postThinking &&
           hostIsCurrentTurn &&
           (hostIsCurrentTurn || convSendAt <= 0 || authStart >= convSendAt - 5_000) &&
           typeof authStart === "number" &&
+          (active.postThinkingFloorMs <= 0 || authStart >= active.postThinkingFloorMs - 1_000) &&
           now >= authStart - 5_000 &&
           now - authStart <= MAX_RUNNING_AGE_MS &&
           (prevFloorTick === undefined || authStart > prevFloorTick + 1_000) &&
@@ -1400,11 +1785,11 @@ export default definePlugin({
           (active.startAt - authStart > 2_000 || authStart - active.startAt > 15_000)
         ) {
           active.startAt = authStart;
+          active.turnStartAt = authStart;
           runningByConv.set(active.convKey, authStart);
           writeSessionConvStateCache();
         }
 
-        const searchRoot = findAnchorSearchRoot(hostResp);
         const needLookup =
           !active.anchor ||
           !active.anchoredToThinking ||
@@ -1426,6 +1811,15 @@ export default definePlugin({
             active.anchor = nextAnchor;
             active.anchoredToThinking = nextAnchor.isThinking;
           }
+        }
+        syncThinkingAnchorObserver(!active.postThinking && active.anchor?.isThinking ? active.anchor.el : null);
+      } else {
+        disconnectThinkingAnchorObserver();
+        const steerAnchor = findOptimisticSteeringAnchor();
+        if (steerAnchor && !isTimerBadgeCorrectlyPlaced(active.badge, steerAnchor)) {
+          placeTimerBadge(steerAnchor, active.badge);
+          active.anchor = steerAnchor;
+          active.anchoredToThinking = true;
         }
       }
 
@@ -1483,6 +1877,25 @@ export default definePlugin({
         }
       }
       const snap = targetEl ? readIslandElementTurnSnapshot(targetEl) : null;
+      const targetSearchRootForStart = targetEl ? findAnchorSearchRoot(targetEl) : null;
+      const targetOfficialForStart = targetSearchRootForStart
+        ? findOfficialThinkingDurationAnchor(targetSearchRootForStart)
+        : null;
+      const targetUnfinishedForStart = targetEl
+        ? (findThinkingAnchor(targetEl) ??
+            (targetSearchRootForStart && targetSearchRootForStart !== targetEl
+              ? findThinkingAnchor(targetSearchRootForStart)
+              : null))
+        : null;
+      const targetHasOfficialThinkingOnly = Boolean(
+        targetOfficialForStart && !targetUnfinishedForStart?.isThinking,
+      );
+      if (targetHasOfficialThinkingOnly && targetSearchRootForStart) {
+        removeBadgesOnOfficialThinkingHeaders(targetSearchRootForStart, active?.badge ?? null);
+        if (snap?.isTerminal === true || (!snap?.isActivelyStreaming && !gemini.isGenerating())) {
+          return;
+        }
+      }
       if (
         snap?.isHistoricalColdLoad === true &&
         !runningByConv.has(cKey) &&
@@ -1495,17 +1908,31 @@ export default definePlugin({
       const targetIsCurrentTurn = Boolean(targetEl && !isStaleBeforeLatestUser(targetEl));
       const prevModelFloor = readPrecedingModelFloorMs(targetEl, responses);
       const hasFreshSendForStart = convSendAt > 0 && now - convSendAt <= 120_000;
+      const convPostFloor = postThinkingFloorByConv.get(cKey) ?? 0;
 
       // Validate candidate start timestamp against fresh per-conversation sends, preceding-turn floor, max age, and authoritative turn start
       const isValidLiveStart = (ts: number | undefined): ts is number => {
         if (typeof ts !== "number" || !Number.isFinite(ts) || ts <= 0) return false;
         if (ts > now + 5_000 || now - ts > MAX_RUNNING_AGE_MS) return false;
         if (prevModelFloor !== undefined && ts <= prevModelFloor + 1_000) return false;
+        if (convPostFloor > 0 && ts < convPostFloor - 1_000) return false;
+        if (
+          targetHasOfficialThinkingOnly &&
+          typeof rawAuthTurnStart === "number" &&
+          Math.abs(ts - rawAuthTurnStart) <= 2_000 &&
+          now - rawAuthTurnStart > 2_000
+        ) {
+          return false;
+        }
         if (hasFreshSendForStart && ts < convSendAt - 30_000) return false;
         const isCurrentAuthTurnStart =
-          targetIsCurrentTurn && typeof rawAuthTurnStart === "number" && Math.abs(ts - rawAuthTurnStart) <= 1_000;
+          !targetHasOfficialThinkingOnly &&
+          targetIsCurrentTurn &&
+          typeof rawAuthTurnStart === "number" &&
+          Math.abs(ts - rawAuthTurnStart) <= 1_000;
         if (!isCurrentAuthTurnStart && convSendAt > 0 && ts < convSendAt - 2_000) return false;
         if (
+          !targetHasOfficialThinkingOnly &&
           typeof rawAuthTurnStart === "number" &&
           (prevModelFloor === undefined || rawAuthTurnStart > prevModelFloor + 1_000) &&
           rawAuthTurnStart - ts > 15_000
@@ -1583,11 +2010,14 @@ export default definePlugin({
           purgeStoredDurationForElement(purgeTarget, cid);
         }
         if (
+          !active.postThinking &&
           isValidLiveStart(resolvedStart) &&
+          (active.postThinkingFloorMs <= 0 || resolvedStart >= active.postThinkingFloorMs - 1_000) &&
           (resolvedStart < active.startAt ||
             (authoritativeFiberStart !== undefined && authoritativeFiberStart - active.startAt > 15_000))
         ) {
           active.startAt = resolvedStart;
+          active.turnStartAt = resolvedStart;
           runningByConv.set(cKey, resolvedStart);
           writeSessionConvStateCache();
         }
@@ -1612,6 +2042,9 @@ export default definePlugin({
         }
       }
 
+      if (targetHasOfficialThinkingOnly && convPostFloor <= 0) {
+        postThinkingFloorByConv.set(cKey, resolvedStart);
+      }
       runningByConv.set(cKey, resolvedStart);
       writeSessionConvStateCache();
       const preAnchor = targetEl ? (findThinkingAnchor(targetEl) ?? (findAnchorSearchRoot(targetEl) !== targetEl ? findThinkingAnchor(findAnchorSearchRoot(targetEl)) : null)) : null;
@@ -1626,6 +2059,12 @@ export default definePlugin({
 
       active = {
         startAt: resolvedStart,
+        turnStartAt:
+          targetHasOfficialThinkingOnly && typeof rawAuthTurnStart === "number" ? rawAuthTurnStart : resolvedStart,
+        postThinking: targetHasOfficialThinkingOnly,
+        postThinkingFloorMs: targetHasOfficialThinkingOnly
+          ? Math.max(convPostFloor, resolvedStart)
+          : convPostFloor,
         convKey: cKey,
         targetEl,
         badge,
@@ -1670,6 +2109,79 @@ export default definePlugin({
       const targetSnap = targetResp ? readIslandElementTurnSnapshot(targetResp) : null;
       const targetSubIdx = targetResp ? resolveLogicalModelGroup(targetResp, gemini).subIndex : 0;
       const authTurnStart = resolveAuthoritativeTurnStartMs(targetResp, targetSnap, targetSubIdx);
+
+      const targetSearchRoot = targetResp ? findAnchorSearchRoot(targetResp) : null;
+      const targetOfficialThinking = targetSearchRoot
+        ? findOfficialThinkingDurationAnchor(targetSearchRoot)
+        : null;
+      const targetUnfinishedThinking = targetResp
+        ? (findThinkingAnchor(targetResp) ??
+            (targetSearchRoot && targetSearchRoot !== targetResp ? findThinkingAnchor(targetSearchRoot) : null))
+        : null;
+      const targetHasOfficialThinkingOnly = Boolean(
+        targetOfficialThinking && !targetUnfinishedThinking?.isThinking,
+      );
+      const activeMatchesFinalizeTarget = Boolean(
+        active &&
+          active.convKey === cKey &&
+          (!connectedOverride || !active.targetEl || !active.targetEl.isConnected || connectedOverride === active.targetEl),
+      );
+      const activeWasPostThinking = Boolean(activeMatchesFinalizeTarget && active?.postThinking);
+
+      if (targetHasOfficialThinkingOnly || activeWasPostThinking) {
+        const postDur = activeWasPostThinking
+          ? Math.max(0, now - active!.startAt)
+          : targetResp
+            ? lookupPostThinkingDuration(targetResp, cid, responses)
+            : undefined;
+        const fullTurnStart =
+          (activeMatchesFinalizeTarget ? active?.turnStartAt : undefined) ?? authTurnStart;
+        const fullTurnDur =
+          isValidDurationMs(targetSnap?.relayWallDurationMs)
+            ? targetSnap!.relayWallDurationMs
+            : typeof fullTurnStart === "number" && now > fullTurnStart && now - fullTurnStart <= MAX_RUNNING_AGE_MS
+              ? now - fullTurnStart
+              : undefined;
+
+        runningByConv.delete(cKey);
+        if (targetHasOfficialThinkingOnly && !postThinkingFloorByConv.has(cKey)) {
+          postThinkingFloorByConv.set(cKey, now);
+        }
+        writeSessionConvStateCache();
+
+        if (activeMatchesFinalizeTarget && active) {
+          clearTimerInterval(active);
+          active.badge.remove();
+          active = null;
+        }
+        if (targetSearchRoot) {
+          removeBadgesOnOfficialThinkingHeaders(targetSearchRoot);
+        }
+
+        if (isValidDurationMs(fullTurnDur)) {
+          storeDurationForElement(targetResp, fullTurnDur, cid, {
+            authoritative: true,
+            extraResponseId: opts?.responseId ?? null,
+          });
+        }
+
+        if (typeof postDur === "number" && isValidDurationMs(postDur) && postDur >= MIN_POST_THINKING_DISPLAY_MS) {
+          storePostThinkingDurationForElement(targetResp, postDur, cid);
+          if (keepAfterComplete() && targetResp) {
+            paintCompletedBadgeOnResponse(targetResp, postDur, "live");
+          }
+        } else if (targetResp) {
+          targetResp
+            .querySelectorAll?.<HTMLElement>(`.${TIMER_BADGE_CLASS}[data-state="done"]`)
+            .forEach((b) => b.remove());
+          cleanupEmptyFallbackSlot(targetResp);
+        }
+
+        restoreCompletedBadges();
+        (ctx as any).setTimeout?.(restoreCompletedBadges, 140);
+        (ctx as any).setTimeout?.(restoreCompletedBadges, 600);
+        return;
+      }
 
       const savedRunStart = runningByConv.get(cKey);
       const hasVerifiedSessionAnchorForTurn =
@@ -1849,6 +2361,7 @@ export default definePlugin({
       const cid = gemini.route().conversationId;
       const cKey = bucketOf(cid);
       lastSendAtByConv.set(cKey, now);
+      postThinkingFloorByConv.delete(cKey);
       runningByConv.delete(cKey);
       lastFinishedByConv.delete(cKey);
       pendingCompletedByConv.delete(cKey);
@@ -2339,10 +2852,13 @@ export default definePlugin({
             nowSync >= payload.startMs - 5_000 &&
             nowSync - payload.startMs <= MAX_RUNNING_AGE_MS &&
             (prevFloorSync === undefined || payload.startMs > prevFloorSync + 1_000) &&
+            !active.postThinking &&
+            (active.postThinkingFloorMs <= 0 || payload.startMs >= active.postThinkingFloorMs - 1_000) &&
             (!freshSendSync || payload.startMs >= convSendSync - 30_000) &&
             (active.startAt - payload.startMs > 2_000 || payload.startMs - active.startAt > 15_000)
           ) {
             active.startAt = payload.startMs;
+            active.turnStartAt = payload.startMs;
             runningByConv.set(active.convKey, payload.startMs);
             writeSessionConvStateCache();
           }
@@ -2389,6 +2905,11 @@ export default definePlugin({
           lastSendAtByConv.set(nextKey, newSend);
           lastSendAtByConv.delete(NEW_CONV_BUCKET);
         }
+        const newPostFloor = postThinkingFloorByConv.get(NEW_CONV_BUCKET);
+        if (newPostFloor !== undefined) {
+          postThinkingFloorByConv.set(nextKey, newPostFloor);
+          postThinkingFloorByConv.delete(NEW_CONV_BUCKET);
+        }
         const newRun = runningByConv.get(NEW_CONV_BUCKET);
         if (newRun !== undefined) {
           runningByConv.set(nextKey, newRun);
@@ -2409,14 +2930,16 @@ export default definePlugin({
           recentCompletedByConv.set(nextKey, [...(recentCompletedByConv.get(nextKey) ?? []), ...newRec].slice(-8));
           recentCompletedByConv.delete(NEW_CONV_BUCKET);
         }
-        // Migrate thinking-only `:ts:` and body-hash `:mh:`/`:m:` keys from `__new__` onto promoted `nextKey`
+        // Migrate thinking-only `:ts:` and body-hash `:mh:`/`:m:` keys (and `post:` keys) from `__new__` onto promoted `nextKey`
         const newBucketPrefix = `${NEW_CONV_BUCKET}:`;
+        const postNewBucketPrefix = `post:${NEW_CONV_BUCKET}:`;
         let migratedDurations = false;
         for (const [dk, dv] of Object.entries(durations)) {
-          if (!dk.startsWith(newBucketPrefix)) continue;
-          const suffix = dk.slice(newBucketPrefix.length);
+          const isPost = dk.startsWith(postNewBucketPrefix);
+          if (!isPost && !dk.startsWith(newBucketPrefix)) continue;
+          const suffix = dk.slice(isPost ? postNewBucketPrefix.length : newBucketPrefix.length);
           if (!/^(?:ts|mh|m):/.test(suffix)) continue;
-          const promotedKey = `${nextKey}:${suffix}`;
+          const promotedKey = `${isPost ? "post:" : ""}${nextKey}:${suffix}`;
           if (durations[promotedKey] === undefined) {
             durations[promotedKey] = dv;
           }
@@ -2592,6 +3115,19 @@ export default definePlugin({
             for (let i = 0; i < records.length; i++) {
               const r = records[i];
               if (isOwnTimerDomNode(r.target)) continue;
+              if (r.type === "characterData") {
+                const parentEl = (r.target as any)?.parentElement ?? (r.target as any)?.parentNode ?? null;
+                if (
+                  parentEl?.closest?.(
+                    "[data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], .thoughts-header-button, thought-header, model-thoughts",
+                  )
+                ) {
+                  if (active) tick();
+                  scheduleRestoreCompletedBadges();
+                  return;
+                }
+                continue;
+              }
               if (r.type === "attributes") {
                 const attr = r.attributeName ?? "";
                 if (attr.startsWith("data-ggpp-")) continue;
@@ -2616,6 +3152,7 @@ export default definePlugin({
           timerMo.observe(moRoot, {
             childList: true,
             subtree: true,
+            characterData: true,
             attributes: true,
             attributeFilter: ["data-turn-status", "data-progressive-mode", "data-testid", "data-test-id", "aria-expanded"],
           });
@@ -2672,6 +3209,7 @@ export default definePlugin({
       clearTimerInterval(active);
       active = null;
       runningByConv.clear();
+      postThinkingFloorByConv.clear();
       pendingCompletedByConv.clear();
       lastFinishedByConv.clear();
       lastSendAtByConv.clear();

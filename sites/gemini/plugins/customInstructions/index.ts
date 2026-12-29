@@ -28,7 +28,8 @@ import {
   syncEmptyComposerPostSend,
   type GeminiApi,
 } from "../gemini";
-import { normalizeConversationId } from "../gemini/generationState";
+import { normalizeConversationId, readRelayConversationTurnsWindow } from "../gemini/generationState";
+import { beginPreSendRewriteGuard } from "../gemini/reloadTurnHealer";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { MenusApi } from "../menus";
 import type { UiApi } from "../ui";
@@ -223,6 +224,18 @@ export default definePlugin({
       const prevUsers = contentUsers();
       const prevUserCount = prevUsers.length;
       const prevLastUser = prevUsers[prevUsers.length - 1] ?? null;
+      const prevTopRequestId =
+        convKey !== "new"
+          ? (readRelayConversationTurnsWindow(document, convKey, gemini.SEL.modelResponse).find((t) =>
+              Boolean(t.requestId),
+            )?.requestId ?? null)
+          : null;
+      const rewriteGuard = beginPreSendRewriteGuard({
+        convKey,
+        rawDraft: raw,
+        prevTopRequestId,
+        prevUserCount,
+      });
       const wasGeneratingBefore = gemini.isGenerating();
       const ed = gemini.editor();
       const isLexical =
@@ -344,6 +357,7 @@ export default definePlugin({
             clicked = gemini.send();
             if (clicked) {
               dispatchTriggered = true;
+              rewriteGuard.markDispatched(expanded);
               const clickAcceptEnd = Date.now() + (hadAttachmentsBefore ? 8000 : isLexical ? 1100 : 650);
               while (Date.now() < clickAcceptEnd && !hasSendBeenAccepted()) {
                 await sleep(30);
@@ -357,6 +371,7 @@ export default definePlugin({
               (!clicked || (!hadAttachmentsBefore && isActionableSendButton(gemini.sendButton())))
             ) {
               dispatchTriggered = true;
+              rewriteGuard.markDispatched(expanded);
               ed.focus?.();
               ed.dispatchEvent(
                 new KeyboardEvent("keydown", {
@@ -529,6 +544,7 @@ export default definePlugin({
             }
           }
         } finally {
+          rewriteGuard.release();
           endSilent?.();
           delete document.documentElement.dataset.ggppRewriting;
           delete document.documentElement.dataset.ggppCiSending;
