@@ -225,7 +225,7 @@ export function startPreferTask(ctx: Parameters<NonNullable<Parameters<typeof de
           if (t?.closest?.("#ggpp-layer, [data-sidenav-island-root], side-navigation-content")) {
             continue;
           }
-          if (t?.closest?.("[data-lexical-editor='true']")) {
+          if (t?.closest?.("[data-lexical-editor='true'], .ql-editor")) {
             // Re-evaluate if an outgoing route draft or silent probe just cleared from the persistent editor.
             if (!userTypedInSession && !isSilentComposerActive()) {
               scheduleTryEnable(40);

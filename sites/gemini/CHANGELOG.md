@@ -1,3 +1,9 @@
+## 0.2.287
+
+- **Legacy Angular `.ql-editor` Parity for `CustomInstructions` & `PreferTask`**:
+  - **Preserve Inline Connector Chips & Verify Rollback on Legacy Quill (`CustomInstructions`)**: When prepending a custom instruction preset in Legacy Angular `.ql-editor` containing existing connector mention chips, route through `bindLexicalConnectors()` instead of flattening chips to plain text, and verify/fallback draft restoration on `.ql-editor` if a send is not accepted.
+  - **Re-Evaluate Task Toggle After Draft Clear in Legacy Quill (`PreferTask`)**: Observe `.ql-editor` alongside `[data-lexical-editor='true']` in `PreferTask`'s scoped mutation observer so clearing an outgoing draft or silent `@` probe in Legacy Angular UI re-triggers Task selection cleanly.
+
 ## 0.2.286
 
 - **Fix Queued Message Send Reliability & Eliminate Mode-Menu Stall on Legacy Angular UI (`BetterQueue`, `BetterModeSelect`)**:

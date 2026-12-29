@@ -278,14 +278,15 @@ export default definePlugin({
           hasNewSubmittedTurn() ||
           (!wasGeneratingBefore && gemini.isGenerating()));
       const expectedExpanded = norm(expanded);
-      if (!isLexical) {
+      const isQuill = !!ed?.matches?.(".ql-editor");
+      const existingChips = readEditorChipNames(ed);
+      if (!isLexical && existingChips.length === 0) {
         gemini.setEditorText(expanded);
       }
       // Let Quill's MutationObserver and Angular's FormControl ingest the updated text before clicking Send.
       void (async () => {
         try {
-          if (isLexical) {
-            const existingChips = readEditorChipNames(ed);
+          if (isLexical || existingChips.length > 0) {
             if (existingChips.length > 0 && ed) {
               const known = [
                 ...(ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.getForConversation(keyFor()) ?? []),
@@ -411,7 +412,7 @@ export default definePlugin({
               if (!hasSendBeenAccepted() && raw.trim()) {
                 (gemini.editor() ?? ed)?.focus?.();
                 gemini.setEditorText(raw, false);
-                if (isLexical) {
+                if (isLexical || isQuill) {
                   const expectedRaw = norm(raw);
                   const restoreEnd = Date.now() + 320;
                   while (Date.now() < restoreEnd && norm(gemini.editorText()) !== expectedRaw) {
