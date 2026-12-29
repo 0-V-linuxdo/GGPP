@@ -1,3 +1,8 @@
+## 0.2.289
+
+- **Recover `aria-label` Fallback on Legacy Angular `aria-hidden` Thinking & Subagent Labels (`ResponseTimer`, `SubagentPill`)**:
+  - **Preserve Thinking & Subagent Status Text on Legacy `<spark-thinking-steps>` (`ResponseTimer`, `SubagentPill`)**: When stripping decorative icon ligatures (`[aria-hidden='true']`) empties a Legacy Angular `.thinking-header` element whose visible label `<span>` is marked `aria-hidden="true"`, fall back to the parent control's `aria-label` so thinking anchor matching and subagent status extraction never miss Legacy Angular headers.
+
 ## 0.2.288
 
 - **Fix Model Timestamp Horizontal Offset on Legacy Angular `<spark-thinking-steps>` & Indented Lists (`MessageTimestamps`)**:

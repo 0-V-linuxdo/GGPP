@@ -396,7 +396,7 @@ function extractCandidateText(el: HTMLElement): string {
       if (el.querySelector(ICON_NOISE_SEL)) {
         const clone = el.cloneNode(true) as HTMLElement;
         clone.querySelectorAll(ICON_NOISE_SEL).forEach((n) => n.remove());
-        return clone.textContent ?? "";
+        return (clone.textContent ?? "").trim() || (el.getAttribute?.("aria-label") ?? "");
       }
     } catch {
       /* ignore minimal test DOM */

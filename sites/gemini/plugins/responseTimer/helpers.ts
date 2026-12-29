@@ -392,7 +392,7 @@ export function findThinkingAnchor(root: ParentNode | null | undefined): Thinkin
         if (typeof el.cloneNode === "function" && el.querySelector?.(iconNoiseSel)) {
           const clone = el.cloneNode(true) as HTMLElement;
           clone.querySelectorAll?.(iconNoiseSel).forEach((n) => n.remove());
-          rawText = clone.textContent ?? "";
+          rawText = (clone.textContent ?? "").trim() || (el.getAttribute?.("aria-label") ?? "");
         }
         const text = rawText.replace(/\s+/g, " ").trim();
         if (text && text.length <= 80 && THINKING_LABEL_RE.test(text)) {
