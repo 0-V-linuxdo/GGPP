@@ -176,7 +176,7 @@ function normalizeEditorExtractedText(raw: string): string {
 
 const EDITOR_SR_ONLY_SEL = ".sr-only, .cdk-visually-hidden, .visually-hidden";
 const EDITOR_MENTION_CHIP_SEL =
-  "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip, .ql-mention, span.mention[data-denotation-char='@'], .extension-mention";
+  "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip, .ql-mention, span.mention[data-denotation-char='@'], .extension-mention, .inline-chip, [data-chip-raw-text], [data-doc-chip-title]";
 const COMPOSER_ATTACHMENT_PREVIEW_SEL =
   "uploader-file-preview, user-query-file-preview, .file-preview-container, .uploaded-file-preview, .attachment-preview, .xap-file-upload-preview, [data-test-id*='file-preview' i], [data-test-id*='attachment-preview' i], [data-test-id*='attachment' i], [data-testid*='file-preview' i], [data-testid*='attachment-preview' i], [data-testid*='attachment' i]";
 const COMPOSER_QUOTE_BANNER_SEL =
@@ -1033,7 +1033,10 @@ function isEditorMentionChip(el: Element): boolean {
   if (
     el.hasAttribute?.("data-at-mention-chip") ||
     el.hasAttribute?.("data-mention-tool-name") ||
-    el.classList?.contains("query-mention-chip")
+    el.hasAttribute?.("data-chip-raw-text") ||
+    el.hasAttribute?.("data-doc-chip-title") ||
+    el.classList?.contains("query-mention-chip") ||
+    el.classList?.contains("inline-chip")
   ) {
     return true;
   }

@@ -86,6 +86,7 @@ const EXCLUDED_CONTROL_SEL = [
   "[class*='gb_']",
   "[data-test-id='conversation-actions-menu-icon-button']",
   "[data-testid='conversation-actions-menu-icon-button']",
+  "spark-thinking-steps",
   "[data-test-id='spark-thinking-steps-header']",
   "[data-testid='spark-thinking-steps-header']",
   "modular-zero-state",

@@ -844,7 +844,7 @@ export default definePlugin({
       const ed = gemini.editor();
       return Boolean(
         ed?.querySelector?.(
-          "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip",
+          "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip, .ql-mention, span.mention[data-denotation-char='@'], .extension-mention, .inline-chip, [data-chip-raw-text], [data-doc-chip-title]",
         ),
       );
     };

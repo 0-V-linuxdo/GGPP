@@ -55,7 +55,7 @@ const MO_SKIP_EDITOR_SEL = "[data-ggpp-silent-mask], [data-lexical-editor], rich
 const MO_SKIP_COMPOSER_SEL = "input-container, input-area-v2, [data-chat-composer-dock]";
 const MO_MARKDOWN_STREAM_SEL = "message-content, .markdown, .markdown-main-panel, [data-model-response-turn-id]";
 const CONNECTOR_STREAM_INTEREST_SEL =
-  "button, [role='button'], [role='dialog'], [role='alertdialog'], dialog, mat-dialog-container, [data-at-mention-chip], [data-mention-name], [data-mention-tool-name], .query-mention-chip";
+  "button, [role='button'], [role='dialog'], [role='alertdialog'], dialog, mat-dialog-container, [data-at-mention-chip], [data-mention-name], [data-mention-tool-name], .query-mention-chip, .inline-chip, [data-chip-raw-text]";
 
 /**
  * Check whether an overlay/card/button element is genuinely open and visible,
@@ -130,7 +130,11 @@ export function extractConnectorChipLabel(chip: Element): string {
     return s;
   };
 
-  const titleText = clean(chip.querySelector?.(".query-mention-chip-title")?.textContent);
+  const titleText = clean(
+    chip.querySelector?.(".query-mention-chip-title, .inline-chip-label")?.textContent ??
+      chip.getAttribute?.("data-doc-chip-title") ??
+      chip.getAttribute?.("data-chip-raw-text"),
+  );
   if (titleText) return titleText;
 
   // Walk childNodes skipping sr-only / visually-hidden duplicate spans when available.
@@ -564,7 +568,7 @@ export function extractConnectorsFromDom(root: ParentNode = document): string[] 
   }
   const chips = Array.from(
     root.querySelectorAll<HTMLElement>(
-      "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, .ql-mention, span.mention[data-denotation-char='@'], .extension-mention",
+      "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, .ql-mention, span.mention[data-denotation-char='@'], .extension-mention, .inline-chip, [data-chip-raw-text], [data-doc-chip-title]",
     ),
   );
   for (const chip of chips) {
