@@ -1325,7 +1325,7 @@ export default definePlugin({
             const menuBtn =
               row?.querySelector<HTMLElement>(`${gemini.SEL.rowMenuButton} button, ${gemini.SEL.rowMenuButton}`) ??
               row?.querySelector<HTMLElement>(
-                "[data-testid='actions-menu-button'] button, [data-testid='actions-menu-button'], button[aria-haspopup='menu']",
+                "[data-test-id='actions-menu-button'] button, [data-test-id='actions-menu-button'], [data-testid='actions-menu-button'] button, [data-testid='actions-menu-button'], button[aria-haspopup='menu']",
               );
             if (!menuBtn) throw new Error("row menu not found");
             menuBtn.click();

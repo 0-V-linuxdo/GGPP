@@ -766,8 +766,8 @@ export const taskThinkingDef = {
             const n = r.addedNodes[i] as Element;
             if (n && n.nodeType === 1) {
               if (
-                n.matches?.("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-chat-composer-dock]") ||
-                n.querySelector?.("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-chat-composer-dock]")
+                n.matches?.("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-chat-composer-dock], input-container, input-area-v2") ||
+                n.querySelector?.("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-chat-composer-dock], input-container, input-area-v2")
               ) {
                 sawPickerOrDock = true;
                 break;

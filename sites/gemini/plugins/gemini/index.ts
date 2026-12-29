@@ -1055,12 +1055,20 @@ function extractEditorMentionChipText(chip: Element): string {
     return acc;
   };
   const rawText = (collect(chip) || chip.textContent || "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
-  const titleText = chip.querySelector?.(".query-mention-chip-title")?.textContent?.trim() ?? "";
-  const isAtChip = rawText.startsWith("@") || !!chip.hasAttribute?.("data-at-mention-chip");
+  const titleText = (
+    chip.querySelector?.(".query-mention-chip-title, .inline-chip-label")?.textContent ??
+    chip.getAttribute?.("data-doc-chip-title") ??
+    ""
+  ).trim();
+  const chipRawAttr = (chip.getAttribute?.("data-chip-raw-text") ?? "").trim();
+  const isAtChip =
+    rawText.startsWith("@") || chipRawAttr.startsWith("@") || !!chip.hasAttribute?.("data-at-mention-chip");
   let label = "";
   if (titleText) {
     const cleanTitle = titleText.replace(/^@+/, "").replace(/\s+/g, " ").trim();
     label = isAtChip ? `@${cleanTitle}` : cleanTitle;
+  } else if (chipRawAttr) {
+    label = dedupeMentionChipText(chipRawAttr);
   } else {
     label = dedupeMentionChipText(rawText);
   }

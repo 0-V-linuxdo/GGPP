@@ -1,3 +1,9 @@
+## 0.2.283
+
+- **Complete Legacy Angular UI Inline Chip, Sidebar Bulk-Delete & Task-Thinking Parity (`Gemini Core`, `BetterSidebar`, `TaskThinking`)**:
+  - **Legacy `.inline-chip` Mention Extraction (`Gemini Core`)**: Read `.inline-chip-label`, `data-doc-chip-title`, and `data-chip-raw-text` inside `extractEditorMentionChipText()` so Legacy Angular Quill inline chips (`<span class="inline-chip" data-chip-raw-text="@...">`) serialize cleanly with `@` prefixes and zero stray `\ufeff` characters across `InputHistory`, `AutoConnectors`, and `BetterQueue`.
+  - **Legacy Sidebar Row Menu & Composer Watcher Parity (`BetterSidebar`, `TaskThinking`)**: Include `[data-test-id='actions-menu-button']` in `BetterSidebar`'s bulk-delete fallback selector and observe `input-container` / `input-area-v2` alongside `[data-chat-composer-dock]` in `TaskThinking`'s DOM watcher.
+
 ## 0.2.282
 
 - **Restore Dual Legacy Angular UI (`.ql-editor` / `input-container`) & Neon Island UI Parity (`Gemini Core`, `AutoConnectors`, `AutoConnectConnector`, `CustomInstructions`, `BetterQueue`)**:
