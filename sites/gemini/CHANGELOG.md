@@ -1,3 +1,8 @@
+## 0.2.284
+
+- **Restore Default Three-Dot Thinking Indicator on Legacy Angular UI (`DefaultThinkingIndicator`)**:
+  - **Morph Legacy Angular `<thinking-dots-animation><span class="snowflake-thinking-indicator">` Snowflakes into Default Dots (`DefaultThinkingIndicator`)**: Extend `DEFAULT_THINKING_INDICATOR_CSS` to cover Legacy Angular UI's class-based seasonal snowflake markup (`.snowflake-thinking-indicator`, `.snowflake-stage`, `.snowflake-glyph-wrapper`, and `svg.snowflake-glyph`) alongside Neon Island's `data-thinking-variant="snowflake"` attributes—hiding the snowflake SVGs, suppressing 3D glyph tumble, and rendering crisp `currentColor` circular dots in the native 3-slot orbit.
+
 ## 0.2.283
 
 - **Complete Legacy Angular UI Inline Chip, Sidebar Bulk-Delete & Task-Thinking Parity (`Gemini Core`, `BetterSidebar`, `TaskThinking`)**:

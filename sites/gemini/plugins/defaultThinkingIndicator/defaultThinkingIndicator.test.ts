@@ -4,6 +4,7 @@ import {
   defaultThinkingIndicatorDef,
   ISLAND_ROOT_SELECTOR,
   isSnowflakeRenderCallback,
+  LEGACY_SNOWFLAKE_INDICATOR_SELECTOR,
   SNOWFLAKE_INDICATOR_SELECTOR,
   syncSnowflakeThinkingContext,
 } from "./index";
@@ -40,6 +41,11 @@ describe("DefaultThinkingIndicator plugin", () => {
     expect(DEFAULT_THINKING_INDICATOR_CSS).toContain("display: none !important;");
     expect(DEFAULT_THINKING_INDICATOR_CSS).toContain("@media (forced-colors: active)");
     expect(DEFAULT_THINKING_INDICATOR_CSS).toContain("background-color: CanvasText !important;");
+    // Legacy Angular UI <thinking-dots-animation><span class="snowflake-thinking-indicator"> support
+    expect(DEFAULT_THINKING_INDICATOR_CSS).toContain(LEGACY_SNOWFLAKE_INDICATOR_SELECTOR);
+    expect(DEFAULT_THINKING_INDICATOR_CSS).toContain(".snowflake-stage");
+    expect(DEFAULT_THINKING_INDICATOR_CSS).toContain(".snowflake-glyph-wrapper");
+    expect(DEFAULT_THINKING_INDICATOR_CSS).toContain("svg.snowflake-glyph");
   });
 
   test("isSnowflakeRenderCallback identifies uninitialized and resolved React.lazy SnowflakeThinkingIndicator callbacks without false positives", () => {

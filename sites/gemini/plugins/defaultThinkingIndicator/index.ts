@@ -33,12 +33,17 @@ export const THINKING_DOTS_SELECTOR =
 export const SNOWFLAKE_INDICATOR_SELECTOR =
   '[data-testid="thinking-dots-animation"][data-thinking-variant="snowflake"], [data-test-id="thinking-dots-animation"][data-thinking-variant="snowflake"]';
 
+export const LEGACY_SNOWFLAKE_INDICATOR_SELECTOR =
+  "thinking-dots-animation .snowflake-thinking-indicator, .snowflake-thinking-indicator";
+
 export const DEFAULT_THINKING_INDICATOR_CSS = `
 ${SNOWFLAKE_INDICATOR_SELECTOR},
-:is(${SNOWFLAKE_INDICATOR_SELECTOR}).xzttl6h.xzttl6h {
+:is(${SNOWFLAKE_INDICATOR_SELECTOR}).xzttl6h.xzttl6h,
+${LEGACY_SNOWFLAKE_INDICATOR_SELECTOR} {
   color: var(--x13pcbat, var(--gem-sys-color--on-surface, currentColor)) !important;
 }
-:is(${SNOWFLAKE_INDICATOR_SELECTOR}) [data-snowflake-stage="true"] {
+:is(${SNOWFLAKE_INDICATOR_SELECTOR}) [data-snowflake-stage="true"],
+:is(${LEGACY_SNOWFLAKE_INDICATOR_SELECTOR}) .snowflake-stage {
   scale: 0.7937 !important;
 }
 :is(${SNOWFLAKE_INDICATOR_SELECTOR}) [data-snowflake-glyph] {
@@ -54,11 +59,30 @@ ${SNOWFLAKE_INDICATOR_SELECTOR},
   transform: none !important;
   opacity: 1 !important;
 }
-:is(${SNOWFLAKE_INDICATOR_SELECTOR}) [data-snowflake-glyph] > svg {
+:is(${LEGACY_SNOWFLAKE_INDICATOR_SELECTOR}) .snowflake-glyph-wrapper {
+  display: block !important;
+  box-sizing: border-box !important;
+  width: 4.5px !important;
+  height: 4.5px !important;
+  min-width: 4.5px !important;
+  min-height: 4.5px !important;
+  aspect-ratio: 1 / 1 !important;
+  flex-shrink: 0 !important;
+  border: 0 !important;
+  border-radius: 9999px !important;
+  background-color: currentColor !important;
+  transform: none !important;
+  animation: none !important;
+  opacity: 1 !important;
+}
+:is(${SNOWFLAKE_INDICATOR_SELECTOR}) [data-snowflake-glyph] > svg,
+:is(${LEGACY_SNOWFLAKE_INDICATOR_SELECTOR}) .snowflake-glyph-wrapper > svg,
+:is(${LEGACY_SNOWFLAKE_INDICATOR_SELECTOR}) svg.snowflake-glyph {
   display: none !important;
 }
 @media (forced-colors: active) {
-  :is(${SNOWFLAKE_INDICATOR_SELECTOR}) [data-snowflake-glyph] {
+  :is(${SNOWFLAKE_INDICATOR_SELECTOR}) [data-snowflake-glyph],
+  :is(${LEGACY_SNOWFLAKE_INDICATOR_SELECTOR}) .snowflake-glyph-wrapper {
     forced-color-adjust: none !important;
     background-color: CanvasText !important;
   }
