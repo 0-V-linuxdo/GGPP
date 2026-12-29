@@ -52,6 +52,7 @@ export const THINKING_HEADER_SELECTORS = [
   '[class*="thinking-header" i]',
   "[data-testid='structured-thinking-card']",
   "[data-testid='spark-thinking-steps']",
+  "spark-thinking-steps",
 ] as const;
 
 export const THINKING_LABEL_RE =
@@ -561,7 +562,7 @@ export function extractModelBodyTextForHash(
       // `model-thoughts`, `chat-turn-thinking`) and NO body container yet, body is empty!
       const hasOnlyThinkingChrome = Boolean(
         respEl.querySelector(
-          "model-thoughts, [data-testid='spark-thinking-steps'], [data-testid='structured-thinking-card'], [data-testid='chat-turn-thinking'], [data-testid='subagents-status-row']",
+          "model-thoughts, spark-thinking-steps, [data-testid='spark-thinking-steps'], [data-testid='structured-thinking-card'], [data-testid='chat-turn-thinking'], [data-testid='subagents-status-row']",
         ),
       );
       if (hasOnlyThinkingChrome) return "";

@@ -1,3 +1,10 @@
+## 0.2.285
+
+- **Full Legacy Angular `<spark-thinking-steps>` & `<thinking-dots-animation>` Tag Parity (`Gemini Core`, `ThinkingPanel`, `ResponseTimer`, `MessageTimestamps`, `ResponseModel`, `SubagentPill`, `ExportChat`)**:
+  - **Recognize Legacy Angular `<spark-thinking-steps>` & `<thinking-dots-animation>` Custom Elements (`Gemini Core`)**: Add `spark-thinking-steps` and `thinking-dots-animation` element selectors alongside Neon Island's `[data-testid='spark-thinking-steps']` / `[data-testid='thinking-dots-animation']` across `SEL.thoughts`, `computeActiveTurnSignature()`, `hasActiveThinkingOrToolCall()`, and `NON_BODY_EXCLUDED_SEL`, so active thinking detection, progress tracking, and clean reply text extraction work consistently on Legacy Angular UI.
+  - **Scrollable & Height-Capped Legacy Spark Thinking Panels (`ThinkingPanel`)**: Extend `THINKING_HOST_SEL`, `THINKING_SCOPED_HOST_SEL`, `buildThinkingPanelCss()`, and `unclipThinkingContainers()` to cover Legacy Angular `<spark-thinking-steps>` (`div.thinking-collapsible` and `.v2-scroll`) without breaking collapsed states or causing double scrollbars.
+  - **Aligned Timers, Timestamps, Model Badges, Subagent Filtering & Exports (`ResponseTimer`, `MessageTimestamps`, `ResponseModel`, `SubagentPill`, `ExportChat`)**: Include `spark-thinking-steps` and `.thinking-header` (`[role='button'][aria-expanded]`) in timer chrome/mutation checks, timestamp alignment and expand-state keys, clean reply copy chrome stripping, subagent thinking-body filtering, and Markdown chat export noise stripping.
+
 ## 0.2.284
 
 - **Restore Default Three-Dot Thinking Indicator on Legacy Angular UI (`DefaultThinkingIndicator`)**:

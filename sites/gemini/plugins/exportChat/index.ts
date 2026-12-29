@@ -27,7 +27,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const safeUrl = (u: string) => /^(https?:|mailto:)/i.test(u);
 
 const THINKING_NOISE_SEL =
-  "summary, button, [role='button'], [data-testid='spark-thinking-steps-header'], [data-test-id='thoughts-header-button'], .thoughts-header-button, script, style, mat-icon, gem-icon, svg, [aria-hidden='true'], [style*='font-variation-settings'], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded, [class*='ggpp-'], [id^='ggpp-'], [data-ggpp-own]";
+  "summary, button, [role='button'], .thinking-header, [data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-test-id='thoughts-header-button'], .thoughts-header-button, script, style, mat-icon, gem-icon, svg, [aria-hidden='true'], [style*='font-variation-settings'], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded, [class*='ggpp-'], [id^='ggpp-'], [data-ggpp-own]";
 
 export function extractThinkingNodeText(el: HTMLElement | null | undefined): string | undefined {
   if (!el) return undefined;

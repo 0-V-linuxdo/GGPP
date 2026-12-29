@@ -65,7 +65,7 @@ export const SEL = {
   sparkChat: "chat-spark-toggle gem-segmented-button[data-value='0']",
   modelText: ":is(message-content .markdown-main-panel, message-content .markdown, [data-model-response-turn-id])",
   messageContent: ":is(message-content, [data-model-response-turn-id])",
-  thoughts: ":is(thinking-overlay, model-thoughts, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-testid='chat-thought-card'], [data-test-id='chat-thought-card'], [data-testid='thinking-dots-animation'], [data-test-id='thinking-dots-animation'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [data-testid='subagents-status-row'], [data-test-id='subagents-status-row'])",
+  thoughts: ":is(thinking-overlay, model-thoughts, spark-thinking-steps, thinking-dots-animation, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-testid='chat-thought-card'], [data-test-id='chat-thought-card'], [data-testid='thinking-dots-animation'], [data-test-id='thinking-dots-animation'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [data-testid='subagents-status-row'], [data-test-id='subagents-status-row'])",
   responseActions: ":is(message-actions, [data-testid='chat-response-action-bar'], [data-test-id='chat-response-action-bar'])",
   composer: ":is(input-container, [data-chat-composer-dock])",
   inputArea: ":is(input-area-v2 .input-area, input-area-v2, [data-chat-composer-dock] form)",
@@ -3036,7 +3036,7 @@ export default definePlugin({
       let thinkSig = "";
       try {
         const thoughts = lastResp.querySelectorAll(
-          "[data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], model-thoughts",
+          "spark-thinking-steps, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], model-thoughts",
         );
         for (let i = 0; i < thoughts.length; i++) {
           const raw = (thoughts[i].textContent ?? "").replace(/\b\d+(?:m\s*\d+s|\.\ds|s)\b/g, "").trim();

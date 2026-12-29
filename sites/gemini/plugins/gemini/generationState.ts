@@ -412,13 +412,16 @@ export function hasActiveThinkingOrToolCall(
   try {
     if (!isStaleColdTurn) {
       for (const liveNode of turnScope.querySelectorAll(
-        "[data-testid='optimistic-steering-thinking'], [data-test-id='optimistic-steering-thinking'], [data-testid='steering-waiting-status'], [data-test-id='steering-waiting-status'], [data-testid='vega-typing-bubble'], [data-test-id='vega-typing-bubble'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [data-testid='spark-acknowledgement'], [data-test-id='spark-acknowledgement'], [data-testid='subagents-status-row-thinking-indicator'], [data-test-id='subagents-status-row-thinking-indicator'], [data-testid='thinking-dots-animation'], [data-test-id='thinking-dots-animation'], [data-testid='image-generation-shimmer'], [data-test-id='image-generation-shimmer'], [data-testid='spark-thinking-steps'][data-progressive-mode]:not([data-progressive-mode='false']):not([data-progressive-mode='off']), [data-test-id='spark-thinking-steps'][data-progressive-mode]:not([data-progressive-mode='false']):not([data-progressive-mode='off'])",
+        "thinking-dots-animation, spark-thinking-steps[data-progressive-mode]:not([data-progressive-mode='false']):not([data-progressive-mode='off']), [data-testid='optimistic-steering-thinking'], [data-test-id='optimistic-steering-thinking'], [data-testid='steering-waiting-status'], [data-test-id='steering-waiting-status'], [data-testid='vega-typing-bubble'], [data-test-id='vega-typing-bubble'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [data-testid='spark-acknowledgement'], [data-test-id='spark-acknowledgement'], [data-testid='subagents-status-row-thinking-indicator'], [data-test-id='subagents-status-row-thinking-indicator'], [data-testid='thinking-dots-animation'], [data-test-id='thinking-dots-animation'], [data-testid='image-generation-shimmer'], [data-test-id='image-generation-shimmer'], [data-testid='spark-thinking-steps'][data-progressive-mode]:not([data-progressive-mode='false']):not([data-progressive-mode='off']), [data-test-id='spark-thinking-steps'][data-progressive-mode]:not([data-progressive-mode='false']):not([data-progressive-mode='off'])",
       )) {
         if (isIgnoredOrHiddenNode(liveNode)) continue;
         const tid = liveNode.getAttribute?.("data-testid") ?? liveNode.getAttribute?.("data-test-id") ?? "";
-        if (tid === "thinking-dots-animation" && typeof (liveNode as HTMLElement).closest === "function") {
+        const isDotsNode =
+          tid === "thinking-dots-animation" ||
+          liveNode.tagName?.toUpperCase() === "THINKING-DOTS-ANIMATION";
+        if (isDotsNode && typeof (liveNode as HTMLElement).closest === "function") {
           const hdr = (liveNode as HTMLElement).closest(
-            "[data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking']",
+            "[data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], spark-thinking-steps .thinking-header, .thinking-header",
           );
           const hdrLabel = (hdr?.textContent ?? "").replace(/\s+/g, " ").trim();
           if (hdrLabel && FINISHED_THINKING_LABEL_RE.test(hdrLabel)) continue;
@@ -434,7 +437,7 @@ export function hasActiveThinkingOrToolCall(
         return true;
       }
       for (const sp of turnScope.querySelectorAll(
-        "model-thoughts progress, model-thoughts [role='progressbar'], model-thoughts circular-progress, model-thoughts mat-progress-spinner, model-thoughts mat-spinner, thinking-overlay progress, thinking-overlay [role='progressbar'], thinking-overlay circular-progress, thinking-overlay mat-progress-spinner, [data-testid='spark-thinking-steps'] progress, [data-testid='spark-thinking-steps'] [role='progressbar'], [data-testid='spark-thinking-steps'] circular-progress, [data-test-id='spark-thinking-steps'] progress, [data-test-id='spark-thinking-steps'] [role='progressbar'], [data-test-id='spark-thinking-steps'] circular-progress, [data-testid='chat-turn-thinking'] progress, [data-testid='chat-turn-thinking'] [role='progressbar'], [data-testid='chat-turn-thinking'] circular-progress, [data-test-id='chat-turn-thinking'] progress, [data-test-id='chat-turn-thinking'] [role='progressbar'], [data-test-id='chat-turn-thinking'] circular-progress",
+        "model-thoughts progress, model-thoughts [role='progressbar'], model-thoughts circular-progress, model-thoughts mat-progress-spinner, model-thoughts mat-spinner, spark-thinking-steps progress, spark-thinking-steps [role='progressbar'], spark-thinking-steps circular-progress, spark-thinking-steps mat-progress-spinner, spark-thinking-steps mat-spinner, thinking-overlay progress, thinking-overlay [role='progressbar'], thinking-overlay circular-progress, thinking-overlay mat-progress-spinner, [data-testid='spark-thinking-steps'] progress, [data-testid='spark-thinking-steps'] [role='progressbar'], [data-testid='spark-thinking-steps'] circular-progress, [data-test-id='spark-thinking-steps'] progress, [data-test-id='spark-thinking-steps'] [role='progressbar'], [data-test-id='spark-thinking-steps'] circular-progress, [data-testid='chat-turn-thinking'] progress, [data-testid='chat-turn-thinking'] [role='progressbar'], [data-testid='chat-turn-thinking'] circular-progress, [data-test-id='chat-turn-thinking'] progress, [data-test-id='chat-turn-thinking'] [role='progressbar'], [data-test-id='chat-turn-thinking'] circular-progress",
       )) {
         if (isIgnoredOrHiddenNode(sp)) continue;
         return true;
@@ -661,7 +664,7 @@ export function hasRunningSubagents(
 }
 
 const NON_BODY_EXCLUDED_SEL =
-  "model-thoughts, thinking-overlay, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-test-id*='subagent' i], [data-testid*='subagent' i], [class*='thought' i], [class*='thinking' i], [class*='subagent' i], message-actions, [data-testid='chat-response-action-bar'], [data-test-id='chat-response-action-bar'], .info-content, .ggpp-response-timer, .ggpp-subagent-pill, .ggpp-subagent-pill-wrap, [data-ggpp-own]";
+  "model-thoughts, thinking-overlay, spark-thinking-steps, thinking-dots-animation, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-test-id*='subagent' i], [data-testid*='subagent' i], [class*='thought' i], [class*='thinking' i], [class*='subagent' i], message-actions, [data-testid='chat-response-action-bar'], [data-test-id='chat-response-action-bar'], .info-content, .ggpp-response-timer, .ggpp-subagent-pill, .ggpp-subagent-pill-wrap, [data-ggpp-own]";
 
 function isPureThinkingOrSubagentStatusText(raw: string): boolean {
   const txt = raw.replace(/\s+/g, " ").trim();

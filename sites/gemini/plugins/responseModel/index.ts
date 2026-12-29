@@ -30,6 +30,7 @@ const COPY_STRIP_NOISE_SEL = [
   "[id^='ggpp-']",
   "model-thoughts",
   "thinking-overlay",
+  "spark-thinking-steps",
   "[data-testid^='spark-thinking-steps']",
   "[data-testid='chat-turn-thinking']",
   "[data-testid='subagent-status']",

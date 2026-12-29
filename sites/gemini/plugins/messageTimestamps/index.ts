@@ -739,7 +739,7 @@ export default definePlugin({
       const writes: Array<{ el: HTMLElement; prop: string; val: string }> = [];
       if (!isUser) {
         const thoughtBtn = el.querySelector?.<HTMLElement>(
-          "button[aria-expanded], .thoughts-header-button, [data-test-id='thoughts-header-button'], [data-testid='structured-thinking-card-toggle'], [data-testid='spark-thinking-steps-header']",
+          "button[aria-expanded], [role='button'][aria-expanded], spark-thinking-steps .thinking-header, .thoughts-header-button, [data-test-id='thoughts-header-button'], [data-testid='structured-thinking-card-toggle'], [data-testid='spark-thinking-steps-header']",
         ) ?? null;
         const thoughtState = thoughtBtn
           ? `${thoughtBtn.getAttribute?.("aria-expanded") ?? ""}:${thoughtBtn.nextElementSibling?.classList?.contains("ggpp-response-timer") ? "1" : "0"}`

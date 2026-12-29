@@ -100,7 +100,7 @@ function snapToLeadingHeaderControl(
       }
     }
     const thoughtsHost = parent.closest?.(
-      "model-thoughts, thinking-overlay, .thoughts-header, .thinking-header, [data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [class*='thought' i], [class*='thinking' i]",
+      "model-thoughts, thinking-overlay, spark-thinking-steps, .thoughts-header, .thinking-header, [data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [class*='thought' i], [class*='thinking' i]",
     );
     if (thoughtsHost && thoughtsHost !== hostEl && typeof thoughtsHost.querySelectorAll === "function") {
       const candidates = thoughtsHost.querySelectorAll("svg, img, canvas, mat-icon, gem-icon, lottie-animation, [class*='spinner' i], [class*='dot' i], [class*='icon' i], [class*='loader' i]");
@@ -233,6 +233,7 @@ export function resolveModelTimestampStart(
     `${selectors.thoughts} .thoughts-header`,
     `button[aria-expanded], [data-test-id*="thought" i] button, [class*="thought" i] button, [class*="thinking" i] button`,
     "[data-testid='spark-thinking-steps-header']",
+    "spark-thinking-steps .thinking-header",
     "message-content",
     "[data-model-response-turn-id]",
     selectors.thoughts,

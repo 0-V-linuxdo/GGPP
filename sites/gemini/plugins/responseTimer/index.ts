@@ -964,7 +964,7 @@ export default definePlugin({
       try {
         const kids: any[] = Array.from((respEl as any).children ?? []);
         const thinkSel =
-          "model-thoughts, thinking-overlay, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking']";
+          "model-thoughts, thinking-overlay, spark-thinking-steps, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking']";
         let last: HTMLElement | null = null;
         for (let i = 0; i < kids.length; i++) {
           const k = kids[i];
@@ -3119,7 +3119,7 @@ export default definePlugin({
                 const parentEl = (r.target as any)?.parentElement ?? (r.target as any)?.parentNode ?? null;
                 if (
                   parentEl?.closest?.(
-                    "[data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], .thoughts-header-button, thought-header, model-thoughts",
+                    "spark-thinking-steps, .thinking-header, [data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], .thoughts-header-button, thought-header, model-thoughts",
                   )
                 ) {
                   if (active) tick();

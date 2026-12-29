@@ -173,4 +173,11 @@ describe("thinkingPanel", () => {
     expect(css).toContain("article > div > div[id]");
     expect(css).toContain('[data-testid="model-response"]');
   });
+
+  it("covers Legacy Angular <spark-thinking-steps> custom element (.thinking-collapsible and .v2-scroll)", () => {
+    const css = buildThinkingPanelCss({ cleanBackground: true, scrollableHistory: true, expandedMaxHeight: 420 });
+    expect(css).toContain('spark-thinking-steps:not(:has([aria-expanded="false"])) .thinking-collapsible');
+    expect(css).toContain('spark-thinking-steps:has([aria-expanded="true"]) .thinking-collapsible');
+    expect(css).toContain('spark-thinking-steps:has([aria-expanded="true"]) .thinking-collapsible > .v2-scroll');
+  });
 });

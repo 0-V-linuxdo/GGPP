@@ -82,6 +82,7 @@ const SUBAGENT_CANDIDATE_SEL = [
   "model-thoughts",
   "[data-test-id*='subagent' i]",
   "[data-testid*='subagent' i]",
+  "spark-thinking-steps",
   "[data-testid='spark-thinking-steps']",
   "[data-testid='chat-turn-thinking']",
   "[class*='subagent' i]",
@@ -318,7 +319,7 @@ export function parseSubagentRunningText(
 function isInsideIslandThinkingBody(el: HTMLElement): boolean {
   if (typeof el.closest !== "function") return false;
   const thinkingHost = el.closest<HTMLElement>(
-    "[data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking']",
+    "spark-thinking-steps, [data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking']",
   );
   if (!thinkingHost) return false;
   if (
@@ -330,11 +331,12 @@ function isInsideIslandThinkingBody(el: HTMLElement): boolean {
   }
   if (
     el.closest(
-      "[data-testid='spark-thinking-steps-header'], [data-testid*='thinking-header' i]",
+      "spark-thinking-steps .thinking-header, .thinking-header, [data-testid='spark-thinking-steps-header'], [data-testid*='thinking-header' i]",
     )
   ) {
     return false;
   }
+  if (el.closest(".thinking-collapsible")) return true;
   const firstChild =
     thinkingHost.firstElementChild ??
     (thinkingHost as unknown as { children?: HTMLElement[] }).children?.[0] ??
