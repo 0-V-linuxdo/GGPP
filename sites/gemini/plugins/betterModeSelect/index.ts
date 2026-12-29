@@ -1227,6 +1227,8 @@ export default definePlugin({
       return [];
     }
 
+    let menuSupportsThinkingSubmenu: boolean | null = null;
+
     async function pick(
       id: string,
       thinkingLevel?: string,
@@ -1286,7 +1288,11 @@ export default definePlugin({
               if (items.length) learn(items);
             }
             const subTrigger = findThinkingSubmenuTriggerEl();
+            if (!subTrigger && items.length > 0 && items.some((el) => el.matches?.("[data-test-id^='bard-mode-option-'], gem-menu-item"))) {
+              menuSupportsThinkingSubmenu = false;
+            }
             if (subTrigger) {
+              menuSupportsThinkingSubmenu = true;
               const curSubLevel = extractSubmenuTriggerCurrentLevel(subTrigger);
               if (previousThinkingLevel === undefined && alreadyThisModel) {
                 previousThinkingLevel = curSubLevel;
@@ -1540,7 +1546,13 @@ export default definePlugin({
       if (!m) return { ok: false, switched: false };
       const wantedLvl = normalizeModeThinkingLevel(thinkingLevel);
       const curBadge = extractTriggerThinkingLevel(trigger());
-      if (isCurrent(m) && (!wantedLvl || MODEL_AUTO_NAME_RE.test(target) || curBadge === wantedLvl)) {
+      if (
+        isCurrent(m) &&
+        (!wantedLvl ||
+          MODEL_AUTO_NAME_RE.test(target) ||
+          curBadge === wantedLvl ||
+          (curBadge === undefined && menuSupportsThinkingSubmenu === false))
+      ) {
         return { ok: true, switched: false, previousThinkingLevel: curBadge };
       }
       return await pick(m.id, wantedLvl);

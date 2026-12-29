@@ -1,3 +1,9 @@
+## 0.2.286
+
+- **Fix Queued Message Send Reliability & Eliminate Mode-Menu Stall on Legacy Angular UI (`BetterQueue`, `BetterModeSelect`)**:
+  - **Legacy `.ql-editor` Settle, One-Shot Enter Fallback & Draft Restore Parity (`BetterQueue`)**: Extend `BetterQueue`'s post-fill settle (`60ms`), one-shot `Enter` submit fallback after `gemini.send()` if Angular has not yet flushed editor state, post-send draft restoration verification, and tray-position observer editor exclusion from `[data-lexical-editor='true']` to also cover Legacy Angular `.ql-editor`.
+  - **Skip Redundant Thinking-Submenu Round-Trips on Legacy Mode Pickers (`BetterModeSelect`)**: Remember when the native Angular mode picker (`[data-test-id^='bard-mode-option-']` / `gem-menu-item`) has no thinking-level submenu so `pickModelAndThinking()` short-circuits in `0ms` when the target model is already selected instead of opening/closing the CDK overlay and stealing focus before `BetterQueue` dispatches.
+
 ## 0.2.285
 
 - **Full Legacy Angular `<spark-thinking-steps>` & `<thinking-dots-animation>` Tag Parity (`Gemini Core`, `ThinkingPanel`, `ResponseTimer`, `MessageTimestamps`, `ResponseModel`, `SubagentPill`, `ExportChat`)**:

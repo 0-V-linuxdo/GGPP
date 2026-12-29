@@ -1198,6 +1198,7 @@ export default definePlugin({
             .replace(/^[ \t]+$/gm, "")
             .trim();
         const isLexicalEditor = () => !!gemini.editor()?.hasAttribute?.("data-lexical-editor");
+        const isRichComposerEditor = () => isLexicalEditor() || !!gemini.editor()?.matches?.(".ql-editor");
 
         endSilent = gemini.beginSilentComposer?.("send");
         // Clear any pre-existing draft/chips before restoring a native quote banner so clearing
@@ -1245,7 +1246,7 @@ export default definePlugin({
           if (!expectedSendText) return;
           gemini.setEditorText(sendText);
           if (await until(editorHasExpectedText, 600)) {
-            if (isLexicalEditor()) await sleep(60);
+            if (isRichComposerEditor()) await sleep(60);
             return;
           }
           // Clear any residual/mismatched text or chips before skipPaste fallback so Lexical never double-inserts.
@@ -1254,7 +1255,7 @@ export default definePlugin({
             await until(() => !composerHasTextOrChips(), 400);
           }
           gemini.setEditorText(sendText, false, { skipPaste: true });
-          if ((await until(editorHasExpectedText, 400)) && isLexicalEditor()) {
+          if ((await until(editorHasExpectedText, 400)) && isRichComposerEditor()) {
             await sleep(60);
           }
         };
@@ -1439,7 +1440,7 @@ export default definePlugin({
           !started &&
           clicked &&
           !hadAttachments &&
-          isLexicalEditor() &&
+          isRichComposerEditor() &&
           editorHasExpectedText() &&
           (immediate || !isReplyingNow())
         ) {
@@ -1530,7 +1531,7 @@ export default definePlugin({
         if (shouldRestoreDraft) {
           if (key() === ak && !composerHasTextOrChips() && !composerHasAttachments()) {
             gemini.setEditorText(draft);
-            if (isLexicalEditor()) {
+            if (isRichComposerEditor()) {
               await until(() => normEditorText(gemini.editorText()) === draftNorm, 260);
             }
           } else {
@@ -2674,7 +2675,7 @@ export default definePlugin({
           if (tray.hidden) return;
           for (const r of records) {
             const target = r.target as Element | null;
-            if (target?.closest?.("[data-lexical-editor='true'], .ggpp-subagent-pill-wrap")) continue;
+            if (target?.closest?.("[data-lexical-editor='true'], .ql-editor, .ggpp-subagent-pill-wrap")) continue;
             scheduleSyncPos();
             return;
           }
