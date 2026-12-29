@@ -436,7 +436,7 @@ export function buildNavRowSegments(
         Boolean(
           msg.role === "model" &&
             cur.matches?.(
-              "[data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='spark-thinking-steps-window'], [data-test-id='spark-thinking-steps-window'], model-thoughts",
+              "spark-thinking-steps, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='spark-thinking-steps-window'], [data-test-id='spark-thinking-steps-window'], model-thoughts",
             ),
         );
       if (nextInThinking && (cur.childElementCount ?? 0) === 0) {

@@ -1,3 +1,9 @@
+## 0.2.295
+
+- **Complete Legacy Angular `<thinking-dots-animation>` & `<spark-thinking-steps>` Tag Parity (`Gemini Core`, `BetterNavigator`, `RecentTopics`)**:
+  - **Subagent Spinner Detection on Legacy `<thinking-dots-animation>` (`Gemini Core`)**: Recognize custom element tag `<thinking-dots-animation>` in `isProgressElement()`, `SUBAGENT_SPINNER_SEL`, and settled-turn filtering inside `generationState.ts` so `hasRunningSubagents()` detects active Legacy Angular subagent indicators reliably.
+  - **Navigator Thinking-Step Connectors & Clean Topic Previews (`BetterNavigator`, `RecentTopics`)**: Add `<spark-thinking-steps>` to `BetterNavigator`'s thinking-ticker matcher (`navItems.ts`) and add `spark-thinking-steps, thinking-dots-animation` to `RecentTopics`'s `MODEL_BODY_THOUGHT_NOISE_SEL` so Legacy thinking headers never leak into conversation preview cards.
+
 ## 0.2.294
 
 - **Eliminate Frame-0 Menu Flash on Legacy Angular CDK Overlays (`ResponseMenuCleaner`, `SettingsMenuCleaner`)**:

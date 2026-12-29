@@ -259,7 +259,8 @@ function isProgressElement(el: Element): boolean {
     tag === "progress" ||
     tag === "circular-progress" ||
     tag === "mat-progress-spinner" ||
-    tag === "mat-spinner"
+    tag === "mat-spinner" ||
+    tag === "thinking-dots-animation"
   ) {
     return true;
   }
@@ -471,6 +472,11 @@ const SUBAGENT_SPINNER_SEL = [
   "[data-test-id*='subagent' i] [data-testid='thinking-dots-animation']",
   "[data-testid*='subagent' i] [data-test-id='thinking-dots-animation']",
   "[data-test-id*='subagent' i] [data-test-id='thinking-dots-animation']",
+  "[data-testid*='subagent' i] thinking-dots-animation",
+  "[data-test-id*='subagent' i] thinking-dots-animation",
+  "[class*='subagent' i] thinking-dots-animation",
+  "subagent-card thinking-dots-animation",
+  "subagent-status thinking-dots-animation",
   "[data-test-id*='subagent' i] progress",
   "[data-test-id*='subagent' i] [role='progressbar']",
   "[data-test-id*='subagent' i] circular-progress",
@@ -628,7 +634,7 @@ export function hasRunningSubagents(
       for (const sp of scope.querySelectorAll(SUBAGENT_SPINNER_SEL)) {
         if (
           settled &&
-          sp.matches?.("[data-testid='thinking-dots-animation'], [data-test-id='thinking-dots-animation']") &&
+          sp.matches?.("thinking-dots-animation, [data-testid='thinking-dots-animation'], [data-test-id='thinking-dots-animation']") &&
           !sp.closest?.(
             "[data-testid*='subagent' i], [data-test-id*='subagent' i], [class*='subagent' i], subagent-card, subagent-status",
           )
