@@ -74,8 +74,8 @@ const CSS = `
 @keyframes ggpp-smc-reveal-fallback {
   to { opacity: 1; }
 }
-.cdk-overlay-popover .desktop-settings-menu:not([data-ggpp-smc-ready="1"]),
-:is(.cdk-overlay-popover, [data-base-ui-portal], [data-floating-ui-portal]) :is(.mat-mdc-menu-panel, [role="menu"], gem-menu):has([data-test-id="settings-and-help-button"], [data-test-id="theme-toggle"], [data-test-id="activity-link"], [data-test-id="extensions-link"], [data-test-id="desktop-theme-menu-button"], [data-testid="desktop-theme-menu-button"], [data-test-id="desktop-bard-activity-control"], [data-testid="desktop-bard-activity-control"], [data-test-id="desktop-usage-metrics-button"], [data-testid="desktop-usage-metrics-button"]):not([data-ggpp-smc-ready="1"]) {
+:is(.cdk-overlay-popover, .cdk-overlay-pane) .desktop-settings-menu:not([data-ggpp-smc-ready="1"]),
+:is(.cdk-overlay-popover, .cdk-overlay-pane, [data-base-ui-portal], [data-floating-ui-portal]) :is(.mat-mdc-menu-panel, [role="menu"], gem-menu):has([data-test-id="settings-and-help-button"], [data-test-id="theme-toggle"], [data-test-id="activity-link"], [data-test-id="extensions-link"], [data-test-id="desktop-theme-menu-button"], [data-testid="desktop-theme-menu-button"], [data-test-id="desktop-bard-activity-control"], [data-testid="desktop-bard-activity-control"], [data-test-id="desktop-usage-metrics-button"], [data-testid="desktop-usage-metrics-button"]):not([data-ggpp-smc-ready="1"]) {
   opacity: 0;
   animation: ggpp-smc-reveal-fallback 0s 120ms forwards;
 }
