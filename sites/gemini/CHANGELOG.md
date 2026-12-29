@@ -1,3 +1,9 @@
+## 0.2.299
+
+- **Complete Legacy Angular `.ql-editor` & `input-area-v2` Guards (`BetterQueue`, `SubagentPill`, `Gemini Core`)**:
+  - **Exclude Legacy Quill Editors From Attachment Preview Recovery & Enter Target Scope (`BetterQueue`)**: Exclude `.ql-editor` and `rich-textarea` in `recoverComposerPreviewFiles()` so inline chip `<img>` icons are never recovered as queued file attachments, and include `input-container` / `input-area-v2` in attachment-only Enter target matching.
+  - **Skip Legacy Quill Mutations & Align Clear-Draft Scope (`SubagentPill`, `Gemini Core`)**: Add `.ql-editor`, `rich-textarea`, and `input-area-v2` to `SubagentPill`'s `IGNORED_MUTATION_ANCESTOR_SEL` and `Gemini Core`'s empty-editor dock lookup.
+
 ## 0.2.298
 
 - **Complete Legacy Angular Composer Scope & Attachment Cleanup Parity (`Gemini Core`)**:

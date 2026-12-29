@@ -1817,7 +1817,7 @@ export function setEditorElementText(
     };
 
     if (!targetText) {
-      const dock = ed.closest?.<HTMLElement>("[data-chat-composer-dock], form") ?? ed;
+      const dock = ed.closest?.<HTMLElement>("[data-chat-composer-dock], input-container, input-area-v2, form") ?? ed;
       const canUseNativeClearDraft = () =>
         doc?.documentElement?.dataset?.ggppRewriting !== "1" &&
         !composerHasStagedAttachments(dock) &&

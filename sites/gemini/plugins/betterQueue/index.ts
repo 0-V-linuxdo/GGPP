@@ -737,7 +737,7 @@ export default definePlugin({
       for (const img of imgs) {
         if (
           img.closest(
-            "[data-ggpp-silent-mask], .ggpp-chatbar, [data-ggpp-own], [data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input'], button[aria-label*='Avatar' i], a[href*='SignOutOptions']",
+            "[data-ggpp-silent-mask], .ggpp-chatbar, [data-ggpp-own], [data-lexical-editor='true'], .ql-editor, rich-textarea, [data-test-id='prompt-input'], [data-testid='prompt-input'], button[aria-label*='Avatar' i], a[href*='SignOutOptions']",
           )
         ) {
           continue;
@@ -993,7 +993,7 @@ export default definePlugin({
       ) {
         return false;
       }
-      if (comp?.contains(target as Node) || el?.closest?.("[data-chat-composer-dock]")) return true;
+      if (comp?.contains(target as Node) || el?.closest?.("[data-chat-composer-dock], input-container, input-area-v2")) return true;
       if (target === document.body || target === document.documentElement || target === document || target === window) {
         const hasVisibleModalOrMenu = Array.from(
           document.querySelectorAll<HTMLElement>(

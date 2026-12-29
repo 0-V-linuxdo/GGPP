@@ -56,7 +56,10 @@ const IGNORED_MUTATION_ANCESTOR_SEL = [
   "#ggpp-layer",
   "[data-chat-composer-dock]",
   "[data-lexical-editor]",
+  ".ql-editor",
+  "rich-textarea",
   "input-container",
+  "input-area-v2",
 ].join(", ");
 
 const EN_OF_RE = /^(\d+)\s+of\s+(\d+)\s+subagents?\s+(?:running|in\s+progress)$/i;
