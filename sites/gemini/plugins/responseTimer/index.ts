@@ -2340,7 +2340,7 @@ export default definePlugin({
       try {
         for (const el of Array.from(
           document.querySelectorAll<HTMLElement>(
-            "#at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu, .ggpp-bm-popup",
+            "#at-mentions-v2-panel, .at-mentions-v2-panel, .at-mentions-menu-redesign-panel, at-mentions-menu, at-mention-menu, mention-menu, .ggpp-bm-popup",
           ) ?? [],
         )) {
           if (el.hidden || el.getAttribute?.("aria-hidden") === "true") continue;

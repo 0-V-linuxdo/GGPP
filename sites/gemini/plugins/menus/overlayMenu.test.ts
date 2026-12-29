@@ -291,6 +291,8 @@ test("isExcludedMenuPanel excludes Island UI #at-mentions-v2-panel and Mentions/
         while (cur) {
           for (const p of parts) {
             if (p === "#at-mentions-v2-panel" && cur.id === "at-mentions-v2-panel") return cur;
+            if (p === ".at-mentions-v2-panel" && cur.classList.contains("at-mentions-v2-panel")) return cur;
+            if (p === ".at-mentions-menu-redesign-panel" && cur.classList.contains("at-mentions-menu-redesign-panel")) return cur;
             if (p === "[id^='at-mentions-']" && cur.id.startsWith("at-mentions-")) return cur;
             if (p === "#ggpp-layer" && cur.id === "ggpp-layer") return cur;
           }
@@ -299,7 +301,9 @@ test("isExcludedMenuPanel excludes Island UI #at-mentions-v2-panel and Mentions/
         return null;
       },
       querySelector: (sel: string) =>
-        sel === "[id^='at-mentions-v2-']" ? (kids.find((k) => k.id.startsWith("at-mentions-v2-")) ?? null) : null,
+        sel.includes("[id^='at-mentions-v2-']")
+          ? (kids.find((k) => k.id.startsWith("at-mentions-v2-") || k.classList.contains("at-mentions-v2-item")) ?? null)
+          : null,
       parent,
     };
     return el;
@@ -307,11 +311,16 @@ test("isExcludedMenuPanel excludes Island UI #at-mentions-v2-panel and Mentions/
 
   const islandPanel = mk("div", { id: "at-mentions-v2-panel" });
   const islandMenu = mk("div", { role: "menu", "aria-label": "提及" }, islandPanel);
+  const legacyPane = mk("div", { class: "cdk-overlay-pane at-mentions-menu-redesign-panel" });
+  const legacyMenu = mk("infinite-scroller", { class: "at-mentions-v2-panel", role: "menu" }, legacyPane);
+  const legacyItemMenu = mk("div", { role: "menu" }, null, [mk("button", { class: "at-mentions-v2-item" })]);
   const enMentionsMenu = mk("div", { role: "menu", "aria-label": "Mentions" });
   const idItemMenu = mk("div", { role: "menu" }, null, [mk("button", { id: "at-mentions-v2-item-0" })]);
   const settingsMenu = mk("div", { role: "menu", "aria-label": "Settings" });
 
   expect(isExcludedMenuPanel(islandMenu)).toBe(true);
+  expect(isExcludedMenuPanel(legacyMenu)).toBe(true);
+  expect(isExcludedMenuPanel(legacyItemMenu)).toBe(true);
   expect(isExcludedMenuPanel(enMentionsMenu)).toBe(true);
   expect(isExcludedMenuPanel(idItemMenu)).toBe(true);
   expect(isExcludedMenuPanel(settingsMenu)).toBe(false);

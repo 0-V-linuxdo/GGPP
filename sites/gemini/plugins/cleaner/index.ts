@@ -144,7 +144,7 @@ export function isLockedModelMenuItem(el: Element | null | undefined): boolean {
   }
 
   if (el.matches("[role='menuitem']")) {
-    if (el.closest?.("#at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu")) return false;
+    if (el.closest?.("#at-mentions-v2-panel, .at-mentions-v2-panel, .at-mentions-menu-redesign-panel, at-mentions-menu, at-mention-menu, mention-menu")) return false;
     const menu = el.closest?.(MENU_CONTAINER_SEL);
     if (!menu) return false;
     if (hasUpsell) return true;

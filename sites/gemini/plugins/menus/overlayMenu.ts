@@ -12,7 +12,7 @@ export function isExcludedMenuPanel(
 ): boolean {
   if (
     panel.closest?.(
-      "#ggpp-layer, #at-mentions-v2-panel, [id^='at-mentions-'], at-mentions-menu, at-mention-menu, mention-menu, .simplified-input-menu, toolbox-drawer, .toolbox-drawer-menu",
+      "#ggpp-layer, #at-mentions-v2-panel, [id^='at-mentions-'], at-mentions-menu, at-mention-menu, mention-menu, .simplified-input-menu, toolbox-drawer, .toolbox-drawer-menu, .at-mentions-v2-panel, .at-mentions-menu-redesign-panel",
     )
   ) {
     return true;
@@ -27,7 +27,7 @@ export function isExcludedMenuPanel(
   if (panel.getAttribute?.("data-ggpp-thinking-submenu") === "1") return true;
   const ariaLabel = panel.getAttribute?.("aria-label")?.trim() ?? "";
   if (/^(?:mentions?|提及)$/i.test(ariaLabel)) return true;
-  if (panel.querySelector?.("[id^='at-mentions-v2-']")) return true;
+  if (panel.querySelector?.("[id^='at-mentions-v2-'], .at-mentions-v2-item")) return true;
   return false;
 }
 

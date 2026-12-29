@@ -180,6 +180,8 @@ const EXCLUDED_ANCESTOR_SEL = [
   ".ggpp-modal",
   ".ggpp-menu",
   "#at-mentions-v2-panel",
+  ".at-mentions-v2-panel",
+  ".at-mentions-menu-redesign-panel",
   "at-mentions-menu",
   "at-mention-menu",
   "mention-menu",

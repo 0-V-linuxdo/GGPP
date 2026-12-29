@@ -13,7 +13,7 @@ import type { UiApi } from "../ui";
 const DEDUPE_MS = 2000;
 const SETTLE_MS = 120;
 
-const MENTION_POPUP_OPEN_SEL = "#at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu";
+const MENTION_POPUP_OPEN_SEL = "#at-mentions-v2-panel, .at-mentions-v2-panel, .at-mentions-menu-redesign-panel, at-mentions-menu, at-mention-menu, mention-menu";
 const CLOSED_PORTAL_ANCESTOR_SEL = "[aria-hidden='true'], [hidden], [data-closed], [data-ending-style], [data-state='closed']";
 
 /** Normalize composer text across Quill and Island UI Lexical (`\u00a0` blank lines / NBSP runs). */

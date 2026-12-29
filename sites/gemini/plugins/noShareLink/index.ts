@@ -107,7 +107,7 @@ export function isShareMenuItem(el: Element | null | undefined): boolean {
   if (!el || typeof el.matches !== "function") return false;
   if (!el.matches(MENU_ITEM_SEL)) return false;
   if (isGgppOwned(el)) return false;
-  if (el.closest?.("#at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu")) return false;
+  if (el.closest?.("#at-mentions-v2-panel, .at-mentions-v2-panel, .at-mentions-menu-redesign-panel, at-mentions-menu, at-mention-menu, mention-menu")) return false;
   if (!el.matches("gem-menu-item") && !el.closest?.(MENU_CONTAINER_SEL)) return false;
 
   const testId = (el.getAttribute?.("data-test-id") ?? el.getAttribute?.("data-testid") ?? "").trim();
@@ -146,7 +146,7 @@ export function markShareMenuItems(root: ParentNode = document): number {
   }
   for (const menu of menus) {
     if (isGgppOwned(menu)) continue;
-    if (menu.closest?.("#at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu")) continue;
+    if (menu.closest?.("#at-mentions-v2-panel, .at-mentions-v2-panel, .at-mentions-menu-redesign-panel, at-mentions-menu, at-mention-menu, mention-menu")) continue;
     for (const item of Array.from(menu.querySelectorAll(MENU_ITEM_SEL))) {
       if (isShareMenuItem(item)) {
         if (item.getAttribute(NO_SHARE_ATTR) !== "1") {

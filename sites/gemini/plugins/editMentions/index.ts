@@ -963,24 +963,31 @@ export default definePlugin({
     window.addEventListener("ggpp:modal-open", closePopup, { signal: ctx.signal });
 
     const hasVisibleNativeMentionPanel = (): boolean => {
-      const panel = document.querySelector<HTMLElement>("#at-mentions-v2-panel");
-      if (!panel || !panel.isConnected || panel.hidden) return false;
-      if (panel.closest?.("[aria-hidden='true'], [hidden], [data-closed], [data-ending-style], [data-state='closed']")) {
-        return false;
-      }
-      if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
-        try {
-          const cs = window.getComputedStyle(panel);
-          if (cs && (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0")) {
-            return false;
-          }
-        } catch {
-          /* ignore in test stubs */
+      const panels = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          "#at-mentions-v2-panel, .at-mentions-v2-panel, .at-mentions-menu-redesign-panel",
+        ),
+      );
+      for (const panel of panels) {
+        if (!panel || !panel.isConnected || panel.hidden) continue;
+        if (panel.closest?.("[aria-hidden='true'], [hidden], [data-closed], [data-ending-style], [data-state='closed']")) {
+          continue;
         }
+        if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+          try {
+            const cs = window.getComputedStyle(panel);
+            if (cs && (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0")) {
+              continue;
+            }
+          } catch {
+            /* ignore in test stubs */
+          }
+        }
+        const rect = panel.getBoundingClientRect?.();
+        if (rect && rect.width === 0 && rect.height === 0) continue;
+        return true;
       }
-      const rect = panel.getBoundingClientRect?.();
-      if (rect && rect.width === 0 && rect.height === 0) return false;
-      return true;
+      return false;
     };
 
     const positionPopup = (input: EditMessageInput) => {
@@ -1343,9 +1350,9 @@ export default definePlugin({
     window.addEventListener("scroll", onViewportMove, true);
 
     const MENTION_OVERLAY_HINT_SEL =
-      "#at-mentions-v2-panel, [id^='at-mentions-'], .cdk-overlay-container, .cdk-overlay-pane, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']";
+      "#at-mentions-v2-panel, .at-mentions-v2-panel, .at-mentions-menu-redesign-panel, [id^='at-mentions-'], .cdk-overlay-container, .cdk-overlay-pane, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']";
     const MENTION_OVERLAY_DESC_SEL =
-      "#at-mentions-v2-panel, [id^='at-mentions-'], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']";
+      "#at-mentions-v2-panel, .at-mentions-v2-panel, .at-mentions-menu-redesign-panel, [id^='at-mentions-'], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']";
 
     const isMentionOverlayMutation = (r: MutationRecord): boolean => {
       const target = r.target as Element | null;

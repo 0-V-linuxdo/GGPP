@@ -45,7 +45,7 @@ export interface ModelsApi {
 
 const OPTION = "[data-test-id^='bard-mode-option-'], [data-testid^='bard-mode-option-']";
 const CLOSED_OVERLAY_SEL = "[hidden], [aria-hidden='true'], [data-closed], [data-ending-style], [data-state='closed']";
-const NON_MODEL_MENU_SEL = "#ggpp-layer, #at-mentions-v2-panel, [id^='at-mentions-'], .simplified-input-menu, .toolbox-drawer-menu";
+const NON_MODEL_MENU_SEL = "#ggpp-layer, #at-mentions-v2-panel, .at-mentions-v2-panel, .at-mentions-menu-redesign-panel, [id^='at-mentions-'], at-mentions-menu, at-mention-menu, mention-menu, .simplified-input-menu, .toolbox-drawer-menu";
 
 const MODEL_OPTION_BADGE_LINE_RE = /^(?:new|beta|preview|experimental|全新|新|測試版|测试版|預覽版|预览版)$/i;
 const MODEL_OPTION_LOCKED_DESC_RE = /\b(?:locked|upgrade\s+to\s+unlock)\b|已鎖定|已锁定|升級即可解鎖|升级即可解锁/i;

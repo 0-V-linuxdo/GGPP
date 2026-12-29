@@ -2169,13 +2169,14 @@ export type SilentComposerMode = "send" | "probe";
 const SILENT_COMPOSER_STYLE_ID = "ggpp-silent-composer-style";
 const SILENT_COMPOSER_CSS = `
 html[data-ggpp-silent-composer] #at-mentions-v2-panel,
+html[data-ggpp-silent-composer] .at-mentions-v2-panel,
 html[data-ggpp-silent-composer] [id^="at-mentions-"],
 html[data-ggpp-silent-composer] at-mentions-menu,
 html[data-ggpp-silent-composer] at-mention-menu,
 html[data-ggpp-silent-composer] mention-menu,
 html[data-ggpp-silent-composer] .at-mentions-menu-redesign-panel,
-html[data-ggpp-silent-composer] .cdk-overlay-pane:has(#at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu, .at-mentions-menu-redesign-panel),
-html[data-ggpp-silent-composer] .cdk-overlay-popover:has(#at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu),
+html[data-ggpp-silent-composer] .cdk-overlay-pane:has(#at-mentions-v2-panel, .at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu, .at-mentions-menu-redesign-panel),
+html[data-ggpp-silent-composer] .cdk-overlay-popover:has(#at-mentions-v2-panel, .at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu, .at-mentions-menu-redesign-panel),
 html[data-ggpp-silent-composer] [data-base-ui-portal]:has(#at-mentions-v2-panel, [id^="at-mentions-"]),
 html[data-ggpp-silent-composer] [data-floating-ui-portal]:has(#at-mentions-v2-panel, [id^="at-mentions-"]) {
   opacity: 0 !important;
@@ -4613,7 +4614,7 @@ export default definePlugin({
     // unfocused state immediately instead of lingering in focused state for 2-6s (across Gemini's
     // +130-320ms post-submit prompt-input.focus() and in-place send-button -> stop-button morph).
     const POST_SEND_MENTION_POPUP_SEL =
-      "#at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu";
+      "#at-mentions-v2-panel, .at-mentions-v2-panel, .at-mentions-menu-redesign-panel, at-mentions-menu, at-mention-menu, mention-menu";
     const isMentionMenuOpenNow = (): boolean => {
       for (const el of qa(POST_SEND_MENTION_POPUP_SEL)) {
         if (el.hidden || el.getAttribute("aria-hidden") === "true") continue;

@@ -519,7 +519,8 @@ export function extractInstalledConnectorsFromMentionPopups(
     if (!isOverlayElementVisible(popup, checkVisible) || !isMentionPopup(popup, false)) continue;
     if (
       popup.id === "at-mentions-v2-panel" ||
-      Boolean(popup.closest?.("#at-mentions-v2-panel")) ||
+      popup.classList?.contains?.("at-mentions-v2-panel") ||
+      Boolean(popup.closest?.("#at-mentions-v2-panel, .at-mentions-v2-panel, .at-mentions-menu-redesign-panel")) ||
       MENTION_SEARCH_HINT_RE.test(popup.textContent ?? "")
     ) {
       isTruncatedPopup = true;
