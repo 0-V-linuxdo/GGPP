@@ -201,7 +201,7 @@ export function composerHasStagedAttachments(root: ParentNode | Element | null |
   if (!root || typeof (root as ParentNode).querySelector !== "function") return false;
   const el = root as Element;
   const scope =
-    (typeof el.closest === "function" ? el.closest("[data-chat-composer-dock], input-container, form") : null) ??
+    (typeof el.closest === "function" ? el.closest("[data-chat-composer-dock], input-container, input-area-v2, form") : null) ??
     el;
   if (typeof scope.querySelector !== "function") return false;
   if (scope.querySelector("uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .xap-file-upload-preview")) {
@@ -240,7 +240,7 @@ export function composerHasStagedAttachments(root: ParentNode | Element | null |
       )) {
         if (
           (img as HTMLElement).closest?.(
-            "[data-ggpp-silent-mask], .ggpp-chatbar, [data-ggpp-own], [data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input'], button[aria-label*='Avatar' i], a[href*='SignOutOptions']",
+            "[data-ggpp-silent-mask], .ggpp-chatbar, [data-ggpp-own], [data-lexical-editor='true'], .ql-editor, rich-textarea, [data-test-id='prompt-input'], [data-testid='prompt-input'], button[aria-label*='Avatar' i], a[href*='SignOutOptions']",
           )
         ) {
           continue;
