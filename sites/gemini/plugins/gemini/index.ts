@@ -203,9 +203,18 @@ export function composerHasStagedAttachments(root: ParentNode | Element | null |
   const scope =
     (typeof el.closest === "function" ? el.closest("[data-chat-composer-dock], input-container, input-area-v2, form") : null) ??
     el;
-  if (typeof scope.querySelector !== "function") return false;
-  if (scope.querySelector("uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .xap-file-upload-preview")) {
-    return true;
+  const explicitPreviewSel =
+    "uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .xap-file-upload-preview";
+  if (typeof scope.querySelectorAll === "function") {
+    for (const p of Array.from(scope.querySelectorAll(explicitPreviewSel))) {
+      if ((p as HTMLElement).closest?.("[data-ggpp-silent-mask], [data-ggpp-own]")) continue;
+      return true;
+    }
+  } else if (typeof scope.querySelector === "function") {
+    const p = scope.querySelector(explicitPreviewSel);
+    if (p && !(p as HTMLElement).closest?.("[data-ggpp-silent-mask], [data-ggpp-own]")) {
+      return true;
+    }
   }
   if (typeof scope.querySelectorAll === "function") {
     for (const c of Array.from(
@@ -518,7 +527,7 @@ function findIslandComposerControllerRefs(ed: HTMLElement | null): IslandCompose
 const ATTACHMENT_REMOVE_LABEL_RE =
   /remove|delete|cancel|close|clear|dismiss|移除|删除|刪除|取消|关闭|關閉|清除|清空|舍弃|捨棄/i;
 const ATTACHMENT_EXCLUDE_ACTION_RE =
-  /send|submit|steer|stop|dictate|microphone|mic|add|upload|attach|plus|发送|傳送|提交|引导|引導|停止|中止|语音|語音|听写|聽寫|麦克风|麥克風|添加|新增|上传|上傳|附件|開啟輸入選單|打开输入菜单/i;
+  /send|submit|steer|stop|dictate|microphone|mic|add|upload|attach|plus|edit|annotate|draw|crop|preview|发送|傳送|提交|引导|引導|停止|中止|语音|語音|听写|聽寫|麦克风|麥克風|添加|新增|上传|上傳|附件|编辑|編輯|标注|標註|预览|預覽|開啟輸入選單|打开输入菜单/i;
 
 /**
  * Clear residual staged file/image attachments from Gemini's composer across both Neon Island

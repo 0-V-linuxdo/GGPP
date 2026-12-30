@@ -1077,4 +1077,68 @@ describe("v0.2.205 post-send composer clear integrity & cross-plugin draft prote
     expect(h2.quillEditor.childNodes.length).toBe(3);
     expect(extractEditorText(h2.quillEditor as unknown as Element)).toBe("@Webcodex First line\nSecond line\nThird line");
   });
+
+  test("v0.2.309: composerHasStagedAttachments ignores cloned uploader-file-preview inside [data-ggpp-silent-mask] on Legacy Angular input-container", () => {
+    const makeNode = (tag: string, attrs: Record<string, string> = {}) => {
+      const node: any = {
+        tagName: tag.toUpperCase(),
+        parentElement: null,
+        children: [],
+        getAttribute: (k: string) => attrs[k] ?? null,
+        hasAttribute: (k: string) => k in attrs,
+        matches: (sel: string) =>
+          sel.split(",").map((s) => s.trim().toLowerCase()).some((part) => {
+            if (part === "[data-ggpp-silent-mask]") return "data-ggpp-silent-mask" in attrs;
+            if (part === "[data-ggpp-own]") return "data-ggpp-own" in attrs;
+            return part === tag.toLowerCase();
+          }),
+        closest(sel: string) {
+          let cur: any = this;
+          while (cur) {
+            if (cur.matches(sel)) return cur;
+            cur = cur.parentElement;
+          }
+          return null;
+        },
+        append(child: any) {
+          child.parentElement = this;
+          this.children.push(child);
+        },
+        querySelectorAll(sel: string) {
+          const out: any[] = [];
+          const walk = (n: any) => {
+            for (const c of n.children) {
+              if (c.matches(sel)) out.push(c);
+              walk(c);
+            }
+          };
+          walk(this);
+          return out;
+        },
+        querySelector(sel: string) {
+          return this.querySelectorAll(sel)[0] ?? null;
+        },
+      };
+      return node;
+    };
+
+    const inputContainer = makeNode("input-container");
+    const realArea = makeNode("input-area-v2");
+    const realPreview = makeNode("uploader-file-preview");
+    realArea.append(realPreview);
+    inputContainer.append(realArea);
+
+    const silentMask = makeNode("input-area-v2", { "data-ggpp-silent-mask": "1" });
+    const clonedPreview = makeNode("uploader-file-preview");
+    silentMask.append(clonedPreview);
+    inputContainer.append(silentMask);
+
+    // Before real composer clears: realPreview is present -> true
+    expect(composerHasStagedAttachments(inputContainer)).toBe(true);
+
+    // After Gemini clears the real preview while [data-ggpp-silent-mask] is still mounted:
+    // clonedPreview inside the frozen mask MUST be ignored so post-send loops exit immediately!
+    realArea.children = [];
+    expect(composerHasStagedAttachments(inputContainer)).toBe(false);
+  });
 });
