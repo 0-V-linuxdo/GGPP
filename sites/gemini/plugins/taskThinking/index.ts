@@ -490,11 +490,20 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
   };
 
   ctrl.ensureBridges = ensureBardWebBridges;
+  const isLegacyAngularPage = () => {
+    try {
+      const d = w?.document ?? (typeof document !== "undefined" ? document : null);
+      if (!d || typeof d.querySelector !== "function") return false;
+      return Boolean(d.querySelector("input-area-v2, .ql-editor")) && !d.querySelector("[data-chat-island-root]");
+    } catch {
+      return false;
+    }
+  };
   if (!ensureBardWebBridges() && typeof setInterval === "function") {
     let attempts = 0;
     const pollId = setInterval(() => {
       attempts += 1;
-      if (ensureBardWebBridges() || attempts >= 240) {
+      if (ensureBardWebBridges() || attempts >= 240 || (attempts >= 6 && isLegacyAngularPage())) {
         clearInterval(pollId);
       }
     }, 50);
@@ -913,7 +922,13 @@ export const taskThinkingDef = {
       let ticks = 0;
       pollTimer = setInterval(() => {
         ticks += 1;
-        if (ctrl.syncSubmenu?.() || ticks >= 160) {
+        const syncedRelay = ctrl.syncSubmenu?.();
+        const settledLegacy =
+          ticks >= 5 &&
+          typeof document !== "undefined" &&
+          Boolean(document.querySelector?.("input-area-v2, .ql-editor")) &&
+          !document.querySelector?.("[data-chat-island-root]");
+        if (syncedRelay || settledLegacy || ticks >= 160) {
           clearInterval(pollTimer);
           pollTimer = null;
         }
@@ -942,9 +957,10 @@ export const taskThinkingDef = {
       document.addEventListener("click", onPickerInteract, true);
     }
 
+    const SKIP_MO_TAGS = new Set(["SCRIPT", "STYLE", "LINK", "META", "PATH", "SVG", "BR", "IMG", "P", "SPAN", "CODE", "PRE"]);
     const attachDomWatcher = () => {
       if (domMo || typeof MutationObserver !== "function" || typeof document === "undefined") return;
-      const target = document.body ?? document.documentElement;
+      const target = document.body;
       if (!target) return;
       let scheduled = false;
       domMo = new MutationObserver((records) => {
@@ -956,34 +972,39 @@ export const taskThinkingDef = {
           for (let i = 0; i < r.addedNodes.length; i++) {
             const n = r.addedNodes[i] as Element;
             if (n && n.nodeType === 1) {
+              const tag = n.tagName;
+              const hasKids = (n.childElementCount ?? 1) > 0;
+              if (!hasKids && SKIP_MO_TAGS.has(tag)) continue;
               if (
                 n.matches?.("gem-menu, gem-menu-item, .popover-menu, .cdk-overlay-pane, [data-test-id^='bard-mode-option-'], [data-testid^='bard-mode-option-']") ||
-                n.querySelector?.("gem-menu, [data-test-id^='bard-mode-option-'], [data-testid^='bard-mode-option-']")
+                (hasKids && n.querySelector?.("gem-menu, [data-test-id^='bard-mode-option-'], [data-testid^='bard-mode-option-']"))
               ) {
                 sawLegacyMenu = true;
                 sawPickerOrDock = true;
                 break;
               }
               if (
-                n.matches?.("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-chat-composer-dock], input-container, input-area-v2, chat-spark-toggle, spark-thinking-steps") ||
-                n.querySelector?.("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-chat-composer-dock], input-container, input-area-v2, chat-spark-toggle, spark-thinking-steps")
+                !sawPickerOrDock &&
+                (n.matches?.("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-chat-composer-dock], input-container, input-area-v2, chat-spark-toggle, spark-thinking-steps") ||
+                  (hasKids && n.querySelector?.("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-chat-composer-dock], input-container, input-area-v2, chat-spark-toggle, spark-thinking-steps")))
               ) {
                 sawPickerOrDock = true;
-                break;
               }
             }
           }
           if (!sawMenuRemoval && r.removedNodes.length > 0) {
             for (let i = 0; i < r.removedNodes.length; i++) {
               const rn = r.removedNodes[i] as Element;
-              if (
-                rn &&
-                rn.nodeType === 1 &&
-                (rn.matches?.("gem-menu, .cdk-overlay-pane, .popover-menu") ||
-                  rn.querySelector?.("[data-ggpp-task-thinking-item='1']"))
-              ) {
-                sawMenuRemoval = true;
-                break;
+              if (rn && rn.nodeType === 1) {
+                const hasKids = (rn.childElementCount ?? 1) > 0;
+                if (!hasKids && SKIP_MO_TAGS.has(rn.tagName)) continue;
+                if (
+                  rn.matches?.("gem-menu, .cdk-overlay-pane, .popover-menu") ||
+                  (hasKids && rn.querySelector?.("[data-ggpp-task-thinking-item='1']"))
+                ) {
+                  sawMenuRemoval = true;
+                  break;
+                }
               }
             }
           }
@@ -1001,7 +1022,9 @@ export const taskThinkingDef = {
       });
       domMo.observe(target, { childList: true, subtree: true });
     };
-    attachDomWatcher();
+    if (typeof document !== "undefined" && document.readyState !== "loading" && document.body) {
+      attachDomWatcher();
+    }
     if (!domMo && typeof document !== "undefined" && typeof document.addEventListener === "function") {
       document.addEventListener("DOMContentLoaded", () => {
         attachDomWatcher();

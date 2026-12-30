@@ -2077,11 +2077,14 @@ export default definePlugin({
           if (!el.hasAttribute?.("data-ggpp-ts")) return false;
           const cached = anchorCache.get(el);
           if (!cached) return true;
-          const w = el.offsetWidth ?? 0;
-          if (w > 0 && cached.width !== w) return true;
           if (cached.start && cached.start > 0 && el.style?.getPropertyValue?.("--ggpp-ts-start") === "") return true;
           return false;
-        });
+        }) || (modelEls.length > 0 && (() => {
+          const sample = modelEls[modelEls.length - 1];
+          const cached = anchorCache.get(sample);
+          const w = sample?.offsetWidth ?? 0;
+          return Boolean(cached && w > 0 && cached.width !== w);
+        })());
         if (
           !layoutDrifted &&
           lastSettledSnap === curSnap &&
