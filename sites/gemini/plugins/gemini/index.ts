@@ -2132,46 +2132,11 @@ export function setEditorElementText(
       const after = norm(extractEditorText(ed));
       return append ? after.endsWith(norm(normalizedText)) : after === expected;
     };
-    let handled = false;
-    // For multiline writes on Quill (.ql-editor), prefer native text/plain ClipboardEvent("paste")
-    // when allowed: Quill's Clipboard module converts every "\n" directly into separate <p> blocks
-    // without inserting inline <br> nodes that Quill's MutationObserver strips on sync.
-    if (!opts?.skipPaste && normalizedText.includes("\n")) {
-      const ClipboardEventCtor =
-        win?.ClipboardEvent ?? (typeof ClipboardEvent !== "undefined" ? ClipboardEvent : null);
-      const DataTransferCtor =
-        win?.DataTransfer ?? (typeof DataTransfer !== "undefined" ? DataTransfer : null);
-      if (ClipboardEventCtor && DataTransferCtor) {
-        try {
-          const dt = new DataTransferCtor();
-          dt.setData("text/plain", normalizedText);
-          const pasteEvt = new ClipboardEventCtor("paste", {
-            bubbles: true,
-            cancelable: true,
-            clipboardData: dt,
-          });
-          if (!pasteEvt.clipboardData) {
-            try {
-              Object.defineProperty(pasteEvt, "clipboardData", { value: dt, configurable: true });
-            } catch {
-              /* ignore */
-            }
-          }
-          ed.dispatchEvent(pasteEvt);
-          if (pasteEvt.defaultPrevented) {
-            handled = true;
-          }
-        } catch {
-          /* fall through to execCommand */
-        }
-      }
-    }
-    if (!handled) {
-      const ok = !!doc?.execCommand?.("insertText", false, normalizedText);
-      if (ok && hasExpectedResult()) {
-        handled = true;
-      }
-    }
+    // Keep Quill (.ql-editor) writes strictly synchronous (execCommand -> <p> DOM fallback).
+    // Dispatching async ClipboardEvent("paste") on Quill races with AutoConnectors's waitUntil/retry
+    // loop and can append the message body twice.
+    const ok = !!doc?.execCommand?.("insertText", false, normalizedText);
+    const handled = ok && hasExpectedResult();
     if (!handled) {
       if (typeof ed.replaceChildren === "function" && doc && typeof doc.createElement === "function") {
         const hasChip = append && !!ed.querySelector?.(EDITOR_MENTION_CHIP_SEL);

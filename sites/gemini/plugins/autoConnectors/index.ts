@@ -569,9 +569,20 @@ export async function bindLexicalConnectors({
         gemini.setEditorText(suffix, true);
         const okAppend = await waitUntil(hasBodyAppended, 450, 30);
         if (!okAppend && !hasBodyAppended()) {
-          editor.focus?.();
-          gemini.setEditorText(suffix, true, { skipPaste: true });
-          await waitUntil(hasBodyAppended, 350, 30);
+          // Guard against double-appending when the first write already inserted the body
+          // (e.g. without a leading paragraph break or with normalized whitespace).
+          const curBeforeRetry = normEditorText(gemini.editorText());
+          const bodyLines = expectedBody.split("\n").map((l) => l.trim()).filter(Boolean);
+          const alreadyHasBody =
+            curBeforeRetry.includes(expectedBody) ||
+            (bodyLines.length >= 2 &&
+              curBeforeRetry.includes(bodyLines[0]) &&
+              curBeforeRetry.endsWith(bodyLines[bodyLines.length - 1]));
+          if (!alreadyHasBody) {
+            editor.focus?.();
+            gemini.setEditorText(suffix, true, { skipPaste: true });
+            await waitUntil(hasBodyAppended, 350, 30);
+          }
         }
       }
     }
