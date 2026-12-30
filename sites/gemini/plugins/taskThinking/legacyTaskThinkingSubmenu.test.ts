@@ -17,12 +17,22 @@ class FakeEl {
   children: FakeEl[] = [];
   parentElement: FakeEl | null = null;
   listeners = new Map<string, Array<(ev: any) => void>>();
+  style: Record<string, string> = {};
   hidden = false;
   id = "";
   private _text = "";
 
   constructor(tag: string) {
     this.tagName = tag.toUpperCase();
+  }
+
+  get isConnected(): boolean {
+    let cur: FakeEl | null = this;
+    while (cur) {
+      if (cur.tagName === "HTML") return true;
+      cur = cur.parentElement;
+    }
+    return false;
   }
 
   get className(): string {
@@ -238,7 +248,7 @@ class FakeEl {
   }
 }
 
-function createFakeDocument(mode: "task" | "chat") {
+function createFakeDocument(mode: "task" | "chat" | "existing-task" | "existing-chat") {
   const html = new FakeEl("html");
   (html as any).lang = "en";
   const head = new FakeEl("head");
@@ -258,36 +268,57 @@ function createFakeDocument(mode: "task" | "chat") {
     dispatchEvent: () => true,
   };
 
-  const toggle = doc.createElement("chat-spark-toggle");
-  const chatSeg = doc.createElement("gem-segmented-button");
-  chatSeg.setAttribute("data-value", "0");
-  if (mode === "chat") chatSeg.classList.add("gem-segmented-button-selected");
-  const chatBtn = doc.createElement("button");
-  chatBtn.setAttribute("aria-pressed", mode === "chat" ? "true" : "false");
-  chatSeg.appendChild(chatBtn);
+  if (mode === "task" || mode === "chat") {
+    const toggle = doc.createElement("chat-spark-toggle");
+    const chatSeg = doc.createElement("gem-segmented-button");
+    chatSeg.setAttribute("data-value", "0");
+    if (mode === "chat") chatSeg.classList.add("gem-segmented-button-selected");
+    const chatBtn = doc.createElement("button");
+    chatBtn.setAttribute("aria-pressed", mode === "chat" ? "true" : "false");
+    chatSeg.appendChild(chatBtn);
 
-  const taskSeg = doc.createElement("gem-segmented-button");
-  taskSeg.setAttribute("data-value", "40");
-  if (mode === "task") taskSeg.classList.add("gem-segmented-button-selected");
-  const taskBtn = doc.createElement("button");
-  taskBtn.setAttribute("aria-pressed", mode === "task" ? "true" : "false");
-  taskSeg.appendChild(taskBtn);
+    const taskSeg = doc.createElement("gem-segmented-button");
+    taskSeg.setAttribute("data-value", "40");
+    if (mode === "task") taskSeg.classList.add("gem-segmented-button-selected");
+    const taskBtn = doc.createElement("button");
+    taskBtn.setAttribute("aria-pressed", mode === "task" ? "true" : "false");
+    taskSeg.appendChild(taskBtn);
 
-  toggle.appendChild(chatSeg);
-  toggle.appendChild(taskSeg);
-  body.appendChild(toggle);
+    toggle.appendChild(chatSeg);
+    toggle.appendChild(taskSeg);
+    body.appendChild(toggle);
+  } else if (mode === "existing-task") {
+    const steps = doc.createElement("spark-thinking-steps");
+    body.appendChild(steps);
+  }
 
   const triggerBtn = doc.createElement("button");
   triggerBtn.setAttribute("data-test-id", "bard-mode-menu-button");
   triggerBtn.setAttribute("aria-label", "Open mode picker, currently Neon");
-  const label = doc.createElement("span");
-  label.className = "mdc-button__label";
-  label.textContent = "Neon";
-  triggerBtn.appendChild(label);
+  const mdcLabel = doc.createElement("span");
+  mdcLabel.className = "mdc-button__label";
+  const pillContainer = doc.createElement("div");
+  pillContainer.setAttribute("data-test-id", "logo-pill-label-container");
+  const primaryText = doc.createElement("span");
+  primaryText.textContent = "Neon";
+  const chevron = doc.createElement("gem-icon");
+  pillContainer.appendChild(primaryText);
+  pillContainer.appendChild(chevron);
+  mdcLabel.appendChild(pillContainer);
+  triggerBtn.appendChild(mdcLabel);
   body.appendChild(triggerBtn);
 
+  const popover = doc.createElement("div");
+  popover.className = "popover-menu";
   const menu = doc.createElement("gem-menu");
   menu.setAttribute("role", "menu");
+  if (mode === "chat" || mode === "existing-chat") {
+    const autoOpt = doc.createElement("gem-menu-item");
+    autoOpt.setAttribute("data-test-id", "bard-mode-option-8c46e95b1a07cecc");
+    autoOpt.setAttribute("role", "menuitemradio");
+    autoOpt.textContent = "Auto Adapts to your needs";
+    menu.appendChild(autoOpt);
+  }
   const helium = doc.createElement("gem-menu-item");
   helium.setAttribute("data-test-id", "bard-mode-option-56fdd199312815e2");
   helium.setAttribute("role", "menuitemradio");
@@ -299,22 +330,27 @@ function createFakeDocument(mode: "task" | "chat") {
   neon.textContent = "Deeper analysis Neon";
   menu.appendChild(helium);
   menu.appendChild(neon);
-  body.appendChild(menu);
+  popover.appendChild(menu);
+  body.appendChild(popover);
 
-  return { doc: doc as Document, triggerBtn: triggerBtn as unknown as HTMLElement, menu: menu as unknown as HTMLElement };
+  return {
+    doc: doc as Document,
+    triggerBtn: triggerBtn as unknown as HTMLElement,
+    pillContainer: pillContainer as unknown as HTMLElement,
+    menu: menu as unknown as HTMLElement,
+  };
 }
 
 describe("TaskThinking Legacy Angular UI submenu & BetterModeSelect parity", () => {
-  it("detects Legacy Angular Task mode vs Chat mode accurately", () => {
-    const taskDom = createFakeDocument("task");
-    expect(isLegacyTaskModeActive(taskDom.doc)).toBe(true);
-
-    const chatDom = createFakeDocument("chat");
-    expect(isLegacyTaskModeActive(chatDom.doc)).toBe(false);
+  it("detects Legacy Angular Task mode on home page AND inside existing Task conversations", () => {
+    expect(isLegacyTaskModeActive(createFakeDocument("task").doc)).toBe(true);
+    expect(isLegacyTaskModeActive(createFakeDocument("existing-task").doc)).toBe(true);
+    expect(isLegacyTaskModeActive(createFakeDocument("chat").doc)).toBe(false);
+    expect(isLegacyTaskModeActive(createFakeDocument("existing-chat").doc)).toBe(false);
   });
 
-  it("injects Thinking level submenu and trigger badge in Legacy Task mode and handles level selection", () => {
-    const { doc, triggerBtn, menu } = createFakeDocument("task");
+  it("mounts unclipped flyout submenu on document.body, places badge in logo-pill-label-container, and handles selection", () => {
+    const { doc, triggerBtn, pillContainer, menu } = createFakeDocument("existing-task");
     const picked: number[] = [];
 
     const synced = syncLegacyTaskThinkingSubmenu(doc, {
@@ -324,23 +360,32 @@ describe("TaskThinking Legacy Angular UI submenu & BetterModeSelect parity", () 
     });
     expect(synced).toBe(true);
 
-    // Trigger badge reflects High and BetterModeSelect reads it cleanly
+    // Trigger badge sits inside logo-pill-label-container (before chevron) and BetterModeSelect reads it cleanly
     expect(triggerBtn.getAttribute("data-ggpp-thinking-level")).toBe("high");
-    expect(triggerBtn.querySelector("[data-ggpp-task-thinking-badge='1']")?.textContent).toBe("High");
+    const badge = pillContainer.querySelector("[data-ggpp-task-thinking-badge='1']");
+    expect(badge?.textContent).toBe("High");
     expect(extractTriggerThinkingLevel(triggerBtn)).toBe("high");
 
-    // Injected trigger item & nested submenu match BetterModeSelect's predicates
+    // Injected trigger item sits in outer menu, while flyout wrap mounts on doc.body (outside .popover-menu overflow:auto)
     const triggerItem = menu.querySelector<HTMLElement>("gem-menu-item[data-ggpp-task-thinking-item='1']");
     expect(triggerItem).toBeTruthy();
     expect(triggerItem?.getAttribute("value")).toBe("thinking_level");
     expect(isThinkingLevelMenuOption(triggerItem)).toBe(true);
 
-    const subMenu = triggerItem?.querySelector<HTMLElement>("gem-menu[data-ggpp-task-thinking-submenu='1']");
+    const subId = triggerItem?.getAttribute("aria-controls") ?? "";
+    expect(subId.startsWith("ggpp-tt-legacy-sub-")).toBe(true);
+    const subMenu = doc.getElementById(subId) as HTMLElement | null;
     expect(subMenu).toBeTruthy();
+    const wrap = subMenu?.closest<HTMLElement>("[data-ggpp-task-thinking-wrap='1']");
+    expect(wrap?.parentElement).toBe(doc.body);
     expect(isThinkingLevelSubmenu(subMenu)).toBe(true);
     expect(isThinkingLevelSubmenu(menu)).toBe(false);
 
-    // Clicking Medium radio triggers callback and updates checked state
+    // Clicking trigger opens flyout with fixed coordinates; clicking Medium triggers callback & updates state
+    triggerItem?.click();
+    expect(wrap?.hidden).toBe(false);
+    expect(triggerItem?.getAttribute("aria-expanded")).toBe("true");
+
     const medRadio = subMenu?.querySelector<HTMLElement>("gem-menu-item[data-ggpp-task-thinking-level='4']");
     expect(medRadio).toBeTruthy();
     medRadio?.click();
@@ -357,10 +402,11 @@ describe("TaskThinking Legacy Angular UI submenu & BetterModeSelect parity", () 
     expect(triggerBtn.querySelector("[data-ggpp-task-thinking-badge='1']")).toBeNull();
     expect(extractTriggerThinkingLevel(triggerBtn)).toBe("low");
 
-    // Cleanup removes all injected UI & attributes
+    // Cleanup removes all injected UI, flyout wraps, and attributes
     cleanupLegacyTaskThinkingUi(doc);
     expect(triggerBtn.hasAttribute("data-ggpp-thinking-level")).toBe(false);
     expect(menu.querySelector("[data-ggpp-task-thinking-item='1']")).toBeNull();
+    expect(doc.querySelector("[data-ggpp-task-thinking-wrap='1']")).toBeNull();
   });
 
   it("never injects duplicate submenu in Chat mode or when native Thinking level item exists", () => {

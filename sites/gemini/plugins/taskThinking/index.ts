@@ -185,22 +185,23 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
       if (!env) {
         env = findRelayEnvironmentFromDom(doc) ?? (isLiveRelayEnv(cachedRelayEnv) ? cachedRelayEnv : null);
       }
+      const uiDoc = typeof document !== "undefined" ? document : w?.document ?? null;
       const shouldEnable = ctrl.active && ctrl.restoreTaskSubmenu;
       if (!env) {
         ctrl.relaySubmenuActive = false;
-        syncLegacyTaskThinkingSubmenu(doc, {
+        syncLegacyTaskThinkingSubmenu(uiDoc, {
           enabled: shouldEnable,
           activeLevel: effectiveTargetLevel(),
           onSelectLevel: (lvl) => {
             ctrl.legacySelectedLevel = lvl;
-            syncLegacyTaskThinkingSubmenu(doc, {
+            syncLegacyTaskThinkingSubmenu(uiDoc, {
               enabled: ctrl.active && ctrl.restoreTaskSubmenu,
               activeLevel: effectiveTargetLevel(),
               onSelectLevel: () => {},
-              windowObj: w,
+              windowObj: typeof window !== "undefined" ? window : w,
             });
           },
-          windowObj: w,
+          windowObj: typeof window !== "undefined" ? window : w,
         });
         return false;
       }
@@ -779,7 +780,7 @@ export const taskThinkingDef = {
     }
 
     // Reconcile Relay store or Legacy Angular Task submenu when interacting with the model picker or Chat/Task toggle.
-    const onPickerPointerDown = (ev: Event) => {
+    const onPickerInteract = (ev: Event) => {
       if (!ctrl.active || !ctrl.restoreTaskSubmenu) return;
       const t = ev?.target as Element | null;
       if (
@@ -788,14 +789,16 @@ export const taskThinkingDef = {
         t.closest("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], chat-spark-toggle")
       ) {
         ctrl.syncSubmenu?.();
-        setTimeout(() => {
-          if (ctrl.active) ctrl.syncSubmenu?.();
-        }, 40);
+        for (const delay of [40, 110, 240, 420]) {
+          setTimeout(() => {
+            if (ctrl.active) ctrl.syncSubmenu?.();
+          }, delay);
+        }
       }
     };
     if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
-      document.addEventListener("pointerdown", onPickerPointerDown, true);
-      document.addEventListener("click", onPickerPointerDown, true);
+      document.addEventListener("pointerdown", onPickerInteract, true);
+      document.addEventListener("click", onPickerInteract, true);
     }
 
     const attachDomWatcher = () => {
@@ -804,41 +807,56 @@ export const taskThinkingDef = {
       if (!target) return;
       let scheduled = false;
       domMo = new MutationObserver((records) => {
-        if (scheduled || !ctrl.active || !ctrl.restoreTaskSubmenu) return;
+        if (!ctrl.active || !ctrl.restoreTaskSubmenu) return;
         let sawPickerOrDock = false;
         let sawLegacyMenu = false;
+        let sawMenuRemoval = false;
         for (const r of records) {
           for (let i = 0; i < r.addedNodes.length; i++) {
             const n = r.addedNodes[i] as Element;
             if (n && n.nodeType === 1) {
               if (
-                n.matches?.("gem-menu, .cdk-overlay-pane") ||
-                n.querySelector?.("gem-menu")
+                n.matches?.("gem-menu, gem-menu-item, .popover-menu, .cdk-overlay-pane, [data-test-id^='bard-mode-option-'], [data-testid^='bard-mode-option-']") ||
+                n.querySelector?.("gem-menu, [data-test-id^='bard-mode-option-'], [data-testid^='bard-mode-option-']")
               ) {
                 sawLegacyMenu = true;
                 sawPickerOrDock = true;
                 break;
               }
               if (
-                n.matches?.("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-chat-composer-dock], input-container, input-area-v2, chat-spark-toggle") ||
-                n.querySelector?.("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-chat-composer-dock], input-container, input-area-v2, chat-spark-toggle")
+                n.matches?.("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-chat-composer-dock], input-container, input-area-v2, chat-spark-toggle, spark-thinking-steps") ||
+                n.querySelector?.("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-chat-composer-dock], input-container, input-area-v2, chat-spark-toggle, spark-thinking-steps")
               ) {
                 sawPickerOrDock = true;
                 break;
               }
             }
           }
-          if (sawPickerOrDock) break;
+          if (!sawMenuRemoval && r.removedNodes.length > 0) {
+            for (let i = 0; i < r.removedNodes.length; i++) {
+              const rn = r.removedNodes[i] as Element;
+              if (
+                rn &&
+                rn.nodeType === 1 &&
+                (rn.matches?.("gem-menu, .cdk-overlay-pane, .popover-menu") ||
+                  rn.querySelector?.("[data-ggpp-task-thinking-item='1']"))
+              ) {
+                sawMenuRemoval = true;
+                break;
+              }
+            }
+          }
+          if (sawLegacyMenu) break;
         }
-        if (!sawPickerOrDock) return;
-        if (sawLegacyMenu) {
+        if (sawLegacyMenu || sawMenuRemoval) {
           ctrl.syncSubmenu?.(false);
         }
+        if ((!sawPickerOrDock && !sawMenuRemoval) || scheduled) return;
         scheduled = true;
         setTimeout(() => {
           scheduled = false;
           if (ctrl.active) ctrl.syncSubmenu?.(true);
-        }, 20);
+        }, 50);
       });
       domMo.observe(target, { childList: true, subtree: true });
     };
@@ -856,14 +874,14 @@ export const taskThinkingDef = {
         pollTimer = null;
       }
       if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
-        document.removeEventListener("pointerdown", onPickerPointerDown, true);
-        document.removeEventListener("click", onPickerPointerDown, true);
+        document.removeEventListener("pointerdown", onPickerInteract, true);
+        document.removeEventListener("click", onPickerInteract, true);
       }
       domMo?.disconnect();
       domMo = null;
       ctrl.active = false;
       ctrl.syncSubmenu?.();
-      cleanupLegacyTaskThinkingUi(w?.document ?? (typeof document !== "undefined" ? document : null));
+      cleanupLegacyTaskThinkingUi(typeof document !== "undefined" ? document : w?.document ?? null);
     });
   },
 };

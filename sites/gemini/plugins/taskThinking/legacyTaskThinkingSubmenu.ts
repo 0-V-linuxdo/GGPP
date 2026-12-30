@@ -2,12 +2,14 @@
  * Legacy Angular UI (`gem-menu` / `chat-spark-toggle`) Task-mode Thinking level submenu restoration.
  *
  * Neon Island restores the Task-mode Thinking level submenu via Relay Store (`taskThinkingSubmenu.ts`).
- * Legacy Angular UI does not have a Relay Store and omits `<gem-menu-item value="thinking_level">`
- * whenever `chat-spark-toggle` is in Task mode (`data-value="40"`).
+ * Legacy Angular UI has no Relay Store and omits `<gem-menu-item value="thinking_level">` in Task mode
+ * — both on the New Chat home page (`chat-spark-toggle` set to `data-value="40"`) and inside existing
+ * Task conversations (where `chat-spark-toggle` is unmounted).
  *
- * This module injects a native-styled `Thinking level` submenu (`Low` / `Medium` / `High`) into
- * Legacy Angular's Task-mode `<gem-menu>` and displays the active level badge on the model picker
- * trigger button (`bard-mode-menu-button`) without using `innerHTML` (TrustedHTML CSP safe).
+ * This module injects a native-styled `Thinking level` (`Low` / `Medium` / `High`) submenu trigger into
+ * Legacy Angular's Task-mode `<gem-menu>`, mounts the flyout menu on `document.body` with `position: fixed`
+ * (avoiding `.popover-menu { overflow: auto }` clipping), and syncs the active level badge on
+ * `bard-mode-menu-button` without using `innerHTML` (TrustedHTML CSP safe).
  */
 
 export type LegacyThinkingLevelNum = 1 | 2 | 4;
@@ -33,13 +35,20 @@ export interface LegacyTaskSubmenuSyncOptions {
 
 const STYLE_ID = "ggpp-tt-legacy-style";
 const TRIGGER_ITEM_ATTR = "data-ggpp-task-thinking-item";
+const SUBMENU_WRAP_ATTR = "data-ggpp-task-thinking-wrap";
 const SUBMENU_ATTR = "data-ggpp-task-thinking-submenu";
 const LEVEL_ATTR = "data-ggpp-task-thinking-level";
 const BADGE_ATTR = "data-ggpp-task-thinking-badge";
 const TRIGGER_LEVEL_ATTR = "data-ggpp-thinking-level";
 const MODEL_OPTION_SEL = "[data-test-id^='bard-mode-option-'], [data-testid^='bard-mode-option-']";
 const MODE_BUTTON_SEL = "[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button']";
+const AUTO_OPTION_ID = "bard-mode-option-8c46e95b1a07cecc";
+const AUTO_LABEL_RE = /^(?:auto|自动|自動|自動選択|자동)(?:\s|$)/i;
+const ISLAND_ROOT_SEL = "[data-chat-island-root], declared-route-island-page";
+const SPARK_TASK_STEPS_SEL = "spark-thinking-steps, [data-test-id='spark-thinking-steps'], [data-testid='spark-thinking-steps']";
 const SVG_NS = "http://www.w3.org/2000/svg";
+
+let submenuSeq = 0;
 
 export function normalizeLegacyActiveLevel(level: number): LegacyThinkingLevelNum {
   if (level === 1) return 1;
@@ -125,20 +134,54 @@ export function buildLegacyThinkingCopy(locale: string): LegacyThinkingCopy {
   };
 }
 
+function menuLooksLikeLegacyTaskMode(menu: Element): boolean {
+  const modelOpts = Array.from(menu.querySelectorAll<HTMLElement>(MODEL_OPTION_SEL));
+  if (modelOpts.length === 0) return false;
+  // Native Chat mode already renders a native `Thinking level` item when a reasoning model is selected.
+  if (menu.querySelector(`gem-menu-item[value='thinking_level']:not([${TRIGGER_ITEM_ATTR}='1'])`)) {
+    return false;
+  }
+  // Legacy Chat mode includes the `Auto` router option; Legacy Task mode omits `Auto`.
+  const hasAuto = modelOpts.some((el) => {
+    const tid = (el.getAttribute("data-test-id") ?? el.getAttribute("data-testid") ?? "").trim().toLowerCase();
+    if (tid === AUTO_OPTION_ID) return true;
+    const txt = (el.textContent ?? "").trim();
+    return AUTO_LABEL_RE.test(txt);
+  });
+  return !hasAuto;
+}
+
 /**
- * Detect whether Legacy Angular UI is currently in Task mode via `chat-spark-toggle`.
- * Returns `false` in Chat mode (`data-value="0"`) or on Neon Island (no `chat-spark-toggle`).
+ * Detect whether Legacy Angular UI is currently in Task mode:
+ * - On New Chat home page: `chat-spark-toggle` has `gem-segmented-button[data-value='40']` selected.
+ * - Inside an existing Task conversation (`chat-spark-toggle` unmounted): `<spark-thinking-steps>` is
+ *   present in the conversation, OR an open `<gem-menu>` has Task-only model options (no `Auto` and no
+ *   native `thinking_level` submenu).
  */
 export function isLegacyTaskModeActive(doc: Document | null | undefined): boolean {
   if (!doc || typeof doc.querySelector !== "function") return false;
+  if (doc.querySelector(ISLAND_ROOT_SEL)) return false;
+
   const toggle = doc.querySelector("chat-spark-toggle");
-  if (!toggle) return false;
-  const taskSeg = toggle.querySelector("gem-segmented-button[data-value='40']");
-  if (!taskSeg) return false;
-  if (taskSeg.classList?.contains("gem-segmented-button-selected")) return true;
-  const taskBtn = taskSeg.querySelector("button");
-  if (taskBtn?.getAttribute("aria-pressed") === "true" || taskBtn?.getAttribute("aria-checked") === "true") {
-    return true;
+  if (toggle) {
+    const taskSeg = toggle.querySelector("gem-segmented-button[data-value='40']");
+    if (!taskSeg) return false;
+    if (taskSeg.classList?.contains("gem-segmented-button-selected")) return true;
+    const taskBtn = taskSeg.querySelector("button");
+    return (
+      taskBtn?.getAttribute("aria-pressed") === "true" ||
+      taskBtn?.getAttribute("aria-checked") === "true"
+    );
+  }
+
+  if (doc.querySelector(SPARK_TASK_STEPS_SEL)) return true;
+
+  if (typeof doc.querySelectorAll === "function") {
+    const menus = Array.from(doc.querySelectorAll<HTMLElement>("gem-menu[role='menu'], gem-menu"));
+    for (const menu of menus) {
+      if (menu.getAttribute(SUBMENU_ATTR) === "1") continue;
+      if (menuLooksLikeLegacyTaskMode(menu)) return true;
+    }
   }
   return false;
 }
@@ -201,14 +244,10 @@ function ensureLegacyStyle(doc: Document): void {
       white-space: nowrap;
     }
     .ggpp-tt-legacy-submenu-wrap {
-      position: absolute;
-      top: -6px;
-      left: calc(100% + 6px);
-      z-index: 1002;
-    }
-    .ggpp-tt-legacy-submenu-wrap[data-side="left"] {
-      left: auto;
-      right: calc(100% + 6px);
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 2147483050;
     }
     .ggpp-tt-legacy-submenu-wrap[hidden] {
       display: none !important;
@@ -308,6 +347,21 @@ function closeLegacyModelMenu(doc: Document): void {
   }
 }
 
+function pruneOrphanedSubmenuWraps(doc: Document): void {
+  const wraps = Array.from(doc.querySelectorAll<HTMLElement>(`[${SUBMENU_WRAP_ATTR}="1"]`));
+  for (const wrap of wraps) {
+    const subId = wrap.getAttribute("data-ggpp-sub-id");
+    if (!subId) {
+      wrap.remove();
+      continue;
+    }
+    const owner = doc.querySelector(`[${TRIGGER_ITEM_ATTR}="1"][aria-controls="${subId}"]`);
+    if (!owner) {
+      wrap.remove();
+    }
+  }
+}
+
 export function syncLegacyTaskThinkingTriggerBadge(
   doc: Document | null | undefined,
   opts: { enabled: boolean; activeLevel: number; windowObj?: any },
@@ -347,9 +401,11 @@ export function syncLegacyTaskThinkingTriggerBadge(
       badge.setAttribute(BADGE_ATTR, "1");
       badge.className = "ggpp-tt-legacy-badge";
       const labelHost =
-        btn.querySelector<HTMLElement>(".mdc-button__label, [data-test-id='logo-pill-label-container']") ?? btn;
+        btn.querySelector<HTMLElement>("[data-test-id='logo-pill-label-container']") ??
+        btn.querySelector<HTMLElement>(".mdc-button__label") ??
+        btn;
       const chevron = labelHost.querySelector<HTMLElement>(
-        "mat-icon, gem-icon, [data-ggpp-ms-chevron='1'], svg",
+        "gem-icon, mat-icon, [data-ggpp-ms-chevron='1'], svg",
       );
       if (chevron && chevron.parentElement === labelHost) {
         labelHost.insertBefore(badge, chevron);
@@ -366,6 +422,7 @@ export function syncLegacyTaskThinkingTriggerBadge(
 
 function updateInjectedSubmenuState(
   triggerItem: HTMLElement,
+  subMenu: HTMLElement | null,
   activeLevel: LegacyThinkingLevelNum,
   copy: LegacyThinkingCopy,
 ): void {
@@ -374,7 +431,8 @@ function updateInjectedSubmenuState(
   if (currentSpan && currentSpan.textContent !== activeOpt.title) {
     currentSpan.textContent = activeOpt.title;
   }
-  const radios = Array.from(triggerItem.querySelectorAll<HTMLElement>(`gem-menu-item[${LEVEL_ATTR}]`));
+  if (!subMenu) return;
+  const radios = Array.from(subMenu.querySelectorAll<HTMLElement>(`gem-menu-item[${LEVEL_ATTR}]`));
   for (const r of radios) {
     const lvl = Number(r.getAttribute(LEVEL_ATTR));
     const checked = lvl === activeLevel;
@@ -386,11 +444,45 @@ function updateInjectedSubmenuState(
   }
 }
 
+function positionFixedSubmenu(
+  wrap: HTMLElement,
+  triggerItem: HTMLElement,
+  outerMenu: HTMLElement,
+  winObj?: any,
+): void {
+  try {
+    const winW = winObj?.innerWidth ?? (typeof window !== "undefined" ? window.innerWidth : 1280);
+    const winH = winObj?.innerHeight ?? (typeof window !== "undefined" ? window.innerHeight : 800);
+    const trigRect = triggerItem.getBoundingClientRect();
+    const menuRect = outerMenu.getBoundingClientRect();
+    const wrapRect = wrap.getBoundingClientRect();
+    const subW = wrapRect.width > 0 ? wrapRect.width : 220;
+    const subH = wrapRect.height > 0 ? wrapRect.height : 170;
+
+    let left = menuRect.right + 6;
+    if (left + subW > winW - 8) {
+      left = Math.max(8, menuRect.left - subW - 6);
+    }
+    let top = trigRect.top - 6;
+    if (top + subH > winH - 8) {
+      top = Math.max(8, winH - subH - 8);
+    }
+    if (top < 8) top = 8;
+
+    wrap.style.left = `${Math.round(left)}px`;
+    wrap.style.top = `${Math.round(top)}px`;
+  } catch {
+    /* ignore in stub test DOMs */
+  }
+}
+
 export function syncLegacyTaskThinkingSubmenu(
   doc: Document | null | undefined,
   opts: LegacyTaskSubmenuSyncOptions,
 ): boolean {
   if (!doc || typeof doc.querySelectorAll !== "function") return false;
+  pruneOrphanedSubmenuWraps(doc);
+
   const taskActive = opts.enabled && isLegacyTaskModeActive(doc);
   syncLegacyTaskThinkingTriggerBadge(doc, {
     enabled: opts.enabled,
@@ -399,7 +491,7 @@ export function syncLegacyTaskThinkingSubmenu(
   });
 
   if (!taskActive) {
-    for (const injected of Array.from(doc.querySelectorAll(`[${TRIGGER_ITEM_ATTR}="1"]`))) {
+    for (const injected of Array.from(doc.querySelectorAll(`[${TRIGGER_ITEM_ATTR}="1"], [${SUBMENU_WRAP_ATTR}="1"]`))) {
       injected.remove();
     }
     return false;
@@ -418,17 +510,24 @@ export function syncLegacyTaskThinkingSubmenu(
       `gem-menu-item[value='thinking_level']:not([${TRIGGER_ITEM_ATTR}='1'])`,
     );
     if (nativeTrigger) {
-      menu.querySelector(`[${TRIGGER_ITEM_ATTR}="1"]`)?.remove();
+      const oldTrig = menu.querySelector<HTMLElement>(`[${TRIGGER_ITEM_ATTR}="1"]`);
+      const oldId = oldTrig?.getAttribute("aria-controls");
+      if (oldId) doc.getElementById?.(oldId)?.closest?.(`[${SUBMENU_WRAP_ATTR}="1"]`)?.remove();
+      oldTrig?.remove();
       continue;
     }
 
     ensureLegacyStyle(doc);
     let triggerItem = menu.querySelector<HTMLElement>(`[${TRIGGER_ITEM_ATTR}="1"]`);
     if (triggerItem) {
-      updateInjectedSubmenuState(triggerItem, normLevel, copy);
+      const subId = triggerItem.getAttribute("aria-controls");
+      const existingSub = subId ? doc.getElementById?.(subId) : null;
+      updateInjectedSubmenuState(triggerItem, existingSub, normLevel, copy);
       injectedOrSynced = true;
       continue;
     }
+
+    const subId = `ggpp-tt-legacy-sub-${++submenuSeq}`;
 
     triggerItem = doc.createElement("gem-menu-item");
     triggerItem.setAttribute("value", "thinking_level");
@@ -436,6 +535,7 @@ export function syncLegacyTaskThinkingSubmenu(
     triggerItem.setAttribute("tabindex", "-1");
     triggerItem.setAttribute("aria-haspopup", "true");
     triggerItem.setAttribute("aria-expanded", "false");
+    triggerItem.setAttribute("aria-controls", subId);
     triggerItem.setAttribute(TRIGGER_ITEM_ATTR, "1");
     triggerItem.className = "ggpp-tt-legacy-trigger";
 
@@ -463,9 +563,12 @@ export function syncLegacyTaskThinkingSubmenu(
 
     const wrap = doc.createElement("div");
     wrap.className = "submenu-container ggpp-tt-legacy-submenu-wrap";
+    wrap.setAttribute(SUBMENU_WRAP_ATTR, "1");
+    wrap.setAttribute("data-ggpp-sub-id", subId);
     wrap.hidden = true;
 
     const subMenu = doc.createElement("gem-menu");
+    subMenu.id = subId;
     subMenu.setAttribute("role", "menu");
     subMenu.setAttribute(SUBMENU_ATTR, "1");
     subMenu.setAttribute("data-ggpp-thinking-submenu", "1");
@@ -501,9 +604,10 @@ export function syncLegacyTaskThinkingSubmenu(
         ev.stopPropagation();
         ev.preventDefault();
         opts.onSelectLevel(opt.level);
-        updateInjectedSubmenuState(triggerItem!, opt.level, copy);
+        updateInjectedSubmenuState(triggerItem!, subMenu, opt.level, copy);
         wrap.hidden = true;
         triggerItem!.setAttribute("aria-expanded", "false");
+        wrap.remove();
         closeLegacyModelMenu(doc);
       });
 
@@ -511,7 +615,8 @@ export function syncLegacyTaskThinkingSubmenu(
     }
 
     wrap.appendChild(subMenu);
-    triggerItem.appendChild(wrap);
+    // Mount flyout directly on document.body (outside `.popover-menu { overflow: auto }`) so it is never clipped.
+    (doc.body ?? doc.documentElement).appendChild(wrap);
 
     let closeTimer: ReturnType<typeof setTimeout> | null = null;
     const cancelClose = () => {
@@ -522,26 +627,23 @@ export function syncLegacyTaskThinkingSubmenu(
     };
     const openSubmenu = () => {
       cancelClose();
+      if (!triggerItem!.isConnected) {
+        wrap.remove();
+        return;
+      }
+      if (!wrap.isConnected) {
+        (doc.body ?? doc.documentElement).appendChild(wrap);
+      }
       wrap.hidden = false;
       triggerItem!.setAttribute("aria-expanded", "true");
-      try {
-        const rect = menu.getBoundingClientRect();
-        const winW = opts.windowObj?.innerWidth ?? (typeof window !== "undefined" ? window.innerWidth : 1280);
-        if (rect.width > 0 && rect.right + 230 > winW) {
-          wrap.setAttribute("data-side", "left");
-        } else {
-          wrap.removeAttribute("data-side");
-        }
-      } catch {
-        /* ignore in test DOM */
-      }
+      positionFixedSubmenu(wrap, triggerItem!, menu, opts.windowObj);
     };
     const scheduleClose = () => {
       cancelClose();
       closeTimer = setTimeout(() => {
         wrap.hidden = true;
         triggerItem!.setAttribute("aria-expanded", "false");
-      }, 140);
+      }, 150);
     };
 
     triggerItem.addEventListener("pointerenter", openSubmenu);
@@ -550,7 +652,6 @@ export function syncLegacyTaskThinkingSubmenu(
     wrap.addEventListener("pointerenter", cancelClose);
     wrap.addEventListener("pointerleave", scheduleClose);
     triggerItem.addEventListener("click", (ev) => {
-      if ((ev.target as Element | null)?.closest?.(`gem-menu[${SUBMENU_ATTR}="1"]`)) return;
       ev.stopPropagation();
       ev.preventDefault();
       if (wrap.hidden) openSubmenu();
@@ -579,7 +680,9 @@ export function syncLegacyTaskThinkingSubmenu(
 
 export function cleanupLegacyTaskThinkingUi(doc: Document | null | undefined): void {
   if (!doc || typeof doc.querySelectorAll !== "function") return;
-  for (const el of Array.from(doc.querySelectorAll(`[${TRIGGER_ITEM_ATTR}="1"], [${BADGE_ATTR}="1"]`))) {
+  for (const el of Array.from(
+    doc.querySelectorAll(`[${TRIGGER_ITEM_ATTR}="1"], [${SUBMENU_WRAP_ATTR}="1"], [${BADGE_ATTR}="1"]`),
+  )) {
     el.remove();
   }
   for (const btn of Array.from(doc.querySelectorAll<HTMLElement>(MODE_BUTTON_SEL))) {

@@ -1299,7 +1299,7 @@ export default definePlugin({
             const subTrigger = findThinkingSubmenuTriggerEl();
             if (
               !subTrigger &&
-              !document.querySelector("chat-spark-toggle") &&
+              !document.querySelector("chat-spark-toggle, spark-thinking-steps") &&
               items.length > 0 &&
               items.some((el) => el.matches?.("[data-test-id^='bard-mode-option-'], gem-menu-item"))
             ) {
