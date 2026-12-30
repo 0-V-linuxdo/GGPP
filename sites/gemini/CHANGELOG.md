@@ -1,3 +1,9 @@
+## 0.2.314
+
+- **Refine Import Settings Modal Metrics Alignment & Flush-Left Diff Sheet (`Settings`, `Backup`)**:
+  - **Label-Top Inline-Unit Metric Strip**: Put each metric's label on top with its tabular number and inline unit on a single clean baseline (`Plugins`: `16 / 69`, `Settings`: `0 unchanged` / `45 changed`, `Themes`: `0` / `+ Quick CSS`), and give `Plugin data` its own 4th column (`11 stored`) instead of squeezing it under `Themes`.
+  - **Flush-Left Chips & Clean Status Dots**: Remove the radio-button-like halo on status dots and remove the left indent gutter on `.ggpp-import-chips` so chips align flush-left with section headers; vertically center the footer undo hint with the `Cancel` and `Import` buttons.
+
 ## 0.2.313
 
 - **Preserve Multiline Line Breaks Without Duplication in Legacy Angular Quill Composer (`Gemini Core`)**:

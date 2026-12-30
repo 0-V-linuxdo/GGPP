@@ -1064,38 +1064,38 @@ export function createBackupTabRenderer(opts: {
           opts.items && opts.items.length > 0 && renderChipList(opts.items, opts.tone),
         );
 
-      const themeSubParts = [
-        s.quickCss ? "Quick CSS" : "",
-        s.dataPlugins > 0 ? `${s.dataPlugins} plugin data` : "",
-      ].filter(Boolean);
-
-      const metricCells = [
+      const makeMetricCell = (
+        label: string,
+        primary: string,
+        suffix?: string,
+        opts?: { accent?: boolean },
+      ) =>
         h(
           "div",
           { class: "ggpp-import-metric" },
-          h("div", { class: "ggpp-import-metric-val" }, String(s.plugins)),
-          h("div", { class: "ggpp-import-metric-label" }, s.plugins === 1 ? "Plugin" : "Plugins"),
-          h("div", { class: "ggpp-import-metric-sub" }, `${s.enabled} enabled`),
-        ),
-        h(
-          "div",
-          { class: "ggpp-import-metric" },
+          h("div", { class: "ggpp-import-metric-label" }, label),
           h(
             "div",
-            { class: "ggpp-import-metric-val", "data-accent": pv.changed > 0 ? "1" : undefined },
-            String(pv.changed),
+            { class: "ggpp-import-metric-row" },
+            h(
+              "span",
+              { class: "ggpp-import-metric-val", "data-accent": opts?.accent ? "1" : undefined },
+              primary,
+            ),
+            suffix && h("span", { class: "ggpp-import-metric-unit" }, suffix),
           ),
-          h("div", { class: "ggpp-import-metric-label" }, "Settings"),
-          h("div", { class: "ggpp-import-metric-sub" }, pv.changed > 0 ? "will update" : "unchanged"),
-        ),
-        h(
-          "div",
-          { class: "ggpp-import-metric" },
-          h("div", { class: "ggpp-import-metric-val" }, String(s.themes)),
-          h("div", { class: "ggpp-import-metric-label" }, s.themes === 1 ? "Theme" : "Themes"),
-          h("div", { class: "ggpp-import-metric-sub" }, themeSubParts.length ? themeSubParts.join(" · ") : "no extras"),
-        ),
+        );
+
+      const metricCells: HTMLElement[] = [
+        makeMetricCell("Plugins", String(s.enabled), `/ ${s.plugins}`),
+        makeMetricCell("Settings", String(pv.changed), pv.changed > 0 ? "changed" : "unchanged", {
+          accent: pv.changed > 0,
+        }),
+        makeMetricCell("Themes", String(s.themes), s.quickCss ? "+ Quick CSS" : undefined),
       ];
+      if (s.dataPlugins > 0) {
+        metricCells.push(makeMetricCell("Plugin data", String(s.dataPlugins), "stored"));
+      }
 
       const sheetRows = [
         pv.turnOn.length > 0 &&
@@ -1137,7 +1137,7 @@ export function createBackupTabRenderer(opts: {
           h("span", { class: "ggpp-import-subbar-text" }, "Replaces current GG++ configuration"),
           exportDate && h("span", { class: "ggpp-import-ver" }, `exported ${exportDate}`),
         ),
-        h("div", { class: "ggpp-import-metrics" }, ...metricCells),
+        h("div", { class: "ggpp-import-metrics", "data-cols": String(metricCells.length) }, ...metricCells),
         sheetRows.length > 0
           ? h("div", { class: "ggpp-import-sheet" }, ...sheetRows)
           : h("div", { class: "ggpp-import-empty" }, "No plugin toggle or data differences detected."),
