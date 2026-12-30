@@ -257,9 +257,194 @@
 .ggpp-backup-row-desc { font-size: 12px; line-height: 17px; color: var(--ggpp-fg-2); }
 .ggpp-backup-undo-slot { display: flex; flex-direction: column; padding-top: 12px; border-top: 1px solid var(--ggpp-border-soft); }
 .ggpp-backup-undo-slot[hidden] { display: none; }
-.ggpp-import-preview { display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 19px; color: var(--ggpp-fg-2); }
-.ggpp-import-preview p { margin: 0; }
-.ggpp-import-preview p:first-child { color: var(--ggpp-fg); }
+.ggpp-import-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ggpp-fg-2);
+}
+.ggpp-import-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--ggpp-surface);
+  border: 1px solid var(--ggpp-border-soft);
+}
+.ggpp-import-hero-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ggpp-import-hero-title {
+  font-weight: 600;
+  color: var(--ggpp-fg);
+  line-height: 1.35;
+}
+.ggpp-import-ver {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 9999px;
+  background: var(--ggpp-surface-2);
+  color: var(--ggpp-fg-2);
+  font: 600 11px/1.6 var(--ggpp-mono);
+  letter-spacing: 0.01em;
+}
+.ggpp-import-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ggpp-import-stat {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--ggpp-bg);
+  border: 1px solid var(--ggpp-border-soft);
+  color: var(--ggpp-fg-2);
+  font: 500 11.5px/1.5 var(--ggpp-mono);
+}
+.ggpp-import-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ggpp-import-row {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ggpp-surface);
+  border: 1px solid var(--ggpp-border-soft);
+}
+.ggpp-import-row[data-tone="warn"] {
+  border-color: color-mix(in srgb, var(--ggpp-warn) 38%, var(--ggpp-border-soft));
+}
+.ggpp-import-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ggpp-import-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--ggpp-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ggpp-accent) 18%, transparent);
+}
+.ggpp-import-dot[data-tone="on"] {
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgb(34 197 94 / 18%);
+}
+.ggpp-import-dot[data-tone="off"] {
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgb(245 158 11 / 18%);
+}
+.ggpp-import-dot[data-tone="warn"] {
+  background: var(--ggpp-warn);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ggpp-warn) 20%, transparent);
+}
+.ggpp-import-row-label {
+  font-weight: 600;
+  color: var(--ggpp-fg);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.ggpp-import-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 9999px;
+  background: var(--ggpp-surface-2);
+  color: var(--ggpp-fg);
+  font: 600 11px/1.6 var(--ggpp-mono);
+}
+.ggpp-import-badge[data-tone="on"] {
+  background: rgb(34 197 94 / 14%);
+  color: #4ade80;
+}
+:root:not([data-ggpp-theme="dark"]) .ggpp-import-badge[data-tone="on"] {
+  color: #15803d;
+}
+.ggpp-import-badge[data-tone="off"] {
+  background: rgb(245 158 11 / 14%);
+  color: #fbbf24;
+}
+:root:not([data-ggpp-theme="dark"]) .ggpp-import-badge[data-tone="off"] {
+  color: #b45309;
+}
+.ggpp-import-badge[data-tone="warn"] {
+  background: color-mix(in srgb, var(--ggpp-warn) 16%, transparent);
+  color: var(--ggpp-warn);
+}
+.ggpp-import-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-left: 16px;
+}
+.ggpp-import-chip {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--ggpp-surface-2);
+  color: var(--ggpp-fg);
+  font: 12px/1.4 var(--ggpp-mono);
+  overflow-wrap: anywhere;
+}
+.ggpp-import-chip-more {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  font-size: 11.5px;
+  color: var(--ggpp-fg-3);
+}
+.ggpp-import-empty {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ggpp-surface);
+  border: 1px solid var(--ggpp-border-soft);
+  color: var(--ggpp-fg-3);
+  font-size: 12.5px;
+}
+.ggpp-import-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid var(--ggpp-border-soft);
+  font-size: 12px;
+  color: var(--ggpp-fg-3);
+}
+.ggpp-modal:has([data-ggpp-import-preview]) {
+  border: 1px solid var(--ggpp-border);
+  border-radius: 18px;
+  box-shadow: 0 12px 36px rgb(0 0 0 / 34%);
+}
+.ggpp-modal:has([data-ggpp-import-preview]) .ggpp-modal-head {
+  padding: 18px 20px 12px;
+}
+.ggpp-modal:has([data-ggpp-import-preview]) .ggpp-modal-head h2 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.ggpp-modal:has([data-ggpp-import-preview]) .ggpp-modal-body {
+  padding: 4px 20px 14px;
+}
+.ggpp-modal:has([data-ggpp-import-preview]) .ggpp-modal-foot {
+  padding: 12px 20px 16px;
+  gap: 8px;
+}
 
 .ggpp-sidenav-settings {
   all: unset;

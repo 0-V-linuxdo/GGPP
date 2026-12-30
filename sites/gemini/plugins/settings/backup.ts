@@ -1032,48 +1032,114 @@ export function createBackupTabRenderer(opts: {
 
       const s = parsed.summary;
       const pv = await previewGgImport(U, kernel, parsed);
-      const summaryParts = [
-        `${s.plugins} plugin${s.plugins === 1 ? "" : "s"} (${s.enabled} enabled)`,
-        `${s.themes} theme${s.themes === 1 ? "" : "s"}`,
-      ];
-      if (s.quickCss) summaryParts.push("Quick CSS");
-      if (s.dataPlugins > 0) {
-        summaryParts.push(`stored data for ${s.dataPlugins} plugin${s.dataPlugins === 1 ? "" : "s"}`);
-      }
+      const exportDate = s.exportedAt ? String(s.exportedAt).slice(0, 10) : "";
+
+      const renderChipList = (items: string[], maxVisible = 6) => {
+        const shown = items.slice(0, maxVisible);
+        const rest = items.length - shown.length;
+        return h(
+          "div",
+          { class: "ggpp-import-chips" },
+          ...shown.map((name) => h("code", { class: "ggpp-import-chip" }, name)),
+          rest > 0 && h("span", { class: "ggpp-import-chip-more" }, `+${rest} more`),
+        );
+      };
+
+      const renderDiffRow = (opts: {
+        tone: "on" | "off" | "accent" | "warn";
+        label: string;
+        badge: string;
+        items?: string[];
+      }) =>
+        h(
+          "div",
+          { class: "ggpp-import-row", "data-tone": opts.tone },
+          h(
+            "div",
+            { class: "ggpp-import-row-head" },
+            h("span", { class: "ggpp-import-dot", "data-tone": opts.tone, "aria-hidden": "true" }),
+            h("span", { class: "ggpp-import-row-label" }, opts.label),
+            h("span", { class: "ggpp-import-badge", "data-tone": opts.tone }, opts.badge),
+          ),
+          opts.items && opts.items.length > 0 && renderChipList(opts.items),
+        );
+
+      const statPills = [
+        h("span", { class: "ggpp-import-stat" }, `${s.plugins} plugin${s.plugins === 1 ? "" : "s"} · ${s.enabled} enabled`),
+        h("span", { class: "ggpp-import-stat" }, `${s.themes} theme${s.themes === 1 ? "" : "s"}`),
+        s.quickCss && h("span", { class: "ggpp-import-stat" }, "Quick CSS"),
+        s.dataPlugins > 0 &&
+          h("span", { class: "ggpp-import-stat" }, `${s.dataPlugins} plugin data`),
+      ].filter(Boolean) as HTMLElement[];
+
+      const diffRows = [
+        pv.turnOn.length > 0 &&
+          renderDiffRow({
+            tone: "on",
+            label: "Turns on",
+            badge: `+${pv.turnOn.length}`,
+            items: pv.turnOn,
+          }),
+        pv.turnOff.length > 0 &&
+          renderDiffRow({
+            tone: "off",
+            label: "Turns off",
+            badge: `−${pv.turnOff.length}`,
+            items: pv.turnOff,
+          }),
+        pv.changed > 0 &&
+          renderDiffRow({
+            tone: "accent",
+            label: "Plugin settings",
+            badge: `${pv.changed} changed`,
+          }),
+        pv.changedData.length > 0 &&
+          renderDiffRow({
+            tone: "accent",
+            label: "Configuration data",
+            badge: `${pv.changedData.length}`,
+            items: pv.changedData,
+          }),
+        pv.invalid.length > 0 &&
+          renderDiffRow({
+            tone: "warn",
+            label: "Skipped invalid values (kept defaults)",
+            badge: `${pv.invalid.length}`,
+            items: formatInvalidSummary(pv.invalid),
+          }),
+      ].filter(Boolean) as HTMLElement[];
 
       const previewNode = h(
         "div",
         { class: "ggpp-import-preview", "data-ggpp-import-preview": "" },
         h(
-          "p",
-          null,
-          `This replaces all current GG++ settings with the file's: ${summaryParts.join(", ")}${
-            s.exportedAt ? `, exported ${String(s.exportedAt).slice(0, 10)}` : ""
-          }.`,
-        ),
-        pv.turnOn.length > 0 && h("p", null, `Turns on: ${formatListSummary(pv.turnOn)}.`),
-        pv.turnOff.length > 0 && h("p", null, `Turns off: ${formatListSummary(pv.turnOff)}.`),
-        pv.changed > 0 &&
-          h("p", null, `Changes ${pv.changed} plugin setting${pv.changed === 1 ? "" : "s"}.`),
-        pv.changedData.length > 0 &&
-          h("p", null, `Updates configuration data: ${formatListSummary(pv.changedData)}.`),
-        pv.invalid.length > 0 &&
+          "div",
+          { class: "ggpp-import-hero" },
           h(
-            "p",
-            null,
-            `Skips ${pv.invalid.length} invalid value${
-              pv.invalid.length === 1 ? "" : "s"
-            }, which keep their defaults: ${formatListSummary(formatInvalidSummary(pv.invalid))}.`,
+            "div",
+            { class: "ggpp-import-hero-head" },
+            h("span", { class: "ggpp-import-dot", "data-tone": "accent", "aria-hidden": "true" }),
+            h("span", { class: "ggpp-import-hero-title" }, "Replaces current GG++ settings"),
+            exportDate && h("span", { class: "ggpp-import-ver" }, `exported ${exportDate}`),
           ),
-        h("p", null, "You can undo the import afterwards."),
+          h("div", { class: "ggpp-import-stats" }, ...statPills),
+        ),
+        diffRows.length > 0
+          ? h("div", { class: "ggpp-import-changes" }, ...diffRows)
+          : h("div", { class: "ggpp-import-empty" }, "No setting differences detected."),
+        h(
+          "div",
+          { class: "ggpp-import-foot" },
+          h("span", { class: "ggpp-import-foot-hint" }, "You can undo the import afterwards."),
+        ),
       );
 
       const confirmed = await ui.confirm({
         title: "Import settings?",
         body: previewNode,
         confirm: "Import",
-        danger: true,
-        width: 480,
+        danger: false,
+        width: 500,
       });
       if (!confirmed) return false;
 
