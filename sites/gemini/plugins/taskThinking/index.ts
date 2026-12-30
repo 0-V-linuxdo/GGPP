@@ -24,6 +24,11 @@ import {
   type ThinkingOverrideMode,
 } from "./codec";
 import { findRelayEnvironmentFromDom, syncRelayTaskThinkingSubmenu } from "./taskThinkingSubmenu";
+import {
+  cleanupLegacyTaskThinkingUi,
+  syncLegacyTaskThinkingSubmenu,
+  type LegacyThinkingLevelNum,
+} from "./legacyTaskThinkingSubmenu";
 import { migrateNeonTaskHighToTaskThinking } from "../../migrate";
 
 declare const exportFunction: undefined | ((fn: any, targetScope: any, options?: any) => any);
@@ -39,6 +44,8 @@ export interface TaskThinkingController {
   targetLevel: number;
   /** Temporary per-message thinking level override (`1 = Low`, `2 = High`, `4 = Medium`) set by BetterQueue while dispatching a queued message. */
   queueOverrideLevel?: number | null;
+  /** User-chosen thinking level from the restored Legacy Angular Task submenu (`1 = Low`, `2 = High`, `4 = Medium`). */
+  legacySelectedLevel?: LegacyThinkingLevelNum | null;
   modelScope: TaskModelScope;
   includeCarbon: boolean;
   restoreTaskSubmenu: boolean;
@@ -112,8 +119,16 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
   const hasQueueOverride = (): boolean =>
     ctrl.queueOverrideLevel === 1 || ctrl.queueOverrideLevel === 2 || ctrl.queueOverrideLevel === 4;
 
+  const hasLegacyManualLevel = (): boolean =>
+    ctrl.overrideMode !== "force" &&
+    (ctrl.legacySelectedLevel === 1 || ctrl.legacySelectedLevel === 2 || ctrl.legacySelectedLevel === 4);
+
   const effectiveTargetLevel = (): number =>
-    hasQueueOverride() ? (ctrl.queueOverrideLevel as number) : ctrl.targetLevel;
+    hasQueueOverride()
+      ? (ctrl.queueOverrideLevel as number)
+      : hasLegacyManualLevel()
+        ? (ctrl.legacySelectedLevel as number)
+        : ctrl.targetLevel;
 
   const currentPatchOpts = (extra?: Partial<TaskPatchOptions>): TaskPatchOptions => {
     if (hasQueueOverride()) {
@@ -122,6 +137,15 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
         modelScope: "all",
         overrideMode: "force",
         relaySubmenuActive: ctrl.relaySubmenuActive,
+        ...extra,
+      };
+    }
+    if (hasLegacyManualLevel()) {
+      return {
+        includeCarbon: true,
+        modelScope: "all",
+        overrideMode: "force",
+        relaySubmenuActive: false,
         ...extra,
       };
     }
@@ -161,9 +185,26 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
       if (!env) {
         env = findRelayEnvironmentFromDom(doc) ?? (isLiveRelayEnv(cachedRelayEnv) ? cachedRelayEnv : null);
       }
-      if (!env) return false;
-      cachedRelayEnv = env;
       const shouldEnable = ctrl.active && ctrl.restoreTaskSubmenu;
+      if (!env) {
+        ctrl.relaySubmenuActive = false;
+        syncLegacyTaskThinkingSubmenu(doc, {
+          enabled: shouldEnable,
+          activeLevel: effectiveTargetLevel(),
+          onSelectLevel: (lvl) => {
+            ctrl.legacySelectedLevel = lvl;
+            syncLegacyTaskThinkingSubmenu(doc, {
+              enabled: ctrl.active && ctrl.restoreTaskSubmenu,
+              activeLevel: effectiveTargetLevel(),
+              onSelectLevel: () => {},
+              windowObj: w,
+            });
+          },
+          windowObj: w,
+        });
+        return false;
+      }
+      cachedRelayEnv = env;
       const effectiveScope: TaskModelScope =
         ctrl.modelScope !== "pro_ultra"
           ? ctrl.modelScope
@@ -737,20 +778,24 @@ export const taskThinkingDef = {
       }, 100);
     }
 
-    // Reconcile Relay store right before the user opens the model picker in case ViewerStatus refreshed in-place.
+    // Reconcile Relay store or Legacy Angular Task submenu when interacting with the model picker or Chat/Task toggle.
     const onPickerPointerDown = (ev: Event) => {
       if (!ctrl.active || !ctrl.restoreTaskSubmenu) return;
       const t = ev?.target as Element | null;
       if (
         t &&
         typeof t.closest === "function" &&
-        t.closest("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button']")
+        t.closest("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], chat-spark-toggle")
       ) {
         ctrl.syncSubmenu?.();
+        setTimeout(() => {
+          if (ctrl.active) ctrl.syncSubmenu?.();
+        }, 40);
       }
     };
     if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
       document.addEventListener("pointerdown", onPickerPointerDown, true);
+      document.addEventListener("click", onPickerPointerDown, true);
     }
 
     const attachDomWatcher = () => {
@@ -761,13 +806,22 @@ export const taskThinkingDef = {
       domMo = new MutationObserver((records) => {
         if (scheduled || !ctrl.active || !ctrl.restoreTaskSubmenu) return;
         let sawPickerOrDock = false;
+        let sawLegacyMenu = false;
         for (const r of records) {
           for (let i = 0; i < r.addedNodes.length; i++) {
             const n = r.addedNodes[i] as Element;
             if (n && n.nodeType === 1) {
               if (
-                n.matches?.("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-chat-composer-dock], input-container, input-area-v2") ||
-                n.querySelector?.("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-chat-composer-dock], input-container, input-area-v2")
+                n.matches?.("gem-menu, .cdk-overlay-pane") ||
+                n.querySelector?.("gem-menu")
+              ) {
+                sawLegacyMenu = true;
+                sawPickerOrDock = true;
+                break;
+              }
+              if (
+                n.matches?.("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-chat-composer-dock], input-container, input-area-v2, chat-spark-toggle") ||
+                n.querySelector?.("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-chat-composer-dock], input-container, input-area-v2, chat-spark-toggle")
               ) {
                 sawPickerOrDock = true;
                 break;
@@ -777,6 +831,9 @@ export const taskThinkingDef = {
           if (sawPickerOrDock) break;
         }
         if (!sawPickerOrDock) return;
+        if (sawLegacyMenu) {
+          ctrl.syncSubmenu?.(false);
+        }
         scheduled = true;
         setTimeout(() => {
           scheduled = false;
@@ -800,11 +857,13 @@ export const taskThinkingDef = {
       }
       if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
         document.removeEventListener("pointerdown", onPickerPointerDown, true);
+        document.removeEventListener("click", onPickerPointerDown, true);
       }
       domMo?.disconnect();
       domMo = null;
       ctrl.active = false;
       ctrl.syncSubmenu?.();
+      cleanupLegacyTaskThinkingUi(w?.document ?? (typeof document !== "undefined" ? document : null));
     });
   },
 };

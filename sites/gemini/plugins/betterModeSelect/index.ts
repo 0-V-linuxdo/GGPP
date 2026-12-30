@@ -113,6 +113,8 @@ export function normalizeModeThinkingLevel(raw: unknown): ModeThinkingLevel | un
  */
 export function extractTriggerThinkingLevel(btn: Element | null | undefined): ModeThinkingLevel | undefined {
   if (!btn) return undefined;
+  const ggppAttrLvl = normalizeModeThinkingLevel(btn.getAttribute?.("data-ggpp-thinking-level"));
+  if (ggppAttrLvl) return ggppAttrLvl;
   let clone: Element | null = null;
   if (typeof btn.cloneNode === "function") {
     clone = btn.cloneNode(true) as Element;
@@ -183,6 +185,11 @@ export function isThinkingLevelMenuOption(el: HTMLElement | null | undefined): b
   ).toLowerCase();
   if (rawTestId.startsWith("bard-mode-option-")) return false;
   if (el.getAttribute?.("aria-haspopup") === "menu") return true;
+  const rawValue = (el.getAttribute?.("value") ?? "").trim().toLowerCase();
+  if (rawValue === "thinking_level" || rawValue === "thinking-level") return true;
+  if (el.hasAttribute?.("data-ggpp-task-thinking-item") || el.hasAttribute?.("data-ggpp-task-thinking-level")) {
+    return true;
+  }
   if (rawTestId.includes("thinking-level") || rawTestId.includes("thinking_level")) return true;
 
   const lines = collectModelOptionLines(el);
@@ -888,7 +895,7 @@ export default definePlugin({
       body.ggpp-ms-compact-menu .mat-mdc-menu-content:has([data-test-id^="bard-mode-option-"]) {
         min-width: 0 !important; width: max-content !important;
       }
-      body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]) gem-menu-item,
+      body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]) > gem-menu-item:not([data-ggpp-task-thinking-item="1"]),
       body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"],
       body.ggpp-ms-compact-menu [data-testid^="bard-mode-option-"],
       body.ggpp-ms-compact-menu [data-base-ui-portal] [role="menu"]:has([role="menuitemradio"]):not([data-ggpp-thinking-submenu="1"]) [role="menuitemradio"],
@@ -1204,7 +1211,9 @@ export default definePlugin({
     function findThinkingSubmenuTriggerEl(): HTMLElement | null {
       for (const menu of findOpenCandidateMenus()) {
         if (isThinkingLevelSubmenu(menu)) continue;
-        const popupTrigger = menu.querySelector<HTMLElement>("[aria-haspopup='menu']");
+        const popupTrigger = menu.querySelector<HTMLElement>(
+          "[value='thinking_level'], [data-ggpp-task-thinking-item='1'], [aria-haspopup='menu']",
+        );
         if (popupTrigger && !isOptionLocked(popupTrigger)) return popupTrigger;
         for (const item of Array.from(menu.querySelectorAll<HTMLElement>("[role='menuitem'], [role='menuitemradio']"))) {
           const lines = collectModelOptionLines(item);
@@ -1288,7 +1297,12 @@ export default definePlugin({
               if (items.length) learn(items);
             }
             const subTrigger = findThinkingSubmenuTriggerEl();
-            if (!subTrigger && items.length > 0 && items.some((el) => el.matches?.("[data-test-id^='bard-mode-option-'], gem-menu-item"))) {
+            if (
+              !subTrigger &&
+              !document.querySelector("chat-spark-toggle") &&
+              items.length > 0 &&
+              items.some((el) => el.matches?.("[data-test-id^='bard-mode-option-'], gem-menu-item"))
+            ) {
               menuSupportsThinkingSubmenu = false;
             }
             if (subTrigger) {
@@ -1338,6 +1352,14 @@ export default definePlugin({
                 if (radios.length) {
                   const subParent = radios[0].closest<HTMLElement>("[role='menu']");
                   if (subParent) learnThinkingSubmenu(subParent);
+                  if (previousThinkingLevel === undefined && alreadyThisModel) {
+                    const checkedRadio = radios.find(
+                      (r) => r.getAttribute("aria-checked") === "true" || r.classList.contains("selected"),
+                    );
+                    if (checkedRadio) {
+                      previousThinkingLevel = matchThinkingSubmenuOptionLevel(checkedRadio);
+                    }
+                  }
                   const prefOrder: ModeThinkingLevel[] =
                     targetLevel === "high"
                       ? ["high", "medium", "low"]
@@ -1504,6 +1526,7 @@ export default definePlugin({
     ctx.on("gemini:response-start", () => void nextFrame(syncActive));
     ctx.on("gemini:response-end", () => void nextFrame(syncActive));
     const syncActiveWithSettle = () => {
+      menuSupportsThinkingSubmenu = null;
       void nextFrame(syncActive);
       for (const ms of [180, 480]) {
         ctx.setTimeout(() => syncActive(), ms);

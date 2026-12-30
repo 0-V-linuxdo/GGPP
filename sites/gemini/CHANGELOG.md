@@ -1,3 +1,9 @@
+## 0.2.301
+
+- **Adapt Model Thinking Level (`Low` / `Medium` / `High`) for Legacy Angular UI (`TaskThinking`, `BetterModeSelect`)**:
+  - **Restore Task-Mode Thinking Level Submenu & Trigger Badge on Legacy Angular UI (`TaskThinking`)**: Detect Legacy Angular Task mode via `chat-spark-toggle` (`data-value="40"`) when Relay Store is absent, inject a native-styled localized `Thinking level` (`Low` / `Medium` / `High`) submenu into Legacy `<gem-menu>` popovers without `innerHTML`, render the active level badge on `bard-mode-menu-button`, and apply user-selected submenu levels to outgoing Task requests across all Task models.
+  - **Complete Legacy Angular Thinking Submenu & Level Detection Parity (`BetterModeSelect`)**: Match Legacy `<gem-menu-item value="thinking_level">` (`aria-haspopup="true"`) and `TaskThinking`-restored submenu items in `isThinkingLevelMenuOption()` and `findThinkingSubmenuTriggerEl()`, read `data-ggpp-thinking-level` in `extractTriggerThinkingLevel()`, capture `previousThinkingLevel` from checked submenu radios when the trigger omits a level suffix, protect nested thinking submenus from compact-menu padding overrides, and avoid poisoning `menuSupportsThinkingSubmenu` across Legacy Chat/Task switches.
+
 ## 0.2.300
 
 - **Verify Rollback Draft Restoration on Legacy Angular `.ql-editor` (`AutoConnectors`)**:
