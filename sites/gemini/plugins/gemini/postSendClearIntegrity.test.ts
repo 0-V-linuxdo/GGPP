@@ -988,4 +988,93 @@ describe("v0.2.205 post-send composer clear integrity & cross-plugin draft prote
     expect(accSrc).toContain("composerHasQuoteBanner(comp)");
     expect(emSrc).toContain("composerHasQuoteBanner(comp)");
   });
+
+  test("v0.2.308: Quill setEditorElementText multiline append after mention chips emits separate <p> blocks instead of <br> inside lastPara", () => {
+    const makeQuillHarness = () => {
+      const chipNode: any = {
+        nodeType: 1,
+        tagName: "SPAN",
+        classList: { contains: (c: string) => c === "inline-chip" },
+        hasAttribute: (a: string) => a === "data-chip-raw-text",
+        getAttribute: (a: string) => (a === "data-chip-raw-text" ? "@Webcodex" : null),
+        querySelector: () => null,
+        childNodes: [{ nodeType: 3, textContent: "Webcodex" }],
+        textContent: "Webcodex",
+      };
+      const paraEl: any = {
+        nodeType: 1,
+        tagName: "P",
+        childNodes: [chipNode],
+        append(...nodes: any[]) {
+          this.childNodes.push(...nodes);
+        },
+      };
+      const quillDoc: any = {
+        createElement: (tag: string) => {
+          const el: any = {
+            nodeType: 1,
+            tagName: tag.toUpperCase(),
+            childNodes: [],
+            get textContent() {
+              return this.childNodes.map((c: any) => c.textContent ?? "").join("");
+            },
+            set textContent(v: string) {
+              this.childNodes = v ? [{ nodeType: 3, textContent: v }] : [];
+            },
+            append(...c: any[]) {
+              this.childNodes.push(...c);
+            },
+          };
+          return el;
+        },
+        createTextNode: (txt: string) => ({ nodeType: 3, textContent: txt }),
+        createRange: () => ({ selectNodeContents: () => {}, collapse: () => {} }),
+        execCommand: () => false,
+      };
+      const quillEditor: any = {
+        nodeType: 1,
+        tagName: "DIV",
+        ownerDocument: quillDoc,
+        childNodes: [paraEl],
+        hasAttribute: () => false,
+        getAttribute: () => null,
+        focus: () => {},
+        querySelector: (sel: string) => (sel.includes("[data-at-mention-chip]") ? chipNode : null),
+        querySelectorAll: (sel: string) =>
+          sel === "p" ? quillEditor.childNodes.filter((n: any) => n.tagName === "P") : [],
+        append(...nodes: any[]) {
+          this.childNodes.push(...nodes);
+        },
+        replaceChildren: () => {
+          throw new Error("must not replaceChildren over existing mention chip");
+        },
+        dispatchEvent: () => true,
+      };
+      return { quillEditor, paraEl };
+    };
+
+    // Case 1: Leading newline + multiple lines + blank line (AutoConnectors suffix pattern)
+    const h1 = makeQuillHarness();
+    setEditorElementText(
+      h1.quillEditor as HTMLElement,
+      "\n问题依旧存在!\n要求:\n\n撤销.306\n深入挖掘问题原因,然后修正!",
+      true,
+      { skipPaste: true },
+    );
+    expect(h1.paraEl.childNodes.some((n: any) => n.tagName === "BR")).toBe(false);
+    expect(h1.quillEditor.childNodes.length).toBe(6); // chip <p> + 5 body <p>s
+    expect(h1.quillEditor.childNodes[3].childNodes[0]?.tagName).toBe("BR"); // blank line -> <p><br></p>
+    expect(extractEditorText(h1.quillEditor as unknown as Element)).toBe(
+      "@Webcodex\n问题依旧存在!\n要求:\n\n撤销.306\n深入挖掘问题原因,然后修正!",
+    );
+
+    // Case 2: Multiline append without leading newline puts line 0 in lastPara and remaining lines in new <p>s
+    const h2 = makeQuillHarness();
+    setEditorElementText(h2.quillEditor as HTMLElement, " First line\nSecond line\nThird line", true, {
+      skipPaste: true,
+    });
+    expect(h2.paraEl.childNodes.some((n: any) => n.tagName === "BR")).toBe(false);
+    expect(h2.quillEditor.childNodes.length).toBe(3);
+    expect(extractEditorText(h2.quillEditor as unknown as Element)).toBe("@Webcodex First line\nSecond line\nThird line");
+  });
 });

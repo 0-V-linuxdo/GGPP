@@ -2117,37 +2117,99 @@ export function setEditorElementText(
       dispatchInput("deleteContentBackward");
     }
   } else {
-    const ok = !!doc?.execCommand?.("insertText", false, text);
-    const after = norm(extractEditorText(ed));
+    const normalizedText = text.replace(/\r\n?/g, "\n");
     const expected = norm(targetText);
-    if (!ok || (append ? !after.endsWith(norm(text)) : after !== expected)) {
+    const hasExpectedResult = () => {
+      const after = norm(extractEditorText(ed));
+      return append ? after.endsWith(norm(normalizedText)) : after === expected;
+    };
+    let handled = false;
+    // For multiline writes on Quill (.ql-editor), prefer native text/plain ClipboardEvent("paste")
+    // when allowed: Quill's Clipboard module converts every "\n" directly into separate <p> blocks
+    // without inserting inline <br> nodes that Quill's MutationObserver strips on sync.
+    if (!opts?.skipPaste && normalizedText.includes("\n")) {
+      const ClipboardEventCtor =
+        win?.ClipboardEvent ?? (typeof ClipboardEvent !== "undefined" ? ClipboardEvent : null);
+      const DataTransferCtor =
+        win?.DataTransfer ?? (typeof DataTransfer !== "undefined" ? DataTransfer : null);
+      if (ClipboardEventCtor && DataTransferCtor) {
+        try {
+          const dt = new DataTransferCtor();
+          dt.setData("text/plain", normalizedText);
+          const pasteEvt = new ClipboardEventCtor("paste", {
+            bubbles: true,
+            cancelable: true,
+            clipboardData: dt,
+          });
+          if (!pasteEvt.clipboardData) {
+            try {
+              Object.defineProperty(pasteEvt, "clipboardData", { value: dt, configurable: true });
+            } catch {
+              /* ignore */
+            }
+          }
+          ed.dispatchEvent(pasteEvt);
+          if (pasteEvt.defaultPrevented) {
+            handled = true;
+          }
+        } catch {
+          /* fall through to execCommand */
+        }
+      }
+    }
+    if (!handled) {
+      const ok = !!doc?.execCommand?.("insertText", false, normalizedText);
+      if (ok && hasExpectedResult()) {
+        handled = true;
+      }
+    }
+    if (!handled) {
       if (typeof ed.replaceChildren === "function" && doc && typeof doc.createElement === "function") {
         const hasChip = append && !!ed.querySelector?.(EDITOR_MENTION_CHIP_SEL);
-        const sourceForParagraphs = hasChip ? text.replace(/^\r?\n/, "") : targetText;
-        const lines = sourceForParagraphs.replace(/\r\n?/g, "\n").split("\n");
+        const makeParagraph = (line: string) => {
+          const p = doc.createElement("p");
+          if (line) p.textContent = line;
+          else p.append(doc.createElement("br"));
+          return p;
+        };
         const existingParas = hasChip && typeof ed.querySelectorAll === "function" ? ed.querySelectorAll("p") : null;
         const lastPara = existingParas && existingParas.length > 0 ? existingParas[existingParas.length - 1] : null;
+        let caretTarget: Element = lastPara ?? ed;
         if (hasChip && lastPara) {
-          lines.forEach((line, idx) => {
-            if (idx > 0) lastPara.append(doc.createElement("br"));
-            if (line) lastPara.append(doc.createTextNode(line));
-          });
+          // Quill treats <br> inside a non-empty <p> as a stray Break blot and strips it during
+          // MutationObserver sync, collapsing multiline text into a single line. Always emit
+          // separate <p> elements for every newline boundary while keeping inline single-line
+          // appends inside lastPara.
+          const startsWithNewline = normalizedText.startsWith("\n");
+          const lines = (startsWithNewline ? normalizedText.slice(1) : normalizedText).split("\n");
+          if (startsWithNewline) {
+            const paragraphs = lines.map(makeParagraph);
+            if (typeof ed.append === "function") ed.append(...paragraphs);
+            else paragraphs.forEach((p) => ed.appendChild?.(p));
+            caretTarget = paragraphs[paragraphs.length - 1] ?? lastPara;
+          } else {
+            if (lines[0]) lastPara.append(doc.createTextNode(lines[0]));
+            if (lines.length > 1) {
+              const restParagraphs = lines.slice(1).map(makeParagraph);
+              if (typeof ed.append === "function") ed.append(...restParagraphs);
+              else restParagraphs.forEach((p) => ed.appendChild?.(p));
+              caretTarget = restParagraphs[restParagraphs.length - 1] ?? lastPara;
+            }
+          }
         } else {
-          const paragraphs = lines.map((line) => {
-            const p = doc.createElement("p");
-            if (line) p.textContent = line;
-            else p.append(doc.createElement("br"));
-            return p;
-          });
+          const sourceForParagraphs = hasChip ? normalizedText.replace(/^\n/, "") : targetText.replace(/\r\n?/g, "\n");
+          const paragraphs = sourceForParagraphs.split("\n").map(makeParagraph);
           if (hasChip) {
-            ed.append?.(...paragraphs);
+            if (typeof ed.append === "function") ed.append(...paragraphs);
+            else paragraphs.forEach((p) => ed.appendChild?.(p));
           } else {
             ed.replaceChildren(...paragraphs);
           }
+          caretTarget = paragraphs[paragraphs.length - 1] ?? ed;
         }
         if (sel && typeof doc.createRange === "function") {
           const endRange = doc.createRange();
-          endRange.selectNodeContents(lastPara ?? ed);
+          endRange.selectNodeContents(caretTarget);
           endRange.collapse(false);
           sel.removeAllRanges();
           sel.addRange(endRange);
@@ -2155,7 +2217,7 @@ export function setEditorElementText(
       } else {
         ed.textContent = targetText;
       }
-      dispatchInput("insertText", text);
+      dispatchInput("insertText", normalizedText);
     }
   }
   return true;
