@@ -12,6 +12,7 @@ export const HELIUM_MODE_CATEGORY_ENUM = 1; // 1 = FAST (Helium), 3 = PRO (Neon)
 export const NEON_MODE_CATEGORY = "MODE_CATEGORY_PRO";
 export const NEON_MODE_CATEGORY_ENUM = 3;
 export const THINKING_MODE_CATEGORY = "MODE_CATEGORY_THINKING";
+export const AUTO_MODE_CATEGORY_ENUM = 6;
 export const CARBON_MODE_CATEGORY = "MODE_CATEGORY_ULTRA";
 export const CARBON_MODE_CATEGORY_ENUM = 8;
 export const DEFAULT_TARGET_THINKING_LEVEL = 2; // 1 = Low (Standard), 2 = High (Extended), 3 = Deep Think, 4 = Medium
@@ -59,6 +60,133 @@ export function isTaskFeatureMode(fm: unknown): boolean {
 
 export function isProcessSessionUrl(urlStr: unknown): boolean {
   return typeof urlStr === "string" && urlStr.toLowerCase().includes("processsession");
+}
+
+export function isStreamGenerateUrl(urlStr: unknown): boolean {
+  return typeof urlStr === "string" && urlStr.toLowerCase().includes("streamgenerate");
+}
+
+export interface ModeCategoryReconcileOptions {
+  expectedModeCategory?: number;
+  expectedModeId?: string;
+  forceAlignModeId?: boolean;
+  onPatched?: () => void;
+}
+
+/**
+ * Map a composer model picker label (e.g. `"Helium"`, `"Neon High"`, `"Carbon"`, `"Auto"`, `"快速"`)
+ * to its `BardApplicationMetadata` `field 15` (`modeCategory`) protobuf enum value.
+ */
+export function resolveComposerModeCategoryFromLabel(rawLabel: unknown): number | undefined {
+  if (typeof rawLabel !== "string") return undefined;
+  const cleaned = rawLabel
+    .replace(/\s+/g, " ")
+    .replace(
+      /(?:\s+|[·•—–-]\s*|\(\s*)(?:deep\s+think|standard|extended|medium|med|high|low|minimal|低|中|高|標準|标准|深度思考|極低|极低|낮음|중간|높음)\s*\)?$/i,
+      "",
+    )
+    .trim()
+    .toLowerCase();
+  if (!cleaned) return undefined;
+  if (/^(?:auto|自动|自動|自動選択|자동)$/.test(cleaned)) return AUTO_MODE_CATEGORY_ENUM;
+  if (/\b(?:helium|fast|flash)\b|^(?:快速|快捷|氦)$/.test(cleaned)) return HELIUM_MODE_CATEGORY_ENUM;
+  if (/\b(?:neon|pro|thinking)\b|^(?:思考|思考型|氖)$/.test(cleaned)) return NEON_MODE_CATEGORY_ENUM;
+  if (/\b(?:carbon|ultra)\b|^(?:专业版|專業版|碳)$/.test(cleaned)) return CARBON_MODE_CATEGORY_ENUM;
+  return undefined;
+}
+
+/**
+ * Reconcile stale `field 15` (`modeCategory`) — and optionally stale `field 5` (`modeId`) on
+ * inline edit-resend — in `x-goog-ext-525001261-bin` (`BardApplicationMetadata`).
+ *
+ * Legacy Angular UI's edit-and-resend flow updates `field 5` (`modeId`) to the composer's current
+ * selection but leaves `field 15` (`modeCategory`) stuck on the original turn's model category,
+ * causing the backend to route to the old turn's model instead of the composer's selected model.
+ */
+export function reconcileExt525ModeCategory(
+  b64: string,
+  opts?: ModeCategoryReconcileOptions,
+): { modified: boolean; b64: string } {
+  const expectedCat = opts?.expectedModeCategory;
+  if (
+    expectedCat !== HELIUM_MODE_CATEGORY_ENUM &&
+    expectedCat !== NEON_MODE_CATEGORY_ENUM &&
+    expectedCat !== AUTO_MODE_CATEGORY_ENUM &&
+    expectedCat !== CARBON_MODE_CATEGORY_ENUM
+  ) {
+    return { modified: false, b64 };
+  }
+
+  const raw = b64ToBytes(b64);
+  const fields = parseWireFields(raw);
+
+  const decodeAsciiField = (fno: number): string => {
+    const hit = fields.find((f) => f.fieldNo === fno && f.wireType === 2 && f.payload instanceof Uint8Array);
+    if (!hit || !(hit.payload instanceof Uint8Array)) return "";
+    const s = td.decode(hit.payload).trim();
+    return /^[\x20-\x7e]+$/.test(s) ? s.toLowerCase() : "";
+  };
+
+  const field5Id = decodeAsciiField(5);
+  const field15 = fields.find((f) => f.fieldNo === 15 && f.wireType === 0 && typeof f.payload === "number");
+  const curCat = typeof field15?.payload === "number" ? field15.payload : undefined;
+  const expectedId = typeof opts?.expectedModeId === "string" ? opts.expectedModeId.trim().toLowerCase() : "";
+  const forceAlign = Boolean(opts?.forceAlignModeId);
+
+  const modeIdMatchesComposer = Boolean(expectedId && field5Id && field5Id === expectedId);
+  const shouldFixCat =
+    curCat !== undefined &&
+    curCat !== 0 &&
+    curCat !== expectedCat &&
+    (forceAlign || modeIdMatchesComposer);
+  const shouldFixId =
+    forceAlign &&
+    Boolean(expectedId && /^[0-9a-f]{12,}$/.test(expectedId)) &&
+    Boolean(field5Id && field5Id !== expectedId);
+
+  if (!shouldFixCat && !shouldFixId) {
+    return { modified: false, b64 };
+  }
+
+  const chunks: Uint8Array[] = [];
+  let modified = false;
+  for (const f of fields) {
+    if (shouldFixCat && f.fieldNo === 15 && f.wireType === 0) {
+      chunks.push(encodeFieldVarint(15, expectedCat));
+      modified = true;
+    } else if (shouldFixId && f.fieldNo === 5 && f.wireType === 2) {
+      chunks.push(encodeFieldLenDelim(5, te.encode(expectedId)));
+      modified = true;
+    } else {
+      chunks.push(f.raw);
+    }
+  }
+
+  return { modified, b64: modified ? bytesToB64(concatUint8(chunks)) : b64 };
+}
+
+export function reconcileProcessSessionUrlModeCategory(
+  urlStr: string,
+  opts?: ModeCategoryReconcileOptions,
+): string {
+  if (typeof urlStr !== "string" || !urlStr.toLowerCase().includes("x-goog-ext-525001261-bin")) {
+    return urlStr;
+  }
+  return urlStr.replace(
+    /(x-goog-ext-525001261-bin%3A)((?:(?!%0D%0A|&).)+)/gi,
+    (full, prefix: string, encodedB64: string) => {
+      try {
+        const res = reconcileExt525ModeCategory(decodeURIComponent(encodedB64), opts);
+        if (res.modified) {
+          opts?.onPatched?.();
+          return prefix + encodeURIComponent(res.b64);
+        }
+      } catch {
+        /* ignore malformed header fragment */
+      }
+      return full;
+    },
+  );
 }
 
 /**

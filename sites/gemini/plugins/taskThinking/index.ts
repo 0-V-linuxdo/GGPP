@@ -9,16 +9,21 @@ import {
   isEligibleTaskModelDescriptor,
   isGraphqlTaskTransportUrl,
   isProcessSessionUrl,
+  isStreamGenerateUrl,
   isTaskModeDescriptor,
   patchExt525Base64,
   patchGraphqlJsonPayloadString,
   patchProcessSessionUrl,
   patchStreamGraphqlWebChannelBody,
   patchWebChannelBody,
+  reconcileExt525ModeCategory,
+  reconcileProcessSessionUrlModeCategory,
   reencodePatchedBody,
+  resolveComposerModeCategoryFromLabel,
   resolveEffectiveThinkingLevel,
   resolveTaskModelScope,
   thinkingLevelToEnumName,
+  type ModeCategoryReconcileOptions,
   type TaskModelScope,
   type TaskPatchOptions,
   type ThinkingOverrideMode,
@@ -271,11 +276,101 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
     return ctrl;
   }
 
-  const matchesTargetUrl = (urlStr: string): "process" | "graphql" | null => {
+  const matchesTargetUrl = (urlStr: string): "process" | "graphql" | "stream" | null => {
     if (isProcessSessionUrl(urlStr)) return "process";
+    if (isStreamGenerateUrl(urlStr)) return "stream";
     if (ctrl.includeGraphqlTaskTransport && isGraphqlTaskTransportUrl(urlStr)) return "graphql";
     return null;
   };
+
+  let lastInlineEditSubmitAt = 0;
+  let lastPickedComposerModeId = "";
+
+  const extractModeIdFromJslog = (jslog: string | null | undefined): string => {
+    if (!jslog) return "";
+    const m = jslog.match(/BardVeMetadataKey:([A-Za-z0-9+/_=-]+)/);
+    if (!m?.[1]) return "";
+    try {
+      const norm = m[1].replace(/-/g, "+").replace(/_/g, "/");
+      const pad = norm.length % 4 === 0 ? norm : norm + "=".repeat(4 - (norm.length % 4));
+      const decoded = atob(pad);
+      const hex = decoded.match(/"([0-9a-f]{16})"/i);
+      return hex?.[1]?.toLowerCase() ?? "";
+    } catch {
+      return "";
+    }
+  };
+
+  const readComposerModeReconcileOpts = (): ModeCategoryReconcileOptions => {
+    const uiDoc = typeof document !== "undefined" ? document : w?.document ?? null;
+    if (!uiDoc || typeof uiDoc.querySelector !== "function") return {};
+    const btn = uiDoc.querySelector<HTMLElement>(
+      "[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button']",
+    );
+    if (!btn) return {};
+    const aria = (btn.getAttribute("aria-label") ?? "").trim();
+    const ariaMatch = aria.match(/(?:currently|selected\s+model|当前模型|所選模型|目前模型)\s*[:：]?\s*(.+)$/i);
+    const labelText =
+      ariaMatch?.[1] ??
+      btn.querySelector<HTMLElement>(".picker-primary-text")?.textContent ??
+      btn.textContent ??
+      "";
+    const expectedModeCategory = resolveComposerModeCategoryFromLabel(labelText);
+    const expectedModeId = extractModeIdFromJslog(btn.getAttribute("jslog")) || lastPickedComposerModeId || undefined;
+    const forceAlignModeId = Date.now() - lastInlineEditSubmitAt <= 3500;
+    return {
+      expectedModeCategory,
+      expectedModeId,
+      forceAlignModeId,
+    };
+  };
+
+  try {
+    const uiDoc = typeof document !== "undefined" ? document : null;
+    if (uiDoc && typeof uiDoc.addEventListener === "function") {
+      uiDoc.addEventListener(
+        "click",
+        (ev: Event) => {
+          const t = ev?.target as Element | null;
+          if (!t || typeof t.closest !== "function") return;
+          const opt = t.closest("[data-test-id^='bard-mode-option-'], [data-testid^='bard-mode-option-']");
+          if (opt) {
+            const rawId = (opt.getAttribute("data-test-id") ?? opt.getAttribute("data-testid") ?? "").replace(
+              /^bard-mode-option-/,
+              "",
+            );
+            if (/^[0-9a-f]{12,}$/i.test(rawId)) lastPickedComposerModeId = rawId.toLowerCase();
+            return;
+          }
+          const btn = t.closest("button");
+          if (
+            btn &&
+            btn.closest("user-query, [data-test-id='user-query'], [data-testid='user-query']") &&
+            /^(?:update|save|send|更新|保存|儲存|发送|傳送)$/i.test(
+              (btn.textContent ?? btn.getAttribute("aria-label") ?? "").trim(),
+            )
+          ) {
+            lastInlineEditSubmitAt = Date.now();
+          }
+        },
+        true,
+      );
+      uiDoc.addEventListener(
+        "keydown",
+        (ev: Event) => {
+          const ke = ev as KeyboardEvent;
+          if (ke.key !== "Enter" || (!ke.ctrlKey && !ke.metaKey)) return;
+          const t = ke.target as Element | null;
+          if (t?.closest?.("user-query, [data-test-id='user-query'], [data-testid='user-query']")) {
+            lastInlineEditSubmitAt = Date.now();
+          }
+        },
+        true,
+      );
+    }
+  } catch {
+    /* ignore in minimal test environments */
+  }
 
   // ---------------- 0. Neon Island `__bbxboq-bard-web` Host Bridges ----------------
   const wrappedApiBridges = new WeakSet<object>();
@@ -418,18 +513,21 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
       if (ctrl.active && rawUrlStr) {
         const kind = matchesTargetUrl(rawUrlStr);
         // Never blindly patch x-goog-ext-525001261-bin on shared GraphQL URLs before verifying Task mode in the body/bridge
-        if (kind === "process") {
-          const patched = patchProcessSessionUrl(
-            rawUrlStr,
-            effectiveTargetLevel(),
-            currentPatchOpts({
-              onPatched: () => {
-                ctrl.headerPatched += 1;
-              },
-            }),
-          );
-          if (patched !== rawUrlStr) {
-            finalUrl = patched;
+        if (kind === "process" || kind === "stream") {
+          let nextUrl = reconcileProcessSessionUrlModeCategory(rawUrlStr, readComposerModeReconcileOpts());
+          if (kind === "process") {
+            nextUrl = patchProcessSessionUrl(
+              nextUrl,
+              effectiveTargetLevel(),
+              currentPatchOpts({
+                onPatched: () => {
+                  ctrl.headerPatched += 1;
+                },
+              }),
+            );
+          }
+          if (nextUrl !== rawUrlStr) {
+            finalUrl = nextUrl;
           }
         }
       }
@@ -453,12 +551,21 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
         ) {
           const trackedUrl = xhrUrlMap.get(this) || "";
           const kind = matchesTargetUrl(trackedUrl);
-          if (kind === "process") {
+          if (kind === "process" || kind === "stream") {
             try {
-              const res = patchExt525Base64(value, effectiveTargetLevel(), currentPatchOpts());
-              if (res.modified) {
-                ctrl.headerPatched += 1;
-                return origSetHeader.call(this, name, res.b64);
+              const rec = reconcileExt525ModeCategory(value, readComposerModeReconcileOpts());
+              let curVal = rec.b64;
+              let changed = rec.modified;
+              if (kind === "process") {
+                const res = patchExt525Base64(curVal, effectiveTargetLevel(), currentPatchOpts());
+                if (res.modified) {
+                  ctrl.headerPatched += 1;
+                  curVal = res.b64;
+                  changed = true;
+                }
+              }
+              if (changed) {
+                return origSetHeader.call(this, name, curVal);
               }
             } catch {
               /* fall through unmodified */
@@ -490,7 +597,7 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
         syncSubmenu();
         const trackedUrl = xhrUrlMap.get(this) || "";
         const kind = matchesTargetUrl(trackedUrl);
-        if (kind) {
+        if (kind === "process" || kind === "graphql") {
           try {
             const decoded = decodeRequestBodyToText(body, w.URLSearchParams ?? URLSearchParams);
             if (typeof decoded.text === "string" && decoded.text.length > 0) {
@@ -584,8 +691,11 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
           let confirmedGraphqlNeonTask = false;
           let resolvedGraphqlLevel: number | undefined;
 
-          const decoded = decodeRequestBodyToText(nextInit?.body, w.URLSearchParams ?? URLSearchParams);
-          if (typeof decoded.text === "string" && decoded.text.length > 0) {
+          const decoded =
+            kind === "process" || kind === "graphql"
+              ? decodeRequestBodyToText(nextInit?.body, w.URLSearchParams ?? URLSearchParams)
+              : { text: null, kind: "unknown" as const };
+          if ((kind === "process" || kind === "graphql") && typeof decoded.text === "string" && decoded.text.length > 0) {
             const patchedBodyText =
               kind === "process"
                 ? patchWebChannelBody(
@@ -617,18 +727,24 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
           const hdrTarget = resolvedGraphqlLevel ?? effectiveTargetLevel();
           if (
             reqUrl.toLowerCase().includes("x-goog-ext-525001261-bin") &&
-            (kind === "process" || confirmedGraphqlNeonTask)
+            (kind === "process" || kind === "stream" || confirmedGraphqlNeonTask)
           ) {
-            const patchedUrl = patchProcessSessionUrl(
-              reqUrl,
-              hdrTarget,
-              currentPatchOpts({
-                requireExplicitNeonModel: kind === "graphql",
-                onPatched: () => {
-                  ctrl.headerPatched += 1;
-                },
-              }),
-            );
+            let patchedUrl =
+              kind === "process" || kind === "stream"
+                ? reconcileProcessSessionUrlModeCategory(reqUrl, readComposerModeReconcileOpts())
+                : reqUrl;
+            if (kind === "process" || confirmedGraphqlNeonTask) {
+              patchedUrl = patchProcessSessionUrl(
+                patchedUrl,
+                hdrTarget,
+                currentPatchOpts({
+                  requireExplicitNeonModel: kind === "graphql",
+                  onPatched: () => {
+                    ctrl.headerPatched += 1;
+                  },
+                }),
+              );
+            }
             if (patchedUrl !== reqUrl) {
               if (typeof input === "string" || typeof input?.href === "string") {
                 nextInput = patchedUrl;
@@ -649,21 +765,36 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
           if (
             rawHeadersSource &&
             typeof HeadersCtor === "function" &&
-            (kind === "process" || confirmedGraphqlNeonTask)
+            (kind === "process" || kind === "stream" || confirmedGraphqlNeonTask)
           ) {
             const hdrs = new HeadersCtor(rawHeadersSource);
             const rawExt = hdrs.get("x-goog-ext-525001261-bin");
             if (rawExt) {
-              const res = patchExt525Base64(
-                rawExt,
-                hdrTarget,
-                currentPatchOpts({
-                  requireExplicitNeonModel: kind === "graphql",
-                }),
-              );
-              if (res.modified) {
-                ctrl.headerPatched += 1;
-                hdrs.set("x-goog-ext-525001261-bin", res.b64);
+              let nextExt = rawExt;
+              let extChanged = false;
+              if (kind === "process" || kind === "stream") {
+                const rec = reconcileExt525ModeCategory(nextExt, readComposerModeReconcileOpts());
+                if (rec.modified) {
+                  nextExt = rec.b64;
+                  extChanged = true;
+                }
+              }
+              if (kind === "process" || confirmedGraphqlNeonTask) {
+                const res = patchExt525Base64(
+                  nextExt,
+                  hdrTarget,
+                  currentPatchOpts({
+                    requireExplicitNeonModel: kind === "graphql",
+                  }),
+                );
+                if (res.modified) {
+                  ctrl.headerPatched += 1;
+                  nextExt = res.b64;
+                  extChanged = true;
+                }
+              }
+              if (extChanged) {
+                hdrs.set("x-goog-ext-525001261-bin", nextExt);
                 nextInit = { ...nextInit, headers: hdrs };
                 touched = true;
               }

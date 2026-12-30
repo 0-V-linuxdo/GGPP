@@ -1,3 +1,8 @@
+## 0.2.304
+
+- **Fix Stale Model Routing After Editing & Resending a Message on Legacy Angular UI (`TaskThinking`)**:
+  - **Reconcile Stale `field 15` (`modeCategory`) & `field 5` (`modeId`) in `x-goog-ext-525001261-bin`**: Legacy Angular UI's edit-and-resend flow updates `field 5` (`modeId`) to the composer's selected model while leaving `field 15` (`modeCategory`) stuck on the edited turn's original model category (e.g. sending `modeId = Helium` with `modeCategory = 3` Neon), causing the backend to route to the wrong model and `TaskThinking` to misclassify the model. Reconcile `x-goog-ext-525001261-bin` against the composer's active model across `ProcessSession` and `StreamGenerate` (`$httpHeaders` URL param, XHR header, and `fetch` header) before thinking-level patching, while leaving "Redo with different model" requests untouched.
+
 ## 0.2.303
 
 - **Align Legacy Angular Task Thinking Level Submenu 1:1 With Native `gem-menu` Styling (`TaskThinking`)**:
