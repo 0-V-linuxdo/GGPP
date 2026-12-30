@@ -459,62 +459,40 @@ describe("TaskThinking Legacy Angular UI submenu & BetterModeSelect parity", () 
     expect(resolveComposerModeCategoryFromLabel("思考")).toBe(NEON_MODE_CATEGORY_ENUM);
   });
 
-  it("reconciles stale field 15 modeCategory on Legacy Angular edit-resend without breaking Redo-with-model", () => {
+  it("reconciles stale field 15 modeCategory & field 5 modeId strictly against pre-submit inline-edit snapshot", () => {
     const te = new TextEncoder();
     const td = new TextDecoder();
-    // Exact Legacy Angular edit-resend bug: field 5 = Helium (56fdd199312815e2), stale field 15 = 3 (Neon)
-    const staleB64 = bytesToB64(
+    // Stale Helium field 15 (1) sent while user selected Neon (3) before clicking Update
+    const staleNeonEditB64 = bytesToB64(
       concatUint8([
         encodeFieldVarint(1, 1),
         encodeFieldLenDelim(5, te.encode("56fdd199312815e2")),
-        encodeFieldVarint(15, NEON_MODE_CATEGORY_ENUM),
+        encodeFieldVarint(15, HELIUM_MODE_CATEGORY_ENUM),
         encodeFieldVarint(16, 1),
       ]),
     );
 
-    // 1. When field 5 matches composer's modeId, stale field 15 is fixed to Helium (1)
-    const fixed = reconcileExt525ModeCategory(staleB64, {
-      expectedModeCategory: HELIUM_MODE_CATEGORY_ENUM,
-      expectedModeId: "56fdd199312815e2",
-      forceAlignModeId: false,
+    const fixed = reconcileExt525ModeCategory(staleNeonEditB64, {
+      expectedModeCategory: NEON_MODE_CATEGORY_ENUM,
+      expectedModeId: "e6fa609c3fa255c0",
     });
     expect(fixed.modified).toBe(true);
     const fixedFields = parseWireFields(b64ToBytes(fixed.b64));
-    expect(fixedFields.find((f) => f.fieldNo === 15)?.payload).toBe(HELIUM_MODE_CATEGORY_ENUM);
-    expect(td.decode(fixedFields.find((f) => f.fieldNo === 5)?.payload as Uint8Array)).toBe("56fdd199312815e2");
+    expect(fixedFields.find((f) => f.fieldNo === 15)?.payload).toBe(NEON_MODE_CATEGORY_ENUM);
+    expect(td.decode(fixedFields.find((f) => f.fieldNo === 5)?.payload as Uint8Array)).toBe("e6fa609c3fa255c0");
 
-    // 2. On inline edit-submit (forceAlignModeId = true), also fixes stale field 5 if needed
-    const bothStaleB64 = bytesToB64(
-      concatUint8([
-        encodeFieldVarint(1, 1),
-        encodeFieldLenDelim(5, te.encode("e6fa609c3fa255c0")),
-        encodeFieldVarint(15, NEON_MODE_CATEGORY_ENUM),
-      ]),
-    );
-    const forced = reconcileExt525ModeCategory(bothStaleB64, {
-      expectedModeCategory: HELIUM_MODE_CATEGORY_ENUM,
-      expectedModeId: "56fdd199312815e2",
-      forceAlignModeId: true,
+    // No-op when already aligned
+    const noop = reconcileExt525ModeCategory(fixed.b64, {
+      expectedModeCategory: NEON_MODE_CATEGORY_ENUM,
+      expectedModeId: "e6fa609c3fa255c0",
     });
-    expect(forced.modified).toBe(true);
-    const forcedFields = parseWireFields(b64ToBytes(forced.b64));
-    expect(forcedFields.find((f) => f.fieldNo === 15)?.payload).toBe(HELIUM_MODE_CATEGORY_ENUM);
-    expect(td.decode(forcedFields.find((f) => f.fieldNo === 5)?.payload as Uint8Array)).toBe("56fdd199312815e2");
+    expect(noop.modified).toBe(false);
 
-    // 3. On Redo-with-different-model (forceAlignModeId = false AND field 5 != composer modeId), leave untouched
-    const redoUntouched = reconcileExt525ModeCategory(bothStaleB64, {
-      expectedModeCategory: HELIUM_MODE_CATEGORY_ENUM,
-      expectedModeId: "56fdd199312815e2",
-      forceAlignModeId: false,
-    });
-    expect(redoUntouched.modified).toBe(false);
-
-    // 4. URL $httpHeaders query param helper patches in-place
-    const url = `https://geminiweb-pa.clients6.google.com/v1/processSession?%24httpHeaders=x-goog-ext-525001261-bin%3A${encodeURIComponent(staleB64)}%0D%0A`;
+    // URL $httpHeaders query param helper patches in-place
+    const url = `https://geminiweb-pa.clients6.google.com/v1/processSession?%24httpHeaders=x-goog-ext-525001261-bin%3A${encodeURIComponent(staleNeonEditB64)}%0D%0A`;
     const patchedUrl = reconcileProcessSessionUrlModeCategory(url, {
-      expectedModeCategory: HELIUM_MODE_CATEGORY_ENUM,
-      expectedModeId: "56fdd199312815e2",
-      forceAlignModeId: true,
+      expectedModeCategory: NEON_MODE_CATEGORY_ENUM,
+      expectedModeId: "e6fa609c3fa255c0",
     });
     expect(patchedUrl).not.toBe(url);
     expect(patchedUrl).toContain(encodeURIComponent(fixed.b64));

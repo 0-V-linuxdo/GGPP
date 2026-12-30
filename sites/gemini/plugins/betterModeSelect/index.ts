@@ -1447,9 +1447,78 @@ export default definePlugin({
       }
     }
 
+    // Guard against Legacy Angular UI silently reverting the composer model picker ~200ms after
+    // submitting an inline edit (to the edited turn's original model).
+    let pendingEditModelRestore: { name: string; level?: ModeThinkingLevel; expiresAt: number } | null = null;
+    let editRestoreInFlight = false;
+
+    const captureEditModelGuard = () => {
+      if (document.querySelector("[data-chat-island-root], declared-route-island-page")) return;
+      const cur = stripThinkingLevelSuffix(currentName());
+      if (!cur) return;
+      pendingEditModelRestore = {
+        name: cur,
+        level: extractTriggerThinkingLevel(trigger()),
+        expiresAt: Date.now() + 2500,
+      };
+    };
+
+    const maybeRestorePostEditModel = () => {
+      if (!pendingEditModelRestore || editRestoreInFlight) return;
+      if (Date.now() > pendingEditModelRestore.expiresAt) {
+        pendingEditModelRestore = null;
+        return;
+      }
+      const cur = stripThinkingLevelSuffix(currentName());
+      if (!cur || cur.toLowerCase() === pendingEditModelRestore.name.toLowerCase()) return;
+      const wanted = pendingEditModelRestore;
+      pendingEditModelRestore = null;
+      editRestoreInFlight = true;
+      void pickModelAndThinkingImpl(wanted.name, wanted.level).finally(() => {
+        editRestoreInFlight = false;
+      });
+    };
+
+    const onEditSubmitCapture = (ev: Event) => {
+      const t = ev?.target as Element | null;
+      if (!t || typeof t.closest !== "function") return;
+      if (
+        t.closest(
+          "bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms-chip",
+        )
+      ) {
+        pendingEditModelRestore = null;
+        return;
+      }
+      const btn = t.closest("button");
+      if (
+        btn &&
+        btn.closest("user-query, [data-test-id='user-query'], [data-testid='user-query']") &&
+        /^(?:update|save|send|更新|保存|儲存|发送|傳送)$/i.test(
+          (btn.textContent ?? btn.getAttribute("aria-label") ?? "").trim(),
+        )
+      ) {
+        captureEditModelGuard();
+      }
+    };
+    document.addEventListener("pointerdown", onEditSubmitCapture, { capture: true, signal: ctx.signal });
+    document.addEventListener("click", onEditSubmitCapture, { capture: true, signal: ctx.signal });
+    document.addEventListener(
+      "keydown",
+      (ev: KeyboardEvent) => {
+        if (ev.key !== "Enter" || (!ev.ctrlKey && !ev.metaKey)) return;
+        const t = ev.target as Element | null;
+        if (t?.closest?.("user-query, [data-test-id='user-query'], [data-testid='user-query']")) {
+          captureEditModelGuard();
+        }
+      },
+      { capture: true, signal: ctx.signal },
+    );
+
     /** Cheap update of which chip is active, without rebuilding the chips. */
     function syncActive() {
       if (document.hidden) return;
+      maybeRestorePostEditModel();
       syncMounts();
       for (const chip of document.querySelectorAll<HTMLElement>(".ggpp-ms-chip")) {
         const m = catalog.find((x) => x.id === chip.dataset.mode);

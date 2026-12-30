@@ -1,7 +1,8 @@
-## 0.2.304
+## 0.2.305
 
-- **Fix Stale Model Routing After Editing & Resending a Message on Legacy Angular UI (`TaskThinking`)**:
-  - **Reconcile Stale `field 15` (`modeCategory`) & `field 5` (`modeId`) in `x-goog-ext-525001261-bin`**: Legacy Angular UI's edit-and-resend flow updates `field 5` (`modeId`) to the composer's selected model while leaving `field 15` (`modeCategory`) stuck on the edited turn's original model category (e.g. sending `modeId = Helium` with `modeCategory = 3` Neon), causing the backend to route to the wrong model and `TaskThinking` to misclassify the model. Reconcile `x-goog-ext-525001261-bin` against the composer's active model across `ProcessSession` and `StreamGenerate` (`$httpHeaders` URL param, XHR header, and `fetch` header) before thinking-level patching, while leaving "Redo with different model" requests untouched.
+- **Prevent Legacy Angular UI From Reverting the Selected Model After Inline Edit Submit (`TaskThinking`, `BetterModeSelect`)**:
+  - **Replace `v0.2.304` With Pre-Submit Immutable Model Snapshot (`TaskThinking`)**: Live client-side tracing showed Legacy Angular UI sends stale `field 15` (`modeCategory`) on edit-resend AND mutates `bard-mode-menu-button` back to the edited turn's original model ~200ms after clicking Update (without waiting for any server response). Capture an immutable snapshot of the composer's selected model on `pointerdown`/`click`/`Ctrl+Enter` of the inline edit submit button (before Angular's revert) and reconcile `x-goog-ext-525001261-bin` (`field 15` & `field 5`) strictly against that snapshot across `ProcessSession` and `StreamGenerate`, leaving normal sends and "Redo with different model" untouched.
+  - **Restore Composer Picker If Angular Reverts It Post-Edit (`BetterModeSelect`)**: Watch `bard-mode-switcher` for 2.5s after an inline edit submit on Legacy Angular UI; if Angular flips the picker away from the model the user selected before submitting, silently restore it via `pickModelAndThinkingImpl()` (cancelled immediately if the user manually clicks the picker or a pinned chip).
 
 ## 0.2.303
 

@@ -69,7 +69,6 @@ export function isStreamGenerateUrl(urlStr: unknown): boolean {
 export interface ModeCategoryReconcileOptions {
   expectedModeCategory?: number;
   expectedModeId?: string;
-  forceAlignModeId?: boolean;
   onPatched?: () => void;
 }
 
@@ -96,12 +95,11 @@ export function resolveComposerModeCategoryFromLabel(rawLabel: unknown): number 
 }
 
 /**
- * Reconcile stale `field 15` (`modeCategory`) — and optionally stale `field 5` (`modeId`) on
- * inline edit-resend — in `x-goog-ext-525001261-bin` (`BardApplicationMetadata`).
+ * Reconcile stale `field 15` (`modeCategory`) and `field 5` (`modeId`) in `x-goog-ext-525001261-bin`
+ * (`BardApplicationMetadata`) strictly against an immutable pre-submit inline-edit snapshot.
  *
- * Legacy Angular UI's edit-and-resend flow updates `field 5` (`modeId`) to the composer's current
- * selection but leaves `field 15` (`modeCategory`) stuck on the original turn's model category,
- * causing the backend to route to the old turn's model instead of the composer's selected model.
+ * Legacy Angular UI's inline edit-and-resend flow leaves `field 15` (`modeCategory`) stuck on the
+ * edited turn's original model category and reverts the composer picker ~200ms after Update click.
  */
 export function reconcileExt525ModeCategory(
   b64: string,
@@ -130,19 +128,13 @@ export function reconcileExt525ModeCategory(
   const field5Id = decodeAsciiField(5);
   const field15 = fields.find((f) => f.fieldNo === 15 && f.wireType === 0 && typeof f.payload === "number");
   const curCat = typeof field15?.payload === "number" ? field15.payload : undefined;
-  const expectedId = typeof opts?.expectedModeId === "string" ? opts.expectedModeId.trim().toLowerCase() : "";
-  const forceAlign = Boolean(opts?.forceAlignModeId);
+  const expectedId =
+    typeof opts?.expectedModeId === "string" && /^[0-9a-f]{12,}$/i.test(opts.expectedModeId.trim())
+      ? opts.expectedModeId.trim().toLowerCase()
+      : "";
 
-  const modeIdMatchesComposer = Boolean(expectedId && field5Id && field5Id === expectedId);
-  const shouldFixCat =
-    curCat !== undefined &&
-    curCat !== 0 &&
-    curCat !== expectedCat &&
-    (forceAlign || modeIdMatchesComposer);
-  const shouldFixId =
-    forceAlign &&
-    Boolean(expectedId && /^[0-9a-f]{12,}$/.test(expectedId)) &&
-    Boolean(field5Id && field5Id !== expectedId);
+  const shouldFixCat = curCat !== undefined && curCat !== 0 && curCat !== expectedCat;
+  const shouldFixId = Boolean(expectedId && field5Id && field5Id !== expectedId);
 
   if (!shouldFixCat && !shouldFixId) {
     return { modified: false, b64 };

@@ -283,8 +283,13 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
     return null;
   };
 
-  let lastInlineEditSubmitAt = 0;
-  let lastPickedComposerModeId = "";
+  interface InlineEditModeSnapshot {
+    expectedModeCategory: number;
+    expectedModeId?: string;
+    at: number;
+  }
+
+  let activeEditSnapshot: InlineEditModeSnapshot | null = null;
 
   const extractModeIdFromJslog = (jslog: string | null | undefined): string => {
     if (!jslog) return "";
@@ -301,60 +306,58 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
     }
   };
 
-  const readComposerModeReconcileOpts = (): ModeCategoryReconcileOptions => {
+  const captureInlineEditModeSnapshot = () => {
     const uiDoc = typeof document !== "undefined" ? document : w?.document ?? null;
-    if (!uiDoc || typeof uiDoc.querySelector !== "function") return {};
+    if (!uiDoc || typeof uiDoc.querySelector !== "function") return;
     const btn = uiDoc.querySelector<HTMLElement>(
       "[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button']",
     );
-    if (!btn) return {};
+    if (!btn) return;
+    const primaryText = btn.querySelector<HTMLElement>(".picker-primary-text")?.textContent?.trim() ?? "";
     const aria = (btn.getAttribute("aria-label") ?? "").trim();
-    const ariaMatch = aria.match(/(?:currently|selected\s+model|当前模型|所選模型|目前模型)\s*[:：]?\s*(.+)$/i);
-    const labelText =
-      ariaMatch?.[1] ??
-      btn.querySelector<HTMLElement>(".picker-primary-text")?.textContent ??
-      btn.textContent ??
-      "";
+    const ariaMatch = aria.match(/(?:currently|selected\s+model|当前模型|所選模型|目前模型|当前为|目前為)\s*[:：]?\s*(.+)$/i);
+    const labelText = primaryText || ariaMatch?.[1] || btn.textContent || "";
     const expectedModeCategory = resolveComposerModeCategoryFromLabel(labelText);
-    const expectedModeId = extractModeIdFromJslog(btn.getAttribute("jslog")) || lastPickedComposerModeId || undefined;
-    const forceAlignModeId = Date.now() - lastInlineEditSubmitAt <= 3500;
-    return {
+    if (expectedModeCategory === undefined) return;
+    const expectedModeId = extractModeIdFromJslog(btn.getAttribute("jslog")) || undefined;
+    activeEditSnapshot = {
       expectedModeCategory,
       expectedModeId,
-      forceAlignModeId,
+      at: Date.now(),
+    };
+  };
+
+  const readActiveEditReconcileOpts = (): ModeCategoryReconcileOptions | null => {
+    if (!activeEditSnapshot) return null;
+    if (Date.now() - activeEditSnapshot.at > 4000) {
+      activeEditSnapshot = null;
+      return null;
+    }
+    return {
+      expectedModeCategory: activeEditSnapshot.expectedModeCategory,
+      expectedModeId: activeEditSnapshot.expectedModeId,
     };
   };
 
   try {
     const uiDoc = typeof document !== "undefined" ? document : null;
     if (uiDoc && typeof uiDoc.addEventListener === "function") {
-      uiDoc.addEventListener(
-        "click",
-        (ev: Event) => {
-          const t = ev?.target as Element | null;
-          if (!t || typeof t.closest !== "function") return;
-          const opt = t.closest("[data-test-id^='bard-mode-option-'], [data-testid^='bard-mode-option-']");
-          if (opt) {
-            const rawId = (opt.getAttribute("data-test-id") ?? opt.getAttribute("data-testid") ?? "").replace(
-              /^bard-mode-option-/,
-              "",
-            );
-            if (/^[0-9a-f]{12,}$/i.test(rawId)) lastPickedComposerModeId = rawId.toLowerCase();
-            return;
-          }
-          const btn = t.closest("button");
-          if (
-            btn &&
-            btn.closest("user-query, [data-test-id='user-query'], [data-testid='user-query']") &&
-            /^(?:update|save|send|更新|保存|儲存|发送|傳送)$/i.test(
-              (btn.textContent ?? btn.getAttribute("aria-label") ?? "").trim(),
-            )
-          ) {
-            lastInlineEditSubmitAt = Date.now();
-          }
-        },
-        true,
-      );
+      const onInlineEditSubmitClick = (ev: Event) => {
+        const t = ev?.target as Element | null;
+        if (!t || typeof t.closest !== "function") return;
+        const btn = t.closest("button");
+        if (
+          btn &&
+          btn.closest("user-query, [data-test-id='user-query'], [data-testid='user-query']") &&
+          /^(?:update|save|send|更新|保存|儲存|发送|傳送)$/i.test(
+            (btn.textContent ?? btn.getAttribute("aria-label") ?? "").trim(),
+          )
+        ) {
+          captureInlineEditModeSnapshot();
+        }
+      };
+      uiDoc.addEventListener("pointerdown", onInlineEditSubmitClick, true);
+      uiDoc.addEventListener("click", onInlineEditSubmitClick, true);
       uiDoc.addEventListener(
         "keydown",
         (ev: Event) => {
@@ -362,7 +365,7 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
           if (ke.key !== "Enter" || (!ke.ctrlKey && !ke.metaKey)) return;
           const t = ke.target as Element | null;
           if (t?.closest?.("user-query, [data-test-id='user-query'], [data-testid='user-query']")) {
-            lastInlineEditSubmitAt = Date.now();
+            captureInlineEditModeSnapshot();
           }
         },
         true,
@@ -514,7 +517,8 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
         const kind = matchesTargetUrl(rawUrlStr);
         // Never blindly patch x-goog-ext-525001261-bin on shared GraphQL URLs before verifying Task mode in the body/bridge
         if (kind === "process" || kind === "stream") {
-          let nextUrl = reconcileProcessSessionUrlModeCategory(rawUrlStr, readComposerModeReconcileOpts());
+          const editOpts = readActiveEditReconcileOpts();
+          let nextUrl = editOpts ? reconcileProcessSessionUrlModeCategory(rawUrlStr, editOpts) : rawUrlStr;
           if (kind === "process") {
             nextUrl = patchProcessSessionUrl(
               nextUrl,
@@ -553,9 +557,16 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
           const kind = matchesTargetUrl(trackedUrl);
           if (kind === "process" || kind === "stream") {
             try {
-              const rec = reconcileExt525ModeCategory(value, readComposerModeReconcileOpts());
-              let curVal = rec.b64;
-              let changed = rec.modified;
+              const editOpts = readActiveEditReconcileOpts();
+              let curVal = value;
+              let changed = false;
+              if (editOpts) {
+                const rec = reconcileExt525ModeCategory(curVal, editOpts);
+                if (rec.modified) {
+                  curVal = rec.b64;
+                  changed = true;
+                }
+              }
               if (kind === "process") {
                 const res = patchExt525Base64(curVal, effectiveTargetLevel(), currentPatchOpts());
                 if (res.modified) {
@@ -729,10 +740,8 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
             reqUrl.toLowerCase().includes("x-goog-ext-525001261-bin") &&
             (kind === "process" || kind === "stream" || confirmedGraphqlNeonTask)
           ) {
-            let patchedUrl =
-              kind === "process" || kind === "stream"
-                ? reconcileProcessSessionUrlModeCategory(reqUrl, readComposerModeReconcileOpts())
-                : reqUrl;
+            const editOpts = kind === "process" || kind === "stream" ? readActiveEditReconcileOpts() : null;
+            let patchedUrl = editOpts ? reconcileProcessSessionUrlModeCategory(reqUrl, editOpts) : reqUrl;
             if (kind === "process" || confirmedGraphqlNeonTask) {
               patchedUrl = patchProcessSessionUrl(
                 patchedUrl,
@@ -772,8 +781,9 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
             if (rawExt) {
               let nextExt = rawExt;
               let extChanged = false;
-              if (kind === "process" || kind === "stream") {
-                const rec = reconcileExt525ModeCategory(nextExt, readComposerModeReconcileOpts());
+              const editOpts = kind === "process" || kind === "stream" ? readActiveEditReconcileOpts() : null;
+              if (editOpts) {
+                const rec = reconcileExt525ModeCategory(nextExt, editOpts);
                 if (rec.modified) {
                   nextExt = rec.b64;
                   extChanged = true;
