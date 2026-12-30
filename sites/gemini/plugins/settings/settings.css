@@ -462,31 +462,31 @@
   color: var(--ggpp-fg-3);
   line-height: 1.4;
 }
-.ggpp-modal:has([data-ggpp-import-preview]) {
+.ggpp-modal.ggpp-import-modal {
   border: 1px solid var(--ggpp-border);
   border-radius: 20px;
   box-shadow: 0 18px 48px rgb(0 0 0 / 42%);
   overflow: hidden;
 }
-.ggpp-modal:has([data-ggpp-import-preview]) .ggpp-modal-head {
+.ggpp-modal.ggpp-import-modal .ggpp-modal-head {
   padding: 20px 22px 10px;
 }
-.ggpp-modal:has([data-ggpp-import-preview]) .ggpp-modal-head h2 {
+.ggpp-modal.ggpp-import-modal .ggpp-modal-head h2 {
   font-size: 18px;
   font-weight: 600;
   letter-spacing: -0.015em;
 }
-.ggpp-modal:has([data-ggpp-import-preview]) .ggpp-modal-body {
+.ggpp-modal.ggpp-import-modal .ggpp-modal-body {
   padding: 4px 22px 18px;
 }
-.ggpp-modal:has([data-ggpp-import-preview]) .ggpp-modal-foot {
+.ggpp-modal.ggpp-import-modal .ggpp-modal-foot {
   align-items: center;
   padding: 14px 22px 18px;
   gap: 8px;
   border-top: 1px solid var(--ggpp-border-soft);
   background: color-mix(in srgb, var(--ggpp-surface) 45%, transparent);
 }
-.ggpp-modal:has([data-ggpp-import-preview]) .ggpp-modal-foot .ggpp-btn-primary {
+.ggpp-modal.ggpp-import-modal .ggpp-modal-foot .ggpp-btn-primary {
   font-weight: 600;
   padding: 0 20px;
 }

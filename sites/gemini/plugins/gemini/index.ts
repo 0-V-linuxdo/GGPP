@@ -2132,10 +2132,13 @@ export function setEditorElementText(
       const after = norm(extractEditorText(ed));
       return append ? after.endsWith(norm(normalizedText)) : after === expected;
     };
-    // Keep Quill (.ql-editor) writes strictly synchronous (execCommand -> <p> DOM fallback).
-    // Dispatching async ClipboardEvent("paste") on Quill races with AutoConnectors's waitUntil/retry
-    // loop and can append the message body twice.
-    const ok = !!doc?.execCommand?.("insertText", false, normalizedText);
+    // For multiline writes on Quill (.ql-editor), skip execCommand("insertText") and emit
+    // canonical <p> paragraphs directly: Chrome's execCommand("insertText") can insert <br>
+    // inside <p> (which passes synchronous text checks, then Quill's MutationObserver strips
+    // the <br> a microtask later and collapses all newlines), while async paste events race
+    // with AutoConnectors's retry loop and duplicate the body.
+    const isMultilineQuill = normalizedText.includes("\n");
+    const ok = !isMultilineQuill && !!doc?.execCommand?.("insertText", false, normalizedText);
     const handled = ok && hasExpectedResult();
     if (!handled) {
       if (typeof ed.replaceChildren === "function" && doc && typeof doc.createElement === "function") {

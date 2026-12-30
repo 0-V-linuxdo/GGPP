@@ -1162,6 +1162,7 @@ export function createBackupTabRenderer(opts: {
           ],
           onClose: () => finish(false),
         });
+        m.el?.classList?.add("ggpp-import-modal");
       });
       if (!confirmed) return false;
 
