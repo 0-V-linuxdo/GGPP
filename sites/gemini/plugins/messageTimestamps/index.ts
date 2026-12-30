@@ -371,7 +371,9 @@ export default definePlugin({
         rec = {};
         styleCache.set(el, rec);
       }
-      if (rec[prop] === val) return;
+      // Verify the live inline style wasn't cleared by Angular/React re-render before trusting cache.
+      const liveVal = el.style?.getPropertyValue?.(prop);
+      if (rec[prop] === val && (liveVal === undefined || liveVal === val)) return;
       rec[prop] = val;
       el.style?.setProperty?.(prop, val);
     };
@@ -748,11 +750,14 @@ export default definePlugin({
         const stateKey = `${activelyGenerating ? "1" : "0"}|${hasModelText}|${thoughtState}`;
         const width = el.offsetWidth ?? 0;
         const cached = width > 0 ? anchorCache.get(el) : undefined;
+        const liveStart = el.style?.getPropertyValue?.("--ggpp-ts-start");
         const staleZeroWithThinking =
           cached?.start === 0 && Boolean(thoughtBtn || el.querySelector?.("spark-thinking-steps, model-thoughts"));
+        const missingLiveStart = cached?.start !== undefined && cached.start !== null && cached.start > 0 && liveStart === "";
         if (
           cached &&
           !staleZeroWithThinking &&
+          !missingLiveStart &&
           cached.width === width &&
           cached.layoutEpoch === layoutEpoch &&
           cached.stateKey === stateKey &&
@@ -2067,10 +2072,21 @@ export default definePlugin({
       const recentSend = lastSendAt > 0 && now - lastSendAt <= 15_000;
       if (!gemini.isGenerating() && now - routeLoadedAt > 6_000 && !recentSend) {
         const curSnap = `${cid ?? ""}|${layoutEpoch}|${ctx.settings?.showDate !== false ? 1 : 0}|${ctx.settings?.hideOwnMessages === true ? 1 : 0}`;
+        const modelEls = gemini.qa(gemini.SEL.modelResponse);
+        const layoutDrifted = modelEls.some((el) => {
+          if (!el.hasAttribute?.("data-ggpp-ts")) return false;
+          const cached = anchorCache.get(el);
+          if (!cached) return true;
+          const w = el.offsetWidth ?? 0;
+          if (w > 0 && cached.width !== w) return true;
+          if (cached.start && cached.start > 0 && el.style?.getPropertyValue?.("--ggpp-ts-start") === "") return true;
+          return false;
+        });
         if (
+          !layoutDrifted &&
           lastSettledSnap === curSnap &&
           lastSettledEls.every((el) => el.isConnected) &&
-          gemini.qa(gemini.SEL.modelResponse).length === lastSettledModelCount
+          modelEls.length === lastSettledModelCount
         ) {
           return;
         }

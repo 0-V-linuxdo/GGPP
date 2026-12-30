@@ -253,9 +253,9 @@ export function resolveModelTimestampStart(
   const textStart = resolveFirstVisibleTextStart(host, boxLeft, hostPaddingLeft);
   if (textStart !== null && textStart.offset > 0) return textStart.offset;
 
-  // Guard against a stray 0px text node shadowing a centered `<spark-thinking-steps>`
-  // header on Legacy Angular UI (where `model-response` spans full width while
-  // `spark-thinking-steps` is centered ~230px to the right).
+  // Guard against a stray 0px text node or unmeasured range shadowing a centered
+  // `<spark-thinking-steps>` header on Legacy Angular UI (`model-response` spans
+  // full width while `spark-thinking-steps` uses `margin: 0 auto`).
   const sparkNodes = host.querySelectorAll(
     "[data-testid='spark-thinking-steps-header'], spark-thinking-steps .thinking-header, spark-thinking-steps",
   );

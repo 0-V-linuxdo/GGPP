@@ -1,7 +1,8 @@
-## 0.2.306
+## 0.2.307
 
-- **Fix Misaligned Timestamp Position Above Centered `<spark-thinking-steps>` on Legacy Angular UI (`MessageTimestamps`)**:
-  - **Prioritize Centered `<spark-thinking-steps>` Over Full-Width Wrappers & Bypass Stale `0px` Cache**: In `resolveModelTimestampStart()`, check centered `<spark-thinking-steps>` / `.thinking-header` before full-width `.markdown` wrappers or stray `0px` text nodes (and include `spark-thinking-steps` in `THINKING_HEADER_LABEL_ANCESTOR_SEL`), and in `computeAnchorAlignment()` bypass any cached `start === 0` entry whenever a thinking block is mounted so timestamps never remain pinned at the far left (`0px`) above centered Legacy Angular thinking headers.
+- **Fix Misaligned Timestamps When Angular Clears Inline Styles or Resizes Without Window Resize (`MessageTimestamps`)**:
+  - **Replace `v0.2.306` With Live Inline-Style & Layout-Drift Verification**: In `setStyleVar()`, check `el.style.getPropertyValue(prop)` before trusting `styleCache` so Angular/React re-renders that wipe `style=""` cannot leave `--ggpp-ts-start` stuck at `0px`. In `computeAnchorAlignment()` and the settled `setInterval` guard, bypass cached entries whenever a thinking block has a stale `0px` offset, a host element's `offsetWidth` changed (e.g. sidebar toggle without `window.resize`), or `--ggpp-ts-start` is missing from live inline styles.
+  - **Align Centered Legacy Angular `<spark-thinking-steps>`**: Check centered `<spark-thinking-steps>` / `.thinking-header` before full-width `.markdown` wrappers in `resolveModelTimestampStart()` and include `spark-thinking-steps` in `THINKING_HEADER_LABEL_ANCESTOR_SEL`.
 
 ## 0.2.305
 
