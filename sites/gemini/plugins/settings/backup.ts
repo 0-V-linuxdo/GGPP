@@ -1034,105 +1034,100 @@ export function createBackupTabRenderer(opts: {
       const pv = await previewGgImport(U, kernel, parsed);
       const exportDate = s.exportedAt ? String(s.exportedAt).slice(0, 10) : "";
 
-      const renderCodeTokens = (items: string[], maxVisible = 8) => {
+      const renderTokens = (items: string[], maxVisible = 8) => {
         const shown = items.slice(0, maxVisible);
         const rest = items.length - shown.length;
         return h(
           "div",
           { class: "ggpp-import-tokens" },
-          ...shown.map((name) => h("code", { class: "ggpp-import-code" }, name)),
+          ...shown.map((name) => h("code", { class: "ggpp-import-token" }, name)),
           rest > 0 && h("span", { class: "ggpp-import-more" }, `+${rest} more`),
         );
       };
 
-      const renderRow = (
-        label: string,
-        value: HTMLElement | string,
-        opts?: { count?: string; tone?: "on" | "off" | "warn" },
-      ) =>
+      const renderSection = (opts: {
+        label: string;
+        meta: string;
+        tone?: "on" | "off" | "accent" | "warn";
+        items?: string[];
+      }) =>
         h(
           "div",
-          { class: "ggpp-import-row", "data-tone": opts?.tone },
+          { class: "ggpp-import-section", "data-tone": opts.tone },
           h(
             "div",
-            { class: "ggpp-import-key" },
-            h("span", null, label),
-            opts?.count &&
-              h("span", { class: "ggpp-import-count", "data-tone": opts.tone }, opts.count),
+            { class: "ggpp-import-section-head" },
+            h("span", { class: "ggpp-import-section-label" }, opts.label),
+            h("span", { class: "ggpp-import-section-meta", "data-tone": opts.tone }, opts.meta),
           ),
-          typeof value === "string"
-            ? h("div", { class: "ggpp-import-val" }, value)
-            : value,
+          opts.items && opts.items.length > 0 && renderTokens(opts.items),
         );
 
-      const metaSegments: Array<string | HTMLElement> = [];
-      const pushMeta = (count: string, label: string) => {
-        if (metaSegments.length > 0) {
-          metaSegments.push(h("span", { class: "ggpp-import-sep", "aria-hidden": "true" }, "·"));
-        }
-        metaSegments.push(
-          h(
-            "span",
-            { class: "ggpp-import-meta-item" },
-            count ? h("strong", null, count) : null,
-            count ? ` ${label}` : label,
-          ),
-        );
-      };
-      pushMeta(String(s.plugins), `plugin${s.plugins === 1 ? "" : "s"} (${s.enabled} enabled)`);
-      pushMeta(String(s.themes), `theme${s.themes === 1 ? "" : "s"}`);
-      if (s.quickCss) pushMeta("", "Quick CSS");
-      if (s.dataPlugins > 0) {
-        pushMeta(String(s.dataPlugins), "plugin data");
-      }
+      const fileFacts = [
+        `${s.plugins} plugin${s.plugins === 1 ? "" : "s"} (${s.enabled} enabled)`,
+        `${s.themes} theme${s.themes === 1 ? "" : "s"}`,
+        s.quickCss ? "Quick CSS" : "",
+        s.dataPlugins > 0 ? `${s.dataPlugins} plugin data` : "",
+      ].filter(Boolean);
 
-      const rows = [
+      const sections = [
         pv.turnOn.length > 0 &&
-          renderRow("Turns on", renderCodeTokens(pv.turnOn), {
-            count: `+${pv.turnOn.length}`,
+          renderSection({
+            label: "Turns on",
+            meta: `+${pv.turnOn.length}`,
             tone: "on",
+            items: pv.turnOn,
           }),
         pv.turnOff.length > 0 &&
-          renderRow("Turns off", renderCodeTokens(pv.turnOff), {
-            count: `−${pv.turnOff.length}`,
+          renderSection({
+            label: "Turns off",
+            meta: `−${pv.turnOff.length}`,
             tone: "off",
+            items: pv.turnOff,
           }),
         pv.changed > 0 &&
-          renderRow(
-            "Plugin settings",
-            h(
-              "div",
-              { class: "ggpp-import-val" },
-              h("strong", null, String(pv.changed)),
-              ` setting${pv.changed === 1 ? "" : "s"} modified`,
-            ),
-          ),
+          renderSection({
+            label: "Plugin settings",
+            meta: `${pv.changed} modified`,
+            tone: "accent",
+          }),
         pv.changedData.length > 0 &&
-          renderRow("Config data", renderCodeTokens(pv.changedData)),
+          renderSection({
+            label: "Configuration data",
+            meta: `${pv.changedData.length} ${pv.changedData.length === 1 ? "item" : "items"}`,
+            items: pv.changedData,
+          }),
         pv.invalid.length > 0 &&
-          renderRow("Skipped invalid", renderCodeTokens(formatInvalidSummary(pv.invalid)), {
-            count: `${pv.invalid.length}`,
+          renderSection({
+            label: "Skipped invalid values",
+            meta: `${pv.invalid.length} kept default`,
             tone: "warn",
+            items: formatInvalidSummary(pv.invalid),
           }),
       ].filter(Boolean) as HTMLElement[];
 
       const previewNode = h(
         "div",
         { class: "ggpp-import-preview", "data-ggpp-import-preview": "" },
+        h("p", { class: "ggpp-import-desc" }, "This replaces your current GG++ settings with the selected backup."),
         h(
           "div",
-          { class: "ggpp-import-head-meta" },
+          { class: "ggpp-import-card" },
           h(
             "div",
-            { class: "ggpp-import-lead" },
-            h("span", null, "Replaces current GG++ settings"),
-            exportDate && h("span", { class: "ggpp-import-date" }, exportDate),
+            { class: "ggpp-import-file-row" },
+            h(
+              "div",
+              { class: "ggpp-import-file-head" },
+              h("span", { class: "ggpp-import-section-label" }, "Backup snapshot"),
+              exportDate && h("span", { class: "ggpp-import-date" }, exportDate),
+            ),
+            h("div", { class: "ggpp-import-file-facts" }, fileFacts.join(" · ")),
           ),
-          h("div", { class: "ggpp-import-meta" }, ...metaSegments),
+          sections.length > 0
+            ? h("div", { class: "ggpp-import-sections" }, ...sections)
+            : h("div", { class: "ggpp-import-empty" }, "No differences from your current settings."),
         ),
-        rows.length > 0
-          ? h("div", { class: "ggpp-import-list" }, ...rows)
-          : h("div", { class: "ggpp-import-empty" }, "No differences from your current settings."),
       );
 
       const confirmed = await new Promise<boolean>((resolve) => {
