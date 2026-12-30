@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.314
+// @version      0.2.315
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -847,7 +847,7 @@ Public License instead of this License.  But first, please read
   var define_GGPP_PLUGIN_UPDATED_default = { accountSwitcher: 1797861291e3, autoCollapse: 1797517858e3, autoConnectConnector: 1798564849e3, autoConnectors: 1798641573e3, autoDismissBreak: 1797861291e3, autoRetry: 1797932986e3, betterComposer: 1798423807e3, betterLinks: 1797871715e3, betterMentions: 1798565999e3, betterModeSelect: 179862612e4, betterNavigator: 1798565609e3, betterQueue: 1798566895e3, betterQuotes: 1797857235e3, betterSidebar: 1798564849e3, chatListStatus: 1798442094e3, chatStateFavicons: 1798445191e3, cleaner: 1798564849e3, collapseConnectors: 1797849669e3, compactRightSidebar: 1798564085e3, completeToast: 1798543856e3, connectorIcons: 1798564849e3, customGreeting: 1797929109e3, customInstructions: 1798564085e3, customSidebarIdentity: 1797861291e3, defaultThinkingIndicator: 1798561937e3, diagnostics: 1797301679e3, editMentions: 1798564849e3, exportChat: 1798562487e3, hideAgentEntry: 1797929109e3, hideAnswerNow: 1797861291e3, hideFooterDisclaimer: 179742013e4, incognito: 1797861291e3, inputHistory: 1798564849e3, messageStars: 1798423807e3, messageTimestamps: 1798639799e3, noDictation: 1797429225e3, noShareLink: 1798564849e3, noSidebarIdentity: 1797857235e3, noStarters: 1797929109e3, oneko: 1798423807e3, preferTask: 1798563333e3, quickCss: 1798429106e3, recentTopics: 1798565609e3, responseMenuCleaner: 1798565408e3, responseModel: 1798562487e3, responseNotification: 1798543856e3, responseTimer: 1798564849e3, settingsFlyout: 1796283642e3, settingsMenuCleaner: 1798565408e3, skillBlocker: 1797857235e3, slimScrollbar: 1797927456e3, starry: 1797861291e3, streamerMode: 1797907998e3, subagentPill: 1798566895e3, taskThinking: 1798639799e3, themes: 1798429106e3, thinkingPanel: 1798562487e3, uiLanguageLock: 1797861291e3, usageDisplay: 1798423807e3, userQuotes: 1797517858e3, widerChat: 1797857235e3 };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.314", date: null, notes: ["**Refine Import Settings Modal Metrics Alignment & Flush-Left Diff Sheet (`Settings`, `Backup`)**:", "**Label-Top Inline-Unit Metric Strip**: Put each metric's label on top with its tabular number and inline unit on a single clean baseline (`Plugins`: `16 / 69`, `Settings`: `0 unchanged` / `45 changed`, `Themes`: `0` / `+ Quick CSS`), and give `Plugin data` its own 4th column (`11 stored`) instead of squeezing it under `Themes`.", "**Flush-Left Chips & Clean Status Dots**: Remove the radio-button-like halo on status dots and remove the left indent gutter on `.ggpp-import-chips` so chips align flush-left with section headers; vertically center the footer undo hint with the `Cancel` and `Import` buttons."] }, { version: "0.2.313", date: null, notes: ["**Preserve Multiline Line Breaks Without Duplication in Legacy Angular Quill Composer (`Gemini Core`)**:", '**Emit Canonical `<p>` Blocks Directly for Multiline Quill Writes**: Skip `execCommand("insertText")` whenever writing multiline text (`\\n`) into `.ql-editor` and build separate `<p>` paragraphs synchronously (`ed.append(...paragraphs)` after mention chips, `ed.replaceChildren(...paragraphs)` on full replacement, `<p><br></p>` for blank lines). This eliminates both Chrome `execCommand` `<br>`-stripping (which collapsed newlines) and async `paste` races (which duplicated the prompt body).', "**Eliminate `:has()` Selectors on Import Settings Modal (`Settings`)**:", "Replace the 6 `.ggpp-modal:has([data-ggpp-import-preview])` CSS rules with a direct `.ggpp-modal.ggpp-import-modal` class added on modal creation, removing unnecessary style-recalculation invalidation overhead on page load."] }, { version: "0.2.312", date: null, notes: ["**Fix Duplicate Message Body on Send in Legacy Angular Quill Composer (`Gemini Core`, `AutoConnectors`)**:", '**Keep Quill Multiline Writes Strictly Synchronous**: Remove the `v0.2.308` async `ClipboardEvent("paste")` dispatch on `.ql-editor` (which raced with `AutoConnectors`\'s `waitUntil` retry loop and caused the message body to be appended twice), relying solely on synchronous `execCommand("insertText")` plus the fixed separate-`<p>` fallback (which still preserves all newlines and blank lines).', "**Prevent Duplicate Append on Retry (`AutoConnectors`)**: Before firing the `skipPaste: true` retry in `bindLexicalConnectors()`, verify the editor does not already contain the message body so a slow or whitespace-normalized first write can never duplicate the prompt.", "**Overhaul Import Settings Confirmation Modal Layout & Visual Polish (`Settings`, `Backup`)**:", '**Segmented 3-Column KPI Bar & Unified Grouped Sheet**: Replace stacked boxes with a 3-column metric strip (`Plugins`, `Settings`, `Themes` with tabular monospace numbers), a single scrollable grouped changes sheet with `1px` hairline dividers and semantic-tinted chips (`Turns on`, `Turns off`, `Configuration data`, `Skipped invalid values`), and an integrated footer bar placing `"You can undo the import afterwards."` opposite the `Cancel` / primary `Import` buttons.'] }, { version: "0.2.311", date: null, notes: ["**Redesign Import Settings Confirmation Modal to Match Update Toast Aesthetics (`Settings`, `Backup`)**:", '**Structured Hero Summary & Diff Cards**: Replace the plain paragraph wall in the `"Import settings?"` modal with a changelog-toast-aligned layout featuring a top summary card (`exported YYYY-MM-DD` monospace badge + metric pills for plugins, themes, Quick CSS, and plugin data), semantic diff rows with glowing status dots (`Turns on`, `Turns off`, `Plugin settings`, `Configuration data`, and warning-accented `Skipped invalid values`), monospace inline-code chips (`+N more` overflow), a divided undo hint footer, and a filled primary `Import` action button.'] }, { version: "0.2.310", date: null, notes: ["**Reduce Startup Hydration Overhead on Legacy Angular & Long Conversations (`TaskThinking`, `MessageTimestamps`)**:", '**Defer `TaskThinking` DOM Observer & Stop Legacy Polling Early**: Wait for `DOMContentLoaded` (`document.body`) before attaching `TaskThinking`\'s `MutationObserver` instead of scanning every `<script>`/`<style>`/`<link>` node during `readyState === "loading"`, fast-skip leaf text/SVG/code nodes before calling `matches()`/`querySelector()`, and stop the `50ms` bridge poll and `100ms` Relay submenu poll immediately once Legacy Angular UI (`input-area-v2` / `.ql-editor` without `[data-chat-island-root]`) is detected.', "**Avoid Per-Turn `offsetWidth` Reflows in `MessageTimestamps` Settled Guard**: Check `offsetWidth` on a single representative turn instead of every `model-response` every 2 seconds while still verifying missing live `--ggpp-ts-start` inline styles across all turns."] }, { version: "0.2.309", date: null, notes: ["**Fix Post-Send Composer Freeze After Sending Messages With Images on Legacy Angular UI (`Gemini Core`, `AutoConnectors`, `CustomInstructions`)**:", '**Ignore Cloned `uploader-file-preview` Inside `[data-ggpp-silent-mask]`**: `composerHasStagedAttachments()` previously called `scope.querySelector("uploader-file-preview, ...")` without filtering out `[data-ggpp-silent-mask]` clones mounted inside `input-container` during `beginSilentComposer("send")`. Even after Gemini cleared the real attachment preview, `hasResidualAttachments()` stayed stuck at `true`, stalling post-send acceptance/unmask loops for 2.4s–8s+ (and risking rollback/re-injection of the draft text).', "**Exclude Image Edit/Annotate Buttons in `clearComposerStagedAttachments()`**: Add `edit`, `annotate`, `draw`, `crop`, and `preview` patterns to `ATTACHMENT_EXCLUDE_ACTION_RE` so residual attachment cleanup only clicks remove/cancel buttons."] }, { version: "0.2.308", date: null, notes: ["**Preserve Multiline Line Breaks When Appending Text After Mention Chips in Legacy Angular Quill Composer (`Gemini Core`, `AutoConnectors`)**:", "**Emit Separate `<p>` Blocks Instead of `<br>` Inside `lastPara`**: When `setEditorElementText()` falls back to DOM insertion on Legacy Angular's `.ql-editor` after native `@Connector` chips, Quill's MutationObserver strips `<br>` elements inside non-empty `<p>` blocks, collapsing multiline messages onto a single line without spaces. Now emit separate `<p>` paragraphs for every newline boundary (preserving leading newlines and blank lines as `<p><br></p>`) while keeping single-line inline appends inside `lastPara`.", '**Prefer Native `ClipboardEvent("paste")` for Multiline Quill Writes**: Dispatch `text/plain` `ClipboardEvent("paste")` before `execCommand("insertText")` for multiline writes on `.ql-editor` (unless `skipPaste` is set), allowing Quill\'s native Clipboard module to convert every `\\n` directly into proper paragraph blocks.'] }, { version: "0.2.307", date: null, notes: ["**Fix Misaligned Timestamps When Angular Clears Inline Styles or Resizes Without Window Resize (`MessageTimestamps`)**:", '**Replace `v0.2.306` With Live Inline-Style & Layout-Drift Verification**: In `setStyleVar()`, check `el.style.getPropertyValue(prop)` before trusting `styleCache` so Angular/React re-renders that wipe `style=""` cannot leave `--ggpp-ts-start` stuck at `0px`. In `computeAnchorAlignment()` and the settled `setInterval` guard, bypass cached entries whenever a thinking block has a stale `0px` offset, a host element\'s `offsetWidth` changed (e.g. sidebar toggle without `window.resize`), or `--ggpp-ts-start` is missing from live inline styles.', "**Align Centered Legacy Angular `<spark-thinking-steps>`**: Check centered `<spark-thinking-steps>` / `.thinking-header` before full-width `.markdown` wrappers in `resolveModelTimestampStart()` and include `spark-thinking-steps` in `THINKING_HEADER_LABEL_ANCESTOR_SEL`."] }, { version: "0.2.305", date: null, notes: ["**Prevent Legacy Angular UI From Reverting the Selected Model After Inline Edit Submit (`TaskThinking`, `BetterModeSelect`)**:", "**Replace `v0.2.304` With Pre-Submit Immutable Model Snapshot (`TaskThinking`)**: Live client-side tracing showed Legacy Angular UI sends stale `field 15` (`modeCategory`) on edit-resend AND mutates `bard-mode-menu-button` back to the edited turn's original model ~200ms after clicking Update (without waiting for any server response). Capture an immutable snapshot of the composer's selected model on `pointerdown`/`click`/`Ctrl+Enter` of the inline edit submit button (before Angular's revert) and reconcile `x-goog-ext-525001261-bin` (`field 15` & `field 5`) strictly against that snapshot across `ProcessSession` and `StreamGenerate`, leaving normal sends and \"Redo with different model\" untouched.", "**Restore Composer Picker If Angular Reverts It Post-Edit (`BetterModeSelect`)**: Watch `bard-mode-switcher` for 2.5s after an inline edit submit on Legacy Angular UI; if Angular flips the picker away from the model the user selected before submitting, silently restore it via `pickModelAndThinkingImpl()` (cancelled immediately if the user manually clicks the picker or a pinned chip)."] }, { version: "0.2.303", date: null, notes: ["**Align Legacy Angular Task Thinking Level Submenu 1:1 With Native `gem-menu` Styling (`TaskThinking`)**:", '**Match Native Typography, Geometry & Left-Aligned Checkmarks**: Apply `"Google Sans Flex", "Google Sans", "Helvetica Neue", Roboto, sans-serif` (`13px / 17px`, weight `400`) across the trigger row, badge, and submenu options; align the `Thinking level` trigger row with a `20px` leading spacer, `36px` height, `12px` radius, and zero border; style the flyout `<gem-menu>` with `20px` border-radius, `8px` padding, borderless surface inherited from the parent `<gem-menu>`, left-side `20px` checkmark column (`52px` row height), and transparent selected background matching Gemini\'s native Chat-mode thinking submenu.'] }, { version: "0.2.302", date: null, notes: ["**Fix Legacy Angular UI Task-Mode Thinking Level Submenu & Trigger Badge (`TaskThinking`, `BetterModeSelect`)**:", "**Detect Existing Task Conversations & Avoid `.popover-menu` Overflow Clipping (`TaskThinking`)**: Replaced the reverted `v0.2.301` implementation by detecting Legacy Task mode both on the New Chat home page (`chat-spark-toggle` `data-value=\"40\"`) and inside existing Task conversations (where `chat-spark-toggle` is unmounted, via `<spark-thinking-steps>` and Task-only `<gem-menu>` options without `Auto`), mounting the flyout `Thinking level` (`Low` / `Medium` / `High`) submenu on `document.body` with `position: fixed` so `.popover-menu { overflow: auto }` never clips it, placing the active level badge inside `[data-test-id='logo-pill-label-container']`, using userscript `document` instead of page-realm `w.document` for Firefox Xray safety, and never dropping `gem-menu` / `bard-mode-option-*` mutations under observer throttling.", '**Complete Legacy Angular Thinking Submenu & Level Detection Parity (`BetterModeSelect`)**: Match Legacy `<gem-menu-item value="thinking_level">` and `TaskThinking`-restored items in `isThinkingLevelMenuOption()` and `findThinkingSubmenuTriggerEl()`, read `data-ggpp-thinking-level` in `extractTriggerThinkingLevel()`, capture `previousThinkingLevel` from checked submenu radios when the trigger omits a level suffix, and prevent Task-mode switches from poisoning `menuSupportsThinkingSubmenu`.'] }, { version: "0.2.300", date: null, notes: ["**Verify Rollback Draft Restoration on Legacy Angular `.ql-editor` (`AutoConnectors`)**:", "**Extend Verified Rollback & `skipPaste` Fallback to Legacy Quill**: Include `.ql-editor` and `rich-textarea` in `AutoConnectors`'s post-failure draft rollback verification loop (matching `BetterQueue` and `CustomInstructions`) so an unaccepted send never drops the user's original draft on Legacy Angular UI."] }, { version: "0.2.299", date: null, notes: ["**Complete Legacy Angular `.ql-editor` & `input-area-v2` Guards (`BetterQueue`, `SubagentPill`, `Gemini Core`)**:", "**Exclude Legacy Quill Editors From Attachment Preview Recovery & Enter Target Scope (`BetterQueue`)**: Exclude `.ql-editor` and `rich-textarea` in `recoverComposerPreviewFiles()` so inline chip `<img>` icons are never recovered as queued file attachments, and include `input-container` / `input-area-v2` in attachment-only Enter target matching.", "**Skip Legacy Quill Mutations & Align Clear-Draft Scope (`SubagentPill`, `Gemini Core`)**: Add `.ql-editor`, `rich-textarea`, and `input-area-v2` to `SubagentPill`'s `IGNORED_MUTATION_ANCESTOR_SEL` and `Gemini Core`'s empty-editor dock lookup."] }, { version: "0.2.298", date: null, notes: ["**Complete Legacy Angular Composer Scope & Attachment Cleanup Parity (`Gemini Core`)**:", "**Protect Legacy `.ql-editor` & `input-area-v2` Across Attachment & Post-Send Helpers**: Exclude `.ql-editor` / `rich-textarea` inside `clearComposerStagedAttachments()` so Legacy inline chip `<img>` icons are never mistaken for removable attachment tiles, and include `input-container` / `input-area-v2` in `composerHasPendingAttachmentUpload()`, `clearComposerStagedAttachments()`, `collapseIslandComposerPill()`, `syncEmptyComposerPostSend()`, and Enter-to-send attachment target checks."] }, { version: "0.2.297", date: null, notes: ["**Prevent Legacy Quill Inline Chip Icons From Triggering False Attachment Detection (`Gemini Core`)**:", "**Exclude `.ql-editor` / `rich-textarea` in `composerHasStagedAttachments()`**: Exclude `.ql-editor` and `rich-textarea` (matching `[data-lexical-editor='true']`) when scanning for staged attachment images inside the composer, and include `input-area-v2` in scope resolution so inline connector chip `<img>` icons on Legacy Angular UI are never misclassified as staged file attachments by `AutoRetry`, `InputHistory`, `PreferTask`, or `ChatStateFavicons`."] }, { version: "0.2.296", date: null, notes: ["**Fix Dual-Highlight Row in Legacy Angular `@` Mention Menu (`BetterMentions`)**:", "**Suppress Native `.at-mentions-v2-item--active` When GG++ Active Row Differs**: Legacy Angular's redesigned `@` mention menu highlights its default row with `.at-mentions-v2-item--active` rather than `[data-highlighted]`. Extended `BetterMentions`'s dual-highlight suppression CSS and overlay watcher selectors to cover `.at-mentions-v2-item--active`, `.at-mentions-v2-panel`, and `.at-mentions-menu-redesign-panel` so pinned items and keyboard navigation never leave two rows highlighted at once."] }, { version: "0.2.295", date: null, notes: ["**Complete Legacy Angular `<thinking-dots-animation>` & `<spark-thinking-steps>` Tag Parity (`Gemini Core`, `BetterNavigator`, `RecentTopics`)**:", "**Subagent Spinner Detection on Legacy `<thinking-dots-animation>` (`Gemini Core`)**: Recognize custom element tag `<thinking-dots-animation>` in `isProgressElement()`, `SUBAGENT_SPINNER_SEL`, and settled-turn filtering inside `generationState.ts` so `hasRunningSubagents()` detects active Legacy Angular subagent indicators reliably.", "**Navigator Thinking-Step Connectors & Clean Topic Previews (`BetterNavigator`, `RecentTopics`)**: Add `<spark-thinking-steps>` to `BetterNavigator`'s thinking-ticker matcher (`navItems.ts`) and add `spark-thinking-steps, thinking-dots-animation` to `RecentTopics`'s `MODEL_BODY_THOUGHT_NOISE_SEL` so Legacy thinking headers never leak into conversation preview cards."] }, { version: "0.2.294", date: null, notes: ["**Eliminate Frame-0 Menu Flash on Legacy Angular CDK Overlays (`ResponseMenuCleaner`, `SettingsMenuCleaner`)**:", "**Cover `.cdk-overlay-pane` & Actual Legacy Overflow `data-test-id`s**: Extend the Frame-0 pre-paint cloak CSS in `ResponseMenuCleaner` and `SettingsMenuCleaner` to match `.cdk-overlay-pane` alongside `.cdk-overlay-popover`, and include Legacy Angular's `tts-button`, `export-docs-button`, `export-gmail-button`, and `report-legal-issue-button` `<gem-menu-item>` identifiers so uncleaned response and settings menus never flash for a frame before rAF cleanup completes."] }, { version: "0.2.293", date: null, notes: ["**Hide Empty Response `More` (`...`) Button Proactively on Legacy Angular UI (`ResponseMenuCleaner`)**:", "**Proactive Legacy Empty-Trigger Hiding & Wrapper Collapse**: Legacy Angular `message-actions` lazy-renders `<mat-menu>`, so `readIslandMoreMenuFiberItems()` returned `null` and left the `...` overflow trigger visible even when all 4 standard Legacy overflow items (`Listen`, `Export to Docs`, `Draft in Gmail`, `Report legal issue`) were hidden and no Like/Star/GG++ items were moved into the menu. Added `isLegacyMoreMenuGuaranteedEmpty()` proactive detection, session-wide empty-signature propagation across sibling `message-actions` bars, and CSS rules collapsing `message-actions gem-icon-button` and `.more-menu-button-container` wrappers cleanly with no layout gap; also increased the Neon Island React fiber walk depth from 24 to 40."] }, { version: "0.2.292", date: null, notes: ["**Complete Legacy Angular `.at-mentions-v2-panel` / `.at-mentions-menu-redesign-panel` Recognition Across 12 Plugins**:", '**Recognize Class-Based Legacy `@` Mention Overlays (`InputHistory`, `EditMentions`, `Gemini Core`, `Menus`, `AutoConnectConnector`, `BetterModeSelect`, `ConnectorIcons`, `NoShareLink`, `ResponseTimer`, `ResponseMenuCleaner`, `SettingsMenuCleaner`, `BetterSidebar`, `Cleaner`)**: Legacy Angular UI renders the redesigned `@` mention popup as `<div class="cdk-overlay-pane at-mentions-menu-redesign-panel"><infinite-scroller class="at-mentions-v2-panel" role="menu">` with `.at-mentions-v2-item` rows (without `#at-mentions-v2-panel` / `id^="at-mentions-v2-item-"` IDs). Added `.at-mentions-v2-panel`, `.at-mentions-menu-redesign-panel`, and `.at-mentions-v2-item` parity everywhere `#at-mentions-v2-panel` was checked so `InputHistory` stops hijacking ArrowUp/ArrowDown while the `@` mention menu is open, `EditMentions` detects visible native mention panels instead of overlapping them, `Gemini Core` suppresses post-send blur and silent-composer flashes cleanly, `Menus` never treats the mention menu as a regular `role="menu"`, `AutoConnectConnector` marks truncated popups properly, and `ConnectorIcons` also excludes `.ql-editor` / `input-area-v2` / `rich-textarea` in its MutationObserver skip filter.'] }, { version: "0.2.291", date: null, notes: ["**Extend Legacy Angular `.inline-chip` Support to Sent Prompts, Navigator Outline & Edit-Mention Catalog (`Gemini Core`, `BetterNavigator`, `EditMentions`)**:", "**Clean Sent-Prompt Extraction & Outline Chip Detection**: Include `.inline-chip` and `[data-chip-raw-text]` (with `.inline-chip-label` / `data-doc-chip-title`) in `extractCleanUserNodeText()`, `elementHasUserPromptContent()`, `BetterNavigator`'s `NAV_CHIP_SELECTOR` / chip counter, and `EditMentions`'s DOM catalog harvesting."] }, { version: "0.2.290", date: null, notes: ["**Complete Legacy Angular `.inline-chip` Mention Recognition Across Composer & Connector Plugins (`Gemini Core`, `AutoConnectors`, `AutoConnectConnector`, `BetterQueue`, `CustomInstructions`, `CompactRightSidebar`)**:", "**Recognize Legacy Quill `.inline-chip` (`[data-chip-raw-text]` / `[data-doc-chip-title]`) Everywhere**: Add `.inline-chip`, `[data-chip-raw-text]`, and `[data-doc-chip-title]` to `EDITOR_MENTION_CHIP_SEL`, `isEditorMentionChip()`, `AutoConnectors`'s `EDITOR_CHIP_SEL`, `AutoConnectConnector`'s `extractConnectorChipLabel()` (reading `.inline-chip-label`, `data-doc-chip-title`, and `data-chip-raw-text`), `BetterQueue`'s `composerHasTextOrChips()`, and `CustomInstructions`'s `hasEditorText()`, preventing duplicate connector injection or misclassifying chip-only Legacy Quill prompts as empty.", "**Protect Legacy `<spark-thinking-steps>` in `CompactRightSidebar`**: Include `spark-thinking-steps` in `EXCLUDED_CONTROL_SEL`."] }, { version: "0.2.289", date: null, notes: ["**Recover `aria-label` Fallback on Legacy Angular `aria-hidden` Thinking & Subagent Labels (`ResponseTimer`, `SubagentPill`)**:", "**Preserve Thinking & Subagent Status Text on Legacy `<spark-thinking-steps>` (`ResponseTimer`, `SubagentPill`)**: When stripping decorative icon ligatures (`[aria-hidden='true']`) empties a Legacy Angular `.thinking-header` element whose visible label `<span>` is marked `aria-hidden=\"true\"`, fall back to the parent control's `aria-label` so thinking anchor matching and subagent status extraction never miss Legacy Angular headers."] }, { version: "0.2.288", date: null, notes: ["**Fix Model Timestamp Horizontal Offset on Legacy Angular `<spark-thinking-steps>` & Indented Lists (`MessageTimestamps`)**:", '**Stop Skipping Visible `aria-hidden="true"` Thinking Header Labels (`MessageTimestamps`)**: Legacy Angular `<spark-thinking-steps>` renders its visible `"Finished thinking"` label inside `<span aria-hidden="true" class="gds-body-l">` because the parent `.thinking-header` holds `aria-label`; `isIgnoredTextParent()` previously skipped that span and anchored the timestamp to an indented list or block in the reply body below (~24px to the right). Non-icon text inside `.thinking-header` / thinking-header toggles is now kept as the anchor, and indented `ul`/`ol`/`blockquote` first blocks snap back to their container\'s left edge.'] }, { version: "0.2.287", date: null, notes: ["**Legacy Angular `.ql-editor` Parity for `CustomInstructions` & `PreferTask`**:", "**Preserve Inline Connector Chips & Verify Rollback on Legacy Quill (`CustomInstructions`)**: When prepending a custom instruction preset in Legacy Angular `.ql-editor` containing existing connector mention chips, route through `bindLexicalConnectors()` instead of flattening chips to plain text, and verify/fallback draft restoration on `.ql-editor` if a send is not accepted.", "**Re-Evaluate Task Toggle After Draft Clear in Legacy Quill (`PreferTask`)**: Observe `.ql-editor` alongside `[data-lexical-editor='true']` in `PreferTask`'s scoped mutation observer so clearing an outgoing draft or silent `@` probe in Legacy Angular UI re-triggers Task selection cleanly."] }, { version: "0.2.286", date: null, notes: ["**Fix Queued Message Send Reliability & Eliminate Mode-Menu Stall on Legacy Angular UI (`BetterQueue`, `BetterModeSelect`)**:", "**Legacy `.ql-editor` Settle, One-Shot Enter Fallback & Draft Restore Parity (`BetterQueue`)**: Extend `BetterQueue`'s post-fill settle (`60ms`), one-shot `Enter` submit fallback after `gemini.send()` if Angular has not yet flushed editor state, post-send draft restoration verification, and tray-position observer editor exclusion from `[data-lexical-editor='true']` to also cover Legacy Angular `.ql-editor`.", "**Skip Redundant Thinking-Submenu Round-Trips on Legacy Mode Pickers (`BetterModeSelect`)**: Remember when the native Angular mode picker (`[data-test-id^='bard-mode-option-']` / `gem-menu-item`) has no thinking-level submenu so `pickModelAndThinking()` short-circuits in `0ms` when the target model is already selected instead of opening/closing the CDK overlay and stealing focus before `BetterQueue` dispatches."] }, { version: "0.2.285", date: null, notes: ["**Full Legacy Angular `<spark-thinking-steps>` & `<thinking-dots-animation>` Tag Parity (`Gemini Core`, `ThinkingPanel`, `ResponseTimer`, `MessageTimestamps`, `ResponseModel`, `SubagentPill`, `ExportChat`)**:", "**Recognize Legacy Angular `<spark-thinking-steps>` & `<thinking-dots-animation>` Custom Elements (`Gemini Core`)**: Add `spark-thinking-steps` and `thinking-dots-animation` element selectors alongside Neon Island's `[data-testid='spark-thinking-steps']` / `[data-testid='thinking-dots-animation']` across `SEL.thoughts`, `computeActiveTurnSignature()`, `hasActiveThinkingOrToolCall()`, and `NON_BODY_EXCLUDED_SEL`, so active thinking detection, progress tracking, and clean reply text extraction work consistently on Legacy Angular UI.", "**Scrollable & Height-Capped Legacy Spark Thinking Panels (`ThinkingPanel`)**: Extend `THINKING_HOST_SEL`, `THINKING_SCOPED_HOST_SEL`, `buildThinkingPanelCss()`, and `unclipThinkingContainers()` to cover Legacy Angular `<spark-thinking-steps>` (`div.thinking-collapsible` and `.v2-scroll`) without breaking collapsed states or causing double scrollbars.", "**Aligned Timers, Timestamps, Model Badges, Subagent Filtering & Exports (`ResponseTimer`, `MessageTimestamps`, `ResponseModel`, `SubagentPill`, `ExportChat`)**: Include `spark-thinking-steps` and `.thinking-header` (`[role='button'][aria-expanded]`) in timer chrome/mutation checks, timestamp alignment and expand-state keys, clean reply copy chrome stripping, subagent thinking-body filtering, and Markdown chat export noise stripping."] }, { version: "0.2.284", date: null, notes: ["**Restore Default Three-Dot Thinking Indicator on Legacy Angular UI (`DefaultThinkingIndicator`)**:", '**Morph Legacy Angular `<thinking-dots-animation><span class="snowflake-thinking-indicator">` Snowflakes into Default Dots (`DefaultThinkingIndicator`)**: Extend `DEFAULT_THINKING_INDICATOR_CSS` to cover Legacy Angular UI\'s class-based seasonal snowflake markup (`.snowflake-thinking-indicator`, `.snowflake-stage`, `.snowflake-glyph-wrapper`, and `svg.snowflake-glyph`) alongside Neon Island\'s `data-thinking-variant="snowflake"` attributes—hiding the snowflake SVGs, suppressing 3D glyph tumble, and rendering crisp `currentColor` circular dots in the native 3-slot orbit.'] }, { version: "0.2.283", date: null, notes: ["**Complete Legacy Angular UI Inline Chip, Sidebar Bulk-Delete & Task-Thinking Parity (`Gemini Core`, `BetterSidebar`, `TaskThinking`)**:", '**Legacy `.inline-chip` Mention Extraction (`Gemini Core`)**: Read `.inline-chip-label`, `data-doc-chip-title`, and `data-chip-raw-text` inside `extractEditorMentionChipText()` so Legacy Angular Quill inline chips (`<span class="inline-chip" data-chip-raw-text="@...">`) serialize cleanly with `@` prefixes and zero stray `\\ufeff` characters across `InputHistory`, `AutoConnectors`, and `BetterQueue`.', "**Legacy Sidebar Row Menu & Composer Watcher Parity (`BetterSidebar`, `TaskThinking`)**: Include `[data-test-id='actions-menu-button']` in `BetterSidebar`'s bulk-delete fallback selector and observe `input-container` / `input-area-v2` alongside `[data-chat-composer-dock]` in `TaskThinking`'s DOM watcher."] }, { version: "0.2.282", date: null, notes: ["**Restore Dual Legacy Angular UI (`.ql-editor` / `input-container`) & Neon Island UI Parity (`Gemini Core`, `AutoConnectors`, `AutoConnectConnector`, `CustomInstructions`, `BetterQueue`)**:", '**Legacy Angular Composer Button & Quill Mention Parity (`Gemini Core`)**: Extend `SEL.sendButton`, `SEL.stop`, and `SEL.mic` fallbacks from `[data-chat-composer-dock]` to also cover Legacy Angular `input-container` and `input-area-v2` (including direct `button.send-button` controls), expand `EDITOR_MENTION_CHIP_SEL` to recognize Legacy Quill mention blots (`.ql-mention`, `span.mention[data-denotation-char="@"]`, `.extension-mention`), and pass `useSelectAllCmd = true` on full replacements in the Quill path of `setEditorElementText()`.', "**Unblock Legacy `@` Mention Popups During Silent Rewrites & Probes (`AutoConnectConnector`, `AutoConnectors`)**: Add `.at-mentions-menu-redesign-panel`, `.at-mentions-v2-panel`, `.cdk-overlay-pane .mat-mdc-menu-panel`, and `.cdk-overlay-pane .mat-mdc-autocomplete-panel` to `MENTION_HOST_OR_POPUP_SEL` so `isOverlayElementVisible()` no longer rejects Legacy Angular `@` mention overlays hidden with `opacity: 0` during `beginSilentComposer()`, and accept Legacy Quill mention insertion (`!isAnyMentionPopupVisible && hasConnectorMention(...)`) in `bindLexicalConnectors()` so bound mentions are not misclassified as failed and wiped.", "**Equal Send-Acceptance Window & Enter Fallback on Legacy Quill (`AutoConnectors`, `CustomInstructions`, `BetterQueue`)**: Extend Legacy UI send-acceptance polling from `650ms` to `1100ms` and enable the synthetic `Enter` fallback for `.ql-editor` across `AutoConnectors`, `CustomInstructions`, and `BetterQueue`."] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.315", date: null, notes: ["**Rewrite Import Settings Modal With Clean Hairline Key-Value Layout (`Settings`, `Backup`)**:", "**Revert Dashboard Cards & Rewrite Directly on Modal Surface**: Replace the nested KPI grid and decorated cards from `v0.2.312`–`v0.2.314` with an understated, changelog-toast-aligned layout: a single summary lead with an inline monospace date pill (`2026-12-29`) and dot-separated metadata line, a crisp 2-column hairline key-value diff list (`Turns on`, `Turns off`, `Plugin settings`, `Config data`, `Skipped invalid`) using neutral inline monospace code tokens (`.ggpp-import-code`), and a clean hairline-divided footer with vertically centered undo hint and primary `Import` action."] }, { version: "0.2.314", date: null, notes: ["**Refine Import Settings Modal Metrics Alignment & Flush-Left Diff Sheet (`Settings`, `Backup`)**:", "**Label-Top Inline-Unit Metric Strip**: Put each metric's label on top with its tabular number and inline unit on a single clean baseline (`Plugins`: `16 / 69`, `Settings`: `0 unchanged` / `45 changed`, `Themes`: `0` / `+ Quick CSS`), and give `Plugin data` its own 4th column (`11 stored`) instead of squeezing it under `Themes`.", "**Flush-Left Chips & Clean Status Dots**: Remove the radio-button-like halo on status dots and remove the left indent gutter on `.ggpp-import-chips` so chips align flush-left with section headers; vertically center the footer undo hint with the `Cancel` and `Import` buttons."] }, { version: "0.2.313", date: null, notes: ["**Preserve Multiline Line Breaks Without Duplication in Legacy Angular Quill Composer (`Gemini Core`)**:", '**Emit Canonical `<p>` Blocks Directly for Multiline Quill Writes**: Skip `execCommand("insertText")` whenever writing multiline text (`\\n`) into `.ql-editor` and build separate `<p>` paragraphs synchronously (`ed.append(...paragraphs)` after mention chips, `ed.replaceChildren(...paragraphs)` on full replacement, `<p><br></p>` for blank lines). This eliminates both Chrome `execCommand` `<br>`-stripping (which collapsed newlines) and async `paste` races (which duplicated the prompt body).', "**Eliminate `:has()` Selectors on Import Settings Modal (`Settings`)**:", "Replace the 6 `.ggpp-modal:has([data-ggpp-import-preview])` CSS rules with a direct `.ggpp-modal.ggpp-import-modal` class added on modal creation, removing unnecessary style-recalculation invalidation overhead on page load."] }, { version: "0.2.312", date: null, notes: ["**Fix Duplicate Message Body on Send in Legacy Angular Quill Composer (`Gemini Core`, `AutoConnectors`)**:", '**Keep Quill Multiline Writes Strictly Synchronous**: Remove the `v0.2.308` async `ClipboardEvent("paste")` dispatch on `.ql-editor` (which raced with `AutoConnectors`\'s `waitUntil` retry loop and caused the message body to be appended twice), relying solely on synchronous `execCommand("insertText")` plus the fixed separate-`<p>` fallback (which still preserves all newlines and blank lines).', "**Prevent Duplicate Append on Retry (`AutoConnectors`)**: Before firing the `skipPaste: true` retry in `bindLexicalConnectors()`, verify the editor does not already contain the message body so a slow or whitespace-normalized first write can never duplicate the prompt.", "**Overhaul Import Settings Confirmation Modal Layout & Visual Polish (`Settings`, `Backup`)**:", '**Segmented 3-Column KPI Bar & Unified Grouped Sheet**: Replace stacked boxes with a 3-column metric strip (`Plugins`, `Settings`, `Themes` with tabular monospace numbers), a single scrollable grouped changes sheet with `1px` hairline dividers and semantic-tinted chips (`Turns on`, `Turns off`, `Configuration data`, `Skipped invalid values`), and an integrated footer bar placing `"You can undo the import afterwards."` opposite the `Cancel` / primary `Import` buttons.'] }, { version: "0.2.311", date: null, notes: ["**Redesign Import Settings Confirmation Modal to Match Update Toast Aesthetics (`Settings`, `Backup`)**:", '**Structured Hero Summary & Diff Cards**: Replace the plain paragraph wall in the `"Import settings?"` modal with a changelog-toast-aligned layout featuring a top summary card (`exported YYYY-MM-DD` monospace badge + metric pills for plugins, themes, Quick CSS, and plugin data), semantic diff rows with glowing status dots (`Turns on`, `Turns off`, `Plugin settings`, `Configuration data`, and warning-accented `Skipped invalid values`), monospace inline-code chips (`+N more` overflow), a divided undo hint footer, and a filled primary `Import` action button.'] }, { version: "0.2.310", date: null, notes: ["**Reduce Startup Hydration Overhead on Legacy Angular & Long Conversations (`TaskThinking`, `MessageTimestamps`)**:", '**Defer `TaskThinking` DOM Observer & Stop Legacy Polling Early**: Wait for `DOMContentLoaded` (`document.body`) before attaching `TaskThinking`\'s `MutationObserver` instead of scanning every `<script>`/`<style>`/`<link>` node during `readyState === "loading"`, fast-skip leaf text/SVG/code nodes before calling `matches()`/`querySelector()`, and stop the `50ms` bridge poll and `100ms` Relay submenu poll immediately once Legacy Angular UI (`input-area-v2` / `.ql-editor` without `[data-chat-island-root]`) is detected.', "**Avoid Per-Turn `offsetWidth` Reflows in `MessageTimestamps` Settled Guard**: Check `offsetWidth` on a single representative turn instead of every `model-response` every 2 seconds while still verifying missing live `--ggpp-ts-start` inline styles across all turns."] }, { version: "0.2.309", date: null, notes: ["**Fix Post-Send Composer Freeze After Sending Messages With Images on Legacy Angular UI (`Gemini Core`, `AutoConnectors`, `CustomInstructions`)**:", '**Ignore Cloned `uploader-file-preview` Inside `[data-ggpp-silent-mask]`**: `composerHasStagedAttachments()` previously called `scope.querySelector("uploader-file-preview, ...")` without filtering out `[data-ggpp-silent-mask]` clones mounted inside `input-container` during `beginSilentComposer("send")`. Even after Gemini cleared the real attachment preview, `hasResidualAttachments()` stayed stuck at `true`, stalling post-send acceptance/unmask loops for 2.4s–8s+ (and risking rollback/re-injection of the draft text).', "**Exclude Image Edit/Annotate Buttons in `clearComposerStagedAttachments()`**: Add `edit`, `annotate`, `draw`, `crop`, and `preview` patterns to `ATTACHMENT_EXCLUDE_ACTION_RE` so residual attachment cleanup only clicks remove/cancel buttons."] }, { version: "0.2.308", date: null, notes: ["**Preserve Multiline Line Breaks When Appending Text After Mention Chips in Legacy Angular Quill Composer (`Gemini Core`, `AutoConnectors`)**:", "**Emit Separate `<p>` Blocks Instead of `<br>` Inside `lastPara`**: When `setEditorElementText()` falls back to DOM insertion on Legacy Angular's `.ql-editor` after native `@Connector` chips, Quill's MutationObserver strips `<br>` elements inside non-empty `<p>` blocks, collapsing multiline messages onto a single line without spaces. Now emit separate `<p>` paragraphs for every newline boundary (preserving leading newlines and blank lines as `<p><br></p>`) while keeping single-line inline appends inside `lastPara`.", '**Prefer Native `ClipboardEvent("paste")` for Multiline Quill Writes**: Dispatch `text/plain` `ClipboardEvent("paste")` before `execCommand("insertText")` for multiline writes on `.ql-editor` (unless `skipPaste` is set), allowing Quill\'s native Clipboard module to convert every `\\n` directly into proper paragraph blocks.'] }, { version: "0.2.307", date: null, notes: ["**Fix Misaligned Timestamps When Angular Clears Inline Styles or Resizes Without Window Resize (`MessageTimestamps`)**:", '**Replace `v0.2.306` With Live Inline-Style & Layout-Drift Verification**: In `setStyleVar()`, check `el.style.getPropertyValue(prop)` before trusting `styleCache` so Angular/React re-renders that wipe `style=""` cannot leave `--ggpp-ts-start` stuck at `0px`. In `computeAnchorAlignment()` and the settled `setInterval` guard, bypass cached entries whenever a thinking block has a stale `0px` offset, a host element\'s `offsetWidth` changed (e.g. sidebar toggle without `window.resize`), or `--ggpp-ts-start` is missing from live inline styles.', "**Align Centered Legacy Angular `<spark-thinking-steps>`**: Check centered `<spark-thinking-steps>` / `.thinking-header` before full-width `.markdown` wrappers in `resolveModelTimestampStart()` and include `spark-thinking-steps` in `THINKING_HEADER_LABEL_ANCESTOR_SEL`."] }, { version: "0.2.305", date: null, notes: ["**Prevent Legacy Angular UI From Reverting the Selected Model After Inline Edit Submit (`TaskThinking`, `BetterModeSelect`)**:", "**Replace `v0.2.304` With Pre-Submit Immutable Model Snapshot (`TaskThinking`)**: Live client-side tracing showed Legacy Angular UI sends stale `field 15` (`modeCategory`) on edit-resend AND mutates `bard-mode-menu-button` back to the edited turn's original model ~200ms after clicking Update (without waiting for any server response). Capture an immutable snapshot of the composer's selected model on `pointerdown`/`click`/`Ctrl+Enter` of the inline edit submit button (before Angular's revert) and reconcile `x-goog-ext-525001261-bin` (`field 15` & `field 5`) strictly against that snapshot across `ProcessSession` and `StreamGenerate`, leaving normal sends and \"Redo with different model\" untouched.", "**Restore Composer Picker If Angular Reverts It Post-Edit (`BetterModeSelect`)**: Watch `bard-mode-switcher` for 2.5s after an inline edit submit on Legacy Angular UI; if Angular flips the picker away from the model the user selected before submitting, silently restore it via `pickModelAndThinkingImpl()` (cancelled immediately if the user manually clicks the picker or a pinned chip)."] }, { version: "0.2.303", date: null, notes: ["**Align Legacy Angular Task Thinking Level Submenu 1:1 With Native `gem-menu` Styling (`TaskThinking`)**:", '**Match Native Typography, Geometry & Left-Aligned Checkmarks**: Apply `"Google Sans Flex", "Google Sans", "Helvetica Neue", Roboto, sans-serif` (`13px / 17px`, weight `400`) across the trigger row, badge, and submenu options; align the `Thinking level` trigger row with a `20px` leading spacer, `36px` height, `12px` radius, and zero border; style the flyout `<gem-menu>` with `20px` border-radius, `8px` padding, borderless surface inherited from the parent `<gem-menu>`, left-side `20px` checkmark column (`52px` row height), and transparent selected background matching Gemini\'s native Chat-mode thinking submenu.'] }, { version: "0.2.302", date: null, notes: ["**Fix Legacy Angular UI Task-Mode Thinking Level Submenu & Trigger Badge (`TaskThinking`, `BetterModeSelect`)**:", "**Detect Existing Task Conversations & Avoid `.popover-menu` Overflow Clipping (`TaskThinking`)**: Replaced the reverted `v0.2.301` implementation by detecting Legacy Task mode both on the New Chat home page (`chat-spark-toggle` `data-value=\"40\"`) and inside existing Task conversations (where `chat-spark-toggle` is unmounted, via `<spark-thinking-steps>` and Task-only `<gem-menu>` options without `Auto`), mounting the flyout `Thinking level` (`Low` / `Medium` / `High`) submenu on `document.body` with `position: fixed` so `.popover-menu { overflow: auto }` never clips it, placing the active level badge inside `[data-test-id='logo-pill-label-container']`, using userscript `document` instead of page-realm `w.document` for Firefox Xray safety, and never dropping `gem-menu` / `bard-mode-option-*` mutations under observer throttling.", '**Complete Legacy Angular Thinking Submenu & Level Detection Parity (`BetterModeSelect`)**: Match Legacy `<gem-menu-item value="thinking_level">` and `TaskThinking`-restored items in `isThinkingLevelMenuOption()` and `findThinkingSubmenuTriggerEl()`, read `data-ggpp-thinking-level` in `extractTriggerThinkingLevel()`, capture `previousThinkingLevel` from checked submenu radios when the trigger omits a level suffix, and prevent Task-mode switches from poisoning `menuSupportsThinkingSubmenu`.'] }, { version: "0.2.300", date: null, notes: ["**Verify Rollback Draft Restoration on Legacy Angular `.ql-editor` (`AutoConnectors`)**:", "**Extend Verified Rollback & `skipPaste` Fallback to Legacy Quill**: Include `.ql-editor` and `rich-textarea` in `AutoConnectors`'s post-failure draft rollback verification loop (matching `BetterQueue` and `CustomInstructions`) so an unaccepted send never drops the user's original draft on Legacy Angular UI."] }, { version: "0.2.299", date: null, notes: ["**Complete Legacy Angular `.ql-editor` & `input-area-v2` Guards (`BetterQueue`, `SubagentPill`, `Gemini Core`)**:", "**Exclude Legacy Quill Editors From Attachment Preview Recovery & Enter Target Scope (`BetterQueue`)**: Exclude `.ql-editor` and `rich-textarea` in `recoverComposerPreviewFiles()` so inline chip `<img>` icons are never recovered as queued file attachments, and include `input-container` / `input-area-v2` in attachment-only Enter target matching.", "**Skip Legacy Quill Mutations & Align Clear-Draft Scope (`SubagentPill`, `Gemini Core`)**: Add `.ql-editor`, `rich-textarea`, and `input-area-v2` to `SubagentPill`'s `IGNORED_MUTATION_ANCESTOR_SEL` and `Gemini Core`'s empty-editor dock lookup."] }, { version: "0.2.298", date: null, notes: ["**Complete Legacy Angular Composer Scope & Attachment Cleanup Parity (`Gemini Core`)**:", "**Protect Legacy `.ql-editor` & `input-area-v2` Across Attachment & Post-Send Helpers**: Exclude `.ql-editor` / `rich-textarea` inside `clearComposerStagedAttachments()` so Legacy inline chip `<img>` icons are never mistaken for removable attachment tiles, and include `input-container` / `input-area-v2` in `composerHasPendingAttachmentUpload()`, `clearComposerStagedAttachments()`, `collapseIslandComposerPill()`, `syncEmptyComposerPostSend()`, and Enter-to-send attachment target checks."] }, { version: "0.2.297", date: null, notes: ["**Prevent Legacy Quill Inline Chip Icons From Triggering False Attachment Detection (`Gemini Core`)**:", "**Exclude `.ql-editor` / `rich-textarea` in `composerHasStagedAttachments()`**: Exclude `.ql-editor` and `rich-textarea` (matching `[data-lexical-editor='true']`) when scanning for staged attachment images inside the composer, and include `input-area-v2` in scope resolution so inline connector chip `<img>` icons on Legacy Angular UI are never misclassified as staged file attachments by `AutoRetry`, `InputHistory`, `PreferTask`, or `ChatStateFavicons`."] }, { version: "0.2.296", date: null, notes: ["**Fix Dual-Highlight Row in Legacy Angular `@` Mention Menu (`BetterMentions`)**:", "**Suppress Native `.at-mentions-v2-item--active` When GG++ Active Row Differs**: Legacy Angular's redesigned `@` mention menu highlights its default row with `.at-mentions-v2-item--active` rather than `[data-highlighted]`. Extended `BetterMentions`'s dual-highlight suppression CSS and overlay watcher selectors to cover `.at-mentions-v2-item--active`, `.at-mentions-v2-panel`, and `.at-mentions-menu-redesign-panel` so pinned items and keyboard navigation never leave two rows highlighted at once."] }, { version: "0.2.295", date: null, notes: ["**Complete Legacy Angular `<thinking-dots-animation>` & `<spark-thinking-steps>` Tag Parity (`Gemini Core`, `BetterNavigator`, `RecentTopics`)**:", "**Subagent Spinner Detection on Legacy `<thinking-dots-animation>` (`Gemini Core`)**: Recognize custom element tag `<thinking-dots-animation>` in `isProgressElement()`, `SUBAGENT_SPINNER_SEL`, and settled-turn filtering inside `generationState.ts` so `hasRunningSubagents()` detects active Legacy Angular subagent indicators reliably.", "**Navigator Thinking-Step Connectors & Clean Topic Previews (`BetterNavigator`, `RecentTopics`)**: Add `<spark-thinking-steps>` to `BetterNavigator`'s thinking-ticker matcher (`navItems.ts`) and add `spark-thinking-steps, thinking-dots-animation` to `RecentTopics`'s `MODEL_BODY_THOUGHT_NOISE_SEL` so Legacy thinking headers never leak into conversation preview cards."] }, { version: "0.2.294", date: null, notes: ["**Eliminate Frame-0 Menu Flash on Legacy Angular CDK Overlays (`ResponseMenuCleaner`, `SettingsMenuCleaner`)**:", "**Cover `.cdk-overlay-pane` & Actual Legacy Overflow `data-test-id`s**: Extend the Frame-0 pre-paint cloak CSS in `ResponseMenuCleaner` and `SettingsMenuCleaner` to match `.cdk-overlay-pane` alongside `.cdk-overlay-popover`, and include Legacy Angular's `tts-button`, `export-docs-button`, `export-gmail-button`, and `report-legal-issue-button` `<gem-menu-item>` identifiers so uncleaned response and settings menus never flash for a frame before rAF cleanup completes."] }, { version: "0.2.293", date: null, notes: ["**Hide Empty Response `More` (`...`) Button Proactively on Legacy Angular UI (`ResponseMenuCleaner`)**:", "**Proactive Legacy Empty-Trigger Hiding & Wrapper Collapse**: Legacy Angular `message-actions` lazy-renders `<mat-menu>`, so `readIslandMoreMenuFiberItems()` returned `null` and left the `...` overflow trigger visible even when all 4 standard Legacy overflow items (`Listen`, `Export to Docs`, `Draft in Gmail`, `Report legal issue`) were hidden and no Like/Star/GG++ items were moved into the menu. Added `isLegacyMoreMenuGuaranteedEmpty()` proactive detection, session-wide empty-signature propagation across sibling `message-actions` bars, and CSS rules collapsing `message-actions gem-icon-button` and `.more-menu-button-container` wrappers cleanly with no layout gap; also increased the Neon Island React fiber walk depth from 24 to 40."] }, { version: "0.2.292", date: null, notes: ["**Complete Legacy Angular `.at-mentions-v2-panel` / `.at-mentions-menu-redesign-panel` Recognition Across 12 Plugins**:", '**Recognize Class-Based Legacy `@` Mention Overlays (`InputHistory`, `EditMentions`, `Gemini Core`, `Menus`, `AutoConnectConnector`, `BetterModeSelect`, `ConnectorIcons`, `NoShareLink`, `ResponseTimer`, `ResponseMenuCleaner`, `SettingsMenuCleaner`, `BetterSidebar`, `Cleaner`)**: Legacy Angular UI renders the redesigned `@` mention popup as `<div class="cdk-overlay-pane at-mentions-menu-redesign-panel"><infinite-scroller class="at-mentions-v2-panel" role="menu">` with `.at-mentions-v2-item` rows (without `#at-mentions-v2-panel` / `id^="at-mentions-v2-item-"` IDs). Added `.at-mentions-v2-panel`, `.at-mentions-menu-redesign-panel`, and `.at-mentions-v2-item` parity everywhere `#at-mentions-v2-panel` was checked so `InputHistory` stops hijacking ArrowUp/ArrowDown while the `@` mention menu is open, `EditMentions` detects visible native mention panels instead of overlapping them, `Gemini Core` suppresses post-send blur and silent-composer flashes cleanly, `Menus` never treats the mention menu as a regular `role="menu"`, `AutoConnectConnector` marks truncated popups properly, and `ConnectorIcons` also excludes `.ql-editor` / `input-area-v2` / `rich-textarea` in its MutationObserver skip filter.'] }, { version: "0.2.291", date: null, notes: ["**Extend Legacy Angular `.inline-chip` Support to Sent Prompts, Navigator Outline & Edit-Mention Catalog (`Gemini Core`, `BetterNavigator`, `EditMentions`)**:", "**Clean Sent-Prompt Extraction & Outline Chip Detection**: Include `.inline-chip` and `[data-chip-raw-text]` (with `.inline-chip-label` / `data-doc-chip-title`) in `extractCleanUserNodeText()`, `elementHasUserPromptContent()`, `BetterNavigator`'s `NAV_CHIP_SELECTOR` / chip counter, and `EditMentions`'s DOM catalog harvesting."] }, { version: "0.2.290", date: null, notes: ["**Complete Legacy Angular `.inline-chip` Mention Recognition Across Composer & Connector Plugins (`Gemini Core`, `AutoConnectors`, `AutoConnectConnector`, `BetterQueue`, `CustomInstructions`, `CompactRightSidebar`)**:", "**Recognize Legacy Quill `.inline-chip` (`[data-chip-raw-text]` / `[data-doc-chip-title]`) Everywhere**: Add `.inline-chip`, `[data-chip-raw-text]`, and `[data-doc-chip-title]` to `EDITOR_MENTION_CHIP_SEL`, `isEditorMentionChip()`, `AutoConnectors`'s `EDITOR_CHIP_SEL`, `AutoConnectConnector`'s `extractConnectorChipLabel()` (reading `.inline-chip-label`, `data-doc-chip-title`, and `data-chip-raw-text`), `BetterQueue`'s `composerHasTextOrChips()`, and `CustomInstructions`'s `hasEditorText()`, preventing duplicate connector injection or misclassifying chip-only Legacy Quill prompts as empty.", "**Protect Legacy `<spark-thinking-steps>` in `CompactRightSidebar`**: Include `spark-thinking-steps` in `EXCLUDED_CONTROL_SEL`."] }, { version: "0.2.289", date: null, notes: ["**Recover `aria-label` Fallback on Legacy Angular `aria-hidden` Thinking & Subagent Labels (`ResponseTimer`, `SubagentPill`)**:", "**Preserve Thinking & Subagent Status Text on Legacy `<spark-thinking-steps>` (`ResponseTimer`, `SubagentPill`)**: When stripping decorative icon ligatures (`[aria-hidden='true']`) empties a Legacy Angular `.thinking-header` element whose visible label `<span>` is marked `aria-hidden=\"true\"`, fall back to the parent control's `aria-label` so thinking anchor matching and subagent status extraction never miss Legacy Angular headers."] }, { version: "0.2.288", date: null, notes: ["**Fix Model Timestamp Horizontal Offset on Legacy Angular `<spark-thinking-steps>` & Indented Lists (`MessageTimestamps`)**:", '**Stop Skipping Visible `aria-hidden="true"` Thinking Header Labels (`MessageTimestamps`)**: Legacy Angular `<spark-thinking-steps>` renders its visible `"Finished thinking"` label inside `<span aria-hidden="true" class="gds-body-l">` because the parent `.thinking-header` holds `aria-label`; `isIgnoredTextParent()` previously skipped that span and anchored the timestamp to an indented list or block in the reply body below (~24px to the right). Non-icon text inside `.thinking-header` / thinking-header toggles is now kept as the anchor, and indented `ul`/`ol`/`blockquote` first blocks snap back to their container\'s left edge.'] }, { version: "0.2.287", date: null, notes: ["**Legacy Angular `.ql-editor` Parity for `CustomInstructions` & `PreferTask`**:", "**Preserve Inline Connector Chips & Verify Rollback on Legacy Quill (`CustomInstructions`)**: When prepending a custom instruction preset in Legacy Angular `.ql-editor` containing existing connector mention chips, route through `bindLexicalConnectors()` instead of flattening chips to plain text, and verify/fallback draft restoration on `.ql-editor` if a send is not accepted.", "**Re-Evaluate Task Toggle After Draft Clear in Legacy Quill (`PreferTask`)**: Observe `.ql-editor` alongside `[data-lexical-editor='true']` in `PreferTask`'s scoped mutation observer so clearing an outgoing draft or silent `@` probe in Legacy Angular UI re-triggers Task selection cleanly."] }, { version: "0.2.286", date: null, notes: ["**Fix Queued Message Send Reliability & Eliminate Mode-Menu Stall on Legacy Angular UI (`BetterQueue`, `BetterModeSelect`)**:", "**Legacy `.ql-editor` Settle, One-Shot Enter Fallback & Draft Restore Parity (`BetterQueue`)**: Extend `BetterQueue`'s post-fill settle (`60ms`), one-shot `Enter` submit fallback after `gemini.send()` if Angular has not yet flushed editor state, post-send draft restoration verification, and tray-position observer editor exclusion from `[data-lexical-editor='true']` to also cover Legacy Angular `.ql-editor`.", "**Skip Redundant Thinking-Submenu Round-Trips on Legacy Mode Pickers (`BetterModeSelect`)**: Remember when the native Angular mode picker (`[data-test-id^='bard-mode-option-']` / `gem-menu-item`) has no thinking-level submenu so `pickModelAndThinking()` short-circuits in `0ms` when the target model is already selected instead of opening/closing the CDK overlay and stealing focus before `BetterQueue` dispatches."] }, { version: "0.2.285", date: null, notes: ["**Full Legacy Angular `<spark-thinking-steps>` & `<thinking-dots-animation>` Tag Parity (`Gemini Core`, `ThinkingPanel`, `ResponseTimer`, `MessageTimestamps`, `ResponseModel`, `SubagentPill`, `ExportChat`)**:", "**Recognize Legacy Angular `<spark-thinking-steps>` & `<thinking-dots-animation>` Custom Elements (`Gemini Core`)**: Add `spark-thinking-steps` and `thinking-dots-animation` element selectors alongside Neon Island's `[data-testid='spark-thinking-steps']` / `[data-testid='thinking-dots-animation']` across `SEL.thoughts`, `computeActiveTurnSignature()`, `hasActiveThinkingOrToolCall()`, and `NON_BODY_EXCLUDED_SEL`, so active thinking detection, progress tracking, and clean reply text extraction work consistently on Legacy Angular UI.", "**Scrollable & Height-Capped Legacy Spark Thinking Panels (`ThinkingPanel`)**: Extend `THINKING_HOST_SEL`, `THINKING_SCOPED_HOST_SEL`, `buildThinkingPanelCss()`, and `unclipThinkingContainers()` to cover Legacy Angular `<spark-thinking-steps>` (`div.thinking-collapsible` and `.v2-scroll`) without breaking collapsed states or causing double scrollbars.", "**Aligned Timers, Timestamps, Model Badges, Subagent Filtering & Exports (`ResponseTimer`, `MessageTimestamps`, `ResponseModel`, `SubagentPill`, `ExportChat`)**: Include `spark-thinking-steps` and `.thinking-header` (`[role='button'][aria-expanded]`) in timer chrome/mutation checks, timestamp alignment and expand-state keys, clean reply copy chrome stripping, subagent thinking-body filtering, and Markdown chat export noise stripping."] }, { version: "0.2.284", date: null, notes: ["**Restore Default Three-Dot Thinking Indicator on Legacy Angular UI (`DefaultThinkingIndicator`)**:", '**Morph Legacy Angular `<thinking-dots-animation><span class="snowflake-thinking-indicator">` Snowflakes into Default Dots (`DefaultThinkingIndicator`)**: Extend `DEFAULT_THINKING_INDICATOR_CSS` to cover Legacy Angular UI\'s class-based seasonal snowflake markup (`.snowflake-thinking-indicator`, `.snowflake-stage`, `.snowflake-glyph-wrapper`, and `svg.snowflake-glyph`) alongside Neon Island\'s `data-thinking-variant="snowflake"` attributes—hiding the snowflake SVGs, suppressing 3D glyph tumble, and rendering crisp `currentColor` circular dots in the native 3-slot orbit.'] }, { version: "0.2.283", date: null, notes: ["**Complete Legacy Angular UI Inline Chip, Sidebar Bulk-Delete & Task-Thinking Parity (`Gemini Core`, `BetterSidebar`, `TaskThinking`)**:", '**Legacy `.inline-chip` Mention Extraction (`Gemini Core`)**: Read `.inline-chip-label`, `data-doc-chip-title`, and `data-chip-raw-text` inside `extractEditorMentionChipText()` so Legacy Angular Quill inline chips (`<span class="inline-chip" data-chip-raw-text="@...">`) serialize cleanly with `@` prefixes and zero stray `\\ufeff` characters across `InputHistory`, `AutoConnectors`, and `BetterQueue`.', "**Legacy Sidebar Row Menu & Composer Watcher Parity (`BetterSidebar`, `TaskThinking`)**: Include `[data-test-id='actions-menu-button']` in `BetterSidebar`'s bulk-delete fallback selector and observe `input-container` / `input-area-v2` alongside `[data-chat-composer-dock]` in `TaskThinking`'s DOM watcher."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1740,7 +1740,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.314" : "0.0.0";
+  var VERSION = true ? "0.2.315" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -56381,77 +56381,69 @@ message-actions .more-menu-button-container:has(.ggpp-rmc-empty-trigger:not([ari
         const s3 = parsed.summary;
         const pv = await previewGgImport(U3, kernel, parsed);
         const exportDate = s3.exportedAt ? String(s3.exportedAt).slice(0, 10) : "";
-        const renderChipList = (items, tone, maxVisible = 8) => {
+        const renderCodeTokens = (items, maxVisible = 8) => {
           const shown2 = items.slice(0, maxVisible);
           const rest = items.length - shown2.length;
           return h4(
             "div",
-            { class: "ggpp-import-chips" },
-            ...shown2.map((name) => h4("code", { class: "ggpp-import-chip", "data-tone": tone }, name)),
-            rest > 0 && h4("span", { class: "ggpp-import-chip-more" }, `+${rest} more`)
+            { class: "ggpp-import-tokens" },
+            ...shown2.map((name) => h4("code", { class: "ggpp-import-code" }, name)),
+            rest > 0 && h4("span", { class: "ggpp-import-more" }, `+${rest} more`)
           );
         };
-        const renderSheetRow = (opts2) => h4(
+        const renderRow = (label, value, opts2) => h4(
           "div",
-          { class: "ggpp-import-sheet-row", "data-tone": opts2.tone },
+          { class: "ggpp-import-row", "data-tone": opts2?.tone },
           h4(
             "div",
-            { class: "ggpp-import-row-head" },
-            h4("span", { class: "ggpp-import-dot", "data-tone": opts2.tone, "aria-hidden": "true" }),
-            h4("span", { class: "ggpp-import-row-label" }, opts2.label),
-            h4("span", { class: "ggpp-import-badge", "data-tone": opts2.tone }, opts2.badge)
+            { class: "ggpp-import-key" },
+            h4("span", null, label),
+            opts2?.count && h4("span", { class: "ggpp-import-count", "data-tone": opts2.tone }, opts2.count)
           ),
-          opts2.items && opts2.items.length > 0 && renderChipList(opts2.items, opts2.tone)
+          typeof value === "string" ? h4("div", { class: "ggpp-import-val" }, value) : value
         );
-        const makeMetricCell = (label, primary, suffix, opts2) => h4(
-          "div",
-          { class: "ggpp-import-metric" },
-          h4("div", { class: "ggpp-import-metric-label" }, label),
-          h4(
-            "div",
-            { class: "ggpp-import-metric-row" },
+        const metaSegments = [];
+        const pushMeta = (count2, label) => {
+          if (metaSegments.length > 0) {
+            metaSegments.push(h4("span", { class: "ggpp-import-sep", "aria-hidden": "true" }, "·"));
+          }
+          metaSegments.push(
             h4(
               "span",
-              { class: "ggpp-import-metric-val", "data-accent": opts2?.accent ? "1" : void 0 },
-              primary
-            ),
-            suffix && h4("span", { class: "ggpp-import-metric-unit" }, suffix)
-          )
-        );
-        const metricCells = [
-          makeMetricCell("Plugins", String(s3.enabled), `/ ${s3.plugins}`),
-          makeMetricCell("Settings", String(pv.changed), pv.changed > 0 ? "changed" : "unchanged", {
-            accent: pv.changed > 0
-          }),
-          makeMetricCell("Themes", String(s3.themes), s3.quickCss ? "+ Quick CSS" : void 0)
-        ];
+              { class: "ggpp-import-meta-item" },
+              count2 ? h4("strong", null, count2) : null,
+              count2 ? ` ${label}` : label
+            )
+          );
+        };
+        pushMeta(String(s3.plugins), `plugin${s3.plugins === 1 ? "" : "s"} (${s3.enabled} enabled)`);
+        pushMeta(String(s3.themes), `theme${s3.themes === 1 ? "" : "s"}`);
+        if (s3.quickCss) pushMeta("", "Quick CSS");
         if (s3.dataPlugins > 0) {
-          metricCells.push(makeMetricCell("Plugin data", String(s3.dataPlugins), "stored"));
+          pushMeta(String(s3.dataPlugins), "plugin data");
         }
-        const sheetRows = [
-          pv.turnOn.length > 0 && renderSheetRow({
-            tone: "on",
-            label: "Turns on",
-            badge: `+${pv.turnOn.length}`,
-            items: pv.turnOn
+        const rows = [
+          pv.turnOn.length > 0 && renderRow("Turns on", renderCodeTokens(pv.turnOn), {
+            count: `+${pv.turnOn.length}`,
+            tone: "on"
           }),
-          pv.turnOff.length > 0 && renderSheetRow({
-            tone: "off",
-            label: "Turns off",
-            badge: `−${pv.turnOff.length}`,
-            items: pv.turnOff
+          pv.turnOff.length > 0 && renderRow("Turns off", renderCodeTokens(pv.turnOff), {
+            count: `−${pv.turnOff.length}`,
+            tone: "off"
           }),
-          pv.changedData.length > 0 && renderSheetRow({
-            tone: "accent",
-            label: "Configuration data",
-            badge: `${pv.changedData.length}`,
-            items: pv.changedData
-          }),
-          pv.invalid.length > 0 && renderSheetRow({
-            tone: "warn",
-            label: "Skipped invalid values (kept defaults)",
-            badge: `${pv.invalid.length}`,
-            items: formatInvalidSummary(pv.invalid)
+          pv.changed > 0 && renderRow(
+            "Plugin settings",
+            h4(
+              "div",
+              { class: "ggpp-import-val" },
+              h4("strong", null, String(pv.changed)),
+              ` setting${pv.changed === 1 ? "" : "s"} modified`
+            )
+          ),
+          pv.changedData.length > 0 && renderRow("Config data", renderCodeTokens(pv.changedData)),
+          pv.invalid.length > 0 && renderRow("Skipped invalid", renderCodeTokens(formatInvalidSummary(pv.invalid)), {
+            count: `${pv.invalid.length}`,
+            tone: "warn"
           })
         ].filter(Boolean);
         const previewNode = h4(
@@ -56459,12 +56451,16 @@ message-actions .more-menu-button-container:has(.ggpp-rmc-empty-trigger:not([ari
           { class: "ggpp-import-preview", "data-ggpp-import-preview": "" },
           h4(
             "div",
-            { class: "ggpp-import-subbar" },
-            h4("span", { class: "ggpp-import-subbar-text" }, "Replaces current GG++ configuration"),
-            exportDate && h4("span", { class: "ggpp-import-ver" }, `exported ${exportDate}`)
+            { class: "ggpp-import-head-meta" },
+            h4(
+              "div",
+              { class: "ggpp-import-lead" },
+              h4("span", null, "Replaces current GG++ settings"),
+              exportDate && h4("span", { class: "ggpp-import-date" }, exportDate)
+            ),
+            h4("div", { class: "ggpp-import-meta" }, ...metaSegments)
           ),
-          h4("div", { class: "ggpp-import-metrics", "data-cols": String(metricCells.length) }, ...metricCells),
-          sheetRows.length > 0 ? h4("div", { class: "ggpp-import-sheet" }, ...sheetRows) : h4("div", { class: "ggpp-import-empty" }, "No plugin toggle or data differences detected.")
+          rows.length > 0 ? h4("div", { class: "ggpp-import-list" }, ...rows) : h4("div", { class: "ggpp-import-empty" }, "No differences from your current settings.")
         );
         const confirmed = await new Promise((resolve) => {
           let done = false;
@@ -56476,7 +56472,7 @@ message-actions .more-menu-button-container:has(.ggpp-rmc-empty-trigger:not([ari
           };
           const m3 = ui.modal({
             title: "Import settings?",
-            width: 520,
+            width: 480,
             content: previewNode,
             footer: [
               h4("span", { class: "ggpp-import-undo-note" }, "You can undo the import afterwards."),
@@ -56985,202 +56981,127 @@ message-actions .more-menu-button-container:has(.ggpp-rmc-empty-trigger:not([ari
   line-height: 1.5;
   color: var(--ggpp-fg-2);
 }
-.ggpp-import-subbar {
+.ggpp-import-head-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ggpp-import-lead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  flex-wrap: wrap;
-}
-.ggpp-import-subbar-text {
-  font-size: 13px;
   color: var(--ggpp-fg-2);
+  font-size: 13.5px;
+  line-height: 1.45;
 }
-.ggpp-import-ver {
+.ggpp-import-date {
   display: inline-flex;
   align-items: center;
-  padding: 2px 9px;
-  border-radius: 9999px;
-  background: var(--ggpp-surface-2);
-  color: var(--ggpp-fg-2);
-  font: 500 11.5px/1.5 var(--ggpp-mono);
-  letter-spacing: 0.01em;
-}
-.ggpp-import-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-radius: 14px;
-  background: var(--ggpp-surface);
-  border: 1px solid var(--ggpp-border-soft);
-  overflow: hidden;
-}
-.ggpp-import-metrics[data-cols="4"] {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.ggpp-import-metric {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 12px 14px;
-  min-width: 0;
-}
-.ggpp-import-metric + .ggpp-import-metric {
-  border-left: 1px solid var(--ggpp-border-soft);
-}
-.ggpp-import-metric-label {
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--ggpp-fg-2);
-  line-height: 1.2;
-}
-.ggpp-import-metric-row {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  min-width: 0;
-  flex-wrap: wrap;
-}
-.ggpp-import-metric-val {
-  font: 600 19px/1.15 var(--ggpp-mono);
-  color: var(--ggpp-fg);
-  font-variant-numeric: tabular-nums;
-}
-.ggpp-import-metric-val[data-accent="1"] {
-  color: var(--ggpp-accent);
-}
-.ggpp-import-metric-unit {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--ggpp-fg-2);
-  line-height: 1.2;
-  white-space: nowrap;
-}
-.ggpp-import-sheet {
-  display: flex;
-  flex-direction: column;
-  border-radius: 14px;
-  background: var(--ggpp-surface);
-  border: 1px solid var(--ggpp-border-soft);
-  max-height: 250px;
-  overflow-y: auto;
-}
-.ggpp-import-sheet-row {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  padding: 12px 14px;
-}
-.ggpp-import-sheet-row + .ggpp-import-sheet-row {
-  border-top: 1px solid var(--ggpp-border-soft);
-}
-.ggpp-import-sheet-row[data-tone="warn"] {
-  background: color-mix(in srgb, var(--ggpp-warn) 6%, transparent);
-}
-.ggpp-import-row-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.ggpp-import-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
   flex: none;
-  background: var(--ggpp-accent);
-}
-.ggpp-import-dot[data-tone="on"] {
-  background: #22c55e;
-}
-.ggpp-import-dot[data-tone="off"] {
-  background: #f59e0b;
-}
-.ggpp-import-dot[data-tone="warn"] {
-  background: var(--ggpp-warn);
-}
-.ggpp-import-row-label {
-  font-weight: 600;
-  color: var(--ggpp-fg);
-  font-size: 13px;
-  line-height: 1.35;
-}
-.ggpp-import-badge {
-  display: inline-flex;
-  align-items: center;
-  margin-left: auto;
   padding: 1px 8px;
   border-radius: 9999px;
   background: var(--ggpp-surface-2);
-  color: var(--ggpp-fg);
-  font: 600 11px/1.55 var(--ggpp-mono);
+  color: var(--ggpp-fg-2);
+  font: 600 11px/1.6 var(--ggpp-mono);
+  letter-spacing: 0.01em;
 }
-.ggpp-import-badge[data-tone="on"] {
-  background: rgb(34 197 94 / 14%);
-  color: #4ade80;
-}
-:root:not([data-ggpp-theme="dark"]) .ggpp-import-badge[data-tone="on"] {
-  color: #15803d;
-}
-.ggpp-import-badge[data-tone="off"] {
-  background: rgb(245 158 11 / 14%);
-  color: #fbbf24;
-}
-:root:not([data-ggpp-theme="dark"]) .ggpp-import-badge[data-tone="off"] {
-  color: #b45309;
-}
-.ggpp-import-badge[data-tone="accent"] {
-  background: color-mix(in srgb, var(--ggpp-accent) 16%, transparent);
-  color: var(--ggpp-accent);
-}
-.ggpp-import-badge[data-tone="warn"] {
-  background: color-mix(in srgb, var(--ggpp-warn) 16%, transparent);
-  color: var(--ggpp-warn);
-}
-.ggpp-import-chips {
+.ggpp-import-meta {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
-  padding-left: 0;
+  font-size: 12.5px;
+  color: var(--ggpp-fg-3);
 }
-.ggpp-import-chip {
-  padding: 3px 9px;
-  border-radius: 7px;
-  background: var(--ggpp-surface-2);
-  border: 1px solid transparent;
+.ggpp-import-meta-item strong {
+  font-weight: 500;
+  color: var(--ggpp-fg-2);
+}
+.ggpp-import-sep {
+  opacity: 0.55;
+}
+.ggpp-import-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--ggpp-border-soft);
+  max-height: 240px;
+  overflow-y: auto;
+}
+.ggpp-import-row {
+  display: grid;
+  grid-template-columns: 126px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  padding: 9px 0;
+}
+.ggpp-import-row + .ggpp-import-row {
+  border-top: 1px solid var(--ggpp-border-soft);
+}
+.ggpp-import-key {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ggpp-fg-2);
+  white-space: nowrap;
+}
+.ggpp-import-row[data-tone="warn"] .ggpp-import-key {
+  color: var(--ggpp-warn);
+}
+.ggpp-import-count {
+  font: 600 11px/1.4 var(--ggpp-mono);
+  color: var(--ggpp-fg-3);
+}
+.ggpp-import-count[data-tone="on"] {
+  color: #4ade80;
+}
+:root:not([data-ggpp-theme="dark"]) .ggpp-import-count[data-tone="on"] {
+  color: #15803d;
+}
+.ggpp-import-count[data-tone="off"] {
+  color: #fbbf24;
+}
+:root:not([data-ggpp-theme="dark"]) .ggpp-import-count[data-tone="off"] {
+  color: #b45309;
+}
+.ggpp-import-count[data-tone="warn"] {
+  color: var(--ggpp-warn);
+}
+.ggpp-import-val {
+  font-size: 13px;
+  color: var(--ggpp-fg-2);
+}
+.ggpp-import-val strong {
+  font-weight: 600;
   color: var(--ggpp-fg);
-  font: 500 12px/1.4 var(--ggpp-mono);
+}
+.ggpp-import-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ggpp-import-code {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--ggpp-surface-2);
+  color: var(--ggpp-fg);
+  font: 12px/1.45 var(--ggpp-mono);
   overflow-wrap: anywhere;
 }
-.ggpp-import-chip[data-tone="on"] {
-  background: rgb(34 197 94 / 10%);
-  border-color: rgb(34 197 94 / 24%);
-}
-.ggpp-import-chip[data-tone="off"] {
-  background: rgb(245 158 11 / 10%);
-  border-color: rgb(245 158 11 / 24%);
-}
-.ggpp-import-chip[data-tone="accent"] {
-  background: color-mix(in srgb, var(--ggpp-accent) 11%, transparent);
-  border-color: color-mix(in srgb, var(--ggpp-accent) 26%, transparent);
-}
-.ggpp-import-chip[data-tone="warn"] {
-  background: color-mix(in srgb, var(--ggpp-warn) 12%, transparent);
-  border-color: color-mix(in srgb, var(--ggpp-warn) 28%, transparent);
-}
-.ggpp-import-chip-more {
+.ggpp-import-more {
   display: inline-flex;
   align-items: center;
-  padding: 3px 6px;
+  padding: 1px 4px;
   font-size: 12px;
-  color: var(--ggpp-fg-2);
+  color: var(--ggpp-fg-3);
 }
 .ggpp-import-empty {
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--ggpp-surface);
-  border: 1px solid var(--ggpp-border-soft);
-  color: var(--ggpp-fg-2);
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--ggpp-border-soft);
+  color: var(--ggpp-fg-3);
   font-size: 12.5px;
-  text-align: center;
 }
 .ggpp-import-undo-note {
   display: inline-flex;
@@ -57188,37 +57109,35 @@ message-actions .more-menu-button-container:has(.ggpp-rmc-empty-trigger:not([ari
   margin-right: auto;
   min-height: 36px;
   font-size: 12px;
-  color: var(--ggpp-fg-2);
+  color: var(--ggpp-fg-3);
   line-height: 1.4;
 }
 .ggpp-modal.ggpp-import-modal {
   border: 1px solid var(--ggpp-border);
-  border-radius: 20px;
-  box-shadow: 0 18px 48px rgb(0 0 0 / 42%);
-  overflow: hidden;
+  border-radius: 16px;
+  box-shadow: 0 10px 32px rgb(0 0 0 / 32%);
 }
 .ggpp-modal.ggpp-import-modal .ggpp-modal-head {
-  padding: 18px 22px 8px;
+  padding: 18px 20px 8px;
 }
 .ggpp-modal.ggpp-import-modal .ggpp-modal-head h2 {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 600;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
 }
 .ggpp-modal.ggpp-import-modal .ggpp-modal-body {
-  padding: 2px 22px 16px;
+  padding: 2px 20px 14px;
 }
 .ggpp-modal.ggpp-import-modal .ggpp-modal-foot {
   display: flex;
   align-items: center;
-  padding: 12px 22px 16px;
+  padding: 12px 20px 14px;
   gap: 8px;
   border-top: 1px solid var(--ggpp-border-soft);
-  background: color-mix(in srgb, var(--ggpp-surface) 45%, transparent);
 }
 .ggpp-modal.ggpp-import-modal .ggpp-modal-foot .ggpp-btn-primary {
   font-weight: 600;
-  padding: 0 20px;
+  padding: 0 18px;
 }
 
 .ggpp-sidenav-settings {

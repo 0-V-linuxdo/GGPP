@@ -265,202 +265,127 @@
   line-height: 1.5;
   color: var(--ggpp-fg-2);
 }
-.ggpp-import-subbar {
+.ggpp-import-head-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ggpp-import-lead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  flex-wrap: wrap;
-}
-.ggpp-import-subbar-text {
-  font-size: 13px;
   color: var(--ggpp-fg-2);
+  font-size: 13.5px;
+  line-height: 1.45;
 }
-.ggpp-import-ver {
+.ggpp-import-date {
   display: inline-flex;
   align-items: center;
-  padding: 2px 9px;
-  border-radius: 9999px;
-  background: var(--ggpp-surface-2);
-  color: var(--ggpp-fg-2);
-  font: 500 11.5px/1.5 var(--ggpp-mono);
-  letter-spacing: 0.01em;
-}
-.ggpp-import-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-radius: 14px;
-  background: var(--ggpp-surface);
-  border: 1px solid var(--ggpp-border-soft);
-  overflow: hidden;
-}
-.ggpp-import-metrics[data-cols="4"] {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.ggpp-import-metric {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 12px 14px;
-  min-width: 0;
-}
-.ggpp-import-metric + .ggpp-import-metric {
-  border-left: 1px solid var(--ggpp-border-soft);
-}
-.ggpp-import-metric-label {
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--ggpp-fg-2);
-  line-height: 1.2;
-}
-.ggpp-import-metric-row {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  min-width: 0;
-  flex-wrap: wrap;
-}
-.ggpp-import-metric-val {
-  font: 600 19px/1.15 var(--ggpp-mono);
-  color: var(--ggpp-fg);
-  font-variant-numeric: tabular-nums;
-}
-.ggpp-import-metric-val[data-accent="1"] {
-  color: var(--ggpp-accent);
-}
-.ggpp-import-metric-unit {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--ggpp-fg-2);
-  line-height: 1.2;
-  white-space: nowrap;
-}
-.ggpp-import-sheet {
-  display: flex;
-  flex-direction: column;
-  border-radius: 14px;
-  background: var(--ggpp-surface);
-  border: 1px solid var(--ggpp-border-soft);
-  max-height: 250px;
-  overflow-y: auto;
-}
-.ggpp-import-sheet-row {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  padding: 12px 14px;
-}
-.ggpp-import-sheet-row + .ggpp-import-sheet-row {
-  border-top: 1px solid var(--ggpp-border-soft);
-}
-.ggpp-import-sheet-row[data-tone="warn"] {
-  background: color-mix(in srgb, var(--ggpp-warn) 6%, transparent);
-}
-.ggpp-import-row-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.ggpp-import-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
   flex: none;
-  background: var(--ggpp-accent);
-}
-.ggpp-import-dot[data-tone="on"] {
-  background: #22c55e;
-}
-.ggpp-import-dot[data-tone="off"] {
-  background: #f59e0b;
-}
-.ggpp-import-dot[data-tone="warn"] {
-  background: var(--ggpp-warn);
-}
-.ggpp-import-row-label {
-  font-weight: 600;
-  color: var(--ggpp-fg);
-  font-size: 13px;
-  line-height: 1.35;
-}
-.ggpp-import-badge {
-  display: inline-flex;
-  align-items: center;
-  margin-left: auto;
   padding: 1px 8px;
   border-radius: 9999px;
   background: var(--ggpp-surface-2);
-  color: var(--ggpp-fg);
-  font: 600 11px/1.55 var(--ggpp-mono);
+  color: var(--ggpp-fg-2);
+  font: 600 11px/1.6 var(--ggpp-mono);
+  letter-spacing: 0.01em;
 }
-.ggpp-import-badge[data-tone="on"] {
-  background: rgb(34 197 94 / 14%);
-  color: #4ade80;
-}
-:root:not([data-ggpp-theme="dark"]) .ggpp-import-badge[data-tone="on"] {
-  color: #15803d;
-}
-.ggpp-import-badge[data-tone="off"] {
-  background: rgb(245 158 11 / 14%);
-  color: #fbbf24;
-}
-:root:not([data-ggpp-theme="dark"]) .ggpp-import-badge[data-tone="off"] {
-  color: #b45309;
-}
-.ggpp-import-badge[data-tone="accent"] {
-  background: color-mix(in srgb, var(--ggpp-accent) 16%, transparent);
-  color: var(--ggpp-accent);
-}
-.ggpp-import-badge[data-tone="warn"] {
-  background: color-mix(in srgb, var(--ggpp-warn) 16%, transparent);
-  color: var(--ggpp-warn);
-}
-.ggpp-import-chips {
+.ggpp-import-meta {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
-  padding-left: 0;
+  font-size: 12.5px;
+  color: var(--ggpp-fg-3);
 }
-.ggpp-import-chip {
-  padding: 3px 9px;
-  border-radius: 7px;
-  background: var(--ggpp-surface-2);
-  border: 1px solid transparent;
+.ggpp-import-meta-item strong {
+  font-weight: 500;
+  color: var(--ggpp-fg-2);
+}
+.ggpp-import-sep {
+  opacity: 0.55;
+}
+.ggpp-import-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--ggpp-border-soft);
+  max-height: 240px;
+  overflow-y: auto;
+}
+.ggpp-import-row {
+  display: grid;
+  grid-template-columns: 126px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  padding: 9px 0;
+}
+.ggpp-import-row + .ggpp-import-row {
+  border-top: 1px solid var(--ggpp-border-soft);
+}
+.ggpp-import-key {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ggpp-fg-2);
+  white-space: nowrap;
+}
+.ggpp-import-row[data-tone="warn"] .ggpp-import-key {
+  color: var(--ggpp-warn);
+}
+.ggpp-import-count {
+  font: 600 11px/1.4 var(--ggpp-mono);
+  color: var(--ggpp-fg-3);
+}
+.ggpp-import-count[data-tone="on"] {
+  color: #4ade80;
+}
+:root:not([data-ggpp-theme="dark"]) .ggpp-import-count[data-tone="on"] {
+  color: #15803d;
+}
+.ggpp-import-count[data-tone="off"] {
+  color: #fbbf24;
+}
+:root:not([data-ggpp-theme="dark"]) .ggpp-import-count[data-tone="off"] {
+  color: #b45309;
+}
+.ggpp-import-count[data-tone="warn"] {
+  color: var(--ggpp-warn);
+}
+.ggpp-import-val {
+  font-size: 13px;
+  color: var(--ggpp-fg-2);
+}
+.ggpp-import-val strong {
+  font-weight: 600;
   color: var(--ggpp-fg);
-  font: 500 12px/1.4 var(--ggpp-mono);
+}
+.ggpp-import-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ggpp-import-code {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--ggpp-surface-2);
+  color: var(--ggpp-fg);
+  font: 12px/1.45 var(--ggpp-mono);
   overflow-wrap: anywhere;
 }
-.ggpp-import-chip[data-tone="on"] {
-  background: rgb(34 197 94 / 10%);
-  border-color: rgb(34 197 94 / 24%);
-}
-.ggpp-import-chip[data-tone="off"] {
-  background: rgb(245 158 11 / 10%);
-  border-color: rgb(245 158 11 / 24%);
-}
-.ggpp-import-chip[data-tone="accent"] {
-  background: color-mix(in srgb, var(--ggpp-accent) 11%, transparent);
-  border-color: color-mix(in srgb, var(--ggpp-accent) 26%, transparent);
-}
-.ggpp-import-chip[data-tone="warn"] {
-  background: color-mix(in srgb, var(--ggpp-warn) 12%, transparent);
-  border-color: color-mix(in srgb, var(--ggpp-warn) 28%, transparent);
-}
-.ggpp-import-chip-more {
+.ggpp-import-more {
   display: inline-flex;
   align-items: center;
-  padding: 3px 6px;
+  padding: 1px 4px;
   font-size: 12px;
-  color: var(--ggpp-fg-2);
+  color: var(--ggpp-fg-3);
 }
 .ggpp-import-empty {
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--ggpp-surface);
-  border: 1px solid var(--ggpp-border-soft);
-  color: var(--ggpp-fg-2);
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--ggpp-border-soft);
+  color: var(--ggpp-fg-3);
   font-size: 12.5px;
-  text-align: center;
 }
 .ggpp-import-undo-note {
   display: inline-flex;
@@ -468,37 +393,35 @@
   margin-right: auto;
   min-height: 36px;
   font-size: 12px;
-  color: var(--ggpp-fg-2);
+  color: var(--ggpp-fg-3);
   line-height: 1.4;
 }
 .ggpp-modal.ggpp-import-modal {
   border: 1px solid var(--ggpp-border);
-  border-radius: 20px;
-  box-shadow: 0 18px 48px rgb(0 0 0 / 42%);
-  overflow: hidden;
+  border-radius: 16px;
+  box-shadow: 0 10px 32px rgb(0 0 0 / 32%);
 }
 .ggpp-modal.ggpp-import-modal .ggpp-modal-head {
-  padding: 18px 22px 8px;
+  padding: 18px 20px 8px;
 }
 .ggpp-modal.ggpp-import-modal .ggpp-modal-head h2 {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 600;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
 }
 .ggpp-modal.ggpp-import-modal .ggpp-modal-body {
-  padding: 2px 22px 16px;
+  padding: 2px 20px 14px;
 }
 .ggpp-modal.ggpp-import-modal .ggpp-modal-foot {
   display: flex;
   align-items: center;
-  padding: 12px 22px 16px;
+  padding: 12px 20px 14px;
   gap: 8px;
   border-top: 1px solid var(--ggpp-border-soft);
-  background: color-mix(in srgb, var(--ggpp-surface) 45%, transparent);
 }
 .ggpp-modal.ggpp-import-modal .ggpp-modal-foot .ggpp-btn-primary {
   font-weight: 600;
-  padding: 0 20px;
+  padding: 0 18px;
 }
 
 .ggpp-sidenav-settings {

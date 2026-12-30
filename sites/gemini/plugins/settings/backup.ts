@@ -1034,97 +1034,85 @@ export function createBackupTabRenderer(opts: {
       const pv = await previewGgImport(U, kernel, parsed);
       const exportDate = s.exportedAt ? String(s.exportedAt).slice(0, 10) : "";
 
-      const renderChipList = (items: string[], tone: "on" | "off" | "accent" | "warn", maxVisible = 8) => {
+      const renderCodeTokens = (items: string[], maxVisible = 8) => {
         const shown = items.slice(0, maxVisible);
         const rest = items.length - shown.length;
         return h(
           "div",
-          { class: "ggpp-import-chips" },
-          ...shown.map((name) => h("code", { class: "ggpp-import-chip", "data-tone": tone }, name)),
-          rest > 0 && h("span", { class: "ggpp-import-chip-more" }, `+${rest} more`),
+          { class: "ggpp-import-tokens" },
+          ...shown.map((name) => h("code", { class: "ggpp-import-code" }, name)),
+          rest > 0 && h("span", { class: "ggpp-import-more" }, `+${rest} more`),
         );
       };
 
-      const renderSheetRow = (opts: {
-        tone: "on" | "off" | "accent" | "warn";
-        label: string;
-        badge: string;
-        items?: string[];
-      }) =>
-        h(
-          "div",
-          { class: "ggpp-import-sheet-row", "data-tone": opts.tone },
-          h(
-            "div",
-            { class: "ggpp-import-row-head" },
-            h("span", { class: "ggpp-import-dot", "data-tone": opts.tone, "aria-hidden": "true" }),
-            h("span", { class: "ggpp-import-row-label" }, opts.label),
-            h("span", { class: "ggpp-import-badge", "data-tone": opts.tone }, opts.badge),
-          ),
-          opts.items && opts.items.length > 0 && renderChipList(opts.items, opts.tone),
-        );
-
-      const makeMetricCell = (
+      const renderRow = (
         label: string,
-        primary: string,
-        suffix?: string,
-        opts?: { accent?: boolean },
+        value: HTMLElement | string,
+        opts?: { count?: string; tone?: "on" | "off" | "warn" },
       ) =>
         h(
           "div",
-          { class: "ggpp-import-metric" },
-          h("div", { class: "ggpp-import-metric-label" }, label),
+          { class: "ggpp-import-row", "data-tone": opts?.tone },
           h(
             "div",
-            { class: "ggpp-import-metric-row" },
-            h(
-              "span",
-              { class: "ggpp-import-metric-val", "data-accent": opts?.accent ? "1" : undefined },
-              primary,
-            ),
-            suffix && h("span", { class: "ggpp-import-metric-unit" }, suffix),
+            { class: "ggpp-import-key" },
+            h("span", null, label),
+            opts?.count &&
+              h("span", { class: "ggpp-import-count", "data-tone": opts.tone }, opts.count),
           ),
+          typeof value === "string"
+            ? h("div", { class: "ggpp-import-val" }, value)
+            : value,
         );
 
-      const metricCells: HTMLElement[] = [
-        makeMetricCell("Plugins", String(s.enabled), `/ ${s.plugins}`),
-        makeMetricCell("Settings", String(pv.changed), pv.changed > 0 ? "changed" : "unchanged", {
-          accent: pv.changed > 0,
-        }),
-        makeMetricCell("Themes", String(s.themes), s.quickCss ? "+ Quick CSS" : undefined),
-      ];
+      const metaSegments: Array<string | HTMLElement> = [];
+      const pushMeta = (count: string, label: string) => {
+        if (metaSegments.length > 0) {
+          metaSegments.push(h("span", { class: "ggpp-import-sep", "aria-hidden": "true" }, "·"));
+        }
+        metaSegments.push(
+          h(
+            "span",
+            { class: "ggpp-import-meta-item" },
+            count ? h("strong", null, count) : null,
+            count ? ` ${label}` : label,
+          ),
+        );
+      };
+      pushMeta(String(s.plugins), `plugin${s.plugins === 1 ? "" : "s"} (${s.enabled} enabled)`);
+      pushMeta(String(s.themes), `theme${s.themes === 1 ? "" : "s"}`);
+      if (s.quickCss) pushMeta("", "Quick CSS");
       if (s.dataPlugins > 0) {
-        metricCells.push(makeMetricCell("Plugin data", String(s.dataPlugins), "stored"));
+        pushMeta(String(s.dataPlugins), "plugin data");
       }
 
-      const sheetRows = [
+      const rows = [
         pv.turnOn.length > 0 &&
-          renderSheetRow({
+          renderRow("Turns on", renderCodeTokens(pv.turnOn), {
+            count: `+${pv.turnOn.length}`,
             tone: "on",
-            label: "Turns on",
-            badge: `+${pv.turnOn.length}`,
-            items: pv.turnOn,
           }),
         pv.turnOff.length > 0 &&
-          renderSheetRow({
+          renderRow("Turns off", renderCodeTokens(pv.turnOff), {
+            count: `−${pv.turnOff.length}`,
             tone: "off",
-            label: "Turns off",
-            badge: `−${pv.turnOff.length}`,
-            items: pv.turnOff,
           }),
+        pv.changed > 0 &&
+          renderRow(
+            "Plugin settings",
+            h(
+              "div",
+              { class: "ggpp-import-val" },
+              h("strong", null, String(pv.changed)),
+              ` setting${pv.changed === 1 ? "" : "s"} modified`,
+            ),
+          ),
         pv.changedData.length > 0 &&
-          renderSheetRow({
-            tone: "accent",
-            label: "Configuration data",
-            badge: `${pv.changedData.length}`,
-            items: pv.changedData,
-          }),
+          renderRow("Config data", renderCodeTokens(pv.changedData)),
         pv.invalid.length > 0 &&
-          renderSheetRow({
+          renderRow("Skipped invalid", renderCodeTokens(formatInvalidSummary(pv.invalid)), {
+            count: `${pv.invalid.length}`,
             tone: "warn",
-            label: "Skipped invalid values (kept defaults)",
-            badge: `${pv.invalid.length}`,
-            items: formatInvalidSummary(pv.invalid),
           }),
       ].filter(Boolean) as HTMLElement[];
 
@@ -1133,14 +1121,18 @@ export function createBackupTabRenderer(opts: {
         { class: "ggpp-import-preview", "data-ggpp-import-preview": "" },
         h(
           "div",
-          { class: "ggpp-import-subbar" },
-          h("span", { class: "ggpp-import-subbar-text" }, "Replaces current GG++ configuration"),
-          exportDate && h("span", { class: "ggpp-import-ver" }, `exported ${exportDate}`),
+          { class: "ggpp-import-head-meta" },
+          h(
+            "div",
+            { class: "ggpp-import-lead" },
+            h("span", null, "Replaces current GG++ settings"),
+            exportDate && h("span", { class: "ggpp-import-date" }, exportDate),
+          ),
+          h("div", { class: "ggpp-import-meta" }, ...metaSegments),
         ),
-        h("div", { class: "ggpp-import-metrics", "data-cols": String(metricCells.length) }, ...metricCells),
-        sheetRows.length > 0
-          ? h("div", { class: "ggpp-import-sheet" }, ...sheetRows)
-          : h("div", { class: "ggpp-import-empty" }, "No plugin toggle or data differences detected."),
+        rows.length > 0
+          ? h("div", { class: "ggpp-import-list" }, ...rows)
+          : h("div", { class: "ggpp-import-empty" }, "No differences from your current settings."),
       );
 
       const confirmed = await new Promise<boolean>((resolve) => {
@@ -1153,7 +1145,7 @@ export function createBackupTabRenderer(opts: {
         };
         const m = ui.modal({
           title: "Import settings?",
-          width: 520,
+          width: 480,
           content: previewNode,
           footer: [
             h("span", { class: "ggpp-import-undo-note" }, "You can undo the import afterwards."),
