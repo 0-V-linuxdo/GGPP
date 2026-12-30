@@ -1,3 +1,8 @@
+## 0.2.303
+
+- **Align Legacy Angular Task Thinking Level Submenu 1:1 With Native `gem-menu` Styling (`TaskThinking`)**:
+  - **Match Native Typography, Geometry & Left-Aligned Checkmarks**: Apply `"Google Sans Flex", "Google Sans", "Helvetica Neue", Roboto, sans-serif` (`13px / 17px`, weight `400`) across the trigger row, badge, and submenu options; align the `Thinking level` trigger row with a `20px` leading spacer, `36px` height, `12px` radius, and zero border; style the flyout `<gem-menu>` with `20px` border-radius, `8px` padding, borderless surface inherited from the parent `<gem-menu>`, left-side `20px` checkmark column (`52px` row height), and transparent selected background matching Gemini's native Chat-mode thinking submenu.
+
 ## 0.2.302
 
 - **Fix Legacy Angular UI Task-Mode Thinking Level Submenu & Trigger Badge (`TaskThinking`, `BetterModeSelect`)**:

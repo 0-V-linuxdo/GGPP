@@ -195,53 +195,67 @@ function ensureLegacyStyle(doc: Document): void {
       display: inline-flex;
       align-items: center;
       margin-inline-start: 4px;
-      font-size: 0.85em;
-      font-weight: 500;
-      opacity: 0.78;
-      line-height: 1;
+      font-family: "Google Sans Flex", "Google Sans", "Helvetica Neue", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 17px;
+      color: var(--gem-sys-color--on-surface-variant, color-mix(in srgb, currentColor 65%, transparent));
       pointer-events: none;
     }
     gem-menu-item[${TRIGGER_ITEM_ATTR}="1"] {
       position: relative;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 14px;
-      min-height: 44px;
+      gap: 8px;
+      padding: 8px 10px 8px 8px !important;
+      min-height: 36px;
       box-sizing: border-box;
       cursor: pointer;
       user-select: none;
-      border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
-      margin-top: 4px;
-      border-radius: 8px;
+      border: none;
+      margin: 0;
+      border-radius: 12px;
+      background: transparent;
       color: var(--gem-sys-color--on-surface, inherit);
-      font-size: 14px;
-      line-height: 20px;
+      font-family: "Google Sans Flex", "Google Sans", "Helvetica Neue", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 17px;
     }
     gem-menu-item[${TRIGGER_ITEM_ATTR}="1"]:hover,
     gem-menu-item[${TRIGGER_ITEM_ATTR}="1"][aria-expanded="true"] {
       background: var(--gem-sys-color--surface-container-highest, color-mix(in srgb, currentColor 8%, transparent));
     }
-    .ggpp-tt-legacy-trigger-row {
-      display: flex;
+    .ggpp-tt-legacy-leading {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      display: inline-flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      width: 100%;
+      justify-content: center;
       pointer-events: none;
     }
     .ggpp-tt-legacy-trigger-label {
-      font-weight: 500;
+      flex: 1;
+      min-width: 0;
+      font-family: "Google Sans Flex", "Google Sans", "Helvetica Neue", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 17px;
+      color: inherit;
       white-space: nowrap;
+      pointer-events: none;
     }
-    .ggpp-tt-legacy-trigger-right {
+    .ggpp-tt-legacy-trigger-arrow {
+      flex: none;
+      width: 20px;
+      height: 20px;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      color: var(--gem-sys-color--on-surface-variant, color-mix(in srgb, currentColor 70%, transparent));
-      font-size: 12px;
-      white-space: nowrap;
+      justify-content: center;
+      color: inherit;
+      opacity: 0.85;
+      pointer-events: none;
     }
     .ggpp-tt-legacy-submenu-wrap {
       position: fixed;
@@ -255,63 +269,69 @@ function ensureLegacyStyle(doc: Document): void {
     gem-menu[${SUBMENU_ATTR}="1"] {
       display: flex;
       flex-direction: column;
-      gap: 2px;
-      min-width: 210px;
-      padding: 6px;
-      border-radius: 14px;
-      background: var(--gem-sys-color--surface-container, #1e1f20);
-      color: var(--gem-sys-color--on-surface, #e3e3e3);
-      border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      gap: 0;
+      min-width: 165px;
+      width: max-content;
+      padding: 8px;
+      border-radius: 20px;
+      background: var(--gem-sys-color--surface-container, rgb(31, 31, 31));
+      color: var(--gem-sys-color--on-surface, rgb(230, 230, 230));
+      border: none;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
       box-sizing: border-box;
+      font-family: "Google Sans Flex", "Google Sans", "Helvetica Neue", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     gem-menu[${SUBMENU_ATTR}="1"] gem-menu-item[${LEVEL_ATTR}] {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 8px 12px !important;
-      border-radius: 10px;
+      gap: 8px;
+      min-height: 52px;
+      padding: 8px 10px 8px 8px !important;
+      border-radius: 12px;
       cursor: pointer;
       user-select: none;
       min-width: 0;
+      background: transparent;
       box-sizing: border-box;
+      font-family: "Google Sans Flex", "Google Sans", "Helvetica Neue", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     gem-menu[${SUBMENU_ATTR}="1"] gem-menu-item[${LEVEL_ATTR}]:hover {
       background: var(--gem-sys-color--surface-container-highest, color-mix(in srgb, currentColor 8%, transparent));
     }
-    gem-menu[${SUBMENU_ATTR}="1"] gem-menu-item[${LEVEL_ATTR}][aria-checked="true"] {
-      background: var(--gem-sys-color--secondary-container, color-mix(in srgb, currentColor 12%, transparent));
-    }
-    .ggpp-tt-legacy-opt-text {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      min-width: 0;
-    }
-    .ggpp-tt-legacy-opt-title {
-      font-size: 14px;
-      font-weight: 500;
-      line-height: 18px;
-      white-space: nowrap;
-    }
-    .ggpp-tt-legacy-opt-desc {
-      font-size: 12px;
-      line-height: 16px;
-      color: var(--gem-sys-color--on-surface-variant, color-mix(in srgb, currentColor 68%, transparent));
-      white-space: nowrap;
-    }
     .ggpp-tt-legacy-opt-check {
       flex: none;
-      width: 16px;
-      height: 16px;
+      width: 20px;
+      height: 20px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      color: inherit;
       opacity: 0;
     }
     gem-menu[${SUBMENU_ATTR}="1"] gem-menu-item[${LEVEL_ATTR}][aria-checked="true"] .ggpp-tt-legacy-opt-check {
       opacity: 1;
+    }
+    .ggpp-tt-legacy-opt-text {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      min-width: 0;
+    }
+    .ggpp-tt-legacy-opt-title {
+      font-family: "Google Sans Flex", "Google Sans", "Helvetica Neue", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 17px;
+      color: inherit;
+      white-space: nowrap;
+    }
+    .ggpp-tt-legacy-opt-desc {
+      font-family: "Google Sans Flex", "Google Sans", "Helvetica Neue", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 17px;
+      color: var(--gem-sys-color--on-surface-variant, color-mix(in srgb, currentColor 55%, transparent));
+      white-space: nowrap;
     }
   `;
   (doc.head ?? doc.documentElement)?.appendChild(style);
@@ -539,27 +559,20 @@ export function syncLegacyTaskThinkingSubmenu(
     triggerItem.setAttribute(TRIGGER_ITEM_ATTR, "1");
     triggerItem.className = "ggpp-tt-legacy-trigger";
 
-    const row = doc.createElement("div");
-    row.className = "ggpp-tt-legacy-trigger-row";
+    const leadingSpacer = doc.createElement("span");
+    leadingSpacer.className = "ggpp-tt-legacy-leading";
 
     const labelEl = doc.createElement("span");
     labelEl.className = "ggpp-tt-legacy-trigger-label";
     labelEl.textContent = copy.headerTitle;
 
-    const rightEl = doc.createElement("span");
-    rightEl.className = "ggpp-tt-legacy-trigger-right";
+    const arrowWrap = doc.createElement("span");
+    arrowWrap.className = "ggpp-tt-legacy-trigger-arrow";
+    arrowWrap.appendChild(createSvgIcon(doc, "M10 17l5-5-5-5", 16));
 
-    const currentEl = doc.createElement("span");
-    currentEl.className = "ggpp-tt-legacy-trigger-current";
-    currentEl.textContent = (copy.options.find((o) => o.level === normLevel) ?? copy.options[2]).title;
-
-    const arrowSvg = createSvgIcon(doc, "M9 6l6 6-6 6", 15);
-    rightEl.appendChild(currentEl);
-    rightEl.appendChild(arrowSvg);
-
-    row.appendChild(labelEl);
-    row.appendChild(rightEl);
-    triggerItem.appendChild(row);
+    triggerItem.appendChild(leadingSpacer);
+    triggerItem.appendChild(labelEl);
+    triggerItem.appendChild(arrowWrap);
 
     const wrap = doc.createElement("div");
     wrap.className = "submenu-container ggpp-tt-legacy-submenu-wrap";
@@ -573,6 +586,17 @@ export function syncLegacyTaskThinkingSubmenu(
     subMenu.setAttribute(SUBMENU_ATTR, "1");
     subMenu.setAttribute("data-ggpp-thinking-submenu", "1");
     subMenu.className = "ggpp-tt-legacy-submenu";
+    try {
+      const outerCs = (opts.windowObj ?? (typeof window !== "undefined" ? window : null))?.getComputedStyle?.(menu);
+      if (outerCs?.backgroundColor && outerCs.backgroundColor !== "rgba(0, 0, 0, 0)") {
+        subMenu.style.backgroundColor = outerCs.backgroundColor;
+      }
+      if (outerCs?.color) {
+        subMenu.style.color = outerCs.color;
+      }
+    } catch {
+      /* ignore in stub test DOMs */
+    }
 
     for (const opt of copy.options) {
       const item = doc.createElement("gem-menu-item");
@@ -581,6 +605,10 @@ export function syncLegacyTaskThinkingSubmenu(
       item.setAttribute(LEVEL_ATTR, String(opt.level));
       item.setAttribute("aria-checked", opt.level === normLevel ? "true" : "false");
       if (opt.level === normLevel) item.classList.add("selected");
+
+      const checkEl = doc.createElement("span");
+      checkEl.className = "ggpp-tt-legacy-opt-check";
+      checkEl.appendChild(createSvgIcon(doc, "M5 13l4 4L19 7", 16));
 
       const textCol = doc.createElement("div");
       textCol.className = "ggpp-tt-legacy-opt-text";
@@ -593,12 +621,8 @@ export function syncLegacyTaskThinkingSubmenu(
       textCol.appendChild(titleEl);
       textCol.appendChild(descEl);
 
-      const checkEl = doc.createElement("span");
-      checkEl.className = "ggpp-tt-legacy-opt-check";
-      checkEl.appendChild(createSvgIcon(doc, "M5 13l4 4L19 7", 15));
-
-      item.appendChild(textCol);
       item.appendChild(checkEl);
+      item.appendChild(textCol);
 
       item.addEventListener("click", (ev) => {
         ev.stopPropagation();
