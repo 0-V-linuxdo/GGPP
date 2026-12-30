@@ -748,8 +748,11 @@ export default definePlugin({
         const stateKey = `${activelyGenerating ? "1" : "0"}|${hasModelText}|${thoughtState}`;
         const width = el.offsetWidth ?? 0;
         const cached = width > 0 ? anchorCache.get(el) : undefined;
+        const staleZeroWithThinking =
+          cached?.start === 0 && Boolean(thoughtBtn || el.querySelector?.("spark-thinking-steps, model-thoughts"));
         if (
           cached &&
+          !staleZeroWithThinking &&
           cached.width === width &&
           cached.layoutEpoch === layoutEpoch &&
           cached.stateKey === stateKey &&

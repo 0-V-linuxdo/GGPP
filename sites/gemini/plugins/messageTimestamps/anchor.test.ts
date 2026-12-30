@@ -944,4 +944,23 @@ describe("buildUserFallbackKey & chronological guard", () => {
       }),
     ).toEqual({ timestamp: t2040Reply - 1000, corrupted: true });
   });
+
+  test("aligns Legacy Angular centered <spark-thinking-steps> even when full-width .markdown starts at host left", () => {
+    const host = {
+      querySelectorAll(sel: string) {
+        if (sel.includes("spark-thinking-steps")) {
+          return [{ getBoundingClientRect: () => ({ left: 531, width: 708, height: 28 }) }];
+        }
+        if (sel.includes(".markdown")) {
+          return [{ getBoundingClientRect: () => ({ left: 300, width: 1169, height: 24 }) }];
+        }
+        return [];
+      },
+    };
+    const start = resolveModelTimestampStart(host, 300, {
+      modelText: ".markdown",
+      thoughts: "model-thoughts",
+    });
+    expect(start).toBe(231);
+  });
 });

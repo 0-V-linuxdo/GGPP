@@ -1,3 +1,8 @@
+## 0.2.306
+
+- **Fix Misaligned Timestamp Position Above Centered `<spark-thinking-steps>` on Legacy Angular UI (`MessageTimestamps`)**:
+  - **Prioritize Centered `<spark-thinking-steps>` Over Full-Width Wrappers & Bypass Stale `0px` Cache**: In `resolveModelTimestampStart()`, check centered `<spark-thinking-steps>` / `.thinking-header` before full-width `.markdown` wrappers or stray `0px` text nodes (and include `spark-thinking-steps` in `THINKING_HEADER_LABEL_ANCESTOR_SEL`), and in `computeAnchorAlignment()` bypass any cached `start === 0` entry whenever a thinking block is mounted so timestamps never remain pinned at the far left (`0px`) above centered Legacy Angular thinking headers.
+
 ## 0.2.305
 
 - **Prevent Legacy Angular UI From Reverting the Selected Model After Inline Edit Submit (`TaskThinking`, `BetterModeSelect`)**:

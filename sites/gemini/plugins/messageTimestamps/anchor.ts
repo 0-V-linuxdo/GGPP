@@ -38,6 +38,7 @@ const IGNORED_TEXT_ANCESTOR_SEL = [
 
 const THINKING_HEADER_LABEL_ANCESTOR_SEL = [
   "spark-thinking-steps .thinking-header",
+  "spark-thinking-steps",
   ".thinking-header",
   "[data-testid='spark-thinking-steps-header']",
   "[data-test-id='spark-thinking-steps-header']",
@@ -250,17 +251,33 @@ export function resolveModelTimestampStart(
 ): number | null {
   const hostPaddingLeft = getHostPaddingLeft(host);
   const textStart = resolveFirstVisibleTextStart(host, boxLeft, hostPaddingLeft);
-  if (textStart !== null && (textStart.offset > 0 || textStart.authoritative)) return textStart.offset;
+  if (textStart !== null && textStart.offset > 0) return textStart.offset;
+
+  // Guard against a stray 0px text node shadowing a centered `<spark-thinking-steps>`
+  // header on Legacy Angular UI (where `model-response` spans full width while
+  // `spark-thinking-steps` is centered ~230px to the right).
+  const sparkNodes = host.querySelectorAll(
+    "[data-testid='spark-thinking-steps-header'], spark-thinking-steps .thinking-header, spark-thinking-steps",
+  );
+  for (let i = 0; i < sparkNodes.length; i++) {
+    const rect = sparkNodes[i].getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) continue;
+    const offset = Math.max(0, Math.round(rect.left - boxLeft - hostPaddingLeft));
+    if (offset > 4) return offset;
+  }
+
+  if (textStart !== null && textStart.authoritative) return textStart.offset;
 
   const prioritySelectors = [
+    "[data-testid='spark-thinking-steps-header']",
+    "spark-thinking-steps .thinking-header",
+    "spark-thinking-steps",
     `${selectors.modelText} > *`,
     selectors.modelText,
     `${selectors.thoughts} :is(.thoughts-header-button, [data-test-id='thoughts-header-button'])`,
     `${selectors.thoughts} button`,
     `${selectors.thoughts} .thoughts-header`,
     `button[aria-expanded], [data-test-id*="thought" i] button, [class*="thought" i] button, [class*="thinking" i] button`,
-    "[data-testid='spark-thinking-steps-header']",
-    "spark-thinking-steps .thinking-header",
     "message-content",
     "[data-model-response-turn-id]",
     selectors.thoughts,
