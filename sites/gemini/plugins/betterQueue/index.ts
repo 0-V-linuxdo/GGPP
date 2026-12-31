@@ -93,7 +93,7 @@ export { clearComposerNativeQuote, findComposerNativeQuoteEl, readComposerNative
 
 export interface BetterQueueApi {
   hasPendingAutoSend: (targetConvId?: string | null) => boolean;
-  shouldInterceptSubmit: (opts?: { altKey?: boolean }) => boolean;
+  shouldInterceptSubmit: (opts?: { altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }) => boolean;
 }
 
 /**
@@ -1045,7 +1045,9 @@ export default definePlugin({
           document.documentElement.dataset.ggppRewriting === "1" ||
           e.key !== "Enter" ||
           (e.shiftKey && !e.altKey) ||
-          (e.altKey && (e.ctrlKey || e.metaKey)) ||
+          e.ctrlKey ||
+          e.metaKey ||
+          e.repeat ||
           e.isComposing ||
           e.keyCode === 229
         ) {
@@ -1066,6 +1068,8 @@ export default definePlugin({
       if (
         !e.isTrusted ||
         ("button" in e && typeof (e as MouseEvent).button === "number" && (e as MouseEvent).button !== 0) ||
+        (e as MouseEvent).ctrlKey ||
+        (e as MouseEvent).metaKey ||
         e.defaultPrevented ||
         bypassSendClick ||
         document.documentElement.dataset.ggppAcSending === "1" ||
@@ -1089,6 +1093,8 @@ export default definePlugin({
       (e) => {
         if (
           bypassSendClick ||
+          (e as MouseEvent).ctrlKey ||
+          (e as MouseEvent).metaKey ||
           document.documentElement.dataset.ggppAcSending === "1" ||
           document.documentElement.dataset.ggppCiSending === "1" ||
           document.documentElement.dataset.ggppRewriting === "1" ||
@@ -1737,7 +1743,8 @@ export default definePlugin({
           findNextAutoSendCandidate(list(ak), Date.now(), ctx.settings.sendCountdownOnReplyEnd !== false),
         );
       },
-      shouldInterceptSubmit: (opts?: { altKey?: boolean }): boolean => {
+      shouldInterceptSubmit: (opts?: { altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }): boolean => {
+        if (opts?.ctrlKey || opts?.metaKey) return false;
         if (sending || enqueueingAttachment || bypassEnterKey || bypassSendClick) return false;
         const ds = document.documentElement?.dataset;
         if (ds?.ggppAcSending === "1" || ds?.ggppCiSending === "1" || ds?.ggppRewriting === "1") return false;

@@ -38,6 +38,9 @@ import {
   isSameOrAdoptedConversation,
   isStableDomId,
   isValidTimestampStorageKey,
+  LOCAL_RECENT_END_KEY,
+  LOCAL_RECENT_KEY,
+  LOCAL_RECENT_MAX,
   MAX_RESPONSE_DURATION_MS,
   MAX_STORED_TIMESTAMPS,
   NEW_CONV_BUCKET,
@@ -129,9 +132,14 @@ export default definePlugin({
     const convBucket = (cid: string | null | undefined) =>
       normalizeConversationId(cid) || cid || NEW_CONV_BUCKET;
 
-    const hydrateSessionMap = (storageKey: string, target: Record<string, number>) => {
+    const hydrateStorageMap = (
+      storage: Storage | undefined | null,
+      storageKey: string,
+      target: Record<string, number>,
+    ) => {
       try {
-        const raw = sessionStorage.getItem(storageKey);
+        if (!storage) return;
+        const raw = storage.getItem(storageKey);
         if (!raw) return;
         const parsed = JSON.parse(raw) as Record<string, unknown>;
         if (!parsed || typeof parsed !== "object") return;
@@ -144,8 +152,10 @@ export default definePlugin({
         /* ignore */
       }
     };
-    hydrateSessionMap(SESSION_RECENT_KEY, stamps);
-    hydrateSessionMap(SESSION_RECENT_END_KEY, endStamps);
+    hydrateStorageMap(typeof localStorage !== "undefined" ? localStorage : null, LOCAL_RECENT_KEY, stamps);
+    hydrateStorageMap(typeof localStorage !== "undefined" ? localStorage : null, LOCAL_RECENT_END_KEY, endStamps);
+    hydrateStorageMap(typeof sessionStorage !== "undefined" ? sessionStorage : null, SESSION_RECENT_KEY, stamps);
+    hydrateStorageMap(typeof sessionStorage !== "undefined" ? sessionStorage : null, SESSION_RECENT_END_KEY, endStamps);
     for (const [k, end] of Object.entries(endStamps)) {
       const start = stamps[k];
       if (start !== undefined && (end - start > MAX_RESPONSE_DURATION_MS || end < start - 5_000)) {
@@ -153,16 +163,40 @@ export default definePlugin({
       }
     }
 
-    const writeSessionMap = (storageKey: string, source: Record<string, number>) => {
+    const writeBoundedStorageMap = (
+      storage: Storage | undefined | null,
+      storageKey: string,
+      source: Record<string, number>,
+      maxEntries: number,
+    ) => {
       try {
+        if (!storage) return;
         const entries = Object.entries(source).filter(([, v]) => Number.isFinite(v) && v > 0);
         entries.sort((a, b) => b[1] - a[1]);
         const out: Record<string, number> = {};
-        for (const [k, v] of entries.slice(0, SESSION_RECENT_MAX)) out[k] = v;
-        sessionStorage.setItem(storageKey, JSON.stringify(out));
+        for (const [k, v] of entries.slice(0, maxEntries)) out[k] = v;
+        storage.setItem(storageKey, JSON.stringify(out));
       } catch {
-        /* ignore */
+        /* ignore quota / privacy errors */
       }
+    };
+
+    const writeSessionMap = (storageKey: string, source: Record<string, number>) => {
+      writeBoundedStorageMap(
+        typeof sessionStorage !== "undefined" ? sessionStorage : null,
+        storageKey,
+        source,
+        SESSION_RECENT_MAX,
+      );
+    };
+
+    const writeLocalMap = (storageKey: string, source: Record<string, number>) => {
+      writeBoundedStorageMap(
+        typeof localStorage !== "undefined" ? localStorage : null,
+        storageKey,
+        source,
+        LOCAL_RECENT_MAX,
+      );
     };
 
     const SESSION_CONV_ENDS_KEY = "ggpp:mt:conv-ends:v1";
@@ -254,6 +288,8 @@ export default definePlugin({
     let activeReplyTargetEl: HTMLElement | null = null;
     let pendingEndTimer: ReturnType<typeof setTimeout> | undefined;
     let relabelScheduled = false;
+    let immediateRelabelQueued = false;
+    let isRelabeling = false;
     let lastSettledSnap = "";
     let lastSettledEls: HTMLElement[] = [];
     let lastSettledModelCount = -1;
@@ -327,6 +363,8 @@ export default definePlugin({
       saveTimer = undefined;
       writeSessionMap(SESSION_RECENT_KEY, stamps);
       writeSessionMap(SESSION_RECENT_END_KEY, endStamps);
+      writeLocalMap(LOCAL_RECENT_KEY, stamps);
+      writeLocalMap(LOCAL_RECENT_END_KEY, endStamps);
       if (!idbHydrated) return;
       if (saveDirty) {
         saveDirty = false;
@@ -382,6 +420,10 @@ export default definePlugin({
     };
     markCurrentDomAsColdLoaded();
 
+    ctx.provide?.("messageTimestamps", {
+      isHydrated: () => idbHydrated,
+    });
+
     void Promise.all([
       Promise.resolve(ctx.data?.get?.<Record<string, number>>("stamps", {}) ?? {}),
       Promise.resolve(ctx.data?.get?.<Record<string, number>>("endStamps", {}) ?? {}),
@@ -407,10 +449,13 @@ export default definePlugin({
         idbHydrated = true;
         if (saveDirty || endSaveDirty) flushSave();
         relabel();
+        (ctx as any).emit?.("ggpp:timestamps-hydrated");
       })
       .catch(() => {
         idbHydrated = true;
         if (saveDirty || endSaveDirty) flushSave();
+        relabel();
+        (ctx as any).emit?.("ggpp:timestamps-hydrated");
       });
 
     ctx.on("data:changed", ({ key: k, value }: { key: string; value: Record<string, number> }) => {
@@ -975,6 +1020,10 @@ export default definePlugin({
 
     function relabel() {
       relabelScheduled = false;
+      immediateRelabelQueued = false;
+      if (isRelabeling) return;
+      isRelabeling = true;
+      try {
       const cid = gemini.route().conversationId;
       const msgs = rawMessages();
       if (msgs.length === 0) return;
@@ -1045,6 +1094,133 @@ export default definePlugin({
             // `snap.isTerminal === false`); inherit its paired first `<model-response>`'s authoritative `timestampMs`
             // when `user` lacks its own `timestampMs`, and reject copied parent timestamps that violate monotonicity.
             let rawFiberTs = typeof snap?.timestampMs === "number" && snap.timestampMs > 0 ? snap.timestampMs : undefined;
+            if (!isUser && info && info.subIndex > 0) {
+              let ownerUserForSub = -1;
+              for (let u = i - 1; u >= 0; u--) {
+                if (msgs[u].role === "user" && userHasContent[u]) {
+                  ownerUserForSub = u;
+                  break;
+                }
+              }
+              let maxSibStart: number | undefined;
+              let maxSibEnd: number | undefined;
+              for (let j = ownerUserForSub + 1; j < i; j++) {
+                if (msgs[j].role !== "model") continue;
+                const sibTs =
+                  starts[j] ??
+                  (typeof snaps[j]?.timestampMs === "number" && snaps[j]!.timestampMs! > 0
+                    ? snaps[j]!.timestampMs
+                    : undefined);
+                if (sibTs !== undefined) {
+                  if (maxSibStart === undefined || sibTs > maxSibStart) maxSibStart = sibTs;
+                  if (rawFiberTs !== undefined && (Math.abs(rawFiberTs - sibTs) <= 1_000 || rawFiberTs < sibTs - 1_000)) {
+                    rawFiberTs = undefined;
+                  }
+                }
+                let sibEnd = pendingEndStamps.get(msgs[j].el);
+                if (sibEnd === undefined && infos[j]) {
+                  for (const sk of [...infos[j]!.stableKeys, infos[j]!.key, ...infos[j]!.fallbackKeys]) {
+                    if (sk && endStamps[sk] !== undefined) {
+                      sibEnd = endStamps[sk];
+                      break;
+                    }
+                  }
+                }
+                if (
+                  sibEnd === undefined &&
+                  typeof snaps[j]?.responseTimestampMs === "number" &&
+                  snaps[j]!.responseTimestampMs! > 0
+                ) {
+                  sibEnd = snaps[j]!.responseTimestampMs;
+                }
+                if (
+                  sibEnd === undefined &&
+                  sibTs !== undefined &&
+                  typeof snaps[j]?.serverE2eMs === "number" &&
+                  snaps[j]!.serverE2eMs! > 0
+                ) {
+                  sibEnd = sibTs + snaps[j]!.serverE2eMs!;
+                }
+                if (sibEnd !== undefined && (maxSibEnd === undefined || sibEnd > maxSibEnd)) {
+                  maxSibEnd = sibEnd;
+                }
+              }
+
+              // Self-heal `subIndex > 0` continuation replies whose stored `startVal` was previously
+              // poisoned by an earlier sibling's shared parent `TurnContext.timestampMs` (e.g. `23:30 - 23:57`
+              // with `5m 17s` timer after `23:30 - 23:45`, or `00:17` timestamp with `10m 0s` live timer at `00:33`).
+              const poisonedByParentSibling =
+                startVal !== undefined &&
+                ((maxSibStart !== undefined && startVal <= maxSibStart + 1_000) ||
+                  (maxSibEnd !== undefined && startVal < maxSibEnd - 2_000));
+              if (poisonedByParentSibling) {
+                const prevPoisonedSub = startVal!;
+                const sibFloor = Math.max(maxSibStart ?? 0, maxSibEnd ?? 0);
+                const badgeEl = m.el.querySelector?.<HTMLElement>(".ggpp-response-timer") ?? null;
+                const badgeElapsedRaw = Number(badgeEl?.dataset?.elapsedMs ?? badgeEl?.getAttribute?.("data-elapsed-ms"));
+                const validBadgeDur =
+                  Number.isFinite(badgeElapsedRaw) &&
+                  badgeElapsedRaw > 0 &&
+                  badgeElapsedRaw <= MAX_RESPONSE_DURATION_MS
+                    ? badgeElapsedRaw
+                    : typeof snap?.serverE2eMs === "number" &&
+                        snap.serverE2eMs > 0 &&
+                        snap.serverE2eMs <= MAX_RESPONSE_DURATION_MS
+                      ? snap.serverE2eMs
+                      : undefined;
+
+                let healedSubStart: number | undefined;
+                if (isTailModelActivelyGenerating(m.el, msgs)) {
+                  if (
+                    activeReplyStart > sibFloor &&
+                    isSameOrAdoptedConversation(activeReplyIn, cid) &&
+                    now - activeReplyStart <= MAX_RESPONSE_DURATION_MS
+                  ) {
+                    healedSubStart = activeReplyStart;
+                  } else if (validBadgeDur !== undefined && now - validBadgeDur >= sibFloor - 2_000) {
+                    healedSubStart = now - validBadgeDur;
+                  }
+                } else {
+                  let ownEnd = pendingEndStamps.get(m.el);
+                  if (ownEnd === undefined) {
+                    for (const ok of [...info.stableKeys, info.key, ...info.fallbackKeys]) {
+                      if (ok && endStamps[ok] !== undefined) {
+                        ownEnd = endStamps[ok];
+                        break;
+                      }
+                    }
+                  }
+                  if (
+                    ownEnd === undefined &&
+                    typeof snap?.responseTimestampMs === "number" &&
+                    snap.responseTimestampMs > 0
+                  ) {
+                    ownEnd = snap.responseTimestampMs;
+                  }
+                  if (
+                    ownEnd !== undefined &&
+                    validBadgeDur !== undefined &&
+                    ownEnd - validBadgeDur >= sibFloor - 5_000
+                  ) {
+                    healedSubStart = Math.max(sibFloor, ownEnd - validBadgeDur);
+                  }
+                }
+
+                startVal = healedSubStart;
+                if (healedSubStart !== undefined) {
+                  pendingStamps.set(m.el, healedSubStart);
+                  persistStartToInfo(info, healedSubStart, prevPoisonedSub);
+                } else {
+                  pendingStamps.delete(m.el);
+                  for (const pk of [...info.stableKeys, ...info.fallbackKeys]) {
+                    if (pk && stamps[pk] === prevPoisonedSub) {
+                      delete stamps[pk];
+                      save();
+                    }
+                  }
+                }
+              }
+            }
             if (
               rawFiberTs === undefined &&
               isUser &&
@@ -1159,7 +1335,7 @@ export default definePlugin({
                       ? pairedStart - 1000
                       : activeReplyStart > 0 &&
                           isSameOrAdoptedConversation(activeReplyIn, cid) &&
-                          now - activeReplyStart <= 30 * 60_000 &&
+                          now - activeReplyStart <= MAX_RESPONSE_DURATION_MS &&
                           (prevT === undefined || activeReplyStart > prevT + 1_000)
                         ? activeReplyStart - 1000
                         : now;
@@ -1295,7 +1471,7 @@ export default definePlugin({
                 const pairedUserRecentlyStamped =
                   ownerUserIdx >= 0 &&
                   starts[ownerUserIdx] !== undefined &&
-                  now - starts[ownerUserIdx]! <= 15 * 60_000;
+                  now - starts[ownerUserIdx]! <= MAX_RESPONSE_DURATION_MS;
                 if (
                   shouldAutoStampLiveModelResponse({
                     isLastModelResponse: true,
@@ -1314,7 +1490,7 @@ export default definePlugin({
                   const tLive =
                     activeReplyStart > 0 &&
                     isSameOrAdoptedConversation(activeReplyIn, cid) &&
-                    now - activeReplyStart <= 30 * 60_000 &&
+                    now - activeReplyStart <= MAX_RESPONSE_DURATION_MS &&
                     (prevT === undefined || activeReplyStart >= prevT - 2_000) &&
                     (ownerStart === undefined || activeReplyStart >= ownerStart - 5_000)
                       ? activeReplyStart
@@ -1700,7 +1876,20 @@ export default definePlugin({
         },
         { thresholdPx: 140, userScrolled: userScrolledSinceRoute },
       );
+      } finally {
+        isRelabeling = false;
+      }
     }
+
+    const scheduleImmediateRelabel = () => {
+      lastSettledSnap = "";
+      if (immediateRelabelQueued || isRelabeling) return;
+      immediateRelabelQueued = true;
+      ctx.setTimeout(() => {
+        if (!immediateRelabelQueued) return;
+        relabel();
+      }, 0);
+    };
 
     const scheduleRelabel = () => {
       lastSettledSnap = "";
@@ -1740,7 +1929,7 @@ export default definePlugin({
           break;
         }
       }
-      scheduleRelabel();
+      scheduleImmediateRelabel();
     };
 
     const handleTurnRestart = (payload: TurnRestartPayload) => {
@@ -2143,7 +2332,7 @@ export default definePlugin({
           }
         }
       }
-      scheduleRelabel();
+      scheduleImmediateRelabel();
     });
 
     ctx.on("gemini:reply-turn-start", (e?: ResponseEvent) => {
@@ -2217,9 +2406,137 @@ export default definePlugin({
       if (respElValid) {
         activeReplyTargetEl = respElValid;
         coldLoadedEls.delete(respElValid);
+        const infoTurn = resolveKey(respElValid, msgsTurn, "model");
+        if (infoTurn && !pendingStamps.has(respElValid)) {
+          const existingTurn = !infoTurn.isFallback
+            ? promoteAliasedStorageKeys(stamps, infoTurn.permanentKeys, infoTurn.stableKeys).value
+            : resolveConsistentFallbackFromStamps({
+                stamps,
+                primaryKeys: infoTurn.fallbackKeys,
+                baseKeys: infoTurn.fallbackBases,
+                newChatAltKeys: infoTurn.newChatAltKeys,
+              })?.timestamp;
+          if (existingTurn === undefined) {
+            pendingStamps.set(respElValid, startTs);
+            persistStartToInfo(infoTurn, startTs);
+          }
+        }
       }
-      scheduleRelabel();
+      scheduleImmediateRelabel();
     });
+
+    ctx.on(
+      "ggpp:timer-before-place",
+      (payload?: {
+        el?: HTMLElement | null;
+        startAt?: number;
+        completedAt?: number;
+        durationMs?: number;
+        source?: "live-running" | "live-completed" | "persisted" | "server-e2e";
+        isHistorical?: boolean;
+      }) => {
+        const targetEl = payload?.el;
+        if (!targetEl || targetEl.hasAttribute?.("data-ggpp-ts")) return;
+        const nowSync = Date.now();
+        const isLiveSource = payload?.source === "live-running" || payload?.source === "live-completed";
+        const dur =
+          typeof payload?.durationMs === "number" &&
+          Number.isFinite(payload.durationMs) &&
+          payload.durationMs >= 0 &&
+          payload.durationMs <= MAX_RESPONSE_DURATION_MS
+            ? payload.durationMs
+            : undefined;
+        let seedStart: number | undefined;
+        if (
+          typeof payload?.startAt === "number" &&
+          Number.isFinite(payload.startAt) &&
+          payload.startAt > 100_000_000_000 &&
+          payload.startAt <= nowSync + 5_000
+        ) {
+          seedStart = payload.startAt;
+        } else if (
+          typeof payload?.completedAt === "number" &&
+          Number.isFinite(payload.completedAt) &&
+          payload.completedAt > 100_000_000_000 &&
+          payload.completedAt <= nowSync + 5_000 &&
+          dur !== undefined &&
+          payload.completedAt - dur > 100_000_000_000
+        ) {
+          seedStart = payload.completedAt - dur;
+        } else if (payload?.source === "live-running" && !payload?.isHistorical) {
+          const curCid = gemini.route().conversationId;
+          seedStart =
+            activeReplyStart > 0 &&
+            isSameOrAdoptedConversation(activeReplyIn, curCid) &&
+            nowSync - activeReplyStart <= MAX_RESPONSE_DURATION_MS
+              ? activeReplyStart
+              : dur !== undefined
+                ? nowSync - dur
+                : nowSync;
+        } else if (dur !== undefined && dur > 0) {
+          const msgsForEnd = rawMessages();
+          const infoForEnd = resolveKey(targetEl, msgsForEnd, "model");
+          let storedEnd = pendingEndStamps.get(targetEl);
+          if (storedEnd === undefined && infoForEnd) {
+            for (const ek of [...infoForEnd.stableKeys, infoForEnd.key, ...infoForEnd.fallbackKeys]) {
+              if (ek && endStamps[ek] !== undefined) {
+                storedEnd = endStamps[ek];
+                break;
+              }
+            }
+          }
+          if (storedEnd === undefined) {
+            const snapEnd = readIslandElementTurnSnapshot(targetEl)?.responseTimestampMs;
+            if (typeof snapEnd === "number" && snapEnd > 100_000_000_000 && snapEnd <= nowSync + 5_000) {
+              storedEnd = snapEnd;
+            }
+          }
+          if (
+            storedEnd !== undefined &&
+            storedEnd > 100_000_000_000 &&
+            storedEnd <= nowSync + 5_000 &&
+            storedEnd - dur > 100_000_000_000
+          ) {
+            seedStart = storedEnd - dur;
+          }
+        }
+
+        if (seedStart !== undefined && !pendingStamps.has(targetEl)) {
+          if (isLiveSource) coldLoadedEls.delete(targetEl);
+          const msgsNow = rawMessages();
+          const infoNow = resolveKey(targetEl, msgsNow, "model");
+          const existingNow =
+            infoNow && !infoNow.isFallback
+              ? promoteAliasedStorageKeys(stamps, infoNow.permanentKeys, infoNow.stableKeys).value
+              : infoNow
+                ? resolveConsistentFallbackFromStamps({
+                    stamps,
+                    primaryKeys: infoNow.fallbackKeys,
+                    baseKeys: infoNow.fallbackBases,
+                    newChatAltKeys: infoNow.newChatAltKeys,
+                  })?.timestamp
+                : undefined;
+          if (existingNow === undefined) {
+            pendingStamps.set(targetEl, seedStart);
+            if (isLiveSource && infoNow) {
+              persistStartToInfo(infoNow, seedStart);
+            }
+          }
+        }
+        if (
+          isLiveSource &&
+          dur !== undefined &&
+          payload?.source === "live-completed" &&
+          !pendingEndStamps.has(targetEl)
+        ) {
+          const baseStart = pendingStamps.get(targetEl) ?? seedStart;
+          if (baseStart !== undefined && baseStart + dur <= nowSync + 5_000) {
+            pendingEndStamps.set(targetEl, baseStart + dur);
+          }
+        }
+        relabel();
+      },
+    );
 
     const finalizeModelTurnEnd = (e: ResponseEvent, targetModel: HTMLElement | null) => {
       if (!targetModel) return;
@@ -2457,6 +2774,7 @@ export default definePlugin({
       refreshKnownSidebarIds();
       syncScrollerObserver();
       userScrolledSinceRoute = false;
+      relabel();
       if (typeof requestAnimationFrame === "function") requestAnimationFrame(relabel);
       ctx.setTimeout(relabel, 120);
       ctx.setTimeout(relabel, 600);
@@ -2469,7 +2787,7 @@ export default definePlugin({
             if (Date.now() - routeLoadedAt <= 2_500 && !(lastSendAt > 0 && Date.now() - lastSendAt <= 10_000)) {
               coldLoadedEls.add(el);
             }
-            scheduleRelabel();
+            scheduleImmediateRelabel();
           }),
         );
       }
@@ -2485,7 +2803,7 @@ export default definePlugin({
             ) {
               coldLoadedEls.add(el);
             }
-            scheduleRelabel();
+            scheduleImmediateRelabel();
           }),
         );
       }
@@ -2493,7 +2811,7 @@ export default definePlugin({
         gemini.watch(
           "spark-thinking-steps, model-thoughts, [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-testid='subagents-status-row'], [data-test-id='subagents-status-row'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row']",
           () => {
-            scheduleRelabel();
+            scheduleImmediateRelabel();
           },
         ),
       );

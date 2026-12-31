@@ -2255,4 +2255,234 @@ process.exit(0);
     expect(declIdx).toBeGreaterThan(0);
     expect(checkGenIdx).toBeGreaterThan(declIdx);
   });
+
+  test("stamps [data-ggpp-ts] synchronously before .ggpp-response-timer mounts even on 1h 12m+ turns while refusing to synthesize Date.now() onto historical server-e2e cold loads", () => {
+    const mtSrc = readFileSync(resolve(here, "./index.ts"), "utf8");
+    const rtSrc = readFileSync(resolve(here, "../responseTimer/index.ts"), "utf8");
+    expect(mtSrc).toContain('"ggpp:timer-before-place"');
+    expect(mtSrc).toContain('"ggpp:timestamps-hydrated"');
+    expect(mtSrc).toContain("now - starts[ownerUserIdx]! <= MAX_RESPONSE_DURATION_MS");
+    expect(mtSrc).toContain("now - activeReplyStart <= MAX_RESPONSE_DURATION_MS");
+    expect(rtSrc).toContain('ensureTimestampSyncedBeforePlace');
+    expect(rtSrc).toContain('"ggpp:timer-before-place"');
+    expect(rtSrc).toContain('"ggpp:timestamps-hydrated"');
+
+    const mtTarget = resolve(here, "./index.ts");
+    const rtTarget = resolve(here, "../responseTimer/index.ts");
+    const driver = `
+const baseDate = new Date(2026, 11, 31, 8, 12, 20, 0);
+let now = baseDate.getTime();
+Date.now = () => now;
+const listeners = new Map();
+const provided = new Map();
+let resolveIdb;
+const idbGate = new Promise((r) => { resolveIdb = r; });
+
+function mkNode(tag, attrs = {}) {
+  const node = {
+    nodeType: 1,
+    tagName: tag.toUpperCase(),
+    id: attrs.id || "",
+    className: attrs.class || "",
+    attributes: { ...attrs },
+    dataset: {},
+    style: {
+      props: new Map(),
+      setProperty(k, v) { this.props.set(k, v); },
+      removeProperty(k) { this.props.delete(k); },
+      getPropertyValue(k) { return this.props.get(k) || ""; },
+    },
+    textContent: attrs.text || "",
+    children: [],
+    parentNode: null,
+    get parentElement() { return this.parentNode; },
+    get isConnected() { return true; },
+    appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+    append(...kids) { for (const k of kids) this.appendChild(k); },
+    insertBefore(c, ref) {
+      c.parentNode = this;
+      const idx = this.children.indexOf(ref);
+      if (idx >= 0) this.children.splice(idx, 0, c);
+      else this.children.unshift(c);
+      return c;
+    },
+    get firstChild() { return this.children[0] || null; },
+    get lastElementChild() { return this.children[this.children.length - 1] || null; },
+    getAttribute(k) {
+      if (k === "data-ggpp-ts") return this.dataset.ggppTs ?? null;
+      return this.attributes[k] ?? null;
+    },
+    hasAttribute(k) { return this.getAttribute(k) !== null; },
+    setAttribute(k, v) {
+      if (k === "data-ggpp-ts") this.dataset.ggppTs = String(v);
+      else this.attributes[k] = String(v);
+    },
+    removeAttribute(k) {
+      if (k === "data-ggpp-ts") delete this.dataset.ggppTs;
+      else delete this.attributes[k];
+    },
+    matches(sel) {
+      return sel.includes("model-response") && this.tagName === "MODEL-RESPONSE";
+    },
+    closest(sel) { return this.matches(sel) ? this : null; },
+    querySelector(sel) {
+      if (sel.includes("ggpp-response-timer")) {
+        const scan = (n) => {
+          for (const ch of n.children || []) {
+            if (typeof ch.className === "string" && ch.className.includes("ggpp-response-timer")) return ch;
+            const hit = scan(ch);
+            if (hit) return hit;
+          }
+          return null;
+        };
+        return scan(this);
+      }
+      return null;
+    },
+    querySelectorAll(sel) {
+      const hit = this.querySelector(sel);
+      return hit ? [hit] : [];
+    },
+    remove() {
+      if (this.parentNode) {
+        const idx = this.parentNode.children.indexOf(this);
+        if (idx >= 0) this.parentNode.children.splice(idx, 1);
+      }
+    },
+  };
+  return node;
+}
+
+const uLong = mkNode("user-query", { id: "u-long", text: "Run multi-subagent refactor" });
+const mLong = mkNode("model-response", { id: "m-long", "data-response-id": "r_long_72m", text: "Completed after 1h 12m 20s" });
+const mOld = mkNode("model-response", { id: "m-old", "data-response-id": "r_old_3days", text: "3-day-old historical reply" });
+
+const tsObservedAtBadgeMount = {};
+const recordTsBeforeMount = () => {
+  if (tsObservedAtBadgeMount.mLongTsBeforeSlotInsert === undefined) {
+    tsObservedAtBadgeMount.mLongTsBeforeSlotInsert = mLong.getAttribute("data-ggpp-ts");
+  }
+};
+const origAppendChild = mLong.appendChild.bind(mLong);
+mLong.appendChild = (c) => {
+  recordTsBeforeMount();
+  return origAppendChild(c);
+};
+const origInsertBefore = mLong.insertBefore.bind(mLong);
+mLong.insertBefore = (c, ref) => {
+  recordTsBeforeMount();
+  return origInsertBefore(c, ref);
+};
+
+globalThis.window = { addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout };
+globalThis.document = {
+  hidden: false,
+  readyState: "complete",
+  documentElement: mkNode("html"),
+  body: mkNode("body"),
+  createElement: (t) => mkNode(t),
+  addEventListener() {},
+  removeEventListener() {},
+  querySelectorAll: () => [],
+};
+
+let genActive = false;
+let liveMounted = false;
+const gemini = {
+  SEL: {
+    userQuery: "user-query",
+    modelResponse: "model-response",
+    conversationTurn: ".conversation-container",
+    responseActions: "message-actions",
+    error: ".error-message",
+  },
+  route: () => ({ conversationId: "0f371bf16d2d0898", kind: "chat" }),
+  isGenerating: () => genActive,
+  isReplyStreaming: () => genActive,
+  messages: () =>
+    liveMounted
+      ? [
+          { el: mOld, role: "model", text: "3-day-old historical reply" },
+          { el: uLong, role: "user", text: "Run multi-subagent refactor" },
+          { el: mLong, role: "model", text: "Completed after 1h 12m 20s" },
+        ]
+      : [{ el: mOld, role: "model", text: "3-day-old historical reply" }],
+  qa: (sel) =>
+    sel === "model-response"
+      ? (liveMounted ? [mOld, mLong] : [mOld])
+      : sel === "user-query"
+        ? (liveMounted ? [uLong] : [])
+        : [],
+  messageText: (el) => el.textContent,
+  hasUserPromptContent: () => true,
+  responseId: (el) => el.attributes["data-response-id"] || null,
+  scroller: () => null,
+  watch: () => () => {},
+};
+provided.set("gemini", gemini);
+
+const mkCtx = () => ({
+  settings: { showDate: true, hideOwnMessages: false, keepAfterComplete: true, showTenths: false },
+  use: (k) => provided.get(k),
+  tryUse: (k) => provided.get(k),
+  provide: (k, v) => provided.set(k, v),
+  css: () => {},
+  cleanup: () => {},
+  setTimeout: (fn, ms) => setTimeout(fn, ms),
+  setInterval: () => 0,
+  on: (ev, fn) => listeners.set(ev, [...(listeners.get(ev) || []), fn]),
+  emit: (ev, payload) => { for (const fn of listeners.get(ev) || []) fn(payload); },
+  data: {
+    get: async () => { await idbGate; return {}; },
+    set: async () => {},
+  },
+});
+
+const mtMod = (await import(process.env.MT_INDEX)).default;
+const rtMod = (await import(process.env.RT_INDEX)).default;
+(mtMod.ggDef ?? mtMod).start(mkCtx());
+(rtMod.ggDef ?? rtMod).start(mkCtx());
+
+// 1) Simulate a 1h 12m 20s (4,340,000ms) long turn mounting and starting its timer
+const longStart = now - 4_340_000;
+genActive = true;
+liveMounted = true;
+for (const fn of listeners.get("gemini:response-start") || []) {
+  fn({ conversationId: "0f371bf16d2d0898", responseEl: mLong, startedAt: longStart, turnStartedAt: longStart });
+}
+
+// 2) Simulate a historical server-e2e cold-load probe on mOld WITHOUT startAt/completedAt
+for (const fn of listeners.get("ggpp:timer-before-place") || []) {
+  fn({ el: mOld, durationMs: 72_000, source: "server-e2e", isHistorical: true });
+}
+
+console.log(JSON.stringify({
+  mLongTsBeforeSlotInsert: tsObservedAtBadgeMount.mLongTsBeforeSlotInsert,
+  mLongTsFinal: mLong.getAttribute("data-ggpp-ts"),
+  mOldTs: mOld.getAttribute("data-ggpp-ts"),
+}));
+resolveIdb();
+process.exit(0);
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(mtTarget), "../../../.."),
+      env: { ...process.env, MT_INDEX: mtTarget, RT_INDEX: rtTarget },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    // Timestamp was ALREADY stamped ("07:00") synchronously BEFORE ResponseTimer inserted its fallback timer slot!
+    expect(out.mLongTsBeforeSlotInsert).toBe("07:00");
+    expect(out.mLongTsFinal).toBe("07:00");
+    // Historical server-e2e cold load with no startAt/completedAt was NOT poisoned with Date.now()!
+    expect(out.mOldTs).toBeNull();
+    // Also verify subIndex > 0 shared-parent TurnContext rejection & postThinking unlatch guards exist
+    expect(mtSrc).toContain("if (!isUser && info && info.subIndex > 0)");
+    expect(rtSrc).toContain("else if (active.postThinking && unfinishedThinkingOnHost?.isThinking && !officialOnHost)");
+    expect(rtSrc).toContain("Math.abs(active.startAt - payload.startMs) > 2_000");
+  });
 });

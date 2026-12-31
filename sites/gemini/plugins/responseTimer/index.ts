@@ -1149,12 +1149,74 @@ export default definePlugin({
       }
     };
 
+    const bootHydrationStartedAt = Date.now();
+    const lastTsSyncByEl = new WeakMap<HTMLElement, { at: number; hadStart: boolean }>();
+    let hydrationRetryScheduled = false;
+    let syncingTsBeforePlace = false;
+
+    type TimerBeforePlaceMeta = {
+      startAt?: number;
+      completedAt?: number;
+      durationMs?: number;
+      source: "live-running" | "live-completed" | "persisted" | "server-e2e";
+      isHistorical?: boolean;
+    };
+
+    const ensureTimestampSyncedBeforePlace = (
+      respEl: HTMLElement | null | undefined,
+      meta: TimerBeforePlaceMeta,
+    ): boolean => {
+      if (!respEl || syncingTsBeforePlace) return true;
+      if (respEl.hasAttribute?.("data-ggpp-ts")) return true;
+      const nowSync = Date.now();
+      const prevAttempt = lastTsSyncByEl.get(respEl);
+      const hasStart = typeof meta.startAt === "number" && Number.isFinite(meta.startAt) && meta.startAt > 0;
+      if (!prevAttempt || nowSync - prevAttempt.at >= 200 || (hasStart && !prevAttempt.hadStart)) {
+        lastTsSyncByEl.set(respEl, { at: nowSync, hadStart: hasStart });
+        syncingTsBeforePlace = true;
+        try {
+          (ctx as any).emit?.("ggpp:timer-before-place", {
+            el: respEl,
+            ...meta,
+          });
+        } finally {
+          syncingTsBeforePlace = false;
+        }
+      }
+      if (respEl.hasAttribute?.("data-ggpp-ts")) return true;
+      if (meta.source !== "live-running") {
+        const mtApi = ctx.tryUse?.<{ isHydrated?: () => boolean }>("messageTimestamps");
+        if (mtApi?.isHydrated?.() === false && nowSync - bootHydrationStartedAt < 800) {
+          if (!hydrationRetryScheduled) {
+            hydrationRetryScheduled = true;
+            ctx.setTimeout(() => {
+              hydrationRetryScheduled = false;
+              if (keepAfterComplete()) restoreCompletedBadges();
+            }, 820);
+          }
+          return false;
+        }
+      }
+      return true;
+    };
+
     const paintCompletedBadgeOnResponse = (
       respEl: HTMLElement,
       durationMs: number,
       source: "live" | "fallback" = "live",
+      timingMeta?: { startAt?: number; completedAt?: number; isHistorical?: boolean },
     ) => {
       if (!keepAfterComplete() || !isValidDurationMs(durationMs)) return;
+      const canPlaceNow = ensureTimestampSyncedBeforePlace(respEl, {
+        startAt: timingMeta?.startAt,
+        completedAt: timingMeta?.completedAt,
+        durationMs,
+        source: timingMeta?.isHistorical
+          ? (source === "fallback" ? "server-e2e" : "persisted")
+          : (source === "fallback" ? "server-e2e" : "live-completed"),
+        isHistorical: timingMeta?.isHistorical,
+      });
+      if (!canPlaceNow) return;
       const searchRoot = findAnchorSearchRoot(respEl);
       const nativeAnchor =
         findThinkingAnchor(respEl) ?? (searchRoot !== respEl ? findThinkingAnchor(searchRoot) : null);
@@ -1350,7 +1412,11 @@ export default definePlugin({
           removeBadgesOnOfficialThinkingHeaders(respSearchRoot, active?.badge ?? null);
           const postDur = lookupPostThinkingDuration(resp, cid, responses);
           if (isValidDurationMs(postDur) && postDur >= MIN_POST_THINKING_DISPLAY_MS) {
-            paintCompletedBadgeOnResponse(resp, postDur, "live");
+            paintCompletedBadgeOnResponse(resp, postDur, "live", {
+              startAt: turnStarts[i],
+              completedAt: snap?.debugCompletionTimestampMs,
+              isHistorical: Boolean(snap?.isHistoricalColdLoad),
+            });
           } else {
             (respSearchRoot as HTMLElement)
               .querySelectorAll?.<HTMLElement>(`.${TIMER_BADGE_CLASS}[data-state="done"]`)
@@ -1575,7 +1641,11 @@ export default definePlugin({
         }
 
         if (isValidDurationMs(durationMs)) {
-          paintCompletedBadgeOnResponse(resp, durationMs, badgeSource);
+          paintCompletedBadgeOnResponse(resp, durationMs, badgeSource, {
+            startAt: authStart,
+            completedAt: snap?.debugCompletionTimestampMs,
+            isHistorical: Boolean(snap?.isHistoricalColdLoad) || badgeSource === "fallback",
+          });
         } else {
           const searchRoot = findAnchorSearchRoot(resp);
           for (const b of Array.from((searchRoot as HTMLElement).querySelectorAll?.<HTMLElement>(`.${TIMER_BADGE_CLASS}[data-state="done"]`) ?? [])) {
@@ -1858,6 +1928,25 @@ export default definePlugin({
           startInterval();
         } else if (officialOnHost) {
           removeBadgesOnOfficialThinkingHeaders(searchRoot, active.badge);
+        } else if (active.postThinking && unfinishedThinkingOnHost?.isThinking && !officialOnHost) {
+          // Multi-step MCP / agentic turns can briefly display an official thinking header between tool
+          // rounds and then re-enter active `Thinking it through... >` on the SAME `<model-response>`
+          // without any visible `Thought for Xs` header. Unlatch `postThinking` and restore `turnStartAt`
+          // so the running timer never drifts behind the message timestamp (`00:17` vs `10m 0s` at `00:33`).
+          const restoredTurnStart =
+            active.turnStartAt > 0 &&
+            active.turnStartAt <= now + 5_000 &&
+            now - active.turnStartAt <= MAX_RUNNING_AGE_MS
+              ? active.turnStartAt
+              : active.startAt;
+          active.postThinking = false;
+          active.postThinkingFloorMs = 0;
+          postThinkingFloorByConv.delete(active.convKey);
+          active.startAt = restoredTurnStart;
+          runningByConv.set(active.convKey, restoredTurnStart);
+          writeSessionConvStateCache();
+          clearTimerInterval(active);
+          startInterval();
         }
 
         // Keep `active.startAt` bidirectionally locked to the authoritative turn start timestamp (`now - startAt`):
@@ -1882,7 +1971,7 @@ export default definePlugin({
           now - authStart <= MAX_RUNNING_AGE_MS &&
           (prevFloorTick === undefined || authStart > prevFloorTick + 1_000) &&
           (!hasFreshConvSend || authStart >= convSendAt - 30_000) &&
-          (active.startAt - authStart > 2_000 || authStart - active.startAt > 15_000)
+          Math.abs(active.startAt - authStart) > 2_000
         ) {
           active.startAt = authStart;
           active.turnStartAt = authStart;
@@ -1897,6 +1986,12 @@ export default definePlugin({
           now - active.lastRehomeAt >= REHOME_THROTTLE_MS;
         if (needLookup) {
           active.lastRehomeAt = now;
+          ensureTimestampSyncedBeforePlace(hostResp, {
+            startAt: active.startAt,
+            durationMs: Math.max(0, now - active.startAt),
+            source: "live-running",
+            isHistorical: false,
+          });
           const nativeAnchor =
             findThinkingAnchor(hostResp) ??
             (searchRoot !== hostResp ? findThinkingAnchor(searchRoot) : null);
@@ -2051,10 +2146,20 @@ export default definePlugin({
       // 1. Check same-turn resume on the SAME response element
       const lastFin = lastFinishedByConv.get(cKey);
       const userCount = countVisibleUsers();
+      const targetHasFinalChrome = Boolean(
+        targetEl &&
+          responseHasFinalChrome(
+            targetEl,
+            gemini.SEL?.responseActions ?? "message-actions",
+            gemini.SEL?.error ?? ".error-message",
+            gemini.SEL?.conversationTurn,
+          ),
+      );
+      const maxResumeGapMs = targetEl && !targetHasFinalChrome && snap?.isTerminal !== true ? MAX_RUNNING_AGE_MS : 600_000;
       const canResumeLastFin = Boolean(
         lastFin &&
           isValidLiveStart(lastFin.startAt) &&
-          now - lastFin.finishedAt <= 600_000 &&
+          now - lastFin.finishedAt <= maxResumeGapMs &&
           (opts?.resumed === true ||
             (convSendAt < lastFin.finishedAt &&
               userCount <= lastFin.userCount &&
@@ -2410,11 +2515,21 @@ export default definePlugin({
             (!curAnchor || isTimerBadgeCorrectlyPlaced(finishedBadge, curAnchor));
           if (targetResp && !inTarget) {
             finishedBadge.remove();
-            paintCompletedBadgeOnResponse(targetResp, dur);
+            paintCompletedBadgeOnResponse(targetResp, dur, "live", {
+              startAt: startSnapshot,
+              completedAt: now,
+              isHistorical: false,
+            });
           }
         }
       } else if (targetResp && isValidDurationMs(dur)) {
-        if (keepAfterComplete()) paintCompletedBadgeOnResponse(targetResp, dur);
+        if (keepAfterComplete()) {
+          paintCompletedBadgeOnResponse(targetResp, dur, "live", {
+            startAt: startSnapshot,
+            completedAt: now,
+            isHistorical: false,
+          });
+        }
       }
 
       if (isValidDurationMs(dur)) {
@@ -3136,14 +3251,14 @@ export default definePlugin({
             !active.postThinking &&
             (active.postThinkingFloorMs <= 0 || payload.startMs >= active.postThinkingFloorMs - 1_000) &&
             (!freshSendSync || payload.startMs >= convSendSync - 30_000) &&
-            (active.startAt - payload.startMs > 2_000 || payload.startMs - active.startAt > 15_000)
+            Math.abs(active.startAt - payload.startMs) > 2_000
           ) {
             active.startAt = payload.startMs;
             active.turnStartAt = payload.startMs;
             runningByConv.set(active.convKey, payload.startMs);
             writeSessionConvStateCache();
           }
-          tick();
+          if (!syncingTsBeforePlace) tick();
           return;
         }
         const elSnap = payload?.el ? readIslandElementTurnSnapshot(payload.el) : null;
@@ -3454,6 +3569,10 @@ export default definePlugin({
     if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
       window.addEventListener("resize", scheduleAllFallbackTimerSlots, ctx.signal ? { signal: ctx.signal } : undefined);
     }
+
+    ctx.on("ggpp:timestamps-hydrated", () => {
+      if (keepAfterComplete()) restoreCompletedBadges();
+    });
 
     ctx.on("settings:responseTimer", () => {
       if (active) {

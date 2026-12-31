@@ -3729,10 +3729,15 @@ export default definePlugin({
                 (!unsettled.lastUserEl?.isConnected &&
                   curModels.length <= unsettled.modelCount &&
                   (curLastResp === unsettled.lastRespEl || !unsettled.lastRespEl?.isConnected)));
+            const curLastUnfinalized = Boolean(
+              curLastResp &&
+                !responseHasFinalChrome(curLastResp, SEL.responseActions, SEL.error, SEL.conversationTurn),
+            );
+            const maxUnsettledGapMs = curLastUnfinalized ? 6 * 60 * 60_000 : 600_000;
             if (
               convSentAt < unsettled.finishedAt &&
               (convSentAt <= 0 || nowCheck - convSentAt > 4000) &&
-              nowCheck - unsettled.finishedAt <= 600_000 &&
+              nowCheck - unsettled.finishedAt <= maxUnsettledGapMs &&
               nowCheck - unsettled.startedAt <= 6 * 60 * 60_000 &&
               !isStaleAgainstSendOrTurn(unsettled.startedAt) &&
               sameLogicalUserTurn
@@ -4701,7 +4706,7 @@ export default definePlugin({
           prevTopRequestId = tailResp ? (readIslandElementTurnSnapshot(tailResp)?.requestId ?? null) : null;
         }
         const prevUserCount = qa(SEL.userQuery).filter((u) => hasUserPromptContent(u)).length;
-        const promptText = promptOverride ?? editorText();
+        const promptText = promptOverride ?? extractEditorText(editor());
         recordRecentSendBreadcrumb({
           convId: activeCid,
           promptText,
@@ -5189,6 +5194,7 @@ export default definePlugin({
           e.key === "Enter" &&
           !e.shiftKey &&
           !e.altKey &&
+          !e.repeat &&
           !e.isComposing &&
           e.keyCode !== 229 &&
           !e.defaultPrevented &&
@@ -5209,13 +5215,15 @@ export default definePlugin({
           //    cleanly through the main Send/Steer button (or preserve the draft if Send is blocked/busy).
           const betterQueueShouldIntercept = Boolean(
             ctx
-              .tryUse?.<{ shouldInterceptSubmit?: (opts?: { altKey?: boolean }) => boolean }>("betterQueue")
-              ?.shouldInterceptSubmit?.({ altKey: e.altKey }),
+              .tryUse?.<{
+                shouldInterceptSubmit?: (opts?: { altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }) => boolean;
+              }>("betterQueue")
+              ?.shouldInterceptSubmit?.({ altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey }),
           );
           const preSendRewriteNeeded = (() => {
             const cidNow = parseRoute().conversationId;
             const convKeyNow = normalizeConversationId(cidNow) ?? cidNow ?? "new";
-            const curDraft = editorText();
+            const curDraft = extractEditorText(edNow ?? editor());
             const curTrim = curDraft.trim();
             const ciApiNow = ctx.tryUse?.<{ apply?: (raw: string, k?: string) => string }>("customInstructions");
             const ciExpanded = ciApiNow?.apply ? ciApiNow.apply(curTrim, convKeyNow) : curTrim;
@@ -5238,12 +5246,16 @@ export default definePlugin({
             !isMentionMenuOpenNow()
           ) {
             const isMainSend = (b: HTMLElement) =>
-              (isVisible(b) || Boolean(b.closest?.('[data-ggpp-silent-shell="1"]'))) && isMainComposerSendButton(b);
+              (isVisible(b) || Boolean(b.closest?.('[data-ggpp-silent-shell="1"]'))) &&
+              isMainComposerSendButton(b) &&
+              !b.hasAttribute("disabled") &&
+              b.getAttribute("aria-disabled") !== "true";
             const steerBtn =
               (compNow ? qa(SEL.sendButton, compNow).find(isMainSend) : undefined) ??
               qa(SEL.sendButton).find(isMainSend);
             e.preventDefault();
             e.stopPropagation();
+            e.stopImmediatePropagation();
             if (steerBtn && !preSendRewriteNeeded && (hasComposerEditorContent(edNow) || composerHasStagedAttachments(compNow))) {
               snapshotAndRecordSendBreadcrumb();
               ctx.emit("gemini:send");

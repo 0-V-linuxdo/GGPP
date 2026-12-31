@@ -1258,7 +1258,14 @@ describe("autoConnectors Island UI mention chip extraction", () => {
     expect(acSrc).toContain("(!rollingBackEditor && !hasEditorText() && !hasResidualAttachments())");
     expect(ciSrc).toContain("let rollingBackEditor = false;");
     expect(ciSrc).toContain("(!rollingBackEditor && !hasEditorText() && !hasResidualAttachments())");
-    expect(bqSrc).toContain("(e.altKey && (e.ctrlKey || e.metaKey)) ||");
+    expect(bqSrc).toContain("if (opts?.ctrlKey || opts?.metaKey) return false;");
+    expect(bqSrc).toContain("e.ctrlKey ||");
+    expect(bqSrc).toContain("e.metaKey ||");
+    expect(acSrc).toContain("ctrlKey: \"ctrlKey\" in e && Boolean((e as KeyboardEvent | MouseEvent).ctrlKey)");
+    expect(acSrc).toContain("metaKey: \"metaKey\" in e && Boolean((e as KeyboardEvent | MouseEvent).metaKey)");
+    expect(ciSrc).toContain("ctrlKey: \"ctrlKey\" in e && Boolean((e as KeyboardEvent | MouseEvent).ctrlKey)");
+    expect(ciSrc).toContain("metaKey: \"metaKey\" in e && Boolean((e as KeyboardEvent | MouseEvent).metaKey)");
+    expect(geminiSrc).toContain("?.shouldInterceptSubmit?.({ altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey })");
     expect(geminiSrc).toContain("!preSendRewriteNeeded &&");
     expect(geminiSrc).toContain("isCmdOrCtrlEnter");
     expect(geminiSrc).toContain("input-area-v2) button[aria-label*='Steer' i]");

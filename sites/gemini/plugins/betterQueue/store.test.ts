@@ -800,11 +800,12 @@ test("v0.2.277 image-attached queue persistence, 300ms self-echo immunity, and w
 
   // 2. BetterQueueApi.shouldInterceptSubmit yields AutoConnectors, CustomInstructions, and Gemini Core image bridge
   expect(bqSrc).toContain("shouldInterceptSubmit:");
-  expect(acSrc).toContain("?.shouldInterceptSubmit?.({ altKey })");
-  expect(acSrc).toContain("if (shouldYieldToBetterQueue(altKey)) return null;");
-  expect(acSrc).toContain("if (shouldYieldToBetterQueue(altKey)) return false;");
-  expect(ciSrc).toContain("?.shouldInterceptSubmit?.({ altKey })");
-  expect(ciSrc).toContain("if (shouldYieldToBetterQueue(altKey)) return null;");
+  expect(bqSrc).toContain("if (opts?.ctrlKey || opts?.metaKey) return false;");
+  expect(acSrc).toContain("?.shouldInterceptSubmit?.(normalizeSubmitMods(opts))");
+  expect(acSrc).toContain("if (shouldYieldToBetterQueue(opts)) return null;");
+  expect(acSrc).toContain("if (shouldYieldToBetterQueue(modOpts)) return false;");
+  expect(ciSrc).toContain("?.shouldInterceptSubmit?.(normalizeSubmitMods(opts))");
+  expect(ciSrc).toContain("if (shouldYieldToBetterQueue(opts)) return null;");
   expect(gmSrc).toContain("!generating &&");
   expect(gmSrc).toContain("!isAwaitingSubagentSynthesis() &&");
   expect(gmSrc).toContain("!betterQueueShouldIntercept &&");

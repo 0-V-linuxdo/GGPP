@@ -168,13 +168,16 @@ export default definePlugin({
     let inFlight = false;
     let sendSeq = 0;
     let userInputSeq = 0;
-    const shouldYieldToBetterQueue = (altKey = false): boolean =>
+    type SubmitModOpts = { altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean };
+    const normalizeSubmitMods = (opts: SubmitModOpts | boolean = {}): SubmitModOpts =>
+      typeof opts === "boolean" ? { altKey: opts } : opts;
+    const shouldYieldToBetterQueue = (opts: SubmitModOpts | boolean = false): boolean =>
       Boolean(
         ctx
-          .tryUse<{ shouldInterceptSubmit?: (opts?: { altKey?: boolean }) => boolean }>("betterQueue")
-          ?.shouldInterceptSubmit?.({ altKey }),
+          .tryUse<{ shouldInterceptSubmit?: (opts?: SubmitModOpts) => boolean }>("betterQueue")
+          ?.shouldInterceptSubmit?.(normalizeSubmitMods(opts)),
       );
-    function canInterceptNow(isTrusted: boolean, altKey = false) {
+    function canInterceptNow(isTrusted: boolean, opts: SubmitModOpts | boolean = false) {
       if (bypass || inFlight || !isTrusted) return null;
       if (
         document.documentElement.dataset.ggppAcSending === "1" ||
@@ -182,7 +185,7 @@ export default definePlugin({
       ) {
         return null;
       }
-      if (shouldYieldToBetterQueue(altKey)) return null;
+      if (shouldYieldToBetterQueue(opts)) return null;
       const activelyGen = gemini.isCurrentTurnGenerating?.() ?? gemini.isGenerating();
       if (activelyGen && !isActionableSendButton(gemini.sendButton())) return null;
       const raw = gemini.editorText();
@@ -194,8 +197,12 @@ export default definePlugin({
     }
     function intercept(e: Event) {
       if (e.defaultPrevented) return false;
-      const altKey = "altKey" in e && Boolean((e as KeyboardEvent | MouseEvent).altKey);
-      const plan = canInterceptNow(e.isTrusted, altKey);
+      const modOpts: SubmitModOpts = {
+        altKey: "altKey" in e && Boolean((e as KeyboardEvent | MouseEvent).altKey),
+        ctrlKey: "ctrlKey" in e && Boolean((e as KeyboardEvent | MouseEvent).ctrlKey),
+        metaKey: "metaKey" in e && Boolean((e as KeyboardEvent | MouseEvent).metaKey),
+      };
+      const plan = canInterceptNow(e.isTrusted, modOpts);
       if (!plan) return false;
       const { raw, convKey, expanded } = plan;
       e.preventDefault();

@@ -1559,14 +1559,18 @@ export default definePlugin({
     let sendSeq = 0;
     let userInputSeq = 0;
 
-    const shouldYieldToBetterQueue = (altKey = false): boolean =>
+    type SubmitModOpts = { altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean };
+    const normalizeSubmitMods = (opts: SubmitModOpts | boolean = {}): SubmitModOpts =>
+      typeof opts === "boolean" ? { altKey: opts } : opts;
+
+    const shouldYieldToBetterQueue = (opts: SubmitModOpts | boolean = false): boolean =>
       Boolean(
         ctx
-          .tryUse<{ shouldInterceptSubmit?: (opts?: { altKey?: boolean }) => boolean }>("betterQueue")
-          ?.shouldInterceptSubmit?.({ altKey }),
+          .tryUse<{ shouldInterceptSubmit?: (opts?: SubmitModOpts) => boolean }>("betterQueue")
+          ?.shouldInterceptSubmit?.(normalizeSubmitMods(opts)),
       );
 
-    function computePendingRewrite(altKey = false) {
+    function computePendingRewrite(opts: SubmitModOpts | boolean = false) {
       if (paused || bypass || inFlight) return null;
       if (
         document.documentElement.dataset.ggppCiSending === "1" ||
@@ -1574,7 +1578,7 @@ export default definePlugin({
       ) {
         return null;
       }
-      if (shouldYieldToBetterQueue(altKey)) return null;
+      if (shouldYieldToBetterQueue(opts)) return null;
       const list = selectedFor(keyFor());
       if (!list.length) return null;
       const activelyGen = gemini.isCurrentTurnGenerating?.() ?? gemini.isGenerating();
@@ -1594,9 +1598,13 @@ export default definePlugin({
       if (e.defaultPrevented || paused || bypass || inFlight) return false;
       const activelyGen = gemini.isCurrentTurnGenerating?.() ?? gemini.isGenerating();
       if (activelyGen && !isActionableSendButton(gemini.sendButton())) return false;
-      const altKey = "altKey" in e && Boolean((e as KeyboardEvent | MouseEvent).altKey);
-      if (shouldYieldToBetterQueue(altKey)) return false;
-      const plan = computePendingRewrite(altKey);
+      const modOpts: SubmitModOpts = {
+        altKey: "altKey" in e && Boolean((e as KeyboardEvent | MouseEvent).altKey),
+        ctrlKey: "ctrlKey" in e && Boolean((e as KeyboardEvent | MouseEvent).ctrlKey),
+        metaKey: "metaKey" in e && Boolean((e as KeyboardEvent | MouseEvent).metaKey),
+      };
+      if (shouldYieldToBetterQueue(modOpts)) return false;
+      const plan = computePendingRewrite(modOpts);
       if (!plan) return false;
       const { rawDraft, convKey, raw, existingChips, missing, expanded } = plan;
       if (convKey === "new") lastNewChatSendAt = Date.now();
@@ -2001,6 +2009,7 @@ export default definePlugin({
           e.key !== "Enter" ||
           e.shiftKey ||
           e.altKey ||
+          e.repeat ||
           e.isComposing ||
           e.keyCode === 229 ||
           !isEligibleEnterTarget ||
