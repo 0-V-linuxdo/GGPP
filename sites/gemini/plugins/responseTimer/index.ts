@@ -16,6 +16,13 @@ import {
   resolveLogicalModelGroup,
 } from "../gemini/islandTurnSource";
 import { readSidebarConversations } from "../gemini/sidebarSync";
+import {
+  detectInlineEditSubmitClick,
+  detectModelRedoClick,
+  isInlineUserEditCancelButton,
+  isInlineUserEditInput,
+  type TurnRestartPayload,
+} from "../gemini/turnRestart";
 import { resolveModelTimestampStart } from "../messageTimestamps/anchor";
 import {
   canonicalizeRelayOrDomTimerId,
@@ -173,6 +180,15 @@ export default definePlugin({
     };
     const lastSendAtByConv = new Map<string, number>();
     const sendAtFor = (cKey: string): number => lastSendAtByConv.get(cKey) ?? 0;
+    const restartFloorByConv = new Map<string, number>();
+    const restartFloorFor = (cKey: string): number => restartFloorByConv.get(cKey) ?? 0;
+    let lastHandledRestartAt = 0;
+    let lastInteractedModelEl: HTMLElement | null = null;
+    let pendingInlineEditCandidate: {
+      userEl: HTMLElement;
+      inputEl: HTMLElement;
+      touchedAt: number;
+    } | null = null;
 
     const refreshKnownSidebarIds = () => {
       try {
@@ -204,9 +220,15 @@ export default definePlugin({
         for (const [ck, list] of [...recentCompletedByConv.entries()].slice(-24)) {
           recObj[ck] = list.slice(-8);
         }
+        const rstObj: Record<string, number> = {};
+        for (const [ck, ts] of restartFloorByConv.entries()) {
+          if (typeof ts === "number" && Number.isFinite(ts) && ts > 0 && now - ts <= MAX_RUNNING_AGE_MS) {
+            rstObj[ck] = ts;
+          }
+        }
         sessionStorage.setItem(
           SESSION_RT_CONV_STATE_KEY,
-          JSON.stringify({ run: runObj, pend: pendObj, rec: recObj }),
+          JSON.stringify({ run: runObj, pend: pendObj, rec: recObj, rst: rstObj }),
         );
       } catch {
         /* ignore */
@@ -293,8 +315,16 @@ export default definePlugin({
             run?: Record<string, unknown>;
             pend?: Record<string, unknown>;
             rec?: Record<string, RecentCompletedConvTurn[]>;
+            rst?: Record<string, unknown>;
           };
           const now = Date.now();
+          if (parsedState?.rst && typeof parsedState.rst === "object") {
+            for (const [ck, ts] of Object.entries(parsedState.rst)) {
+              if (typeof ts === "number" && Number.isFinite(ts) && ts > 0 && now - ts <= MAX_RUNNING_AGE_MS) {
+                restartFloorByConv.set(ck, ts);
+              }
+            }
+          }
           if (parsedState?.run && typeof parsedState.run === "object") {
             for (const [ck, ts] of Object.entries(parsedState.run)) {
               if (typeof ts === "number" && Number.isFinite(ts) && ts > 0 && now - ts <= MAX_RUNNING_AGE_MS) {
@@ -1231,8 +1261,12 @@ export default definePlugin({
       subIdx: number,
     ): number | undefined => {
       if (!respEl) return undefined;
+      const curKey = bucketOf(gemini.route().conversationId);
+      const rFloor = !isStaleBeforeLatestUser(respEl) ? restartFloorFor(curKey) : 0;
+      const acceptStart = (ts: number | undefined): number | undefined =>
+        typeof ts === "number" && (rFloor <= 0 || ts >= rFloor - 2_000) ? ts : undefined;
       const group = resolveLogicalModelGroup(respEl, gemini);
-      const direct = readDirectTurnStartMs(respEl, snap);
+      const direct = acceptStart(readDirectTurnStartMs(respEl, snap));
       if (subIdx > 0) {
         if (direct === undefined) return undefined;
         // On consecutive model responses (e.g. post-subagent-update turns or multi-turn continuations),
@@ -1251,7 +1285,7 @@ export default definePlugin({
       if (direct !== undefined) return direct;
       const ownerUserEl = group.ownerUserEl;
       if (ownerUserEl) {
-        const userDirect = readDirectTurnStartMs(ownerUserEl);
+        const userDirect = acceptStart(readDirectTurnStartMs(ownerUserEl));
         if (userDirect !== undefined) return userDirect;
       }
       return undefined;
@@ -1834,6 +1868,7 @@ export default definePlugin({
         const authStart = resolveAuthoritativeTurnStartMs(hostResp, hostSnap, hostSubIdx);
         const hostIsCurrentTurn = !isStaleBeforeLatestUser(hostResp);
         const convSendAt = sendAtFor(active.convKey);
+        const rFloorTick = restartFloorFor(active.convKey);
         const hasFreshConvSend = convSendAt > 0 && now - convSendAt <= 120_000;
         const prevFloorTick = readPrecedingModelFloorMs(hostResp, responses);
         if (
@@ -1841,6 +1876,7 @@ export default definePlugin({
           hostIsCurrentTurn &&
           (hostIsCurrentTurn || convSendAt <= 0 || authStart >= convSendAt - 5_000) &&
           typeof authStart === "number" &&
+          (rFloorTick <= 0 || authStart >= rFloorTick - 2_000) &&
           (active.postThinkingFloorMs <= 0 || authStart >= active.postThinkingFloorMs - 1_000) &&
           now >= authStart - 5_000 &&
           now - authStart <= MAX_RUNNING_AGE_MS &&
@@ -1973,6 +2009,7 @@ export default definePlugin({
       const prevModelFloor = readPrecedingModelFloorMs(targetEl, responses);
       const hasFreshSendForStart = convSendAt > 0 && now - convSendAt <= 120_000;
       const convPostFloor = postThinkingFloorByConv.get(cKey) ?? 0;
+      const convRestartFloor = restartFloorFor(cKey);
 
       // Validate candidate start timestamp against fresh per-conversation sends, preceding-turn floor, max age, and authoritative turn start
       const isValidLiveStart = (ts: number | undefined): ts is number => {
@@ -1980,6 +2017,7 @@ export default definePlugin({
         if (ts > now + 5_000 || now - ts > MAX_RUNNING_AGE_MS) return false;
         if (prevModelFloor !== undefined && ts <= prevModelFloor + 1_000) return false;
         if (convPostFloor > 0 && ts < convPostFloor - 1_000) return false;
+        if (convRestartFloor > 0 && ts < convRestartFloor - 2_000) return false;
         if (
           targetHasOfficialThinkingOnly &&
           typeof rawAuthTurnStart === "number" &&
@@ -2420,11 +2458,13 @@ export default definePlugin({
 
     const markSendStart = () => {
       if (gemini.isGenerating()) return;
+      pendingInlineEditCandidate = null;
       clearEndSettleRetry();
       const now = Date.now();
       const cid = gemini.route().conversationId;
       const cKey = bucketOf(cid);
       lastSendAtByConv.set(cKey, now);
+      restartFloorByConv.delete(cKey);
       postThinkingFloorByConv.delete(cKey);
       runningByConv.delete(cKey);
       lastFinishedByConv.delete(cKey);
@@ -2432,11 +2472,141 @@ export default definePlugin({
       writeSessionConvStateCache();
     };
 
+    const handleTurnRestart = (payload: TurnRestartPayload) => {
+      const nowRestart = payload?.startedAt && payload.startedAt > 0 ? payload.startedAt : Date.now();
+      if (Math.abs(nowRestart - lastHandledRestartAt) < 250 && lastHandledRestartAt > 0) return;
+      lastHandledRestartAt = nowRestart;
+      pendingInlineEditCandidate = null;
+      clearTimeout(generatingStopDebounce);
+      generatingStopDebounce = undefined;
+      clearEndSettleRetry();
+
+      const cid = payload?.conversationId !== undefined ? payload.conversationId : gemini.route().conversationId;
+      const cKey = bucketOf(cid);
+      lastSendAtByConv.set(cKey, nowRestart);
+      restartFloorByConv.set(cKey, nowRestart);
+      postThinkingFloorByConv.delete(cKey);
+      lastFinishedByConv.delete(cKey);
+      pendingCompletedByConv.delete(cKey);
+
+      const responses = gemini.qa(gemini.SEL.modelResponse);
+      const affectedModels = new Set<HTMLElement>();
+      if (payload?.reason === "redo") {
+        let mIdx = payload.modelEl ? responses.indexOf(payload.modelEl) : -1;
+        if (mIdx < 0 && payload.modelEl) {
+          mIdx = responses.findIndex((r) => r.contains(payload.modelEl!) || payload.modelEl!.contains(r));
+        }
+        if (mIdx < 0 && responses.length > 0) mIdx = responses.length - 1;
+        for (let i = Math.max(0, mIdx); i >= 0 && i < responses.length; i++) {
+          affectedModels.add(responses[i]);
+        }
+      } else {
+        const userEl = payload?.userEl ?? null;
+        if (userEl && typeof userEl.compareDocumentPosition === "function") {
+          for (const r of responses) {
+            if ((userEl.compareDocumentPosition(r) & 4) !== 0) {
+              affectedModels.add(r);
+            }
+          }
+        }
+        if (payload?.modelEl) affectedModels.add(payload.modelEl);
+        if (affectedModels.size === 0 && responses.length > 0) {
+          const tail = responses[responses.length - 1];
+          if (!isStaleBeforeLatestUser(tail)) affectedModels.add(tail);
+        }
+      }
+      if (active && active.convKey === cKey && active.targetEl) {
+        affectedModels.add(active.targetEl);
+      }
+
+      let prevCutStartFloor = Number.POSITIVE_INFINITY;
+      for (const resp of affectedModels) {
+        const ds = Number(resp.dataset?.ggppStartMs);
+        const snap = readIslandElementTurnSnapshot(resp);
+        const cand =
+          (typeof snap?.timestampMs === "number" && snap.timestampMs > 0 ? snap.timestampMs : undefined) ??
+          (Number.isFinite(ds) && ds > 100_000_000_000 ? ds : undefined);
+        if (cand !== undefined && cand < prevCutStartFloor) prevCutStartFloor = cand;
+        purgeStoredDurationForElement(resp, cid);
+        const root = findAnchorSearchRoot(resp);
+        (root as HTMLElement).querySelectorAll?.<HTMLElement>(`.${TIMER_BADGE_CLASS}`).forEach((b) => {
+          if (b !== active?.badge) b.remove();
+        });
+        cleanupEmptyFallbackSlot(resp);
+      }
+
+      const prevRec = recentCompletedByConv.get(cKey);
+      if (prevRec && prevRec.length > 0) {
+        const threshold = Number.isFinite(prevCutStartFloor) ? prevCutStartFloor - 5_000 : 0;
+        const filtered = threshold > 0 ? prevRec.filter((it) => it.startAt < threshold) : prevRec.slice(0, -1);
+        if (filtered.length > 0) recentCompletedByConv.set(cKey, filtered);
+        else recentCompletedByConv.delete(cKey);
+      }
+
+      if (active && active.convKey === cKey) {
+        const oldTarget = active.targetEl;
+        clearTimerInterval(active);
+        disconnectThinkingAnchorObserver();
+        active.badge.remove();
+        if (oldTarget) cleanupEmptyFallbackSlot(oldTarget);
+        active = null;
+      }
+
+      runningByConv.set(cKey, nowRestart);
+      writeSessionConvStateCache();
+
+      const curKey = bucketOf(gemini.route().conversationId);
+      if (curKey === cKey && gemini.isGenerating()) {
+        const targetCandidate =
+          payload?.modelEl && payload.modelEl.isConnected !== false ? payload.modelEl : undefined;
+        startTimer({
+          startedAt: nowRestart,
+          targetEl: targetCandidate,
+          conversationId: cid,
+        });
+      }
+    };
+
     ctx.on("gemini:send", markSendStart);
+    ctx.on("gemini:turn-restart", (p: TurnRestartPayload) => handleTurnRestart(p));
 
     document.addEventListener(
       "keydown",
       (e: KeyboardEvent) => {
+        const target = e.target as HTMLElement | null;
+        const inlineEditUserEl = isInlineUserEditInput(target, gemini.SEL?.userQuery);
+        if (inlineEditUserEl && target) {
+          if (e.key === "Escape") {
+            pendingInlineEditCandidate = null;
+          } else {
+            const inlineInputEl =
+              target.closest?.<HTMLElement>(
+                "textarea, [contenteditable='true'], [contenteditable=''], [contenteditable='plaintext-only']",
+              ) ?? target;
+            pendingInlineEditCandidate = {
+              userEl: inlineEditUserEl,
+              inputEl: inlineInputEl,
+              touchedAt: Date.now(),
+            };
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !e.isComposing) {
+              ctx.setTimeout(() => {
+                if (
+                  pendingInlineEditCandidate?.userEl === inlineEditUserEl &&
+                  (!inlineInputEl.isConnected || gemini.isGenerating())
+                ) {
+                  handleTurnRestart({
+                    conversationId: gemini.route().conversationId,
+                    reason: "edit",
+                    userEl: inlineEditUserEl,
+                    modelEl: null,
+                    startedAt: Date.now(),
+                  });
+                }
+              }, 60);
+            }
+          }
+          return;
+        }
         if (
           e.key !== "Enter" ||
           e.shiftKey ||
@@ -2461,9 +2631,43 @@ export default definePlugin({
     document.addEventListener(
       "click",
       (e: MouseEvent) => {
-        if (gemini.isGenerating()) return;
         const el = eventElement(e.target);
-        if (!el || !gemini.SEL?.sendButton) return;
+        if (!el) return;
+        const clickedModel = gemini.SEL?.modelResponse ? el.closest?.<HTMLElement>(gemini.SEL.modelResponse) : null;
+        if (clickedModel) lastInteractedModelEl = clickedModel;
+        if (isInlineUserEditCancelButton(el, gemini.SEL?.userQuery)) {
+          pendingInlineEditCandidate = null;
+          return;
+        }
+        if (!e.defaultPrevented) {
+          const editSubmitUser = detectInlineEditSubmitClick(el, gemini.SEL?.userQuery);
+          if (editSubmitUser) {
+            handleTurnRestart({
+              conversationId: gemini.route().conversationId,
+              reason: "edit",
+              userEl: editSubmitUser,
+              modelEl: null,
+              startedAt: Date.now(),
+            });
+            return;
+          }
+          const redoHit = detectModelRedoClick(el, {
+            modelResponseSel: gemini.SEL?.modelResponse,
+            lastInteractedModelEl,
+            getAllModels: () => (gemini.SEL?.modelResponse ? gemini.qa(gemini.SEL.modelResponse) : []),
+          });
+          if (redoHit) {
+            handleTurnRestart({
+              conversationId: gemini.route().conversationId,
+              reason: "redo",
+              userEl: null,
+              modelEl: redoHit.modelEl,
+              startedAt: Date.now(),
+            });
+            return;
+          }
+        }
+        if (gemini.isGenerating() || !gemini.SEL?.sendButton) return;
         const btn = el.closest?.<HTMLElement>(
           `${gemini.SEL.sendButton}, [data-test-id='send-button-container'] button, [data-testid='send-button-container'] button, button.send-button, button[aria-label*='Send' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交']`,
         );
@@ -2495,6 +2699,17 @@ export default definePlugin({
     );
 
     ctx.on("gemini:response-start", (ev?: ResponseEvent) => {
+      if (pendingInlineEditCandidate && Date.now() - pendingInlineEditCandidate.touchedAt <= 20_000) {
+        const cand = pendingInlineEditCandidate;
+        pendingInlineEditCandidate = null;
+        handleTurnRestart({
+          conversationId: ev?.conversationId ?? gemini.route().conversationId,
+          reason: "edit",
+          userEl: cand.userEl,
+          modelEl: ev?.responseEl ?? null,
+          startedAt: Date.now(),
+        });
+      }
       const evKey = bucketOf(ev?.conversationId ?? gemini.route().conversationId);
       const curKey = bucketOf(gemini.route().conversationId);
       if (evKey !== curKey) {
@@ -2540,9 +2755,11 @@ export default definePlugin({
         if (nextSnap?.isTerminal === true && !nextSnap?.isActivelyStreaming) return;
         const nextAuthStartRaw = resolveAuthoritativeTurnStartMs(ev.responseEl, nextSnap, nextSubIdx);
         const prevFloorReply = readPrecedingModelFloorMs(ev.responseEl);
+        const rFloorReply = restartFloorFor(curKey);
         const nextAuthStart =
           typeof nextAuthStartRaw === "number" &&
-          (prevFloorReply === undefined || nextAuthStartRaw > prevFloorReply + 1_000)
+          (prevFloorReply === undefined || nextAuthStartRaw > prevFloorReply + 1_000) &&
+          (rFloorReply <= 0 || nextAuthStartRaw >= rFloorReply - 2_000)
             ? nextAuthStartRaw
             : undefined;
         const activePredatesPrevTurn = prevFloorReply !== undefined && active.startAt <= prevFloorReply + 1_000;
@@ -2905,6 +3122,7 @@ export default definePlugin({
           const nowSync = Date.now();
           const prevFloorSync = payload?.el ? readPrecedingModelFloorMs(payload.el) : undefined;
           const convSendSync = sendAtFor(active.convKey);
+          const rFloorSync = restartFloorFor(active.convKey);
           const freshSendSync = convSendSync > 0 && nowSync - convSendSync <= 120_000;
           if (
             payload?.el &&
@@ -2916,6 +3134,7 @@ export default definePlugin({
             nowSync >= payload.startMs - 5_000 &&
             nowSync - payload.startMs <= MAX_RUNNING_AGE_MS &&
             (prevFloorSync === undefined || payload.startMs > prevFloorSync + 1_000) &&
+            (rFloorSync <= 0 || payload.startMs >= rFloorSync - 2_000) &&
             !active.postThinking &&
             (active.postThinkingFloorMs <= 0 || payload.startMs >= active.postThinkingFloorMs - 1_000) &&
             (!freshSendSync || payload.startMs >= convSendSync - 30_000) &&
@@ -2968,6 +3187,11 @@ export default definePlugin({
         if (newSend !== undefined) {
           lastSendAtByConv.set(nextKey, newSend);
           lastSendAtByConv.delete(NEW_CONV_BUCKET);
+        }
+        const newRestartFloor = restartFloorByConv.get(NEW_CONV_BUCKET);
+        if (newRestartFloor !== undefined) {
+          restartFloorByConv.set(nextKey, newRestartFloor);
+          restartFloorByConv.delete(NEW_CONV_BUCKET);
         }
         const newPostFloor = postThinkingFloorByConv.get(NEW_CONV_BUCKET);
         if (newPostFloor !== undefined) {

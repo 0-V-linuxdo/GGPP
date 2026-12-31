@@ -41,6 +41,14 @@ import {
   clearComposerNativeQuote,
   readComposerNativeQuotePayloads,
 } from "../betterQueue/quoteHelper";
+import {
+  detectInlineEditSubmitClick,
+  detectModelRedoClick,
+  isInlineUserEditCancelButton,
+  isInlineUserEditInput,
+  type TurnRestartPayload,
+  type TurnRestartReason,
+} from "./turnRestart";
 
 /**
  * Page adapter: the only plugin that knows Gemini's DOM. Other plugins ask it
@@ -73,7 +81,7 @@ export const SEL = {
   leadingActions: ".leading-actions-wrapper",
   trailingActions: ".trailing-actions-wrapper",
   modeButton: ":is([data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'])",
-  sendButton: ":is([data-test-id='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), [data-testid='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), .send-button-container :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), :is(input-container, input-area-v2) button.send-button:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='Send' i]:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='Submit' i]:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='发送']:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='傳送']:not([class*='ggpp-']), [data-chat-composer-dock] button[type='submit']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Send' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Submit' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Steer' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='发送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='傳送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='提交']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='引导']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='引導']:not([class*='ggpp-']), [data-test-id='send-button']:not([class*='ggpp-']), [data-testid='send-button']:not([class*='ggpp-']))",
+  sendButton: ":is([data-test-id='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), [data-testid='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), .send-button-container :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), :is(input-container, input-area-v2) button.send-button:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='Send' i]:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='Submit' i]:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='Steer' i]:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='发送']:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='傳送']:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='提交']:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='引导']:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='引導']:not([class*='ggpp-']), [data-chat-composer-dock] button[type='submit']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Send' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Submit' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Steer' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='发送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='傳送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='提交']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='引导']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='引導']:not([class*='ggpp-']), [data-test-id='send-button']:not([class*='ggpp-']), [data-testid='send-button']:not([class*='ggpp-']), [data-test-id='steer-button']:not([class*='ggpp-']), [data-testid='steer-button']:not([class*='ggpp-']))",
   stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, [data-testid='send-button-container'] gem-icon-button.send-button.stop, .send-button-container gem-icon-button.send-button.stop, :is(input-container, input-area-v2) button.send-button.stop, :is(input-container, input-area-v2) button[aria-label*='Stop' i]:not([class*='ggpp-']), :is(input-container, input-area-v2) button:has([fonticon='stop'], [data-mat-icon-name='stop']), [data-test-id='stop-button'], [data-testid='stop-button'], button[data-test-id='stop-button'], button[data-testid='stop-button'], button[aria-label='Stop response'], button[aria-label='Stop generating' i], [data-chat-composer-dock] button[aria-label='Stop' i], [data-chat-composer-dock] button[aria-label^='Stop' i], [data-chat-composer-dock] button[aria-label*='Stop' i]:not([class*='ggpp-']), [data-chat-composer-dock] [role='button'][aria-label^='Stop' i], [data-chat-composer-dock] button:has([fonticon='stop'], [data-mat-icon-name='stop']), button[aria-label*='停止']:not([class*='ggpp-']), button[aria-label*='中止']:not([class*='ggpp-']))",
   mic: ":is(speech-dictation-mic-button, :is(input-container, input-area-v2) button[aria-label*='Dictate' i], :is(input-container, input-area-v2) button:has([fonticon='mic'], [data-mat-icon-name='mic']), [data-chat-composer-dock] button[aria-label='Dictate'], [data-chat-composer-dock] button[aria-label*='Dictate' i], [data-chat-composer-dock] button[aria-label*='Microphone' i], [data-chat-composer-dock] button[aria-label*='语音输入'], [data-chat-composer-dock] button[aria-label*='語音輸入'], [data-chat-composer-dock] button[aria-label*='听写'], [data-chat-composer-dock] button[aria-label*='聽寫'], [data-chat-composer-dock] button[aria-label*='麦克风'], [data-chat-composer-dock] button[aria-label*='麥克風'], [data-chat-composer-dock] button:has([fonticon='mic'], [data-mat-icon-name='mic']))",
   sidenav: ":is(side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav)",
@@ -3431,6 +3439,13 @@ export default definePlugin({
     function checkGenerating() {
       checkRoute();
       const { active: now, rawActive, replyStreaming, subagentsRunning } = isGeneratingState();
+      if (pendingInlineEditCandidate && (now || replyStreaming)) {
+        const cand = pendingInlineEditCandidate;
+        pendingInlineEditCandidate = null;
+        if (Date.now() - cand.touchedAt <= 20_000) {
+          emitTurnRestart("edit", { userEl: cand.userEl });
+        }
+      }
       const curWKey = unsettledKeyOf(route.conversationId);
       const allModelElsForTurn = qa(SEL.modelResponse);
       const curTailForTurn = allModelElsForTurn[allModelElsForTurn.length - 1] ?? null;
@@ -4711,6 +4726,52 @@ export default definePlugin({
       genStateDirty = true;
     };
 
+    let lastInteractedModelEl: HTMLElement | null = null;
+    let pendingInlineEditCandidate: {
+      userEl: HTMLElement;
+      inputEl: HTMLElement;
+      touchedAt: number;
+    } | null = null;
+    let lastTurnRestartAt = 0;
+
+    const emitTurnRestart = (
+      reason: TurnRestartReason,
+      opts: { userEl?: HTMLElement | null; modelEl?: HTMLElement | null; startedAt?: number } = {},
+    ) => {
+      const nowRestart = opts.startedAt ?? Date.now();
+      if (nowRestart - lastTurnRestartAt < 250) return;
+      lastTurnRestartAt = nowRestart;
+      pendingInlineEditCandidate = null;
+      onSend();
+      sentAt = nowRestart;
+      const activeCid = parseRoute().conversationId;
+      let userEl = opts.userEl ?? null;
+      let modelEl = opts.modelEl ?? null;
+      if (reason === "edit" && userEl && !modelEl) {
+        const msgsNow = messages();
+        const uIdx = msgsNow.findIndex((m) => m.el === userEl || userEl!.contains(m.el) || m.el.contains(userEl!));
+        if (uIdx >= 0) {
+          userEl = msgsNow[uIdx].el;
+          for (let i = uIdx + 1; i < msgsNow.length; i++) {
+            if (msgsNow[i].role === "model") {
+              modelEl = msgsNow[i].el;
+              break;
+            }
+          }
+        }
+      } else if (reason === "redo" && modelEl && !userEl) {
+        userEl = resolveLogicalModelGroup(modelEl, { SEL, qa }).ownerUserEl;
+      }
+      const payload: TurnRestartPayload = {
+        conversationId: activeCid,
+        reason,
+        userEl,
+        modelEl,
+        startedAt: nowRestart,
+      };
+      ctx.emit("gemini:turn-restart", payload);
+    };
+
     // Clear composer focus right after a prompt is submitted so the box returns to its default
     // unfocused state immediately instead of lingering in focused state for 2-6s (across Gemini's
     // +130-320ms post-submit prompt-input.focus() and in-place send-button -> stop-button morph).
@@ -5059,6 +5120,34 @@ export default definePlugin({
             clearPostSendBlurTimers();
           }
         }
+        const inlineEditTarget = eventElement(e.target);
+        const inlineEditUserEl = isInlineUserEditInput(inlineEditTarget, SEL.userQuery);
+        if (inlineEditUserEl && inlineEditTarget) {
+          if (e.key === "Escape") {
+            pendingInlineEditCandidate = null;
+          } else {
+            const inlineInputEl =
+              inlineEditTarget.closest<HTMLElement>(
+                "textarea, [contenteditable='true'], [contenteditable=''], [contenteditable='plaintext-only']",
+              ) ?? inlineEditTarget;
+            pendingInlineEditCandidate = {
+              userEl: inlineEditUserEl,
+              inputEl: inlineInputEl,
+              touchedAt: Date.now(),
+            };
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !e.isComposing) {
+              ctx.setTimeout(() => {
+                if (
+                  pendingInlineEditCandidate?.userEl === inlineEditUserEl &&
+                  (!inlineInputEl.isConnected || isGeneratingState().rawActive)
+                ) {
+                  emitTurnRestart("edit", { userEl: inlineEditUserEl });
+                }
+              }, 60);
+            }
+          }
+          return;
+        }
         const compForEnter = edNow?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
         const targetInComposerWithAttachment =
           !edNow?.contains(e.target as Node) &&
@@ -5116,12 +5205,31 @@ export default definePlugin({
               .tryUse?.<{ shouldInterceptSubmit?: (opts?: { altKey?: boolean }) => boolean }>("betterQueue")
               ?.shouldInterceptSubmit?.({ altKey: e.altKey }),
           );
+          const preSendRewriteNeeded = (() => {
+            const cidNow = parseRoute().conversationId;
+            const convKeyNow = normalizeConversationId(cidNow) ?? cidNow ?? "new";
+            const curDraft = editorText();
+            const curTrim = curDraft.trim();
+            const ciApiNow = ctx.tryUse?.<{ apply?: (raw: string, k?: string) => string }>("customInstructions");
+            const ciExpanded = ciApiNow?.apply ? ciApiNow.apply(curTrim, convKeyNow) : curTrim;
+            if (ciExpanded !== curTrim) return true;
+            const acApiNow = ctx.tryUse?.<{
+              getForConversation?: (k?: string) => string[];
+              apply?: (raw: string, k?: string) => string;
+            }>("autoConnectors");
+            const acList = acApiNow?.getForConversation?.(convKeyNow) ?? [];
+            if (acList.length > 0 && acApiNow?.apply) {
+              return acApiNow.apply(ciExpanded, convKeyNow) !== ciExpanded;
+            }
+            return false;
+          })();
           if (
             e.isTrusted &&
             !generating &&
             !isAwaitingSubagentSynthesis() &&
             !e.altKey &&
             !betterQueueShouldIntercept &&
+            !preSendRewriteNeeded &&
             !isMentionMenuOpenNow() &&
             composerHasStagedAttachments(compNow) &&
             (!hasComposerEditorContent(edNow) || composerHasPendingAttachmentUpload(compNow))
@@ -5208,7 +5316,30 @@ export default definePlugin({
     document.addEventListener(
       "click",
       (e) => {
-        const btn = eventElement(e.target)?.closest?.<HTMLElement>(SEL.sendButton);
+        const targetEl = eventElement(e.target);
+        const clickedModel = targetEl?.closest?.<HTMLElement>(SEL.modelResponse);
+        if (clickedModel) lastInteractedModelEl = clickedModel;
+        if (isInlineUserEditCancelButton(targetEl, SEL.userQuery)) {
+          pendingInlineEditCandidate = null;
+          return;
+        }
+        if (!e.defaultPrevented) {
+          const editSubmitUser = detectInlineEditSubmitClick(targetEl, SEL.userQuery);
+          if (editSubmitUser) {
+            emitTurnRestart("edit", { userEl: editSubmitUser });
+            return;
+          }
+          const redoHit = detectModelRedoClick(targetEl, {
+            modelResponseSel: SEL.modelResponse,
+            lastInteractedModelEl,
+            getAllModels: () => qa(SEL.modelResponse),
+          });
+          if (redoHit) {
+            emitTurnRestart("redo", { modelEl: redoHit.modelEl });
+            return;
+          }
+        }
+        const btn = targetEl?.closest?.<HTMLElement>(SEL.sendButton);
         const betterQueueInterceptClick = Boolean(
           ctx
             .tryUse?.<{ shouldInterceptSubmit?: (opts?: { altKey?: boolean }) => boolean }>("betterQueue")

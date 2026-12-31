@@ -1134,4 +1134,125 @@ describe("autoConnectors Island UI mention chip extraction", () => {
     expect(bqSrc).toContain("missing: acMissingForQueue,");
     expect(bqSrc).toContain('document.documentElement.dataset.ggppAcSending = "1"');
   });
+
+  test("bindLexicalConnectors binds multi-word parenthesized MCP connectors like 'Ego (Lite) Mcp' via first-token search without closing #at-mentions-v2-panel", async () => {
+    let lexicalText = "请检查这个问题";
+    let popupVisible = false;
+    let typedFilterBuffer = "";
+    const boundChips: Array<{ tagName: string; dataset: Record<string, string>; textContent: string; getAttribute: (k: string) => string | null; querySelector: () => null }> = [];
+
+    const makeConnectorItem = (label: string) => ({
+      nodeType: 1,
+      tagName: "DIV",
+      className: "mat-mdc-list-item",
+      hidden: false,
+      dataset: { testId: "mcp-server-item" },
+      classList: { contains: () => false },
+      disabled: false,
+      textContent: label,
+      childNodes: [{ nodeType: 3, textContent: label }],
+      getAttribute: (k: string) =>
+        k === "data-test-id" ? "mcp-server-item" : k === "role" ? "option" : k === "aria-label" ? label : null,
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      click: () => {
+        boundChips.push({
+          tagName: "SPAN",
+          dataset: { atMentionChip: label, chipRawText: `@${label}` },
+          textContent: `@${label}`,
+          getAttribute: (k: string) =>
+            k === "data-at-mention-chip" ? label : k === "data-chip-raw-text" ? `@${label}` : null,
+          querySelector: () => null,
+        });
+        // Replace trailing @filter with bound chip text
+        lexicalText = `${boundChips.map((c) => `@${c.dataset.atMentionChip}`).join(" ")} `;
+        popupVisible = false;
+        typedFilterBuffer = "";
+      },
+    });
+
+    const topGoogleOnly = [makeConnectorItem("Google Maps"), makeConnectorItem("YouTube")];
+    const webcodexItem = makeConnectorItem("Webcodex");
+    const egoItem = makeConnectorItem("Ego (Lite) Mcp");
+
+    const livePopup = {
+      tagName: "DIV",
+      id: "at-mentions-v2-panel",
+      className: "at-mentions-menu-redesign-panel",
+      get textContent() {
+        if (!typedFilterBuffer) return "Google Maps YouTube Type to search for more";
+        if (typedFilterBuffer.toLowerCase().startsWith("web")) return "Connectors Webcodex";
+        if (typedFilterBuffer.toLowerCase() === "ego") return "Connectors Ego (Lite) Mcp";
+        return "";
+      },
+      getAttribute: () => null,
+      closest: (sel: string) => (sel.includes("#at-mentions-v2-panel") ? {} : null),
+      querySelector: () => null,
+      querySelectorAll: () => {
+        if (!typedFilterBuffer) return topGoogleOnly;
+        if (typedFilterBuffer.toLowerCase().startsWith("web")) return [webcodexItem];
+        if (typedFilterBuffer.toLowerCase() === "ego") return [egoItem];
+        return [];
+      },
+    };
+
+    const lexicalEditor = {
+      hasAttribute: (k: string) => k === "data-lexical-editor",
+      querySelectorAll: (sel: string) => (sel.includes("data-at-mention-chip") ? [...boundChips] : []),
+      dispatchEvent: () => true,
+      focus: () => {},
+    } as unknown as HTMLElement;
+
+    const res = await bindLexicalConnectors({
+      editor: lexicalEditor,
+      raw: "请检查这个问题",
+      missing: ["Webcodex", "Ego (Lite) Mcp"],
+      existingChips: [],
+      knownConnectors: ["Webcodex", "Ego (Lite) Mcp"],
+      gemini: {
+        editorText: () => lexicalText,
+        setEditorText: (t: string, append?: boolean) => {
+          if (!t && !append) {
+            lexicalText = "";
+            boundChips.length = 0;
+            popupVisible = false;
+            typedFilterBuffer = "";
+            return true;
+          }
+          if (t.trim() === "@") {
+            popupVisible = true;
+            typedFilterBuffer = "";
+            lexicalText = append ? `${lexicalText}${t}` : t;
+            return true;
+          }
+          if (popupVisible) {
+            // Simulate real Lexical behavior: spaces or parentheses dismiss #at-mentions-v2-panel!
+            if (/[\s()]/.test(t)) {
+              popupVisible = false;
+              typedFilterBuffer = "";
+            } else {
+              typedFilterBuffer += t;
+            }
+          }
+          lexicalText = append ? `${lexicalText}${t}` : t;
+          return true;
+        },
+      },
+      root: { querySelectorAll: () => (popupVisible ? [livePopup] : []) } as unknown as ParentNode,
+      checkVisible: () => true,
+      sleepFn: async () => {},
+    });
+
+    expect(res.usedChips).toBe(true);
+    expect(res.boundCount).toBe(2);
+    expect(readEditorChipNames(lexicalEditor)).toEqual(["Webcodex", "Ego (Lite) Mcp"]);
+    expect(lexicalText).toContain("请检查这个问题");
+
+    const acSrc = readFileSync(resolve(HERE, "./index.ts"), "utf8");
+    const geminiSrc = readFileSync(resolve(HERE, "../gemini/index.ts"), "utf8");
+    expect(acSrc).toContain("getForConversation: (k = keyFor()) => (paused ? [] : selectedFor(k)),");
+    expect(geminiSrc).toContain("!preSendRewriteNeeded &&");
+    expect(geminiSrc).toContain("input-area-v2) button[aria-label*='Steer' i]");
+  });
 });

@@ -596,13 +596,40 @@ export default definePlugin({
         ) {
           userInputSeq++;
         }
+        const isEligibleEnterTarget = (() => {
+          const ed = gemini.editor();
+          if (ed?.contains(e.target as Node)) return true;
+          const comp = gemini.composer();
+          if (!ed || !comp || (!composerHasStagedAttachments(comp) && !findComposerNativeQuoteEl(comp))) {
+            return false;
+          }
+          const el = eventElement(e.target);
+          if (
+            el?.closest?.(
+              "button, a, input, select, textarea, [contenteditable='true'], [role='menu'], [role='listbox'], [role='dialog'], [role='alertdialog'], #ggpp-layer",
+            )
+          ) {
+            return false;
+          }
+          if (comp.contains(e.target as Node) || el?.closest?.("[data-chat-composer-dock], input-container, input-area-v2")) {
+            return true;
+          }
+          if (e.target === document.body || e.target === document.documentElement || e.target === document || e.target === window) {
+            return !Array.from(
+              document.querySelectorAll<HTMLElement>(
+                "[role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox'], .ggpp-modal, .ggpp-backdrop",
+              ),
+            ).some((m) => isVisible(m) && m.getAttribute("data-closed") === null && m.getAttribute("aria-hidden") !== "true");
+          }
+          return false;
+        })();
         if (
           e.key !== "Enter" ||
           e.shiftKey ||
           e.altKey ||
           e.isComposing ||
           e.keyCode === 229 ||
-          !gemini.editor()?.contains(e.target as Node) ||
+          !isEligibleEnterTarget ||
           isAnyMentionPopupVisible(document)
         ) {
           return;
@@ -635,7 +662,7 @@ export default definePlugin({
       if (shouldYieldToBetterQueue(Boolean((e as MouseEvent).altKey))) return;
       const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
       if (!btn || !isMainComposerSendButton(btn)) return;
-      if (!inFlight && document.documentElement.dataset.ggppCiSending !== "1" && !canInterceptNow(e.isTrusted)) return;
+      if (!inFlight && document.documentElement.dataset.ggppCiSending !== "1" && !canInterceptNow(e.isTrusted, Boolean((e as MouseEvent).altKey))) return;
       e.stopPropagation();
       e.stopImmediatePropagation();
     };

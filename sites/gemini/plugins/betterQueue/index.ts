@@ -1290,10 +1290,13 @@ export default definePlugin({
             Boolean(
               edNow.hasAttribute?.("data-lexical-editor") ||
                 edNow.classList?.contains?.("ql-editor") ||
-                edNow.closest?.("rich-textarea"),
+                edNow.closest?.("rich-textarea") ||
+                ((edNow.getAttribute?.("data-test-id") === "prompt-input" ||
+                  edNow.getAttribute?.("data-testid") === "prompt-input") &&
+                  Boolean(edNow.closest?.("[data-chat-composer-dock]"))),
             )
           ) {
-            await bindLexicalConnectors({
+            const bindRes = await bindLexicalConnectors({
               editor: edNow,
               raw: withInstructions,
               missing: acMissingForQueue,
@@ -1302,7 +1305,11 @@ export default definePlugin({
               gemini,
               shouldAbort: () => key() !== resolveKey(k),
             });
-            if (editorHasExpectedText()) {
+            const chipsSatisfied =
+              bindRes.usedChips &&
+              bindRes.boundCount >= acMissingForQueue.length &&
+              (!expectedBodyText || normalizeText(gemini.editorText()).includes(expectedBodyText));
+            if (editorHasExpectedText() || chipsSatisfied) {
               if (isRichComposerEditor()) await sleep(60);
               return;
             }

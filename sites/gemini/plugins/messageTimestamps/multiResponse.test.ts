@@ -1899,4 +1899,352 @@ process.exit(0);
     expect(out.liveTimerText).toBe("2s");
     expect(out.liveTimerElapsedMs).toBeLessThan(10_000);
   });
+
+  test("inline user Edit-Update (20:08 -> 20:28) refreshes user + model timestamps and starts ResponseTimer at ~0s instead of 19m 55s, while Model Redo preserves user timestamp", () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const mtTarget = resolve(here, "./index.ts");
+    const rtTarget = resolve(here, "../responseTimer/index.ts");
+    const driver = `
+const t2008 = new Date(2026, 11, 30, 20, 8, 5, 0).getTime();
+const t2028 = new Date(2026, 11, 30, 20, 28, 0, 0).getTime(); // +19m 55s!
+const t2035 = new Date(2026, 11, 30, 20, 35, 0, 0).getTime();
+let now = t2008;
+Date.now = () => now;
+
+function makeEl(tag, attrs = {}) {
+  const attrMap = new Map(Object.entries(attrs).map(([k, v]) => [k, String(v)]));
+  const children = [];
+  const el = {
+    nodeType: 1,
+    tagName: tag.toUpperCase(),
+    id: attrs.id ?? "",
+    textContent: attrs.text ?? "",
+    innerText: attrs.text ?? "",
+    dataset: {},
+    style: { setProperty() {}, removeProperty() {} },
+    parentElement: null,
+    isConnected: true,
+    children,
+    classList: { add() {}, remove() {}, contains() { return false; } },
+    contains(other) {
+      let cur = other;
+      while (cur) {
+        if (cur === el) return true;
+        cur = cur.parentElement ?? null;
+      }
+      return false;
+    },
+    compareDocumentPosition(other) {
+      const a = msgList.findIndex((m) => m.el === el);
+      const b = msgList.findIndex((m) => m.el === other);
+      if (a >= 0 && b >= 0 && b > a) return 4;
+      if (a >= 0 && b >= 0 && b < a) return 2;
+      return 0;
+    },
+    append(...kids) {
+      for (const k of kids) { k.parentElement = el; children.push(k); }
+    },
+    remove() {
+      if (el.parentElement) {
+        const idx = el.parentElement.children.indexOf(el);
+        if (idx >= 0) el.parentElement.children.splice(idx, 1);
+        el.parentElement = null;
+      }
+    },
+    insertAdjacentElement(_pos, child) {
+      if (el.parentElement) {
+        child.parentElement = el.parentElement;
+        el.parentElement.children.push(child);
+      }
+      return child;
+    },
+    matches: (sel) => {
+      if (sel.includes("user-query") && (tag === "user-query" || attrMap.get("data-test-id") === "user-query")) return true;
+      if (sel.includes("model-response") && (tag === "model-response" || attrMap.get("data-test-id") === "model-response")) return true;
+      if (sel.includes("textarea") && tag.toLowerCase() === "textarea") return true;
+      if (sel.includes("button") && tag.toLowerCase() === "button") return true;
+      return false;
+    },
+    closest: (sel) => {
+      let cur = el;
+      while (cur) {
+        if (cur.matches?.(sel)) return cur;
+        cur = cur.parentElement ?? null;
+      }
+      return null;
+    },
+    getAttribute: (n) => attrMap.get(n) ?? null,
+    setAttribute: (n, v) => {
+      attrMap.set(n, String(v));
+      if (n.startsWith("data-")) {
+        const camel = n.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        el.dataset[camel] = String(v);
+      }
+    },
+    hasAttribute: (n) => attrMap.has(n),
+    removeAttribute: (n) => {
+      attrMap.delete(n);
+      if (n.startsWith("data-")) {
+        const camel = n.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        delete el.dataset[camel];
+      }
+    },
+    getBoundingClientRect: () => ({ top: 80, left: 40, right: 640, bottom: 160, width: 600, height: 80 }),
+    querySelector: (sel) => {
+      if (sel.includes("textarea")) return children.find((c) => c.tagName === "TEXTAREA") ?? null;
+      if (sel.includes("structured-thinking-card-toggle")) return children.find((c) => c.getAttribute?.("data-testid") === "structured-thinking-card-toggle") ?? null;
+      if (sel.includes("ggpp-response-timer")) return children.find((c) => (c.className || "").includes("ggpp-response-timer")) ?? null;
+      if (sel.includes("chat-response-action-bar") && attrMap.get("data-turn-status") === "settled") return { isConnected: true };
+      return null;
+    },
+    querySelectorAll: (sel) => {
+      if (sel.includes("ggpp-response-timer")) return children.filter((c) => (c.className || "").includes("ggpp-response-timer"));
+      return [];
+    },
+  };
+  for (const [k, v] of attrMap.entries()) {
+    if (k.startsWith("data-")) {
+      const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+      el.dataset[camel] = v;
+    }
+  }
+  return el;
+}
+
+const docListeners = new Map();
+const sessionMap = new Map();
+globalThis.sessionStorage = {
+  getItem: (k) => sessionMap.get(k) ?? null,
+  setItem: (k, v) => { sessionMap.set(k, String(v)); },
+  removeItem: (k) => { sessionMap.delete(k); },
+};
+globalThis.window = {
+  addEventListener() {},
+  removeEventListener() {},
+  getComputedStyle: () => ({ display: "block", visibility: "visible", paddingLeft: "0px", paddingRight: "0px" }),
+};
+globalThis.document = {
+  hidden: false,
+  documentElement: { clientWidth: 1000, dataset: {} },
+  body: { nodeType: 1 },
+  createElement: (t) => {
+    const n = makeEl(t);
+    n.remove = () => {
+      if (n.parentElement) {
+        const idx = n.parentElement.children.indexOf(n);
+        if (idx >= 0) n.parentElement.children.splice(idx, 1);
+        n.parentElement = null;
+      }
+    };
+    n.insertAdjacentElement = (_pos, child) => {
+      if (n.parentElement) {
+        child.parentElement = n.parentElement;
+        n.parentElement.children.push(child);
+      }
+    };
+    return n;
+  },
+  addEventListener(type, fn) {
+    docListeners.set(type, [...(docListeners.get(type) ?? []), fn]);
+  },
+  removeEventListener() {},
+  querySelectorAll: () => [],
+  querySelector: () => null,
+};
+globalThis.MutationObserver = class { observe() {} disconnect() {} };
+
+const { mock } = await import("bun:test");
+const { dirname, resolve } = await import("node:path");
+const here = dirname(process.env.MT_INDEX);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin(d) { return d; } }));
+const mtMod = await import(process.env.MT_INDEX);
+const rtMod = await import(process.env.RT_INDEX);
+
+const mtData = {
+  stamps: {
+    "conv_edit_1:u:id:r_turn_2008": t2008,
+    "r_turn_2008:u": t2008,
+    "conv_edit_1:m:id:r_turn_2008": t2008,
+    "r_turn_2008": t2008,
+    "r_turn_2008:m": t2008,
+  },
+  endStamps: {
+    "conv_edit_1:m:id:r_turn_2008": t2008 + 18_000,
+    "r_turn_2008": t2008 + 18_000,
+    "r_turn_2008:m": t2008 + 18_000,
+  },
+};
+const rtData = {
+  durations: { "conv_edit_1:id:r_turn_2008": 18_000, "r_turn_2008": 18_000 },
+  authoritativeKeys: ["conv_edit_1:id:r_turn_2008", "r_turn_2008"],
+};
+let generating = false;
+let msgList = [];
+
+const u2008 = makeEl("user-query", { "data-test-id": "user-query", text: "不喜欢这个图标!" });
+u2008.__reactFiber$neon = { memoizedProps: {}, return: null };
+const m2008 = makeEl("model-response", {
+  "data-test-id": "model-response",
+  "data-turn-status": "settled",
+  "data-model-response-turn-id": "r_turn_2008",
+  text: "Old reply at 20:08",
+});
+const thinkBtn = makeEl("button", { "data-testid": "structured-thinking-card-toggle", text: "Thinking it through..." });
+m2008.append(thinkBtn);
+m2008.__reactFiber$neon = {
+  memoizedProps: { value: { turnId: "r_turn_2008", requestId: "r_turn_2008", timestampMs: t2008, isSettled: true } },
+  return: null,
+};
+msgList = [
+  { role: "user", el: u2008 },
+  { role: "model", el: m2008 },
+];
+
+const bus = new Map();
+const emit = (ev, payload) => { for (const fn of bus.get(ev) ?? []) fn(payload); };
+const on = (ev, fn) => { bus.set(ev, [...(bus.get(ev) ?? []), fn]); };
+
+const gemini = {
+  SEL: {
+    userQuery: "user-query, [data-test-id='user-query']",
+    userText: ".query-text",
+    modelText: ".markdown",
+    conversationTurn: ".conversation-container",
+    conversationRow: ".conv-row",
+    conversationLink: "a",
+    modelResponse: "model-response, [data-test-id='model-response']",
+    thoughts: "[data-testid='structured-thinking-card-toggle']",
+    responseActions: "[data-testid='chat-response-action-bar']",
+    error: ".error-message",
+    sendButton: "[data-testid='send-button']",
+  },
+  route: () => ({ conversationId: "conv_edit_1" }),
+  isGenerating: () => generating,
+  hasUserPromptContent: (el) => Boolean((el.textContent || "").trim()),
+  messages: () => [...msgList],
+  messageText: (el) => el.textContent,
+  qa: (sel) => msgList.filter((m) => (sel.includes("user-query") ? m.role === "user" : sel.includes("model-response") ? m.role === "model" : false)).map((m) => m.el),
+  q: () => null,
+  scroller: () => null,
+  watch: () => () => {},
+  responseId: (el) => el.getAttribute("data-model-response-turn-id"),
+};
+
+const makeCtx = (store) => ({
+  settings: { showDate: false, keepAfterComplete: true, showTenths: false },
+  signal: new AbortController().signal,
+  css() {},
+  cleanup() {},
+  on,
+  emit,
+  setInterval: () => 1,
+  clearInterval() {},
+  setTimeout: (fn) => setTimeout(fn, 0),
+  use: () => gemini,
+  data: {
+    get: async (k) => store[k],
+    set: async (k, v) => { store[k] = v; },
+  },
+});
+
+await mtMod.default.start(makeCtx(mtData));
+await rtMod.default.start(makeCtx(rtData));
+await new Promise((r) => setTimeout(r, 60));
+const initialUserTs = u2008.dataset.ggppTs;
+
+// 19m 55s later (20:28:00), user opens inline edit textarea and hits bare Enter to insert a newline:
+now = t2028;
+const editTa = makeEl("textarea", { text: "不喜欢这个图标!\\n\\n要求: 全部调整" });
+u2008.append(editTa);
+for (const fn of docListeners.get("keydown") ?? []) {
+  fn({ key: "Enter", shiftKey: false, metaKey: false, ctrlKey: false, altKey: false, isComposing: false, target: editTa });
+}
+await new Promise((r) => setTimeout(r, 30));
+const afterBareEnterUserTs = u2008.dataset.ggppTs;
+
+// Now user clicks inline "Update" button and Gemini starts regenerating in-place while Fiber still carries timestampMs: t2008!
+u2008.textContent = "不喜欢这个图标!\\n\\n要求: 全部调整";
+const updateBtn = makeEl("button", { "aria-label": "Update", text: "Update" });
+u2008.append(updateBtn);
+m2008.setAttribute("data-turn-status", "streaming");
+m2008.__reactFiber$neon.memoizedProps.value.isSettled = false;
+m2008.__reactFiber$neon.memoizedProps.value.hasStreamedInMount = true;
+// Note: timestampMs on Fiber is STILL t2008 (20:08:05)!
+generating = true;
+for (const fn of docListeners.get("click") ?? []) {
+  fn({ target: updateBtn, defaultPrevented: false });
+}
+now = t2028 + 1_000;
+emit("gemini:response-start", { conversationId: "conv_edit_1", startedAt: t2028, turnStartedAt: t2028, responseEl: m2008 });
+await new Promise((r) => setTimeout(r, 120));
+
+const editUserTs = u2008.dataset.ggppTs;
+const editModelTs = m2008.dataset.ggppTs;
+const editTimerBadge = m2008.querySelector(".ggpp-response-timer");
+const editTimerText = editTimerBadge?.textContent ?? null;
+const editTimerElapsedMs = Number(editTimerBadge?.dataset?.elapsedMs ?? -1);
+
+// Settle the edited turn at 20:28:10, then click Model Redo at 20:35:00:
+now = t2028 + 10_000;
+generating = false;
+m2008.setAttribute("data-turn-status", "settled");
+m2008.__reactFiber$neon.memoizedProps.value.isSettled = true;
+m2008.__reactFiber$neon.memoizedProps.value.timestampMs = t2028;
+emit("gemini:response-end", { conversationId: "conv_edit_1", startedAt: t2028, duration: 10_000, responseEl: m2008 });
+await new Promise((r) => setTimeout(r, 80));
+
+now = t2035;
+m2008.setAttribute("data-turn-status", "streaming");
+m2008.__reactFiber$neon.memoizedProps.value.isSettled = false;
+generating = true;
+emit("gemini:turn-restart", {
+  conversationId: "conv_edit_1",
+  reason: "redo",
+  userEl: u2008,
+  modelEl: m2008,
+  startedAt: t2035,
+});
+now = t2035 + 1_000;
+emit("gemini:response-start", { conversationId: "conv_edit_1", startedAt: t2035, turnStartedAt: t2035, responseEl: m2008 });
+await new Promise((r) => setTimeout(r, 120));
+
+const redoUserTs = u2008.dataset.ggppTs;
+const redoModelTs = m2008.dataset.ggppTs;
+const redoTimerBadge = m2008.querySelector(".ggpp-response-timer");
+const redoTimerElapsedMs = Number(redoTimerBadge?.dataset?.elapsedMs ?? -1);
+
+console.log(JSON.stringify({
+  initialUserTs,
+  afterBareEnterUserTs,
+  editUserTs,
+  editModelTs,
+  editTimerText,
+  editTimerElapsedMs,
+  redoUserTs,
+  redoModelTs,
+  redoTimerElapsedMs,
+}));
+process.exit(0);
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(mtTarget), "../../../.."),
+      env: { ...process.env, MT_INDEX: mtTarget, RT_INDEX: rtTarget },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.initialUserTs).toContain("20:08");
+    expect(out.afterBareEnterUserTs).toContain("20:08");
+    expect(out.editUserTs).toContain("20:28");
+    expect(out.editModelTs).toBe("20:28");
+    expect(out.editTimerText).toBe("1s");
+    expect(out.editTimerElapsedMs).toBeLessThan(3_000);
+    expect(out.redoUserTs).toContain("20:28");
+    expect(out.redoModelTs).toBe("20:35");
+    expect(out.redoTimerElapsedMs).toBeLessThan(3_000);
+  });
 });

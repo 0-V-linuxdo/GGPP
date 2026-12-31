@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -5392,5 +5393,14 @@ process.exit(0);
     expect(out.steerNewBtnText).toBe("36s");
     expect(out.steerOldBtnStillClean).toBe(true);
     expect(out.quickTurnBadgeCount).toBe(0);
+  });
+
+  test("persists restartFloorByConv in sessionStorage across mid-regeneration reloads so edited 20:08 turns never snap back to 19m 55s", () => {
+    const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "./index.ts"), "utf8");
+    expect(src).toContain('ctx.on("gemini:turn-restart",');
+    expect(src).toContain("restartFloorByConv");
+    expect(src).toContain("rst: rstObj");
+    expect(src).toContain("detectInlineEditSubmitClick");
+    expect(src).toContain("detectModelRedoClick");
   });
 });

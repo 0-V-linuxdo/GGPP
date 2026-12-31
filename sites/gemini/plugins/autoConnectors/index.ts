@@ -527,9 +527,25 @@ export async function bindLexicalConnectors({
     let match = findMentionItemForConnector(root, name, checkVisible);
     if (!match && isAnyMentionPopupVisible(root, checkVisible)) {
       typedFilter = true;
-      gemini.setEditorText(name, true, { skipPaste: true });
-      await waitUntil(() => !!findMentionItemForConnector(root, name, checkVisible), 900, 30);
+      // Unfiltered `@` popups only mount top Google apps ("Type to search for more"), while typing
+      // spaces or parentheses (e.g. "Ego (Lite) Mcp") in Lexical closes `#at-mentions-v2-panel`.
+      // Type the leading punctuation-free token first ("Ego"), and append the remainder only if needed.
+      const firstToken = name.split(/[\s()[\]{}/\\|,;:]+/).find(Boolean) ?? name;
+      gemini.setEditorText(firstToken, true, { skipPaste: true });
+      await waitUntil(
+        () => !!findMentionItemForConnector(root, name, checkVisible),
+        firstToken === name ? 900 : 650,
+        30,
+      );
       match = findMentionItemForConnector(root, name, checkVisible);
+      if (!match && firstToken.length < name.length && isAnyMentionPopupVisible(root, checkVisible)) {
+        const rest = name.slice(firstToken.length);
+        if (rest) {
+          gemini.setEditorText(rest, true, { skipPaste: true });
+          await waitUntil(() => !!findMentionItemForConnector(root, name, checkVisible), 550, 30);
+          match = findMentionItemForConnector(root, name, checkVisible);
+        }
+      }
     }
 
     if (shouldAbort?.()) { dismissPopup(); return { usedChips: false, boundCount }; }
@@ -938,7 +954,23 @@ export default definePlugin({
       }
     `);
 
-    let assigned = await ctx.data.get<Record<string, string[]>>("assigned", {});
+    const normAssignedKey = (k: string): string => {
+      if (!k || k === "new") return "new";
+      return normalizeConversationId(k) ?? k;
+    };
+    const normalizeAssignedRecord = (raw: unknown): Record<string, string[]> => {
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+      const out: Record<string, string[]> = {};
+      for (const [k, list] of Object.entries(raw as Record<string, unknown>)) {
+        if (!Array.isArray(list)) continue;
+        const nk = normAssignedKey(k);
+        const merged = normalizeConnectorList([...(out[nk] ?? []), ...(list as string[])]);
+        if (merged.length) out[nk] = merged;
+      }
+      return out;
+    };
+
+    let assigned = normalizeAssignedRecord(await ctx.data.get<Record<string, string[]>>("assigned", {}));
     let catalog = normalizeConnectorList(await ctx.data.get<string[]>("catalog", []));
     let manualCatalog = normalizeConnectorList(await ctx.data.get<string[]>("manualCatalog", []));
     let hiddenCatalog = normalizeConnectorList(await ctx.data.get<string[]>("hiddenCatalog", []));
@@ -960,15 +992,7 @@ export default definePlugin({
         return;
       }
       if (key === "autoConnectors:assigned") {
-        if (value && typeof value === "object" && !Array.isArray(value)) {
-          const next: Record<string, string[]> = {};
-          for (const [k, list] of Object.entries(value as Record<string, unknown>)) {
-            if (Array.isArray(list)) next[k] = normalizeConnectorList(list as string[]);
-          }
-          assigned = next;
-        } else {
-          assigned = {};
-        }
+        assigned = normalizeAssignedRecord(value);
       } else if (key === "autoConnectors:manualCatalog") {
         manualCatalog = Array.isArray(value) ? normalizeConnectorList(value as string[]) : [];
       } else if (key === "autoConnectors:hiddenCatalog") {
@@ -1031,8 +1055,10 @@ export default definePlugin({
       const raw = gemini.route().conversationId;
       return normalizeConversationId(raw) ?? raw ?? "new";
     };
-    const selectedFor = (key: string) =>
-      normalizeConnectorList(assigned[key] ?? (key !== "new" ? assigned[`c_${key}`] : undefined));
+    const selectedFor = (key: string) => {
+      const nk = normAssignedKey(key);
+      return normalizeConnectorList(assigned[nk] ?? assigned[key] ?? (nk !== "new" ? assigned[`c_${nk}`] : undefined));
+    };
 
     // ---------- hover icon preview above chatBar button ----------
 
@@ -1303,10 +1329,13 @@ export default definePlugin({
     );
 
     const setSelectedFor = (key: string, next: readonly string[]) => {
+      const nk = normAssignedKey(key);
       const clean = normalizeConnectorList(next);
-      if (clean.length) assigned[key] = clean;
+      if (nk !== "new") delete assigned[`c_${nk}`];
+      if (key !== nk) delete assigned[key];
+      if (clean.length) assigned[nk] = clean;
       else {
-        delete assigned[key];
+        delete assigned[nk];
         hideHoverPreview(true);
       }
       void saveAssigned();
@@ -1419,11 +1448,13 @@ export default definePlugin({
 
     ctx.on("gemini:route", ({ route, prev }) => {
       const normConvId = normalizeConversationId(route.conversationId);
+      const recentNewChatSend = lastNewChatSendAt > 0 && Date.now() - lastNewChatSendAt < 20_000;
       if (
-        prev.conversationId === null &&
+        (prev.conversationId === null || recentNewChatSend) &&
         normConvId &&
         assigned.new?.length &&
-        (!knownSidebarIds.has(normConvId) || Date.now() - lastNewChatSendAt < 20_000)
+        !assigned[normConvId]?.length &&
+        (!knownSidebarIds.has(normConvId) || recentNewChatSend)
       ) {
         assigned[normConvId] = normalizeConnectorList(assigned.new);
         delete assigned.new;
@@ -1519,7 +1550,7 @@ export default definePlugin({
     }
 
     ctx.provide("autoConnectors", {
-      getForConversation: (k = keyFor()) => selectedFor(k),
+      getForConversation: (k = keyFor()) => (paused ? [] : selectedFor(k)),
       apply: applyConnectors,
     } satisfies AutoConnectorsApi);
 
@@ -1937,13 +1968,40 @@ export default definePlugin({
         ) {
           userInputSeq++;
         }
+        const isEligibleEnterTarget = (() => {
+          const ed = gemini.editor();
+          if (ed?.contains(e.target as Node)) return true;
+          const comp = gemini.composer();
+          if (!ed || !comp || (!composerHasStagedAttachments(comp) && !findComposerNativeQuoteEl(comp))) {
+            return false;
+          }
+          const el = eventElement(e.target);
+          if (
+            el?.closest?.(
+              "button, a, input, select, textarea, [contenteditable='true'], [role='menu'], [role='listbox'], [role='dialog'], [role='alertdialog'], #ggpp-layer",
+            )
+          ) {
+            return false;
+          }
+          if (comp.contains(e.target as Node) || el?.closest?.("[data-chat-composer-dock], input-container, input-area-v2")) {
+            return true;
+          }
+          if (e.target === document.body || e.target === document.documentElement || e.target === document || e.target === window) {
+            return !Array.from(
+              document.querySelectorAll<HTMLElement>(
+                "[role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox'], .ggpp-modal, .ggpp-backdrop",
+              ),
+            ).some((m) => isVisible(m) && m.getAttribute("data-closed") === null && m.getAttribute("aria-hidden") !== "true");
+          }
+          return false;
+        })();
         if (
           e.key !== "Enter" ||
           e.shiftKey ||
           e.altKey ||
           e.isComposing ||
           e.keyCode === 229 ||
-          !gemini.editor()?.contains(e.target as Node) ||
+          !isEligibleEnterTarget ||
           (() => {
             const explicitHostSel =
               "#at-mentions-v2-panel, .at-mentions-menu-redesign-panel, [data-test-id*='at-mention' i], [data-testid*='at-mention' i], [aria-label='Mentions' i], [aria-label='提及']";

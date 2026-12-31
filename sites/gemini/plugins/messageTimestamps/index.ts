@@ -20,6 +20,14 @@ import {
 } from "../gemini/islandTurnSource";
 import { preserveBottomPin } from "../gemini/scrollPin";
 import { readSidebarConversations } from "../gemini/sidebarSync";
+import {
+  detectInlineEditSubmitClick,
+  detectModelRedoClick,
+  isInlineUserEditCancelButton,
+  isInlineUserEditInput,
+  type TurnRestartPayload,
+  type TurnRestartReason,
+} from "../gemini/turnRestart";
 import { resolveModelTimestampStart } from "./anchor";
 import {
   buildModelFallbackKey,
@@ -249,6 +257,59 @@ export default definePlugin({
     let lastSettledSnap = "";
     let lastSettledEls: HTMLElement[] = [];
     let lastSettledModelCount = -1;
+
+    const SESSION_TURN_RESTARTS_KEY = "ggpp:mt:turn-restarts:v1";
+    type TurnRestartState = { floorMs: number; reason: TurnRestartReason };
+    const turnRestartByConv = new Map<string, TurnRestartState>();
+    const restartedEls = new WeakSet<HTMLElement>();
+    let lastHandledRestartAt = 0;
+    let lastInteractedModelEl: HTMLElement | null = null;
+    let pendingInlineEditCandidate: {
+      userEl: HTMLElement;
+      inputEl: HTMLElement;
+      touchedAt: number;
+    } | null = null;
+
+    const persistTurnRestarts = () => {
+      try {
+        if (typeof sessionStorage === "undefined" || !sessionStorage) return;
+        const now = Date.now();
+        const obj: Record<string, TurnRestartState> = {};
+        for (const [ck, st] of [...turnRestartByConv.entries()].slice(-24)) {
+          if (st && Number.isFinite(st.floorMs) && st.floorMs > 0 && now - st.floorMs <= MAX_RESPONSE_DURATION_MS) {
+            obj[ck] = st;
+          }
+        }
+        sessionStorage.setItem(SESSION_TURN_RESTARTS_KEY, JSON.stringify(obj));
+      } catch {
+        /* ignore */
+      }
+    };
+    try {
+      if (typeof sessionStorage !== "undefined" && sessionStorage) {
+        const raw = sessionStorage.getItem(SESSION_TURN_RESTARTS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Record<string, TurnRestartState>;
+          const now = Date.now();
+          if (parsed && typeof parsed === "object") {
+            for (const [ck, st] of Object.entries(parsed)) {
+              if (
+                st &&
+                typeof st.floorMs === "number" &&
+                Number.isFinite(st.floorMs) &&
+                st.floorMs > 0 &&
+                now - st.floorMs <= MAX_RESPONSE_DURATION_MS &&
+                (st.reason === "edit" || st.reason === "redo")
+              ) {
+                turnRestartByConv.set(ck, { floorMs: st.floorMs, reason: st.reason });
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      /* ignore */
+    }
 
     const pruneMap = (map: Record<string, number>) => {
       const keys = Object.keys(map);
@@ -733,6 +794,48 @@ export default definePlugin({
       if (dirty) saveEnd();
     };
 
+    const purgeAllTimestampsForElement = (
+      el: HTMLElement | null | undefined,
+      role: "user" | "model",
+      msgs = rawMessages(),
+      protectedKeys?: Set<string>,
+    ) => {
+      if (!el) return;
+      coldLoadedEls.delete(el);
+      pendingStamps.delete(el);
+      pendingEndStamps.delete(el);
+      syncedLiveStartByEl.delete(el);
+      if (el.dataset?.ggppStartMs) delete el.dataset.ggppStartMs;
+      if (el.dataset?.ggppDurationMs) delete el.dataset.ggppDurationMs;
+      el.removeAttribute?.("data-ggpp-start-ms");
+      el.removeAttribute?.("data-ggpp-duration-ms");
+      const info = resolveKey(el, msgs, role);
+      if (!info) return;
+      let dirtyStart = false;
+      let dirtyEnd = false;
+      const allKeys = [
+        ...info.permanentKeys,
+        ...info.stableKeys,
+        info.key,
+        ...info.fallbackKeys,
+        ...info.fallbackBases,
+        ...info.newChatAltKeys,
+      ];
+      for (const k of allKeys) {
+        if (!k || protectedKeys?.has(k)) continue;
+        if (stamps[k] !== undefined) {
+          delete stamps[k];
+          dirtyStart = true;
+        }
+        if (endStamps[k] !== undefined) {
+          delete endStamps[k];
+          dirtyEnd = true;
+        }
+      }
+      if (dirtyStart) save();
+      if (dirtyEnd) saveEnd();
+    };
+
     const computeAnchorAlignment = (
       el: HTMLElement,
       isUser: boolean,
@@ -912,15 +1015,55 @@ export default definePlugin({
               if (endPromoted.promoted) saveEnd();
             }
 
+            const bKeyForRestart = normalizeConversationId(cid) || cid || NEW_CONV_BUCKET;
+            const restartState = turnRestartByConv.get(bKeyForRestart);
+            let lastContentUserIdxInRelabel = -1;
+            for (let u = msgs.length - 1; u >= 0; u--) {
+              if (msgs[u].role === "user" && userHasContent[u]) {
+                lastContentUserIdxInRelabel = u;
+                break;
+              }
+            }
+            const isRestartedSubject = Boolean(
+              restartState &&
+                now - restartState.floorMs <= MAX_RESPONSE_DURATION_MS &&
+                (restartedEls.has(m.el) ||
+                  (lastContentUserIdxInRelabel >= 0 &&
+                    (restartState.reason === "edit"
+                      ? i >= lastContentUserIdxInRelabel
+                      : !isUser && i > lastContentUserIdxInRelabel))),
+            );
+            const preserveUserBeforeRedo = Boolean(
+              isUser &&
+                i === lastContentUserIdxInRelabel &&
+                restartState?.reason === "redo" &&
+                startVal !== undefined &&
+                startVal < restartState.floorMs - 2_000,
+            );
+
             // Neon Island `<section data-test-id="user-query">` sits outside `<Qa.Provider value={Xo}>` (`xo === null`,
             // `snap.isTerminal === false`); inherit its paired first `<model-response>`'s authoritative `timestampMs`
             // when `user` lacks its own `timestampMs`, and reject copied parent timestamps that violate monotonicity.
             let rawFiberTs = typeof snap?.timestampMs === "number" && snap.timestampMs > 0 ? snap.timestampMs : undefined;
-            if (rawFiberTs === undefined && isUser && i + 1 < msgs.length && msgs[i + 1].role === "model") {
+            if (
+              rawFiberTs === undefined &&
+              isUser &&
+              !preserveUserBeforeRedo &&
+              i + 1 < msgs.length &&
+              msgs[i + 1].role === "model"
+            ) {
               const pairedSnap = snaps[i + 1];
               if (typeof pairedSnap?.timestampMs === "number" && pairedSnap.timestampMs > 0) {
                 rawFiberTs = pairedSnap.timestampMs;
               }
+            }
+            if (
+              isRestartedSubject &&
+              restartState &&
+              rawFiberTs !== undefined &&
+              rawFiberTs < restartState.floorMs - 2_000
+            ) {
+              rawFiberTs = undefined;
             }
             const fiberTs =
               rawFiberTs !== undefined &&
@@ -1046,20 +1189,28 @@ export default definePlugin({
               }
             }
 
+            const restartForCheck = turnRestartByConv.get(
+              normalizeConversationId(cid) || cid || NEW_CONV_BUCKET,
+            );
             const hasAuthoritativeMatch =
               effectiveFiberTimestamps[i] !== undefined &&
               starts[i] !== undefined &&
               Math.abs(starts[i]! - effectiveFiberTimestamps[i]!) <= 90_000;
             if (starts[i] !== undefined && !hasAuthoritativeMatch) {
               if (isUser) {
+                const isPreservedRedoOwner = Boolean(
+                  isTailUser &&
+                    restartForCheck?.reason === "redo" &&
+                    starts[i]! < restartForCheck.floorMs - 2_000,
+                );
                 const nextModelT =
-                  pairedFirstModelIdx >= 0 ? starts[pairedFirstModelIdx] : undefined;
+                  !isPreservedRedoOwner && pairedFirstModelIdx >= 0 ? starts[pairedFirstModelIdx] : undefined;
                 const res = resolveUserStoredTimestamp({
                   stored: starts[i]!,
                   isFallback: info.isFallback,
                   inMessageList: true,
                   prevTimestamp: prevT,
-                  nextTimestamp: nextT,
+                  nextTimestamp: isPreservedRedoOwner ? undefined : nextT,
                   pairedModelTimestamp: nextModelT,
                 });
                 starts[i] = res.timestamp;
@@ -1077,6 +1228,10 @@ export default definePlugin({
                   return -1;
                 })();
                 const isFirstModel = ownerIdx >= 0 && i === ownerIdx + 1;
+                const isRedoneModel = Boolean(
+                  restartForCheck?.reason === "redo" &&
+                    (restartedEls.has(m.el) || starts[i]! >= restartForCheck.floorMs - 2_000),
+                );
                 const res = resolveModelStoredTimestamp({
                   stored: starts[i]!,
                   isFallback: info.isFallback,
@@ -1084,7 +1239,7 @@ export default definePlugin({
                   prevTimestamp: prevT,
                   nextTimestamp: nextT,
                   ownerUserTimestamp: ownerIdx >= 0 ? starts[ownerIdx] : undefined,
-                  allowHealFromOwner: isFirstModel,
+                  allowHealFromOwner: isFirstModel && !isRedoneModel,
                 });
                 starts[i] = res.timestamp;
                 if (res.corrupted) {
@@ -1177,8 +1332,22 @@ export default definePlugin({
           // Post-loop paired `user <-> first model` consistency pass: self-heals any user prompt
           // whose paired model reply received its timestamp later in Loop 2 (or was previously
           // poisoned by a repeated-prompt hash collision such as 18:42 user vs 20:40 streaming reply).
+          const restartForPostLoop = turnRestartByConv.get(
+            normalizeConversationId(cid) || cid || NEW_CONV_BUCKET,
+          );
           for (let i = 0; i < msgs.length; i++) {
             if (msgs[i].role !== "user" || !userHasContent[i]) continue;
+            const isTailUserPost = !msgs
+              .slice(i + 1)
+              .some((x, idx) => x.role === "user" && userHasContent[i + 1 + idx]);
+            if (
+              isTailUserPost &&
+              restartForPostLoop?.reason === "redo" &&
+              starts[i] !== undefined &&
+              starts[i]! < restartForPostLoop.floorMs - 2_000
+            ) {
+              continue;
+            }
             const userMatchesFiber =
               effectiveFiberTimestamps[i] !== undefined &&
               starts[i] !== undefined &&
@@ -1555,6 +1724,11 @@ export default definePlugin({
       lastSendIn = cid;
       activeReplyStart = 0;
       activeReplyTargetEl = null;
+      pendingInlineEditCandidate = null;
+      const bKeySend = normalizeConversationId(cid) || cid || NEW_CONV_BUCKET;
+      if (turnRestartByConv.delete(bKeySend)) {
+        persistTurnRestarts();
+      }
       cancelPendingEnd();
 
       // Unfreeze tail unfinalized user query if pre-mounted right before send
@@ -1569,12 +1743,186 @@ export default definePlugin({
       scheduleRelabel();
     };
 
+    const handleTurnRestart = (payload: TurnRestartPayload) => {
+      const nowRestart = payload?.startedAt && payload.startedAt > 0 ? payload.startedAt : Date.now();
+      if (Math.abs(nowRestart - lastHandledRestartAt) < 250 && lastHandledRestartAt > 0) return;
+      lastHandledRestartAt = nowRestart;
+      pendingInlineEditCandidate = null;
+      cancelPendingEnd();
+
+      const cid = payload?.conversationId !== undefined ? payload.conversationId : gemini.route().conversationId;
+      const bKey = normalizeConversationId(cid) || cid || NEW_CONV_BUCKET;
+      const reason: TurnRestartReason = payload?.reason === "redo" ? "redo" : "edit";
+
+      lastSendAt = nowRestart;
+      unconsumedSendAt = reason === "edit" ? nowRestart : 0;
+      lastSendIn = cid;
+      activeReplyStart = nowRestart;
+      activeReplyIn = cid;
+      turnRestartByConv.set(bKey, { floorMs: nowRestart, reason });
+      persistTurnRestarts();
+
+      const msgs = rawMessages();
+      const collectProtectedBefore = (cutIdx: number): Set<string> => {
+        const prot = new Set<string>();
+        for (let j = 0; j < cutIdx && j < msgs.length; j++) {
+          const inf = resolveKey(msgs[j].el, msgs, msgs[j].role);
+          if (!inf) continue;
+          for (const k of [
+            ...inf.permanentKeys,
+            ...inf.stableKeys,
+            inf.key,
+            ...inf.fallbackKeys,
+            ...inf.fallbackBases,
+            ...inf.newChatAltKeys,
+          ]) {
+            if (k) prot.add(k);
+          }
+        }
+        return prot;
+      };
+
+      if (reason === "edit") {
+        let cutIdx = payload?.userEl
+          ? msgs.findIndex(
+              (m) =>
+                m.role === "user" &&
+                (m.el === payload.userEl || payload.userEl!.contains(m.el) || m.el.contains(payload.userEl!)),
+            )
+          : -1;
+        if (cutIdx < 0) {
+          for (let j = msgs.length - 1; j >= 0; j--) {
+            if (msgs[j].role === "user" && hasUserPromptContent(msgs[j].el)) {
+              cutIdx = j;
+              break;
+            }
+          }
+        }
+        const prot = collectProtectedBefore(cutIdx >= 0 ? cutIdx : msgs.length);
+        let prevCutStartFloor = Number.POSITIVE_INFINITY;
+        if (cutIdx >= 0) {
+          for (let j = cutIdx; j < msgs.length; j++) {
+            const ds = Number(msgs[j].el.dataset?.ggppStartMs);
+            const mem = pendingStamps.get(msgs[j].el);
+            const cand = mem ?? (Number.isFinite(ds) && ds > 100_000_000_000 ? ds : undefined);
+            if (cand !== undefined && cand < prevCutStartFloor) prevCutStartFloor = cand;
+            purgeAllTimestampsForElement(msgs[j].el, msgs[j].role, msgs, prot);
+          }
+          const targetUser = msgs[cutIdx].el;
+          restartedEls.add(targetUser);
+          pendingStamps.set(targetUser, nowRestart);
+          targetUser.dataset.ggppStartMs = String(Math.round(nowRestart));
+          const uInfo = resolveKey(targetUser, msgs, "user");
+          if (uInfo) persistStartToInfo(uInfo, nowRestart);
+
+          if (cutIdx + 1 < msgs.length && msgs[cutIdx + 1].role === "model") {
+            const pairedModel = msgs[cutIdx + 1].el;
+            restartedEls.add(pairedModel);
+            activeReplyTargetEl = pairedModel;
+            pendingStamps.set(pairedModel, nowRestart);
+            pairedModel.dataset.ggppStartMs = String(Math.round(nowRestart));
+            const mInfo = resolveKey(pairedModel, msgs, "model");
+            if (mInfo) persistStartToInfo(mInfo, nowRestart);
+          } else {
+            activeReplyTargetEl = null;
+          }
+        }
+        const prevEnds = recentConvTurnEnds.get(bKey);
+        if (prevEnds && prevEnds.length > 0) {
+          const threshold = Number.isFinite(prevCutStartFloor) ? prevCutStartFloor - 5_000 : 0;
+          const filtered = threshold > 0 ? prevEnds.filter((it) => it.startAt < threshold) : [];
+          if (filtered.length > 0) recentConvTurnEnds.set(bKey, filtered);
+          else recentConvTurnEnds.delete(bKey);
+          persistRecentConvEnds();
+        }
+      } else {
+        let cutIdx = payload?.modelEl
+          ? msgs.findIndex(
+              (m) =>
+                m.role === "model" &&
+                (m.el === payload.modelEl || payload.modelEl!.contains(m.el) || m.el.contains(payload.modelEl!)),
+            )
+          : -1;
+        if (cutIdx < 0) {
+          for (let j = msgs.length - 1; j >= 0; j--) {
+            if (msgs[j].role === "model") {
+              cutIdx = j;
+              break;
+            }
+          }
+        }
+        const prot = collectProtectedBefore(cutIdx >= 0 ? cutIdx : msgs.length);
+        let prevCutStartFloor = Number.POSITIVE_INFINITY;
+        if (cutIdx >= 0) {
+          for (let j = cutIdx; j < msgs.length; j++) {
+            const ds = Number(msgs[j].el.dataset?.ggppStartMs);
+            const mem = pendingStamps.get(msgs[j].el);
+            const cand = mem ?? (Number.isFinite(ds) && ds > 100_000_000_000 ? ds : undefined);
+            if (cand !== undefined && cand < prevCutStartFloor) prevCutStartFloor = cand;
+            purgeAllTimestampsForElement(msgs[j].el, msgs[j].role, msgs, prot);
+          }
+          const targetModel = msgs[cutIdx].el;
+          restartedEls.add(targetModel);
+          activeReplyTargetEl = targetModel;
+          pendingStamps.set(targetModel, nowRestart);
+          targetModel.dataset.ggppStartMs = String(Math.round(nowRestart));
+          const mInfo = resolveKey(targetModel, msgs, "model");
+          if (mInfo) persistStartToInfo(mInfo, nowRestart);
+        }
+        const prevEnds = recentConvTurnEnds.get(bKey);
+        if (prevEnds && prevEnds.length > 0) {
+          const threshold = Number.isFinite(prevCutStartFloor) ? prevCutStartFloor - 5_000 : 0;
+          const filtered = threshold > 0 ? prevEnds.filter((it) => it.startAt < threshold) : [];
+          if (filtered.length > 0) recentConvTurnEnds.set(bKey, filtered);
+          else recentConvTurnEnds.delete(bKey);
+          persistRecentConvEnds();
+        }
+      }
+
+      lastSettledSnap = "";
+      relabel();
+    };
+
     ctx.on("gemini:send", onSend);
+    ctx.on("gemini:turn-restart", (p: TurnRestartPayload) => handleTurnRestart(p));
 
     document.addEventListener(
       "keydown",
       (e: KeyboardEvent) => {
         const target = e.target as HTMLElement | null;
+        const inlineEditUserEl = isInlineUserEditInput(target, gemini.SEL?.userQuery);
+        if (inlineEditUserEl && target) {
+          if (e.key === "Escape") {
+            pendingInlineEditCandidate = null;
+          } else {
+            const inlineInputEl =
+              target.closest?.<HTMLElement>(
+                "textarea, [contenteditable='true'], [contenteditable=''], [contenteditable='plaintext-only']",
+              ) ?? target;
+            pendingInlineEditCandidate = {
+              userEl: inlineEditUserEl,
+              inputEl: inlineInputEl,
+              touchedAt: Date.now(),
+            };
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !e.isComposing) {
+              ctx.setTimeout(() => {
+                if (
+                  pendingInlineEditCandidate?.userEl === inlineEditUserEl &&
+                  (!inlineInputEl.isConnected || gemini.isGenerating())
+                ) {
+                  handleTurnRestart({
+                    conversationId: gemini.route().conversationId,
+                    reason: "edit",
+                    userEl: inlineEditUserEl,
+                    modelEl: null,
+                    startedAt: Date.now(),
+                  });
+                }
+              }, 60);
+            }
+          }
+          return;
+        }
         const ed = gemini.editor?.() ?? null;
         const inEditor = Boolean(
           (ed && target instanceof Node && ed.contains(target)) ||
@@ -1615,6 +1963,40 @@ export default definePlugin({
       (e: MouseEvent) => {
         const el = eventElement(e.target);
         if (!el) return;
+        const clickedModel = gemini.SEL?.modelResponse ? el.closest?.<HTMLElement>(gemini.SEL.modelResponse) : null;
+        if (clickedModel) lastInteractedModelEl = clickedModel;
+        if (isInlineUserEditCancelButton(el, gemini.SEL?.userQuery)) {
+          pendingInlineEditCandidate = null;
+          return;
+        }
+        if (!e.defaultPrevented) {
+          const editSubmitUser = detectInlineEditSubmitClick(el, gemini.SEL?.userQuery);
+          if (editSubmitUser) {
+            handleTurnRestart({
+              conversationId: gemini.route().conversationId,
+              reason: "edit",
+              userEl: editSubmitUser,
+              modelEl: null,
+              startedAt: Date.now(),
+            });
+            return;
+          }
+          const redoHit = detectModelRedoClick(el, {
+            modelResponseSel: gemini.SEL?.modelResponse,
+            lastInteractedModelEl,
+            getAllModels: () => (gemini.SEL?.modelResponse ? gemini.qa(gemini.SEL.modelResponse) : []),
+          });
+          if (redoHit) {
+            handleTurnRestart({
+              conversationId: gemini.route().conversationId,
+              reason: "redo",
+              userEl: null,
+              modelEl: redoHit.modelEl,
+              startedAt: Date.now(),
+            });
+            return;
+          }
+        }
         if (gemini.SEL?.sendButton) {
           const btn = el.closest?.<HTMLElement>(
             `${gemini.SEL.sendButton}, [data-test-id='send-button-container'] button, [data-testid='send-button-container'] button, button.send-button, button[aria-label*='Send' i], button[aria-label*='Steer' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交']`,
@@ -1632,6 +2014,17 @@ export default definePlugin({
     );
 
     ctx.on("gemini:response-start", (e?: ResponseEvent) => {
+      if (pendingInlineEditCandidate && Date.now() - pendingInlineEditCandidate.touchedAt <= 20_000) {
+        const cand = pendingInlineEditCandidate;
+        pendingInlineEditCandidate = null;
+        handleTurnRestart({
+          conversationId: e?.conversationId ?? gemini.route().conversationId,
+          reason: "edit",
+          userEl: cand.userEl,
+          modelEl: e?.responseEl ?? null,
+          startedAt: Date.now(),
+        });
+      }
       cancelPendingEnd();
       const now = Date.now();
       const cid = e?.conversationId ?? gemini.route().conversationId;
@@ -1709,10 +2102,13 @@ export default definePlugin({
         lastSendAt > 0 &&
         isSameOrAdoptedConversation(lastSendIn, cid) &&
         now - lastSendAt <= 120_000;
+      const restartFloorForStart =
+        turnRestartByConv.get(normalizeConversationId(cid) || cid || NEW_CONV_BUCKET)?.floorMs ?? 0;
       const authTailStart =
         typeof rawAuthTailStart === "number" &&
         (prevModelFloorTs === undefined || rawAuthTailStart > prevModelFloorTs + 1_000) &&
-        (!hasFreshSendForStart || rawAuthTailStart >= lastSendAt - 30_000)
+        (!hasFreshSendForStart || rawAuthTailStart >= lastSendAt - 30_000) &&
+        (restartFloorForStart <= 0 || rawAuthTailStart >= restartFloorForStart - 2_000)
           ? rawAuthTailStart
           : undefined;
 
@@ -1798,10 +2194,13 @@ export default definePlugin({
               : undefined;
       const freshSendTurn =
         lastSendAt > 0 && isSameOrAdoptedConversation(lastSendIn, cid) && nowTurn - lastSendAt <= 120_000;
+      const restartFloorForTurn =
+        turnRestartByConv.get(normalizeConversationId(cid) || cid || NEW_CONV_BUCKET)?.floorMs ?? 0;
       const authRespStart =
         typeof rawAuthRespStart === "number" &&
         (prevFloorTurn === undefined || rawAuthRespStart > prevFloorTurn + 1_000) &&
-        (!freshSendTurn || rawAuthRespStart >= lastSendAt - 30_000)
+        (!freshSendTurn || rawAuthRespStart >= lastSendAt - 30_000) &&
+        (restartFloorForTurn <= 0 || rawAuthRespStart >= restartFloorForTurn - 2_000)
           ? rawAuthRespStart
           : undefined;
       const rawTurnStart = e?.turnStartedAt ?? e?.startedAt ?? nowTurn;
@@ -2016,6 +2415,12 @@ export default definePlugin({
           recentConvTurnEnds.set(normNext, [...(recentConvTurnEnds.get(normNext) ?? []), ...newEnds].slice(-8));
           recentConvTurnEnds.delete(NEW_CONV_BUCKET);
           persistRecentConvEnds();
+        }
+        const newRestart = turnRestartByConv.get(NEW_CONV_BUCKET);
+        if (newRestart) {
+          turnRestartByConv.set(normNext, newRestart);
+          turnRestartByConv.delete(NEW_CONV_BUCKET);
+          persistTurnRestarts();
         }
         const prefix = `${NEW_CONV_BUCKET}:`;
         let migStart = false;

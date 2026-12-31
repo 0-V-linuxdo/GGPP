@@ -1817,6 +1817,42 @@ export const responseModelDef = {
       activePickerConvId = gemini.route().conversationId;
     });
 
+    ctx.on(
+      "gemini:turn-restart",
+      (payload?: {
+        conversationId?: string | null;
+        reason?: "edit" | "redo";
+        userEl?: HTMLElement | null;
+        modelEl?: HTMLElement | null;
+      }) => {
+        activePickerModel = readPickerModel();
+        activePickerConvId = payload?.conversationId ?? gemini.route().conversationId;
+        const affected = new Set<HTMLElement>();
+        if (payload?.modelEl) affected.add(payload.modelEl);
+        if (payload?.userEl) {
+          const msgs = gemini.messages();
+          const uIdx = msgs.findIndex(
+            (m) => m.el === payload.userEl || payload.userEl!.contains(m.el) || m.el.contains(payload.userEl!),
+          );
+          if (uIdx >= 0) {
+            for (let i = uIdx + 1; i < msgs.length; i++) {
+              if (msgs[i].role === "model") affected.add(msgs[i].el);
+            }
+          }
+        }
+        if (affected.size === 0) {
+          for (const el of latestTurnModelResponses()) affected.add(el);
+        }
+        for (const el of affected) {
+          inferredByElement.delete(el);
+          relayLookupAtByElement.delete(el);
+          const rid = responseIdOfElement(el);
+          if (rid) settledRelayCheckedRids.delete(rid);
+        }
+        syncAll();
+      },
+    );
+
     ctx.on("gemini:generating", (on: boolean) => {
       if (on) {
         activePickerModel = readPickerModel() ?? activePickerModel;
