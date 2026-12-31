@@ -49,12 +49,7 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
         .bottom-gradient,
         .scrim,
         .top-scrim,
-        .bottom-scrim,
-        [class*="fade" i],
-        [class*="gradient" i],
-        [class*="scrim" i],
-        [class*="mask" i],
-        [class*="vignette" i]
+        .bottom-scrim
       ),
       [${CLEAN_BG_ATTR}="1"] {
         background: transparent !important;
@@ -70,14 +65,15 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
         .thoughts-preview,
         .tool-call-container,
         .tool-calls-container,
-        [class*="thought" i],
-        [class*="thinking" i],
-        [class*="tool" i],
-        [class*="scroll" i],
-        [class*="preview" i],
-        [class*="fade" i],
-        [class*="gradient" i],
-        [class*="scrim" i]
+        .fade-overlay,
+        .top-fade,
+        .bottom-fade,
+        .gradient-overlay,
+        .top-gradient,
+        .bottom-gradient,
+        .scrim,
+        .top-scrim,
+        .bottom-scrim
       )::before,
       ${THINKING_SCOPED_HOST_SEL} :is(
         .thoughts-content,
@@ -87,14 +83,15 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
         .thoughts-preview,
         .tool-call-container,
         .tool-calls-container,
-        [class*="thought" i],
-        [class*="thinking" i],
-        [class*="tool" i],
-        [class*="scroll" i],
-        [class*="preview" i],
-        [class*="fade" i],
-        [class*="gradient" i],
-        [class*="scrim" i]
+        .fade-overlay,
+        .top-fade,
+        .bottom-fade,
+        .gradient-overlay,
+        .top-gradient,
+        .bottom-gradient,
+        .scrim,
+        .top-scrim,
+        .bottom-scrim
       )::after,
       [${CLEAN_PSEUDO_ATTR}="1"]::before,
       [${CLEAN_PSEUDO_ATTR}="1"]::after {
@@ -114,12 +111,10 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
         .thinking-content,
         .thoughts-preview,
         .thoughts-content-expanded,
-        .mat-expansion-panel-body,
-        [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])) > :not(:first-child),
-        [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])) > :not(:first-child)
+        .mat-expansion-panel-body
       ),
-      [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])) > :not(:first-child),
-      [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])) > :not(:first-child),
+      [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])) > :is(div, section):not(:first-child),
+      [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])) > :is(div, section):not(:first-child),
       spark-thinking-steps:not(:has([aria-expanded="false"])) .thinking-collapsible {
         overflow-y: auto !important;
         overscroll-behavior: contain;
@@ -132,12 +127,10 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
           .thinking-content,
           .thoughts-preview,
           .thoughts-content-expanded,
-          .mat-expansion-panel-body,
-          [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])) > :not(:first-child),
-          [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])) > :not(:first-child)
+          .mat-expansion-panel-body
         ),
-        [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])) > :not(:first-child),
-        [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])) > :not(:first-child),
+        [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])) > :is(div, section):not(:first-child),
+        [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])) > :is(div, section):not(:first-child),
         spark-thinking-steps:not(:has([aria-expanded="false"])) .thinking-collapsible {
           scrollbar-width: thin;
           scrollbar-color: color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 24%, transparent) transparent;
@@ -168,9 +161,7 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
         .thoughts-container[aria-expanded="true"],
         .mat-expanded .mat-expansion-panel-body,
         [data-expanded="true"] .thoughts-content,
-        .thoughts-content:not(.collapsed),
-        [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child),
-        [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child)
+        .thoughts-content:not(.collapsed)
       ),
       [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child),
       [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child),

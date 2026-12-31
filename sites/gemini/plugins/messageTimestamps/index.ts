@@ -752,8 +752,14 @@ export default definePlugin({
         const cached = width > 0 ? anchorCache.get(el) : undefined;
         const liveStart = el.style?.getPropertyValue?.("--ggpp-ts-start");
         const staleZeroWithThinking =
-          cached?.start === 0 && Boolean(thoughtBtn || el.querySelector?.("spark-thinking-steps, model-thoughts"));
-        const missingLiveStart = cached?.start !== undefined && cached.start !== null && cached.start > 0 && liveStart === "";
+          cached?.start === 0 &&
+          Boolean(
+            thoughtBtn ||
+              el.querySelector?.(
+                "spark-thinking-steps, model-thoughts, [data-testid='structured-thinking-card'], [data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking']",
+              ),
+          );
+        const missingLiveStart = cached?.start !== undefined && cached.start !== null && liveStart === "";
         if (
           cached &&
           !staleZeroWithThinking &&
@@ -1185,7 +1191,7 @@ export default definePlugin({
             }
           }
 
-          const pendingAlignments: Array<{ el: HTMLElement; isUser: boolean; activelyGenerating: boolean }> = [];
+          const pendingAlignments: Array<{ el: HTMLElement; isUser: boolean; activelyGenerating: boolean; text: string }> = [];
           for (let i = 0; i < msgs.length; i++) {
             const m = msgs[i];
             const isUser = m.role === "user";
@@ -1484,17 +1490,21 @@ export default definePlugin({
               }
             }
 
-            if (el.dataset.ggppTs !== text) {
-              el.dataset.ggppTs = text;
-              el.setAttribute?.("data-ggpp-ts", text);
-            }
-            pendingAlignments.push({ el, isUser, activelyGenerating });
+            pendingAlignments.push({ el, isUser, activelyGenerating, text });
           }
 
+          // Pure layout-read phase before DOM attribute/style writes to prevent read-after-write reflows.
           const styleWrites: Array<{ el: HTMLElement; prop: string; val: string }> = [];
           for (let i = 0; i < pendingAlignments.length; i++) {
             const item = pendingAlignments[i];
             styleWrites.push(...computeAnchorAlignment(item.el, item.isUser, item.activelyGenerating));
+          }
+          for (let i = 0; i < pendingAlignments.length; i++) {
+            const { el, text } = pendingAlignments[i];
+            if (el.dataset.ggppTs !== text) {
+              el.dataset.ggppTs = text;
+              el.setAttribute?.("data-ggpp-ts", text);
+            }
           }
           for (let i = 0; i < styleWrites.length; i++) {
             setStyleVar(styleWrites[i].el, styleWrites[i].prop, styleWrites[i].val);
@@ -2025,6 +2035,7 @@ export default definePlugin({
         }
       }
       refreshKnownSidebarIds();
+      syncScrollerObserver();
       userScrolledSinceRoute = false;
       if (typeof requestAnimationFrame === "function") requestAnimationFrame(relabel);
       ctx.setTimeout(relabel, 120);
@@ -2058,6 +2069,14 @@ export default definePlugin({
           }),
         );
       }
+      ctx.cleanup(
+        gemini.watch(
+          "spark-thinking-steps, model-thoughts, [data-testid='structured-thinking-card'], [data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking']",
+          () => {
+            scheduleRelabel();
+          },
+        ),
+      );
     }
 
     ctx.on("settings:messageTimestamps", () => {
@@ -2076,8 +2095,16 @@ export default definePlugin({
         const layoutDrifted = modelEls.some((el) => {
           if (!el.hasAttribute?.("data-ggpp-ts")) return false;
           const cached = anchorCache.get(el);
-          if (!cached) return true;
-          if (cached.start && cached.start > 0 && el.style?.getPropertyValue?.("--ggpp-ts-start") === "") return true;
+          if (!cached || cached.start === null || cached.start === undefined) return true;
+          if (el.style?.getPropertyValue?.("--ggpp-ts-start") === "") return true;
+          if (
+            cached.start === 0 &&
+            el.querySelector?.(
+              "spark-thinking-steps, model-thoughts, [data-testid='structured-thinking-card'], [data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking']",
+            )
+          ) {
+            return true;
+          }
           return false;
         }) || (modelEls.length > 0 && (() => {
           const sample = modelEls[modelEls.length - 1];
@@ -2110,11 +2137,35 @@ export default definePlugin({
         scheduleRelabel();
       }
     };
+    let observedScroller: HTMLElement | null = null;
+    let lastObservedScrollerWidth = 0;
+    const containerRo =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver((entries) => {
+            const w = Math.round(entries[0]?.contentRect?.width ?? observedScroller?.offsetWidth ?? 0);
+            if (w > 0 && w !== lastObservedScrollerWidth) {
+              lastObservedScrollerWidth = w;
+              onResize();
+            }
+          })
+        : null;
+    const syncScrollerObserver = () => {
+      if (!containerRo || typeof gemini.scroller !== "function") return;
+      const next = gemini.scroller();
+      if (next === observedScroller) return;
+      if (observedScroller) containerRo.unobserve(observedScroller);
+      observedScroller = next;
+      lastObservedScrollerWidth = next?.offsetWidth ?? 0;
+      if (next) containerRo.observe(next);
+    };
     window.addEventListener("resize", onResize, { signal: ctx.signal });
+    syncScrollerObserver();
 
     relabel();
 
     ctx.cleanup(() => {
+      containerRo?.disconnect();
+      observedScroller = null;
       cancelPendingEnd();
       clearTimeout(saveTimer);
       if (resizeRaf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(resizeRaf);

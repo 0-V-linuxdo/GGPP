@@ -321,10 +321,13 @@ export default definePlugin({
       }
       return out;
     };
+    const bootHydratedAt = Date.now();
     let queues: Queues = ctx.settings.persistAcrossRefresh ? sanitizeQueues(prune(await ctx.data.get<Queues>("queues", {}), Date.now())) : {};
     let queueLoops: QueueLoops = ctx.settings.persistAcrossRefresh
       ? pruneQueueLoops(await ctx.data.get<QueueLoops>("queueLoops", {}), queues)
       : {};
+    /** Conversation keys restored from storage on cold reload; held from premature route/idle autoSend until a real turn finishes. */
+    const coldRestoredKeys = new Set<string>(Object.keys(queues));
     /** Chats whose queue stopped because a reply was stopped or failed. */
     const paused = new Set<string>();
     const knownSidebarIds = new Set<string>();
@@ -399,6 +402,7 @@ export default definePlugin({
           if (!curList.some((x) => x.id === rec.id)) {
             mergedQueues[normK] = [...curList, rec.item].sort((a, b) => (a.at || 0) - (b.at || 0));
           }
+          coldRestoredKeys.add(normK);
         }
         queues = sanitizeQueues(mergedQueues);
       }
@@ -434,6 +438,8 @@ export default definePlugin({
       queueLoops = rest;
     };
     const setList = (k: string, items: Item[]) => {
+      coldRestoredKeys.delete(k);
+      coldRestoredKeys.delete(resolveKey(k));
       const { [`c_${k}`]: _dropPrefixed, ...baseQueues } = queues;
       if (items.length) queues = { ...baseQueues, [k]: items };
       else {
@@ -443,7 +449,7 @@ export default definePlugin({
         paused.delete(k);
       }
       pruneOrphanFiles();
-      save();
+      persistQueuesNow();
       render();
     };
     const setQueueLoop = (k: string, nextLoop: LoopCount | 1 | undefined) => {
@@ -473,7 +479,8 @@ export default definePlugin({
         autoSend.schedule(ak, 120);
       }
     };
-    const save = debounce(() => {
+    const persistQueuesNow = () => {
+      save.cancel();
       void (async () => {
         selfSaveDepth++;
         try {
@@ -500,23 +507,38 @@ export default definePlugin({
           selfSaveDepth = Math.max(0, selfSaveDepth - 1);
         }
       })();
+    };
+    const save = debounce(() => {
+      persistQueuesNow();
     }, 300);
-    ctx.cleanup(() => save.cancel());
+    const flushPendingSaveOnUnload = () => {
+      if (save.pending()) {
+        persistQueuesNow();
+      }
+    };
+    window.addEventListener("pagehide", flushPendingSaveOnUnload, { signal: ctx.signal });
+    window.addEventListener("beforeunload", flushPendingSaveOnUnload, { signal: ctx.signal });
+    ctx.cleanup(() => {
+      if (save.pending()) persistQueuesNow();
+      else save.cancel();
+    });
     // Queued in another tab, or restored via Backup import (never self-echoed from `save()`).
     ctx.on("data:changed", ({ key: k, value }: { key: string; value: unknown }) => {
       if (sending || selfSaveDepth > 0) return;
       if (k === "betterQueue:queues") {
+        const hasUnsavedLocal = save.pending();
         const incoming = sanitizeQueues(value && typeof value === "object" ? (value as Queues) : {});
         const merged: Queues = { ...incoming };
         // Preserve in-memory attachment-bearing items (which `stripUnpersistable` omits from GM storage)
-        // so cross-tab text queue updates never wipe active local queued images/files.
+        // and any unsaved local text items so cross-tab updates never wipe active local queued messages.
         for (const [ck, curItems] of Object.entries(queues)) {
           if (ck === "new" || !Array.isArray(curItems)) continue;
-          const localAttItems = curItems.filter((it) => it?.attachments?.length && itemFiles.has(it.id));
-          if (!localAttItems.length) continue;
+          const localAtts = curItems.filter((it) => it?.attachments?.length && itemFiles.has(it.id));
+          const localProtected = hasUnsavedLocal ? curItems : localAtts;
+          if (!localProtected.length) continue;
           const base = merged[ck] ?? [];
           const existingIds = new Set(base.map((x) => x.id));
-          const combined = [...base, ...localAttItems.filter((x) => !existingIds.has(x.id))].sort(
+          const combined = [...base, ...localProtected.filter((x) => !existingIds.has(x.id))].sort(
             (a, b) => (a.at || 0) - (b.at || 0),
           );
           if (combined.length) merged[ck] = combined;
@@ -1700,6 +1722,8 @@ export default definePlugin({
     document.addEventListener("click", onManualStop, { capture: true, signal: ctx.signal });
 
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
+      const endKey = normalizeConversationId(e.conversationId) ?? e.conversationId ?? key();
+      if (endKey) coldRestoredKeys.delete(resolveKey(endKey));
       autoSend.onResponseEnd({
         conversationId: e.conversationId,
         interrupted: e.interrupted,
@@ -1724,8 +1748,9 @@ export default definePlugin({
     });
 
     ctx.on("gemini:workflow-complete", () => {
-      render();
       const ak = key();
+      if (ak) coldRestoredKeys.delete(resolveKey(ak));
+      render();
       if (ak && !paused.has(ak) && list(ak).length && !sending && !isReplyingNow()) {
         autoSend.schedule(ak);
       }
@@ -1751,12 +1776,15 @@ export default definePlugin({
             void savePersistedQueueAttachment(normConvId, it, files);
           }
         }
-        save();
+        persistQueuesNow();
       }
       refreshSidebarIds();
       if (normConvId) knownSidebarIds.add(normConvId);
       render();
-      autoSend.onRouteChange(keyOf(route), { adoptedFromNew });
+      const rk = keyOf(route);
+      if (adoptedFromNew || !rk || !coldRestoredKeys.has(resolveKey(rk))) {
+        autoSend.onRouteChange(rk, { adoptedFromNew });
+      }
     });
 
     // ---------- tray ----------
@@ -1764,7 +1792,7 @@ export default definePlugin({
     ctx.css(`
       .ggpp-q-slot { flex: 0 0 auto; align-self: center; box-sizing: border-box; width: 100%; margin: 0 auto 8px; pointer-events: none; }
       .ggpp-q-slot[hidden] { display: none !important; }
-      body.ggpp-immersive-open .ggpp-q-slot, body.ggpp-immersive-open .ggpp-q { display: none !important; }
+      body.ggpp-immersive-open:not([data-ggpp-composer-clear="1"]) .ggpp-q-slot, body.ggpp-immersive-open:not([data-ggpp-composer-clear="1"]) .ggpp-q { display: none !important; }
       .ggpp-q { position: fixed; z-index: 3; pointer-events: auto !important; box-sizing: border-box; margin: 0; border-radius: 20px; background: var(--ggpp-surface); color: var(--ggpp-fg); font: 400 14px/20px var(--ggpp-font); box-shadow: 0 0 0 1px var(--ggpp-border-soft); }
       .ggpp-q[hidden] { display: none !important; }
       .ggpp-q button { pointer-events: auto !important; user-select: none; -webkit-user-drag: none; }
@@ -2626,7 +2654,8 @@ export default definePlugin({
           const top = computeTrayTop(slotRect.top, refRect.top || compRect.top, hPx);
 
           // Batch write phase: skip unchanged style values (preserve last valid geometry across silent-composer masks).
-          if (w <= 0 || compRect.height <= 0) {
+          const anchorTop = refRect.top || compRect.top;
+          if (w <= 0 || compRect.height <= 0 || (slotRect.top <= 0 && anchorTop <= 0)) {
             const silentActive = document.documentElement?.hasAttribute?.("data-ggpp-silent-composer");
             if (!silentActive || lastWidth <= 0 || lastTop <= 0) {
               if (tray.style.visibility !== "hidden") tray.style.visibility = "hidden";
@@ -2680,7 +2709,12 @@ export default definePlugin({
             return;
           }
         });
-        composerMo.observe(composer, { childList: true, subtree: true });
+        composerMo.observe(composer, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["class", "style", "hidden"],
+        });
         window.addEventListener("resize", onViewport);
         window.addEventListener("scroll", onViewport, true);
         syncTimerState();
@@ -2704,8 +2738,21 @@ export default definePlugin({
       }),
     );
     // The state line and send buttons follow the reply starting and stopping.
+    let activeGenSinceBoot = false;
     ctx.on("gemini:generating", (isGen: boolean) => {
+      if (isGen) {
+        activeGenSinceBoot = true;
+        const ak = key();
+        if (ak && Date.now() - bootHydratedAt > 2500) {
+          coldRestoredKeys.delete(resolveKey(ak));
+        }
+      }
       render();
+      const ak = key();
+      if (!isGen && ak && coldRestoredKeys.has(resolveKey(ak)) && (!activeGenSinceBoot || Date.now() - bootHydratedAt < 2500)) {
+        return;
+      }
+      if (!isGen && ak) coldRestoredKeys.delete(resolveKey(ak));
       autoSend.onGeneratingChange(isGen);
     });
     let lastObservedBusy = false;
@@ -2717,10 +2764,16 @@ export default definePlugin({
         lastObservedBusy = false;
         return;
       }
+      for (const { tray, syncPos } of trays) {
+        if (!tray.hidden && tray.style.visibility === "hidden") syncPos();
+      }
       const busyNow = isReplyingNow();
+      if (busyNow && Date.now() - bootHydratedAt > 2500) {
+        coldRestoredKeys.delete(resolveKey(ak));
+      }
       if (lastObservedBusy && !busyNow) {
         render();
-        if (!paused.has(ak) && !sending && !autoSend.hasPending(ak)) {
+        if (!coldRestoredKeys.has(resolveKey(ak)) && !paused.has(ak) && !sending && !autoSend.hasPending(ak)) {
           autoSend.schedule(ak);
         }
       }

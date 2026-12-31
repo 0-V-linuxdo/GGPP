@@ -38,18 +38,19 @@ export default definePlugin({
   start(ctx) {
     const r: string[] = [];
     const { hideName, hidePlan } = ctx.settings;
-    const ISLAND_TEXT = `${ACCOUNT} :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:nth-child(2)`;
+    const CSS_ACCOUNT = ":is(sidenav-mavatar-footer, [data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav)";
+    const ISLAND_TEXT = `${CSS_ACCOUNT} :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:nth-child(2)`;
     if (hideName) {
       r.push(
-        `${ACCOUNT} .mavatar-user-name`,
-        `${ACCOUNT} .mavatar-user-info:has(> .mavatar-user-name:only-child)`,
+        `${CSS_ACCOUNT} .mavatar-user-name`,
+        `${CSS_ACCOUNT} .mavatar-user-info:has(> .mavatar-user-name:only-child)`,
         `${ISLAND_TEXT} > span:first-child`,
         `${ISLAND_TEXT}:has(> span:only-child)`,
         ".ggpp-custom-name",
       );
     }
-    if (hidePlan) r.push(`${ACCOUNT} .mavatar-tier-enterprise-labels`, `${ISLAND_TEXT} > div`);
-    if (hideName && hidePlan) r.push(`${ACCOUNT} .mavatar-user-info`, ISLAND_TEXT);
+    if (hidePlan) r.push(`${CSS_ACCOUNT} .mavatar-tier-enterprise-labels`, `${ISLAND_TEXT} > div`);
+    if (hideName && hidePlan) r.push(`${CSS_ACCOUNT} .mavatar-user-info`, ISLAND_TEXT);
     if (ctx.settings.hideEmail) {
       // The email lives in the avatar link's aria-label (sidebar footer and top-bar Google account menu).
       const links = () => Array.from(document.querySelectorAll<HTMLAnchorElement>(ACCOUNT_EMAIL_LINK_SEL));

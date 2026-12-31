@@ -44,6 +44,70 @@ type Filter = "all" | "enabled" | "disabled";
 
 const NEW_DAYS = 2;
 
+const SIDENAV_LAUNCHER_CSS = `
+.ggpp-sidenav-settings {
+  all: unset;
+  pointer-events: auto;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  cursor: pointer;
+  color: inherit;
+  flex: none;
+  position: relative;
+}
+.ggpp-sidenav-settings .ggpp-brand-mark {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  pointer-events: none;
+}
+.ggpp-sidenav-settings:hover { background: rgb(127 127 127 / 14%); }
+.ggpp-sidenav-settings:focus-visible { outline: 2px solid #0b57d0; outline-offset: 2px; }
+:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]) .ggpp-sidenav-settings {
+  width: 36px;
+  height: 36px;
+}
+:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]) nav[data-ggpp-sidenav-nav="1"] {
+  padding-bottom: 0 !important;
+}
+:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]) nav[data-ggpp-sidenav-nav="1"] .base-ui-disable-scrollbar {
+  --lumi-scroll-scrim-size: 8px !important;
+}
+:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]) div[data-ggpp-sidenav-footer="1"] {
+  padding-top: 2px !important;
+  padding-bottom: 6px !important;
+  min-height: 0 !important;
+}
+.mavatar-settings-button-wrapper[data-ggpp-sidenav-wrap="1"] { display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 2px; }
+[data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] .mavatar-settings-button-wrapper[data-ggpp-sidenav-wrap="1"],
+bard-sidenav[data-ggpp-sidenav-collapsed="1"] .mavatar-settings-button-wrapper[data-ggpp-sidenav-wrap="1"],
+[data-test-id="side-nav"][data-collapsed="true"] .mavatar-settings-button-wrapper[data-ggpp-sidenav-wrap="1"],
+[data-testid="side-nav"][data-collapsed="true"] .mavatar-settings-button-wrapper[data-ggpp-sidenav-wrap="1"],
+side-navigation-content[data-ggpp-sidenav-collapsed="1"] .mavatar-settings-button-wrapper[data-ggpp-sidenav-wrap="1"] { flex-direction: column; gap: 2px; }
+side-navigation-content[data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings,
+bard-sidenav[data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings,
+[data-test-id="side-nav"][data-collapsed="true"] .ggpp-sidenav-settings,
+[data-testid="side-nav"][data-collapsed="true"] .ggpp-sidenav-settings,
+[data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings,
+[data-collapsed="true"] .ggpp-sidenav-settings { width: 32px; height: 32px; }
+side-navigation-content[data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings .ggpp-brand-mark,
+bard-sidenav[data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings .ggpp-brand-mark,
+[data-test-id="side-nav"][data-collapsed="true"] .ggpp-sidenav-settings .ggpp-brand-mark,
+[data-testid="side-nav"][data-collapsed="true"] .ggpp-sidenav-settings .ggpp-brand-mark,
+[data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings .ggpp-brand-mark,
+[data-collapsed="true"] .ggpp-sidenav-settings .ggpp-brand-mark { width: 16px; height: 16px; }
+[data-sidenav-island-root] .bottom-gradient,
+side-navigation-content .bottom-gradient { bottom: -2px !important; height: 18px !important; }
+[data-sidenav-island-root] .top-gradient,
+side-navigation-content .top-gradient { top: -2px !important; height: 18px !important; }
+`;
+
 export default definePlugin({
   id: "settings",
   name: "Settings",
@@ -83,7 +147,13 @@ export default definePlugin({
     try {
     const kernel = ctx.use<Kernel>("kernel");
     const ui = ctx.use<UiApi>("ui");
-    ctx.css(css);
+    ctx.css(SIDENAV_LAUNCHER_CSS);
+    let modalCssLoaded = false;
+    const ensureModalCss = () => {
+      if (modalCssLoaded) return;
+      modalCssLoaded = true;
+      ctx.css(css);
+    };
 
     settingsUIApi.registerTab = (tab) => {
       tabs.set(tab.id, tab);
@@ -184,6 +254,7 @@ export default definePlugin({
     // ---------- plugin dialog ----------
 
     function openPluginDialog(id: string) {
+      ensureModalCss();
       const p = kernel.plugin(id);
       if (!p) return;
       const schema = p.def.settings ?? {};
@@ -545,6 +616,7 @@ export default definePlugin({
       ].sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 
     function openSettings(tabId = lastTab, pluginId?: string) {
+      ensureModalCss();
       const resolvedTabId = normalizeTabId(tabId) ?? lastTab;
       if (open) {
         open.select(resolvedTabId);
@@ -676,7 +748,18 @@ export default definePlugin({
     );
     ctx.cleanup(
       gemini.watch(gemini.SEL.accountFooter, (footer) => {
-        const place = () => placeSidenavSettingsEntry(entry, footer);
+        const place = () => {
+          placeSidenavSettingsEntry(entry, footer);
+          footer.setAttribute?.("data-ggpp-sidenav-footer", "1");
+          const prev = footer.previousElementSibling as HTMLElement | null;
+          if (prev && prev.tagName === "NAV") {
+            prev.setAttribute?.("data-ggpp-sidenav-nav", "1");
+          }
+          const wrap = entry.parentElement;
+          if (wrap?.classList?.contains?.("mavatar-settings-button-wrapper")) {
+            wrap.setAttribute?.("data-ggpp-sidenav-wrap", "1");
+          }
+        };
         place();
         const mo = new MutationObserver(place);
         mo.observe(footer, { childList: true, subtree: true });

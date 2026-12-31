@@ -543,6 +543,36 @@ describe("connectorIcons Island UI chip name & fallback-plug label guard", () =>
     const targetEn = findConfirmationCardTitleTarget(enCard, true, []);
     expect(targetEn?.titleEl).toBe(enH2);
     expect(targetEn?.connectorName).toBe("Webcodex");
+
+    // 3) Legacy Angular nested MCP consent card (`Tabbit MCP` in outer header, prompt + buttons in inner wrapper)
+    const tabbitHeader = mkEl("div", { text: "Tabbit MCP" });
+    const legacyPrompt = mkEl("div", { text: "要允许 Gemini 使用“fill”吗？" });
+    const legacyDesc = mkEl("div", {
+      children: [mkEl("span", { text: "选择允许 Gemini 在此应用上执行操作，无需再询问。" }), mkEl("a", { text: "查看权限" })],
+    });
+    const legacyBtns = mkEl("div", {
+      children: [
+        mkEl("button", { text: "不允许" }),
+        mkEl("button", { text: "允许一次" }),
+        mkEl("button", { text: "始终允许" }),
+      ],
+    });
+    const innerBodyWrap = mkEl("div", { children: [legacyPrompt, legacyDesc, legacyBtns] });
+    const outerLegacyCard = mkEl("div", { children: [tabbitHeader, innerBodyWrap] });
+    for (const parent of [legacyDesc, legacyBtns, innerBodyWrap, outerLegacyCard]) {
+      for (const ch of parent.children) ch.parentElement = parent;
+    }
+    const legacyModelTurn = mkEl("model-response", { children: [outerLegacyCard] });
+    outerLegacyCard.parentElement = legacyModelTurn;
+
+    const foundLegacy = collectConfirmationCards(legacyModelTurn as unknown as ParentNode);
+    expect(foundLegacy.length).toBe(1);
+    expect(foundLegacy[0].card).toBe(outerLegacyCard);
+    const targetLegacy = findConfirmationCardTitleTarget(foundLegacy[0].card, true, []);
+    expect(targetLegacy?.titleEl).toBe(tabbitHeader);
+    expect(targetLegacy?.connectorName).toBe("Tabbit MCP");
+    const resolvedTabbit = resolveConnectorIcon("Tabbit MCP", {});
+    expect(resolvedTabbit.kind).toBe("svg");
   });
 
   test("coalesceSplitConnectorRowsIn merges split 2+1 connector paragraphs and enforces default standalone icon row", async () => {

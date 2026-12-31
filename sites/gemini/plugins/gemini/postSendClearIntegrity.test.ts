@@ -1141,4 +1141,81 @@ describe("v0.2.205 post-send composer clear integrity & cross-plugin draft prote
     realArea.children = [];
     expect(composerHasStagedAttachments(inputContainer)).toBe(false);
   });
+
+  test("v0.2.317: clearComposerStagedAttachments clicks Legacy Angular icon-only close and Remove attachment buttons without clicking Upload/Send buttons", async () => {
+    const { clearComposerStagedAttachments } = await import("./index");
+    const { debounce } = await import("../../../../src/lib/dom");
+
+    // Verify debounce.flush() synchronously flushes pending queue writes
+    let flushedCount = 0;
+    const debouncedSave = debounce(() => {
+      flushedCount++;
+    }, 5000);
+    debouncedSave();
+    expect(debouncedSave.pending()).toBe(true);
+    expect(flushedCount).toBe(0);
+    debouncedSave.flush();
+    expect(debouncedSave.pending()).toBe(false);
+    expect(flushedCount).toBe(1);
+
+    const clickedIds: string[] = [];
+    const mkBtn = (id: string, attrs: Record<string, string>, iconFont?: string) => {
+      const icons = iconFont
+        ? [
+            {
+              getAttribute: (k: string) => (k === "fonticon" || k === "data-mat-icon-name" ? iconFont : null),
+            },
+          ]
+        : [];
+      const btn: any = {
+        tagName: "BUTTON",
+        type: "button",
+        title: attrs.title ?? "",
+        textContent: attrs.text ?? "",
+        getAttribute: (k: string) => attrs[k] ?? null,
+        closest: (sel: string) => {
+          if (
+            (id === "icon-close" || id === "remove-attach" || id === "zh-remove-attach") &&
+            (sel.includes("uploader-file-preview") || sel.includes(".attachment-preview-wrapper"))
+          ) {
+            return {};
+          }
+          return null;
+        },
+        querySelectorAll: () => icons,
+        click: () => {
+          clickedIds.push(id);
+        },
+      };
+      return btn;
+    };
+
+    const uploadPlusBtn = mkBtn("upload-plus", { "aria-label": "Upload & tools" }, "plus");
+    const uploadFilesBtn = mkBtn(
+      "upload-files",
+      { "aria-label": "Upload files", "data-test-id": "local-images-files-uploader-button" },
+      "attach_file",
+    );
+    const sendBtn = mkBtn("send", { "aria-label": "Send message" }, "arrow_upward");
+    const iconCloseBtn = mkBtn("icon-close", {}, "close");
+    const removeAttachmentBtn = mkBtn("remove-attach", {
+      "aria-label": "Remove attachment",
+      "data-testid": "remove-attachment-button",
+    });
+    const zhRemoveAttachmentBtn = mkBtn("zh-remove-attach", { "aria-label": "移除附件" });
+
+    const fakeScope: any = {
+      closest: () => null,
+      querySelectorAll: (sel: string) => {
+        if (sel.includes("uploader-file-preview button")) {
+          return [uploadPlusBtn, uploadFilesBtn, sendBtn, iconCloseBtn, removeAttachmentBtn, zhRemoveAttachmentBtn];
+        }
+        return [];
+      },
+      querySelector: () => null,
+    };
+
+    clearComposerStagedAttachments(fakeScope, null, { preferRemoveButtons: true });
+    expect(clickedIds).toEqual(["icon-close", "remove-attach", "zh-remove-attach"]);
+  });
 });

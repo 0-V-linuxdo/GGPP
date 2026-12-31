@@ -176,10 +176,21 @@ describe("live DOM open-canvas signals", () => {
     ).toBe(true);
   });
 
-  test("preview+close is open", () => {
+  test("preview+close is open when in viewport, but scrolled-off historical inline-preview is not open", () => {
     expect(
       isImmersiveOpen({ chatWindowHasCanvasStyling: false, chips: [openChip], viewportHeight: 1000 }),
     ).toBe(true);
+    const scrolledOffHistoricalPreview = {
+      hasInlinePreview: true,
+      hasCloseControl: true,
+      rect: { left: 633, right: 1341, top: -4603, bottom: -3701, width: 708, height: 902 },
+    };
+    expect(
+      chipLooksOpenFromDom({ ...scrolledOffHistoricalPreview, viewportHeight: 1000 }),
+    ).toBe(false);
+    expect(
+      isImmersiveOpen({ chatWindowHasCanvasStyling: false, chips: [scrolledOffHistoricalPreview], viewportHeight: 1000 }),
+    ).toBe(false);
   });
 
   test("class-only, empty chips is not open", () => {

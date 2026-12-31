@@ -119,10 +119,16 @@ export function shouldHideRailForImmersive(opts: {
   });
 }
 
-/** Preview + Close in the live chip is open; size ≥240×240 in view is the fallback. */
+/** Preview + Close in the live chip is open when visible; size ≥240×240 in view is the fallback. */
 export function chipLooksOpenFromDom(opts: ImmersiveChipSignal & { viewportHeight?: number }): boolean {
-  if (opts.hasInlinePreview && opts.hasCloseControl) return true;
-  return isLargeImmersiveRect(opts.rect, opts.viewportHeight);
+  const vh = opts.viewportHeight ?? 800;
+  const inView =
+    opts.rect.width > 0 &&
+    opts.rect.height > 0 &&
+    opts.rect.bottom > 0 &&
+    opts.rect.top < vh;
+  if (opts.hasInlinePreview && opts.hasCloseControl) return inView;
+  return isLargeImmersiveRect(opts.rect, vh);
 }
 
 /**

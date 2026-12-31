@@ -84,11 +84,32 @@ export function icon(paths: string[], size = 18, extra?: Props): SVGElement {
 
 export function debounce<A extends unknown[]>(fn: (...a: A) => void, ms: number) {
   let t: ReturnType<typeof setTimeout> | undefined;
+  let pendingArgs: A | null = null;
   const wrapped = (...a: A) => {
+    pendingArgs = a;
     clearTimeout(t);
-    t = setTimeout(() => fn(...a), ms);
+    t = setTimeout(() => {
+      t = undefined;
+      const args = pendingArgs;
+      pendingArgs = null;
+      if (args) fn(...args);
+    }, ms);
   };
-  wrapped.cancel = () => clearTimeout(t);
+  wrapped.cancel = () => {
+    clearTimeout(t);
+    t = undefined;
+    pendingArgs = null;
+  };
+  wrapped.flush = () => {
+    if (t === undefined || !pendingArgs) return false;
+    clearTimeout(t);
+    t = undefined;
+    const args = pendingArgs;
+    pendingArgs = null;
+    fn(...args);
+    return true;
+  };
+  wrapped.pending = () => t !== undefined;
   return wrapped;
 }
 

@@ -8,7 +8,7 @@ import type { ConnectorIconsApi } from "../connectorIcons";
 import { BUILTIN_CONNECTOR_NAMES, resolveConnectorIcon, type ResolvedConnectorIcon } from "../connectorIcons/registry";
 import { renderResolvedConnectorIcon } from "../connectorIcons/render";
 import { extractConnectorsFromDom } from "../autoConnectConnector";
-import { CANVAS_WINDOW_SELECTOR, FOREIGN_TIMELINE_SELECTOR, IMMERSIVE_HOST_SELECTOR, foreignTimelineHideCss, immersiveChromeHideCss, isImmersiveOpen, liveNavigatorIndex, looksLikeCanvasCloseControl, shouldHideRailForImmersive, type ImmersiveChipSignal } from "../gemini/taskLayout";
+import { CANVAS_WINDOW_SELECTOR, FOREIGN_TIMELINE_SELECTOR, IMMERSIVE_HOST_SELECTOR, chipLooksOpenFromDom, foreignTimelineHideCss, immersiveChromeHideCss, isImmersiveOpen, liveNavigatorIndex, looksLikeCanvasCloseControl, rectsOverlap, shouldHideRailForImmersive, type ImmersiveChipSignal } from "../gemini/taskLayout";
 import { buildNavRowSegments, computeNavRailLayout, filterNavMessages, isPermissionWaitText, navLabelText, type NavLabelSegment } from "./navItems";
 
 /**
@@ -75,6 +75,7 @@ export default definePlugin({
       body:has(#ggpp-layer .ggpp-backdrop, .ggpp-rt-overlay, :is([data-base-ui-portal], [data-floating-ui-portal]) :is([role="dialog"][aria-modal="true"], [role="alertdialog"]):not([hidden]):not([data-closed]), .cdk-overlay-container :is(mat-dialog-container, [role="dialog"], [role="alertdialog"]), dialog[open]) .ggpp-nav-rail { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
       ${foreignTimelineHideCss()} { display: none !important; }
       ${immersiveChromeHideCss()} { display: none !important; }
+      body.ggpp-immersive-open[data-ggpp-composer-clear="1"] .ggpp-q:not([hidden]) { display: block !important; }
       .ggpp-nav-tick { all: unset; box-sizing: border-box; display: flex; justify-content: flex-end; align-items: center; width: 2.5rem; height: var(--ggpp-tick-h, .75rem); cursor: pointer; flex: none; }
       .ggpp-nav-tick::after { content: ""; height: 1px; width: .375rem; background: var(--ggpp-fg-3); transition: width .15s, background .15s; }
       .ggpp-nav-tick[data-role="model"]::after { width: .75rem; }
@@ -483,6 +484,37 @@ export default definePlugin({
       const open = immersiveOpen(chips);
       document.documentElement.classList.toggle("ggpp-immersive-open", open);
       document.body?.classList.toggle("ggpp-immersive-open", open);
+      if (document.body) {
+        let composerClear = !open;
+        if (open) {
+          const compEl = gemini.composer();
+          const cr = compEl?.getBoundingClientRect();
+          if (cr && cr.width > 40 && cr.height > 20 && cr.bottom > 0 && cr.top < innerHeight) {
+            const compBox = { left: cr.left, right: cr.right, top: cr.top, bottom: cr.bottom };
+            const covered = chips.some((c) => {
+              if (!chipLooksOpenFromDom({ ...c, viewportHeight: innerHeight })) return false;
+              if (c.rect.left === undefined || c.rect.right === undefined) return false;
+              // An in-stream preview sits above the composer inside the scrollport; only hide
+              // the queue tray when an immersive surface overlaps the composer horizontally & vertically
+              // and spans outside the normal chat turn stream (e.g. a full-bleed canvas overlay).
+              return (
+                c.rect.width > cr.width + 120 &&
+                rectsOverlap(compBox, {
+                  left: c.rect.left,
+                  right: c.rect.right,
+                  top: c.rect.top,
+                  bottom: c.rect.bottom,
+                })
+              );
+            });
+            composerClear = !covered;
+          } else {
+            composerClear = false;
+          }
+        }
+        if (composerClear) document.body.setAttribute("data-ggpp-composer-clear", "1");
+        else document.body.removeAttribute("data-ggpp-composer-clear");
+      }
       return open;
     }
 
@@ -687,6 +719,12 @@ export default definePlugin({
     }
 
     function track() {
+      if (
+        document.body?.classList.contains("ggpp-immersive-open") ||
+        gemini.q(gemini.SEL.immersiveHost ?? IMMERSIVE_HOST_SELECTOR)
+      ) {
+        syncImmersiveClass();
+      }
       if (Date.now() < lockUntil || !items.length) return;
       const scroller = gemini.scroller();
       if (!scroller) return;
@@ -772,6 +810,7 @@ export default definePlugin({
     ctx.cleanup(() => {
       document.documentElement.classList.remove("ggpp-immersive-open");
       document.body?.classList.remove("ggpp-immersive-open");
+      document.body?.removeAttribute("data-ggpp-composer-clear");
     });
     ctx.cleanup(gemini.watch(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}, ${gemini.SEL.conversationTurn}, ${IMMERSIVE_HOST_SELECTOR}, ${CANVAS_WINDOW_SELECTOR}, ${FOREIGN_TIMELINE_SELECTOR}`, () => { scheduleRender(); return scheduleRender; }));
     ctx.on("settings:betterNavigator", scheduleRender);

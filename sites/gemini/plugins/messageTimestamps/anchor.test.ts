@@ -963,4 +963,42 @@ describe("buildUserFallbackKey & chronological guard", () => {
     });
     expect(start).toBe(231);
   });
+
+  test("aligns centered structured-thinking-card / spark-thinking-steps even when a 0px screen-reader wrapper precedes it", () => {
+    const srTextNode: any = {
+      nodeType: 3,
+      nodeValue: "Gemini said",
+      parentElement: {
+        closest: () => null,
+        parentElement: null,
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: 1, height: 1 }),
+      },
+    };
+    const host: any = {
+      ownerDocument: {
+        createTreeWalker: () => {
+          let step = 0;
+          return {
+            nextNode: () => (step++ === 0 ? srTextNode : null),
+          };
+        },
+        createRange: () => ({
+          setStart() {},
+          setEnd() {},
+          getBoundingClientRect: () => ({ left: 0, top: 0, bottom: 15, width: 8, height: 15 }),
+        }),
+      },
+      querySelectorAll(sel: string) {
+        if (sel.includes("structured-thinking-card")) {
+          return [{ getBoundingClientRect: () => ({ left: 333, width: 708, height: 28 }) }];
+        }
+        return [];
+      },
+    };
+    const start = resolveModelTimestampStart(host, 0, {
+      modelText: ".markdown",
+      thoughts: "model-thoughts",
+    });
+    expect(start).toBe(333);
+  });
 });

@@ -26,6 +26,13 @@ export const TASK_TOGGLE_EXCLUDE = [
   "[role='menu']",
   "[role='dialog']",
   "#ggpp-layer",
+  "user-query",
+  "[data-test-id='user-query']",
+  "[data-testid='user-query']",
+  "model-response",
+  "[data-test-id='model-response']",
+  "[data-testid='model-response']",
+  "[data-model-response-turn-id]",
 ].join(", ");
 
 const CLICKABLE = "button, [role='button'], [role='tab'], [role='radio']";
@@ -47,13 +54,12 @@ function extractCleanedVisibleText(el: Element): string {
           noise.remove?.();
         }
       }
-      const cleaned = normalizeWhitespace(clone.textContent);
-      if (cleaned) return cleaned;
+      return normalizeWhitespace(clone.textContent);
     }
   } catch {
     /* minimal mock DOM fallback */
   }
-  return normalizeWhitespace((el as HTMLElement).innerText || el.textContent || "");
+  return normalizeWhitespace(el.textContent || (el as HTMLElement).innerText || "");
 }
 
 export function taskToggleName(el: Element): string {
@@ -130,6 +136,26 @@ export interface TaskTogglePair {
 
 /** Locate both Chat and Task controls across Island UI (`[data-zero-state-composer-foot]` / VE `370080`) and Legacy Angular (`chat-spark-toggle`). */
 export function findTaskTogglePair(root: ParentNode = document): TaskTogglePair | null {
+  // Fast path: direct VE jslog attribute query avoids scanning all buttons in the document.
+  try {
+    const directVeTasks = [...root.querySelectorAll<HTMLElement>(`[jslog^='${TASK_VE_JSLOG_PREFIX}']`)].filter(
+      (el) => !isExcluded(el),
+    );
+    if (directVeTasks.length > 0) {
+      const directVeChats = [...root.querySelectorAll<HTMLElement>(`[jslog^='${CHAT_VE_JSLOG_PREFIX}']`)].filter(
+        (el) => !isExcluded(el),
+      );
+      for (const task of directVeTasks) {
+        const pairedChat = directVeChats.find((chat) => sharesNearbyParent(task, chat, root, 7)) ?? null;
+        if (pairedChat || task.closest?.("[data-zero-state-composer-foot], chat-spark-toggle")) {
+          return { chat: pairedChat, task };
+        }
+      }
+    }
+  } catch {
+    /* fallback to full leafClickablesIn scan */
+  }
+
   const clickables = leafClickablesIn(root);
   if (!clickables.length) return null;
 

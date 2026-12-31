@@ -53,10 +53,10 @@ export default definePlugin({
       .ggpp-chatbar-btn:focus-visible { outline: 2px solid var(--ggpp-accent, #0b57d0); }
       .ggpp-chatbar-btn span:empty { display: none; }
       /* React + StyleX Island composer dock: expand the trailing grid track to fit .ggpp-chatbar + action button cleanly. */
-      [data-chat-composer-dock] form > div:has(.ggpp-chatbar:not(:empty)) {
+      [data-chat-composer-dock] form > div[data-ggpp-has-chatbar="1"] {
         grid-template-columns: auto minmax(0, 1fr) auto !important;
       }
-      [data-chat-composer-dock] form > div:has(.ggpp-chatbar:not(:empty)) > :last-child {
+      [data-chat-composer-dock] form > div[data-ggpp-has-chatbar="1"] > :is(div, span):last-child {
         display: flex !important;
         flex-direction: row !important;
         width: auto !important;
@@ -81,6 +81,17 @@ export default definePlugin({
         .ggpp-chatbar-btn .ggpp-chatbar-label { display: none; }
       }
     `);
+
+    function syncBarHostState(bar: HTMLElement) {
+      const hasItems = (bar.childElementCount ?? bar.childNodes?.length ?? 0) > 0;
+      if (hasItems) bar.setAttribute?.("data-ggpp-nonempty", "1");
+      else bar.removeAttribute?.("data-ggpp-nonempty");
+      const formRow = bar.closest?.("[data-chat-composer-dock] form > div");
+      if (formRow) {
+        if (hasItems) formRow.setAttribute?.("data-ggpp-has-chatbar", "1");
+        else formRow.removeAttribute?.("data-ggpp-has-chatbar");
+      }
+    }
 
     function render(bar: HTMLElement) {
       const list = [...buttons.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
@@ -117,6 +128,7 @@ export default definePlugin({
           return el;
         }),
       );
+      syncBarHostState(bar);
     }
 
     const refresh = () => bars.forEach(render);
@@ -126,7 +138,10 @@ export default definePlugin({
       gemini.watch(gemini.SEL.composer, (composer) => {
         if (composer.parentElement?.closest(gemini.SEL.composer)) return;
         const bar = h("div", { class: "ggpp-chatbar" });
-        const place = () => placeComposerChatBar(bar, composer);
+        const place = () => {
+          placeComposerChatBar(bar, composer);
+          syncBarHostState(bar);
+        };
         place();
         bars.add(bar);
         render(bar);

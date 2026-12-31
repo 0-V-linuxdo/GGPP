@@ -37,10 +37,11 @@ export default definePlugin({
     const name = displayName.trim();
     const rawUrl = /^(https:|data:image\/)/.test(avatarUrl.trim()) ? avatarUrl.trim() : "";
     let url = rawUrl && isCspAllowedGeminiImageUrl(rawUrl) ? rawUrl : "";
-    const AVATAR_BOX = `${gemini.SEL.accountFooter} :is(.mavatar-container, :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:first-child)`;
+    const CSS_FOOTER = ":is(sidenav-mavatar-footer, [data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav)";
+    const AVATAR_BOX = `${CSS_FOOTER} :is(.mavatar-container, :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:first-child)`;
     const TOPBAR_AVATAR_IMG = `a.gb_C[href*='SignOutOptions'] img, a[href*='SignOutOptions'] img.gbii`;
     const AVATAR_IMG = `${AVATAR_BOX} img, ${TOPBAR_AVATAR_IMG}`;
-    const USER_NAME = `${gemini.SEL.accountFooter} :is(.mavatar-user-name, :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:nth-child(2) > span:first-child)`;
+    const USER_NAME = `${CSS_FOOTER} :is(.mavatar-user-name, :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:nth-child(2) > span:first-child)`;
     let disposed = false;
     const syncAvatars = () => {
       if (!url) return;
@@ -73,46 +74,50 @@ export default definePlugin({
       pendingPreviewImgs.clear();
     });
 
-    ctx.css(`
-      ${AVATAR_BOX} { width: ${avatarSize}px !important; height: ${avatarSize}px !important; }
-      ${AVATAR_BOX} img { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 50%; }
-      ${TOPBAR_AVATAR_IMG} { object-fit: cover; border-radius: 50%; }
-      side-navigation-content[data-ggpp-sidenav-collapsed="1"] sidenav-mavatar-footer .mavatar-container,
-      [data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] ${AVATAR_BOX},
-      bard-sidenav[data-ggpp-sidenav-collapsed="1"] ${AVATAR_BOX},
-      [data-test-id="side-nav"][data-collapsed="true"] ${AVATAR_BOX} { width: 32px !important; height: 32px !important; }
-      ${
-        name
-          ? `${USER_NAME} { font-size: 0 !important; }
-      ${USER_NAME}::after { content: ${JSON.stringify(name)}; font-size: var(--gem-sys-typography-type-scale--body-m-font-size, 14px); }`
-          : ""
-      }
-    `);
+    if (name || rawUrl || avatarSize !== 32) {
+      ctx.css(`
+        ${AVATAR_BOX} { width: ${avatarSize}px !important; height: ${avatarSize}px !important; }
+        ${AVATAR_BOX} img { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 50%; }
+        ${TOPBAR_AVATAR_IMG} { object-fit: cover; border-radius: 50%; }
+        side-navigation-content[data-ggpp-sidenav-collapsed="1"] sidenav-mavatar-footer .mavatar-container,
+        [data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] ${AVATAR_BOX},
+        bard-sidenav[data-ggpp-sidenav-collapsed="1"] ${AVATAR_BOX},
+        [data-test-id="side-nav"][data-collapsed="true"] ${AVATAR_BOX} { width: 32px !important; height: 32px !important; }
+        ${
+          name
+            ? `${USER_NAME} { font-size: 0 !important; }
+        ${USER_NAME}::after { content: ${JSON.stringify(name)}; font-size: var(--gem-sys-typography-type-scale--body-m-font-size, 14px); }`
+            : ""
+        }
+      `);
+    }
 
-    ctx.cleanup(
-      gemini.watch(AVATAR_IMG, (img) => {
-        if (!url) return;
-        const original = (img as HTMLImageElement).src;
-        const swap = () => {
-          if ((img as HTMLImageElement).src !== url) (img as HTMLImageElement).src = url;
-        };
-        img.classList.add("ggpp-custom-avatar");
-        swap();
-        const onError = () => {
-          img.dataset.ggppFailed = "1";
-          (img as HTMLImageElement).src = original;
-        };
-        img.addEventListener("error", onError, { once: true });
-        const mo = new MutationObserver(swap);
-        mo.observe(img, { attributes: true, attributeFilter: ["src"] });
-        return () => {
-          mo.disconnect();
-          img.removeEventListener("error", onError);
-          img.classList.remove("ggpp-custom-avatar");
-          (img as HTMLImageElement).src = original;
-        };
-      }),
-    );
+    if (rawUrl) {
+      ctx.cleanup(
+        gemini.watch(AVATAR_IMG, (img) => {
+          if (!url) return;
+          const original = (img as HTMLImageElement).src;
+          const swap = () => {
+            if ((img as HTMLImageElement).src !== url) (img as HTMLImageElement).src = url;
+          };
+          img.classList.add("ggpp-custom-avatar");
+          swap();
+          const onError = () => {
+            img.dataset.ggppFailed = "1";
+            (img as HTMLImageElement).src = original;
+          };
+          img.addEventListener("error", onError, { once: true });
+          const mo = new MutationObserver(swap);
+          mo.observe(img, { attributes: true, attributeFilter: ["src"] });
+          return () => {
+            mo.disconnect();
+            img.removeEventListener("error", onError);
+            img.classList.remove("ggpp-custom-avatar");
+            (img as HTMLImageElement).src = original;
+          };
+        }),
+      );
+    }
 
     // Gemini can swap the footer image without adding a new element; keep ours in place.
     if (rawUrl) {

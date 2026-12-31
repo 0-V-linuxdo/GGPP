@@ -417,13 +417,11 @@ function hasStrongRightPanelSignal(btn: Element): boolean {
 
 function isTopRightHeaderCandidate(btn: Element, hasConversation: boolean): boolean {
   if (isExcludedTopBarControl(btn)) return false;
+  const strong = hasStrongRightPanelSignal(btn);
+  if (!strong && !(hasConversation && isRightSidebarEntryCandidate(btn))) return false;
   const inStrip = isInTopRightHeaderStrip(btn);
   if (inStrip === false) return false;
-  if (hasStrongRightPanelSignal(btn)) return true;
-  if (inStrip === true && hasConversation) {
-    return isRightSidebarEntryCandidate(btn);
-  }
-  return false;
+  return strong || inStrip === true;
 }
 
 export function findRightSidebarEntryButtons(root: ParentNode = document): HTMLElement[] {

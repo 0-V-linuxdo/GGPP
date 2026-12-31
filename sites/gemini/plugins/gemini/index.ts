@@ -219,7 +219,7 @@ export function composerHasStagedAttachments(root: ParentNode | Element | null |
   if (typeof scope.querySelectorAll === "function") {
     for (const c of Array.from(
       scope.querySelectorAll(
-        "[data-testid='attachment-tile'], [data-test-id='attachment-tile'], .file-preview-container, .attachment-preview, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]",
+        "[data-testid='attachment-tile'], [data-test-id='attachment-tile'], .file-preview-container, .attachment-preview, .attachment-preview-wrapper, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]",
       ),
     )) {
       if ((c as HTMLElement).closest?.("[data-ggpp-silent-mask], [data-ggpp-own]")) continue;
@@ -526,8 +526,11 @@ function findIslandComposerControllerRefs(ed: HTMLElement | null): IslandCompose
 
 const ATTACHMENT_REMOVE_LABEL_RE =
   /remove|delete|cancel|close|clear|dismiss|移除|删除|刪除|取消|关闭|關閉|清除|清空|舍弃|捨棄/i;
-const ATTACHMENT_EXCLUDE_ACTION_RE =
-  /send|submit|steer|stop|dictate|microphone|mic|add|upload|attach|plus|edit|annotate|draw|crop|preview|发送|傳送|提交|引导|引導|停止|中止|语音|語音|听写|聽寫|麦克风|麥克風|添加|新增|上传|上傳|附件|编辑|編輯|标注|標註|预览|預覽|開啟輸入選單|打开输入菜单/i;
+const ATTACHMENT_NEVER_CLICK_ACTION_RE =
+  /send|submit|steer|stop|dictate|microphone|\bmic\b|edit|annotate|draw|crop|more_horiz|chevron|arrow_upward|keyboard_arrow|发送|傳送|提交|引导|引導|停止|中止|语音|語音|听写|聽寫|麦克风|麥克風|编辑|編輯|标注|標註|開啟輸入選單|打开输入菜单/i;
+const ATTACHMENT_ADD_ONLY_ACTION_RE =
+  /\badd\b|upload|attach|plus|drive|添加|新增|上传|上傳|附件/i;
+const ATTACHMENT_PREVIEW_OPEN_ONLY_RE = /preview|预览|預覽/i;
 
 /**
  * Clear residual staged file/image attachments from Gemini's composer across both Neon Island
@@ -564,12 +567,22 @@ export function clearComposerStagedAttachments(
     if (b.closest?.("[data-ggpp-own], .ggpp-chatbar, [data-ggpp-silent-mask]")) return false;
     if ((b as HTMLButtonElement).type === "submit") return false;
     const bTid = `${b.getAttribute?.("data-test-id") ?? ""} ${b.getAttribute?.("data-testid") ?? ""}`;
-    const label = `${b.getAttribute?.("aria-label") ?? ""} ${(b as HTMLElement).title ?? ""} ${b.textContent ?? ""} ${bTid}`
+    let iconTokens = `${b.getAttribute?.("fonticon") ?? ""} ${b.getAttribute?.("data-mat-icon-name") ?? ""}`;
+    if (typeof b.querySelectorAll === "function") {
+      for (const ic of Array.from(b.querySelectorAll("[fonticon], [data-mat-icon-name], mat-icon"))) {
+        iconTokens += ` ${ic.getAttribute?.("fonticon") ?? ""} ${ic.getAttribute?.("data-mat-icon-name") ?? ""}`;
+      }
+    }
+    const label = `${b.getAttribute?.("aria-label") ?? ""} ${(b as HTMLElement).title ?? ""} ${b.textContent ?? ""} ${bTid} ${iconTokens}`
       .replace(/\s+/g, " ")
       .trim()
       .toLowerCase();
-    if (ATTACHMENT_EXCLUDE_ACTION_RE.test(label)) return false;
-    if (ATTACHMENT_REMOVE_LABEL_RE.test(label) || (!label && inExplicitPreview)) {
+    if (ATTACHMENT_NEVER_CLICK_ACTION_RE.test(label)) return false;
+    const isExplicitRemove = ATTACHMENT_REMOVE_LABEL_RE.test(label);
+    if (!isExplicitRemove && (ATTACHMENT_ADD_ONLY_ACTION_RE.test(label) || ATTACHMENT_PREVIEW_OPEN_ONLY_RE.test(label))) {
+      return false;
+    }
+    if (isExplicitRemove || (!label && inExplicitPreview)) {
       clicked.add(b);
       b.click();
       return true;
@@ -580,12 +593,12 @@ export function clearComposerStagedAttachments(
   // 1. Direct buttons inside preview elements
   for (const b of Array.from(
     scope.querySelectorAll<HTMLElement>(
-      "uploader-file-preview button, uploader-file-preview [role='button'], user-query-file-preview button, .uploaded-file-preview button, .file-preview-container button, .xap-file-upload-preview button, [data-test-id*='file-preview' i] button, [data-test-id*='attachment' i] button, [data-testid*='file-preview' i] button, [data-testid*='attachment' i] button",
+      "uploader-file-preview button, uploader-file-preview [role='button'], .attachment-preview-wrapper button, .attachment-preview-wrapper [role='button'], user-query-file-preview button, .uploaded-file-preview button, .file-preview-container button, .xap-file-upload-preview button, [data-test-id*='file-preview' i] button, [data-test-id*='attachment' i] button, [data-testid*='file-preview' i] button, [data-testid*='attachment' i] button",
     ),
   )) {
     const inExplicit = Boolean(
       b.closest?.(
-        "uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .file-preview-container, .xap-file-upload-preview, [data-test-id*='file-preview' i], [data-testid*='file-preview' i], [data-testid='attachment-tile'], [data-test-id='attachment-tile']",
+        "uploader-file-preview, .attachment-preview-wrapper, user-query-file-preview, .uploaded-file-preview, .file-preview-container, .xap-file-upload-preview, [data-test-id*='file-preview' i], [data-testid*='file-preview' i], [data-testid='attachment-tile'], [data-test-id='attachment-tile']",
       ),
     );
     tryClickRemoveButton(b, inExplicit);
@@ -2431,35 +2444,28 @@ export default definePlugin({
     const qa = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T[] =>
       [...root.querySelectorAll<T>(s)].filter((el) => !isSilentMaskNode(el));
 
+    const FAST_USER_TURN_PROBE_SEL =
+      "user-query, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-test-id='user-prompt-content'], [data-testid='user-prompt-bubble'], [data-test-id='user-prompt-bubble']";
+
     function runWatchers() {
       if (!watchers.size) return;
-      // One combined query instead of one per watcher keeps page load cheap.
-      const selectors = [...new Set([...watchers].map((w) => w.selector))];
-      let found: HTMLElement[];
-      try {
-        found = qa(selectors.join(", "));
-      } catch {
-        // One bad selector must not stop the others.
-        found = selectors.flatMap((sel) => {
-          try {
-            return qa(sel);
-          } catch {
-            return [];
-          }
-        });
-      }
+      type WatcherEntry = typeof watchers extends Set<infer T> ? T : never;
+      const fastGroups = new Map<string, WatcherEntry[]>();
+      const hasGroups = new Map<string, WatcherEntry[]>();
       for (const w of watchers) {
-        for (const el of found) {
-          if (w.seen.has(el) || w.checked.has(el)) continue;
-          if (el.closest?.("[data-ggpp-silent-mask]")) continue;
-          try {
-            if (!el.matches(w.selector)) {
-              w.checked.add(el);
-              continue;
-            }
-          } catch {
-            continue;
-          }
+        const targetMap = w.selector.includes(":has(") ? hasGroups : fastGroups;
+        let list = targetMap.get(w.selector);
+        if (!list) {
+          list = [];
+          targetMap.set(w.selector, list);
+        }
+        list.push(w);
+      }
+
+      const dispatchGroup = (group: WatcherEntry[], el: HTMLElement) => {
+        if (el.closest?.("[data-ggpp-silent-mask]")) return;
+        for (const w of group) {
+          if (w.seen.has(el)) continue;
           let dispose: (() => void) | void = undefined;
           try {
             dispose = w.fn(el);
@@ -2468,6 +2474,62 @@ export default definePlugin({
           }
           w.seen.set(el, dispose);
         }
+      };
+
+      if (fastGroups.size > 0) {
+        const fastSelectors = [...fastGroups.keys()];
+        let found: HTMLElement[];
+        try {
+          found = qa(fastSelectors.join(", "));
+        } catch {
+          found = fastSelectors.flatMap((sel) => {
+            try {
+              return qa(sel);
+            } catch {
+              return [];
+            }
+          });
+        }
+        if (fastGroups.size === 1) {
+          const soleGroup = fastGroups.values().next().value!;
+          for (const el of found) dispatchGroup(soleGroup, el);
+        } else {
+          for (const [sel, group] of fastGroups) {
+            const primary = group[0];
+            for (const el of found) {
+              if (group.every((w) => w.seen.has(el)) || primary.checked.has(el)) continue;
+              try {
+                if (!el.matches(sel)) {
+                  for (const w of group) w.checked.add(el);
+                  continue;
+                }
+              } catch {
+                continue;
+              }
+              dispatchGroup(group, el);
+            }
+          }
+        }
+      }
+
+      if (hasGroups.size > 0) {
+        let hasAnyUserPrompt: boolean | null = null;
+        for (const [sel, group] of hasGroups) {
+          if (sel === SEL.userQuery) {
+            if (hasAnyUserPrompt === null) hasAnyUserPrompt = !!q(FAST_USER_TURN_PROBE_SEL);
+            if (!hasAnyUserPrompt) continue;
+          }
+          let matched: HTMLElement[];
+          try {
+            matched = qa(sel);
+          } catch {
+            matched = [];
+          }
+          for (const el of matched) dispatchGroup(group, el);
+        }
+      }
+
+      for (const w of watchers) {
         for (const [el, dispose] of w.seen) {
           if (el.isConnected) continue;
           w.seen.delete(el);
@@ -4791,8 +4853,7 @@ export default definePlugin({
             ctx.signal.aborted ||
             seq !== postSendBlurSeq ||
             isRewritingBeforeSend() ||
-            ds?.ggppAcSending === "1" ||
-            ds?.ggppCiSending === "1"
+            ((ds?.ggppAcSending === "1" || ds?.ggppCiSending === "1") && delay < 2200)
           ) {
             return;
           }
@@ -4814,8 +4875,22 @@ export default definePlugin({
           const promotedFromNew = !sentConvId && curConvId !== null && accepted;
 
           // If the user clicked elsewhere on the page (setting postSendUserReengaged), stop blurring/text-wiping,
-          // but still recover a verified residual quote banner from the just-accepted send without stealing focus.
+          // but still recover a verified residual attachment or quote banner from the just-accepted send without stealing focus.
           if (postSendUserReengaged) {
+            const curEpoch = ed ? (editorWriteEpochs.get(ed) ?? 0) : 0;
+            const untouchedSinceSend = !ed || (ed === edAtSend ? curEpoch === sentWriteEpoch : curEpoch === 0);
+            if (
+              stillHasAttachments &&
+              accepted &&
+              delay >= 1650 &&
+              !composerHasPendingAttachmentUpload(compNow) &&
+              (!ed || !hasComposerEditorContent(ed)) &&
+              (onSameRoute || promotedFromNew) &&
+              (!sentConvId || !curConvId || sameConversationId(curConvId, sentConvId)) &&
+              untouchedSinceSend
+            ) {
+              clearComposerStagedAttachments(compNow, ed);
+            }
             if (
               stillHasQuote &&
               accepted &&
@@ -4823,23 +4898,21 @@ export default definePlugin({
               (!ed || !hasComposerEditorContent(ed)) &&
               (onSameRoute || promotedFromNew) &&
               (!sentConvId || !curConvId || sameConversationId(curConvId, sentConvId)) &&
-              (sentQuotePayloads.length === 0 || areComposerQuotesSubsetOf(compNow, sentQuotePayloads))
+              (sentQuotePayloads.length === 0 || areComposerQuotesSubsetOf(compNow, sentQuotePayloads)) &&
+              untouchedSinceSend
             ) {
-              const curEpoch = ed ? (editorWriteEpochs.get(ed) ?? 0) : 0;
-              if (!ed || (ed === edAtSend ? curEpoch === sentWriteEpoch : curEpoch === 0)) {
-                clearComposerNativeQuote(compNow);
-                if (!composerHasQuoteBanner(compNow)) quotesClearedOnce = true;
-                const activeKey = promotedFromNew && curConvId ? curConvId : sentDraftKey;
-                for (const settleDelay of [80, 260]) {
-                  const st = setTimeout(() => {
-                    if (ctx.signal.aborted || seq !== postSendBlurSeq || isRewritingBeforeSend()) return;
-                    const curEd = editor();
-                    if (curEd && !hasComposerEditorContent(curEd)) {
-                      syncEmptyComposerPostSend(curEd, activeKey);
-                    }
-                  }, settleDelay);
-                  ctx.cleanup(() => clearTimeout(st));
-                }
+              clearComposerNativeQuote(compNow);
+              if (!composerHasQuoteBanner(compNow)) quotesClearedOnce = true;
+              const activeKey = promotedFromNew && curConvId ? curConvId : sentDraftKey;
+              for (const settleDelay of [80, 260]) {
+                const st = setTimeout(() => {
+                  if (ctx.signal.aborted || seq !== postSendBlurSeq || isRewritingBeforeSend()) return;
+                  const curEd = editor();
+                  if (curEd && !hasComposerEditorContent(curEd)) {
+                    syncEmptyComposerPostSend(curEd, activeKey);
+                  }
+                }, settleDelay);
+                ctx.cleanup(() => clearTimeout(st));
               }
             }
             return;
@@ -4885,8 +4958,8 @@ export default definePlugin({
 
           if (!ed || !hasComposerEditorContent(ed)) {
             if (stillHasAttachments) {
-              if (delay < 2200 || composerHasPendingAttachmentUpload(compNow)) return;
-              if (!hasNewTurn) return;
+              if (delay < 1650 || composerHasPendingAttachmentUpload(compNow)) return;
+              if (!accepted) return;
               if (!sentConvId || !curConvId || sameConversationId(curConvId, sentConvId)) {
                 const cleared = clearComposerStagedAttachments(compNow, ed);
                 if (!cleared && delay < 3100) return;

@@ -443,15 +443,19 @@ export default definePlugin({
             ) {
               await sleep(25);
             }
+            const onSameOrAnyPromotedKey = () => {
+              const nk = keyFor();
+              return nk === convKey || (convKey === "new" && nk !== "new");
+            };
             let attachmentsClearedOnce = !hadAttachmentsBefore || !hasResidualAttachments();
             const dismissResidualAttachments = () => {
-              if (sendSeq !== mySeq || keyFor() !== convKey || userInputSeq !== myInputSeq) return;
+              if (sendSeq !== mySeq || !onSameOrAnyPromotedKey() || userInputSeq !== myInputSeq) return;
               if (attachmentsClearedOnce) return;
               if (!hasResidualAttachments()) {
                 attachmentsClearedOnce = true;
                 return;
               }
-              if (!hasNewSubmittedTurn() && hasEditorText()) return;
+              if (!hasNewSubmittedTurn() && !hasSendBeenAccepted() && hasEditorText()) return;
               if (composerHasPendingAttachmentUpload(gemini.composer())) return;
               if (clearComposerStagedAttachments(gemini.composer(), gemini.editor())) {
                 attachmentsClearedOnce = true;
@@ -460,10 +464,10 @@ export default definePlugin({
             if (hadAttachmentsBefore) {
               dismissResidualAttachments();
             }
-            if (sendSeq === mySeq && keyFor() === convKey && userInputSeq === myInputSeq && hasEditorText()) {
+            if (sendSeq === mySeq && onSameOrAnyPromotedKey() && userInputSeq === myInputSeq && hasEditorText()) {
               for (
                 let attempt = 0;
-                attempt < 3 && sendSeq === mySeq && keyFor() === convKey && userInputSeq === myInputSeq && hasEditorText();
+                attempt < 3 && sendSeq === mySeq && onSameOrAnyPromotedKey() && userInputSeq === myInputSeq && hasEditorText();
                 attempt++
               ) {
                 gemini.setEditorText("");
@@ -527,7 +531,7 @@ export default definePlugin({
             syncSent();
             window.setTimeout(() => { if (sendSeq === mySeq && (!isSameOrPromoted() || (userInputSeq === myInputSeq && !hasEditorText() && !hasResidualAttachments()))) syncSent(); }, 460);
             window.setTimeout(() => {
-              if (sendSeq !== mySeq || keyFor() !== convKey || userInputSeq !== myInputSeq) return;
+              if (sendSeq !== mySeq || !onSameOrAnyPromotedKey() || userInputSeq !== myInputSeq) return;
               if (hadAttachmentsBefore) dismissResidualAttachments();
               if (hasEditorText()) {
                 gemini.setEditorText("");
@@ -538,13 +542,15 @@ export default definePlugin({
               }
             }, 240);
             if (hadAttachmentsBefore) {
-              window.setTimeout(() => {
-                if (sendSeq !== mySeq || keyFor() !== convKey || userInputSeq !== myInputSeq) return;
-                dismissResidualAttachments();
-                if (!hasEditorText() && !hasResidualAttachments()) {
-                  collapseIslandComposerPill(gemini.editor());
-                }
-              }, 680);
+              for (const attDelay of [680, 1400]) {
+                window.setTimeout(() => {
+                  if (sendSeq !== mySeq || !onSameOrAnyPromotedKey() || userInputSeq !== myInputSeq) return;
+                  dismissResidualAttachments();
+                  if (!hasEditorText() && !hasResidualAttachments()) {
+                    collapseIslandComposerPill(gemini.editor());
+                  }
+                }, attDelay);
+              }
             }
             if (hadNativeQuote) {
               await sleep(60);

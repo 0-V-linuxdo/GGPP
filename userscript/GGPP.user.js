@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.316
+// @version      0.2.317
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -844,10 +844,10 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__GGPP_PLUGIN_UPDATED__>
-  var define_GGPP_PLUGIN_UPDATED_default = { accountSwitcher: 1797861291e3, autoCollapse: 1797517858e3, autoConnectConnector: 1798564849e3, autoConnectors: 1798641573e3, autoDismissBreak: 1797861291e3, autoRetry: 1797932986e3, betterComposer: 1798423807e3, betterLinks: 1797871715e3, betterMentions: 1798565999e3, betterModeSelect: 179862612e4, betterNavigator: 1798565609e3, betterQueue: 1798566895e3, betterQuotes: 1797857235e3, betterSidebar: 1798564849e3, chatListStatus: 1798442094e3, chatStateFavicons: 1798445191e3, cleaner: 1798564849e3, collapseConnectors: 1797849669e3, compactRightSidebar: 1798564085e3, completeToast: 1798543856e3, connectorIcons: 1798564849e3, customGreeting: 1797929109e3, customInstructions: 1798564085e3, customSidebarIdentity: 1797861291e3, defaultThinkingIndicator: 1798561937e3, diagnostics: 1797301679e3, editMentions: 1798564849e3, exportChat: 1798562487e3, hideAgentEntry: 1797929109e3, hideAnswerNow: 1797861291e3, hideFooterDisclaimer: 179742013e4, incognito: 1797861291e3, inputHistory: 1798564849e3, messageStars: 1798423807e3, messageTimestamps: 1798639799e3, noDictation: 1797429225e3, noShareLink: 1798564849e3, noSidebarIdentity: 1797857235e3, noStarters: 1797929109e3, oneko: 1798423807e3, preferTask: 1798563333e3, quickCss: 1798429106e3, recentTopics: 1798565609e3, responseMenuCleaner: 1798565408e3, responseModel: 1798562487e3, responseNotification: 1798543856e3, responseTimer: 1798564849e3, settingsFlyout: 1796283642e3, settingsMenuCleaner: 1798565408e3, skillBlocker: 1797857235e3, slimScrollbar: 1797927456e3, starry: 1797861291e3, streamerMode: 1797907998e3, subagentPill: 1798566895e3, taskThinking: 1798639799e3, themes: 1798429106e3, thinkingPanel: 1798562487e3, uiLanguageLock: 1797861291e3, usageDisplay: 1798423807e3, userQuotes: 1797517858e3, widerChat: 1797857235e3 };
+  var define_GGPP_PLUGIN_UPDATED_default = { accountSwitcher: 1797861291e3, autoCollapse: 1797517858e3, autoConnectConnector: 1798564849e3, autoConnectors: 1798709263485, autoDismissBreak: 1797861291e3, autoRetry: 1797932986e3, betterComposer: 1798423807e3, betterLinks: 1797871715e3, betterMentions: 1798565999e3, betterModeSelect: 179862612e4, betterNavigator: 1798710478925, betterQueue: 1798710959431, betterQuotes: 1797857235e3, betterSidebar: 1798564849e3, chatListStatus: 1798708083995, chatStateFavicons: 1798445191e3, cleaner: 1798708084132, collapseConnectors: 1797849669e3, compactRightSidebar: 1798708084300, completeToast: 1798543856e3, connectorIcons: 1798710478966, customGreeting: 1798708084330, customInstructions: 1798709263532, customSidebarIdentity: 1798708084192, defaultThinkingIndicator: 1798561937e3, diagnostics: 1797301679e3, editMentions: 1798564849e3, exportChat: 1798562487e3, hideAgentEntry: 1797929109e3, hideAnswerNow: 1797861291e3, hideFooterDisclaimer: 179742013e4, incognito: 1797861291e3, inputHistory: 1798564849e3, messageStars: 1798423807e3, messageTimestamps: 1798710959464, noDictation: 1797429225e3, noShareLink: 1798564849e3, noSidebarIdentity: 1798708084167, noStarters: 1798708083964, oneko: 1798423807e3, preferTask: 1798708084242, quickCss: 1798429106e3, recentTopics: 1798565609e3, responseMenuCleaner: 1798565408e3, responseModel: 1798562487e3, responseNotification: 1798543856e3, responseTimer: 1798564849e3, settingsFlyout: 1796283642e3, settingsMenuCleaner: 1798565408e3, skillBlocker: 1797857235e3, slimScrollbar: 1797927456e3, starry: 1797861291e3, streamerMode: 1797907998e3, subagentPill: 1798566895e3, taskThinking: 1798639799e3, themes: 1798429106e3, thinkingPanel: 1798708083901, uiLanguageLock: 1797861291e3, usageDisplay: 1798423807e3, userQuotes: 1797517858e3, widerChat: 1797857235e3 };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.316", date: null, notes: ["**Redesign Import Settings Modal Around Material 3 Tonal Elevation & Zero-Slop Hierarchy (`Settings`, `Backup`)**:", "**Single Unified Tonal Card**: Combine the backup snapshot overview (`Backup snapshot` + `YYYY-MM-DD` recessed badge + readable metadata line) and all diff sections (`Turns on`, `Turns off`, `Plugin settings`, `Configuration data`, `Skipped invalid values`) inside ONE elevated `var(--ggpp-surface)` container with hairline dividers, eliminating both the flat unstyled look of `v0.2.315` and the multi-box KPI/dot clutter of `v0.2.312`.", "**Crisp M3 Dialog Proportions & Accessible Contrast**: Use a `24px` Material 3 dialog radius, `600 18px/24px` headline (overriding the oversized thin default), flush-left recessed `var(--ggpp-bg)` monospace tokens (`8px` radius), and WCAG-legible `>= 12px` typography throughout."] }, { version: "0.2.315", date: null, notes: ["**Rewrite Import Settings Modal With Clean Hairline Key-Value Layout (`Settings`, `Backup`)**:", "**Revert Dashboard Cards & Rewrite Directly on Modal Surface**: Replace the nested KPI grid and decorated cards from `v0.2.312`–`v0.2.314` with an understated, changelog-toast-aligned layout: a single summary lead with an inline monospace date pill (`2026-12-29`) and dot-separated metadata line, a crisp 2-column hairline key-value diff list (`Turns on`, `Turns off`, `Plugin settings`, `Config data`, `Skipped invalid`) using neutral inline monospace code tokens (`.ggpp-import-code`), and a clean hairline-divided footer with vertically centered undo hint and primary `Import` action."] }, { version: "0.2.314", date: null, notes: ["**Refine Import Settings Modal Metrics Alignment & Flush-Left Diff Sheet (`Settings`, `Backup`)**:", "**Label-Top Inline-Unit Metric Strip**: Put each metric's label on top with its tabular number and inline unit on a single clean baseline (`Plugins`: `16 / 69`, `Settings`: `0 unchanged` / `45 changed`, `Themes`: `0` / `+ Quick CSS`), and give `Plugin data` its own 4th column (`11 stored`) instead of squeezing it under `Themes`.", "**Flush-Left Chips & Clean Status Dots**: Remove the radio-button-like halo on status dots and remove the left indent gutter on `.ggpp-import-chips` so chips align flush-left with section headers; vertically center the footer undo hint with the `Cancel` and `Import` buttons."] }, { version: "0.2.313", date: null, notes: ["**Preserve Multiline Line Breaks Without Duplication in Legacy Angular Quill Composer (`Gemini Core`)**:", '**Emit Canonical `<p>` Blocks Directly for Multiline Quill Writes**: Skip `execCommand("insertText")` whenever writing multiline text (`\\n`) into `.ql-editor` and build separate `<p>` paragraphs synchronously (`ed.append(...paragraphs)` after mention chips, `ed.replaceChildren(...paragraphs)` on full replacement, `<p><br></p>` for blank lines). This eliminates both Chrome `execCommand` `<br>`-stripping (which collapsed newlines) and async `paste` races (which duplicated the prompt body).', "**Eliminate `:has()` Selectors on Import Settings Modal (`Settings`)**:", "Replace the 6 `.ggpp-modal:has([data-ggpp-import-preview])` CSS rules with a direct `.ggpp-modal.ggpp-import-modal` class added on modal creation, removing unnecessary style-recalculation invalidation overhead on page load."] }, { version: "0.2.312", date: null, notes: ["**Fix Duplicate Message Body on Send in Legacy Angular Quill Composer (`Gemini Core`, `AutoConnectors`)**:", '**Keep Quill Multiline Writes Strictly Synchronous**: Remove the `v0.2.308` async `ClipboardEvent("paste")` dispatch on `.ql-editor` (which raced with `AutoConnectors`\'s `waitUntil` retry loop and caused the message body to be appended twice), relying solely on synchronous `execCommand("insertText")` plus the fixed separate-`<p>` fallback (which still preserves all newlines and blank lines).', "**Prevent Duplicate Append on Retry (`AutoConnectors`)**: Before firing the `skipPaste: true` retry in `bindLexicalConnectors()`, verify the editor does not already contain the message body so a slow or whitespace-normalized first write can never duplicate the prompt.", "**Overhaul Import Settings Confirmation Modal Layout & Visual Polish (`Settings`, `Backup`)**:", '**Segmented 3-Column KPI Bar & Unified Grouped Sheet**: Replace stacked boxes with a 3-column metric strip (`Plugins`, `Settings`, `Themes` with tabular monospace numbers), a single scrollable grouped changes sheet with `1px` hairline dividers and semantic-tinted chips (`Turns on`, `Turns off`, `Configuration data`, `Skipped invalid values`), and an integrated footer bar placing `"You can undo the import afterwards."` opposite the `Cancel` / primary `Import` buttons.'] }, { version: "0.2.311", date: null, notes: ["**Redesign Import Settings Confirmation Modal to Match Update Toast Aesthetics (`Settings`, `Backup`)**:", '**Structured Hero Summary & Diff Cards**: Replace the plain paragraph wall in the `"Import settings?"` modal with a changelog-toast-aligned layout featuring a top summary card (`exported YYYY-MM-DD` monospace badge + metric pills for plugins, themes, Quick CSS, and plugin data), semantic diff rows with glowing status dots (`Turns on`, `Turns off`, `Plugin settings`, `Configuration data`, and warning-accented `Skipped invalid values`), monospace inline-code chips (`+N more` overflow), a divided undo hint footer, and a filled primary `Import` action button.'] }, { version: "0.2.310", date: null, notes: ["**Reduce Startup Hydration Overhead on Legacy Angular & Long Conversations (`TaskThinking`, `MessageTimestamps`)**:", '**Defer `TaskThinking` DOM Observer & Stop Legacy Polling Early**: Wait for `DOMContentLoaded` (`document.body`) before attaching `TaskThinking`\'s `MutationObserver` instead of scanning every `<script>`/`<style>`/`<link>` node during `readyState === "loading"`, fast-skip leaf text/SVG/code nodes before calling `matches()`/`querySelector()`, and stop the `50ms` bridge poll and `100ms` Relay submenu poll immediately once Legacy Angular UI (`input-area-v2` / `.ql-editor` without `[data-chat-island-root]`) is detected.', "**Avoid Per-Turn `offsetWidth` Reflows in `MessageTimestamps` Settled Guard**: Check `offsetWidth` on a single representative turn instead of every `model-response` every 2 seconds while still verifying missing live `--ggpp-ts-start` inline styles across all turns."] }, { version: "0.2.309", date: null, notes: ["**Fix Post-Send Composer Freeze After Sending Messages With Images on Legacy Angular UI (`Gemini Core`, `AutoConnectors`, `CustomInstructions`)**:", '**Ignore Cloned `uploader-file-preview` Inside `[data-ggpp-silent-mask]`**: `composerHasStagedAttachments()` previously called `scope.querySelector("uploader-file-preview, ...")` without filtering out `[data-ggpp-silent-mask]` clones mounted inside `input-container` during `beginSilentComposer("send")`. Even after Gemini cleared the real attachment preview, `hasResidualAttachments()` stayed stuck at `true`, stalling post-send acceptance/unmask loops for 2.4s–8s+ (and risking rollback/re-injection of the draft text).', "**Exclude Image Edit/Annotate Buttons in `clearComposerStagedAttachments()`**: Add `edit`, `annotate`, `draw`, `crop`, and `preview` patterns to `ATTACHMENT_EXCLUDE_ACTION_RE` so residual attachment cleanup only clicks remove/cancel buttons."] }, { version: "0.2.308", date: null, notes: ["**Preserve Multiline Line Breaks When Appending Text After Mention Chips in Legacy Angular Quill Composer (`Gemini Core`, `AutoConnectors`)**:", "**Emit Separate `<p>` Blocks Instead of `<br>` Inside `lastPara`**: When `setEditorElementText()` falls back to DOM insertion on Legacy Angular's `.ql-editor` after native `@Connector` chips, Quill's MutationObserver strips `<br>` elements inside non-empty `<p>` blocks, collapsing multiline messages onto a single line without spaces. Now emit separate `<p>` paragraphs for every newline boundary (preserving leading newlines and blank lines as `<p><br></p>`) while keeping single-line inline appends inside `lastPara`.", '**Prefer Native `ClipboardEvent("paste")` for Multiline Quill Writes**: Dispatch `text/plain` `ClipboardEvent("paste")` before `execCommand("insertText")` for multiline writes on `.ql-editor` (unless `skipPaste` is set), allowing Quill\'s native Clipboard module to convert every `\\n` directly into proper paragraph blocks.'] }, { version: "0.2.307", date: null, notes: ["**Fix Misaligned Timestamps When Angular Clears Inline Styles or Resizes Without Window Resize (`MessageTimestamps`)**:", '**Replace `v0.2.306` With Live Inline-Style & Layout-Drift Verification**: In `setStyleVar()`, check `el.style.getPropertyValue(prop)` before trusting `styleCache` so Angular/React re-renders that wipe `style=""` cannot leave `--ggpp-ts-start` stuck at `0px`. In `computeAnchorAlignment()` and the settled `setInterval` guard, bypass cached entries whenever a thinking block has a stale `0px` offset, a host element\'s `offsetWidth` changed (e.g. sidebar toggle without `window.resize`), or `--ggpp-ts-start` is missing from live inline styles.', "**Align Centered Legacy Angular `<spark-thinking-steps>`**: Check centered `<spark-thinking-steps>` / `.thinking-header` before full-width `.markdown` wrappers in `resolveModelTimestampStart()` and include `spark-thinking-steps` in `THINKING_HEADER_LABEL_ANCESTOR_SEL`."] }, { version: "0.2.305", date: null, notes: ["**Prevent Legacy Angular UI From Reverting the Selected Model After Inline Edit Submit (`TaskThinking`, `BetterModeSelect`)**:", "**Replace `v0.2.304` With Pre-Submit Immutable Model Snapshot (`TaskThinking`)**: Live client-side tracing showed Legacy Angular UI sends stale `field 15` (`modeCategory`) on edit-resend AND mutates `bard-mode-menu-button` back to the edited turn's original model ~200ms after clicking Update (without waiting for any server response). Capture an immutable snapshot of the composer's selected model on `pointerdown`/`click`/`Ctrl+Enter` of the inline edit submit button (before Angular's revert) and reconcile `x-goog-ext-525001261-bin` (`field 15` & `field 5`) strictly against that snapshot across `ProcessSession` and `StreamGenerate`, leaving normal sends and \"Redo with different model\" untouched.", "**Restore Composer Picker If Angular Reverts It Post-Edit (`BetterModeSelect`)**: Watch `bard-mode-switcher` for 2.5s after an inline edit submit on Legacy Angular UI; if Angular flips the picker away from the model the user selected before submitting, silently restore it via `pickModelAndThinkingImpl()` (cancelled immediately if the user manually clicks the picker or a pinned chip)."] }, { version: "0.2.303", date: null, notes: ["**Align Legacy Angular Task Thinking Level Submenu 1:1 With Native `gem-menu` Styling (`TaskThinking`)**:", '**Match Native Typography, Geometry & Left-Aligned Checkmarks**: Apply `"Google Sans Flex", "Google Sans", "Helvetica Neue", Roboto, sans-serif` (`13px / 17px`, weight `400`) across the trigger row, badge, and submenu options; align the `Thinking level` trigger row with a `20px` leading spacer, `36px` height, `12px` radius, and zero border; style the flyout `<gem-menu>` with `20px` border-radius, `8px` padding, borderless surface inherited from the parent `<gem-menu>`, left-side `20px` checkmark column (`52px` row height), and transparent selected background matching Gemini\'s native Chat-mode thinking submenu.'] }, { version: "0.2.302", date: null, notes: ["**Fix Legacy Angular UI Task-Mode Thinking Level Submenu & Trigger Badge (`TaskThinking`, `BetterModeSelect`)**:", "**Detect Existing Task Conversations & Avoid `.popover-menu` Overflow Clipping (`TaskThinking`)**: Replaced the reverted `v0.2.301` implementation by detecting Legacy Task mode both on the New Chat home page (`chat-spark-toggle` `data-value=\"40\"`) and inside existing Task conversations (where `chat-spark-toggle` is unmounted, via `<spark-thinking-steps>` and Task-only `<gem-menu>` options without `Auto`), mounting the flyout `Thinking level` (`Low` / `Medium` / `High`) submenu on `document.body` with `position: fixed` so `.popover-menu { overflow: auto }` never clips it, placing the active level badge inside `[data-test-id='logo-pill-label-container']`, using userscript `document` instead of page-realm `w.document` for Firefox Xray safety, and never dropping `gem-menu` / `bard-mode-option-*` mutations under observer throttling.", '**Complete Legacy Angular Thinking Submenu & Level Detection Parity (`BetterModeSelect`)**: Match Legacy `<gem-menu-item value="thinking_level">` and `TaskThinking`-restored items in `isThinkingLevelMenuOption()` and `findThinkingSubmenuTriggerEl()`, read `data-ggpp-thinking-level` in `extractTriggerThinkingLevel()`, capture `previousThinkingLevel` from checked submenu radios when the trigger omits a level suffix, and prevent Task-mode switches from poisoning `menuSupportsThinkingSubmenu`.'] }, { version: "0.2.300", date: null, notes: ["**Verify Rollback Draft Restoration on Legacy Angular `.ql-editor` (`AutoConnectors`)**:", "**Extend Verified Rollback & `skipPaste` Fallback to Legacy Quill**: Include `.ql-editor` and `rich-textarea` in `AutoConnectors`'s post-failure draft rollback verification loop (matching `BetterQueue` and `CustomInstructions`) so an unaccepted send never drops the user's original draft on Legacy Angular UI."] }, { version: "0.2.299", date: null, notes: ["**Complete Legacy Angular `.ql-editor` & `input-area-v2` Guards (`BetterQueue`, `SubagentPill`, `Gemini Core`)**:", "**Exclude Legacy Quill Editors From Attachment Preview Recovery & Enter Target Scope (`BetterQueue`)**: Exclude `.ql-editor` and `rich-textarea` in `recoverComposerPreviewFiles()` so inline chip `<img>` icons are never recovered as queued file attachments, and include `input-container` / `input-area-v2` in attachment-only Enter target matching.", "**Skip Legacy Quill Mutations & Align Clear-Draft Scope (`SubagentPill`, `Gemini Core`)**: Add `.ql-editor`, `rich-textarea`, and `input-area-v2` to `SubagentPill`'s `IGNORED_MUTATION_ANCESTOR_SEL` and `Gemini Core`'s empty-editor dock lookup."] }, { version: "0.2.298", date: null, notes: ["**Complete Legacy Angular Composer Scope & Attachment Cleanup Parity (`Gemini Core`)**:", "**Protect Legacy `.ql-editor` & `input-area-v2` Across Attachment & Post-Send Helpers**: Exclude `.ql-editor` / `rich-textarea` inside `clearComposerStagedAttachments()` so Legacy inline chip `<img>` icons are never mistaken for removable attachment tiles, and include `input-container` / `input-area-v2` in `composerHasPendingAttachmentUpload()`, `clearComposerStagedAttachments()`, `collapseIslandComposerPill()`, `syncEmptyComposerPostSend()`, and Enter-to-send attachment target checks."] }, { version: "0.2.297", date: null, notes: ["**Prevent Legacy Quill Inline Chip Icons From Triggering False Attachment Detection (`Gemini Core`)**:", "**Exclude `.ql-editor` / `rich-textarea` in `composerHasStagedAttachments()`**: Exclude `.ql-editor` and `rich-textarea` (matching `[data-lexical-editor='true']`) when scanning for staged attachment images inside the composer, and include `input-area-v2` in scope resolution so inline connector chip `<img>` icons on Legacy Angular UI are never misclassified as staged file attachments by `AutoRetry`, `InputHistory`, `PreferTask`, or `ChatStateFavicons`."] }, { version: "0.2.296", date: null, notes: ["**Fix Dual-Highlight Row in Legacy Angular `@` Mention Menu (`BetterMentions`)**:", "**Suppress Native `.at-mentions-v2-item--active` When GG++ Active Row Differs**: Legacy Angular's redesigned `@` mention menu highlights its default row with `.at-mentions-v2-item--active` rather than `[data-highlighted]`. Extended `BetterMentions`'s dual-highlight suppression CSS and overlay watcher selectors to cover `.at-mentions-v2-item--active`, `.at-mentions-v2-panel`, and `.at-mentions-menu-redesign-panel` so pinned items and keyboard navigation never leave two rows highlighted at once."] }, { version: "0.2.295", date: null, notes: ["**Complete Legacy Angular `<thinking-dots-animation>` & `<spark-thinking-steps>` Tag Parity (`Gemini Core`, `BetterNavigator`, `RecentTopics`)**:", "**Subagent Spinner Detection on Legacy `<thinking-dots-animation>` (`Gemini Core`)**: Recognize custom element tag `<thinking-dots-animation>` in `isProgressElement()`, `SUBAGENT_SPINNER_SEL`, and settled-turn filtering inside `generationState.ts` so `hasRunningSubagents()` detects active Legacy Angular subagent indicators reliably.", "**Navigator Thinking-Step Connectors & Clean Topic Previews (`BetterNavigator`, `RecentTopics`)**: Add `<spark-thinking-steps>` to `BetterNavigator`'s thinking-ticker matcher (`navItems.ts`) and add `spark-thinking-steps, thinking-dots-animation` to `RecentTopics`'s `MODEL_BODY_THOUGHT_NOISE_SEL` so Legacy thinking headers never leak into conversation preview cards."] }, { version: "0.2.294", date: null, notes: ["**Eliminate Frame-0 Menu Flash on Legacy Angular CDK Overlays (`ResponseMenuCleaner`, `SettingsMenuCleaner`)**:", "**Cover `.cdk-overlay-pane` & Actual Legacy Overflow `data-test-id`s**: Extend the Frame-0 pre-paint cloak CSS in `ResponseMenuCleaner` and `SettingsMenuCleaner` to match `.cdk-overlay-pane` alongside `.cdk-overlay-popover`, and include Legacy Angular's `tts-button`, `export-docs-button`, `export-gmail-button`, and `report-legal-issue-button` `<gem-menu-item>` identifiers so uncleaned response and settings menus never flash for a frame before rAF cleanup completes."] }, { version: "0.2.293", date: null, notes: ["**Hide Empty Response `More` (`...`) Button Proactively on Legacy Angular UI (`ResponseMenuCleaner`)**:", "**Proactive Legacy Empty-Trigger Hiding & Wrapper Collapse**: Legacy Angular `message-actions` lazy-renders `<mat-menu>`, so `readIslandMoreMenuFiberItems()` returned `null` and left the `...` overflow trigger visible even when all 4 standard Legacy overflow items (`Listen`, `Export to Docs`, `Draft in Gmail`, `Report legal issue`) were hidden and no Like/Star/GG++ items were moved into the menu. Added `isLegacyMoreMenuGuaranteedEmpty()` proactive detection, session-wide empty-signature propagation across sibling `message-actions` bars, and CSS rules collapsing `message-actions gem-icon-button` and `.more-menu-button-container` wrappers cleanly with no layout gap; also increased the Neon Island React fiber walk depth from 24 to 40."] }, { version: "0.2.292", date: null, notes: ["**Complete Legacy Angular `.at-mentions-v2-panel` / `.at-mentions-menu-redesign-panel` Recognition Across 12 Plugins**:", '**Recognize Class-Based Legacy `@` Mention Overlays (`InputHistory`, `EditMentions`, `Gemini Core`, `Menus`, `AutoConnectConnector`, `BetterModeSelect`, `ConnectorIcons`, `NoShareLink`, `ResponseTimer`, `ResponseMenuCleaner`, `SettingsMenuCleaner`, `BetterSidebar`, `Cleaner`)**: Legacy Angular UI renders the redesigned `@` mention popup as `<div class="cdk-overlay-pane at-mentions-menu-redesign-panel"><infinite-scroller class="at-mentions-v2-panel" role="menu">` with `.at-mentions-v2-item` rows (without `#at-mentions-v2-panel` / `id^="at-mentions-v2-item-"` IDs). Added `.at-mentions-v2-panel`, `.at-mentions-menu-redesign-panel`, and `.at-mentions-v2-item` parity everywhere `#at-mentions-v2-panel` was checked so `InputHistory` stops hijacking ArrowUp/ArrowDown while the `@` mention menu is open, `EditMentions` detects visible native mention panels instead of overlapping them, `Gemini Core` suppresses post-send blur and silent-composer flashes cleanly, `Menus` never treats the mention menu as a regular `role="menu"`, `AutoConnectConnector` marks truncated popups properly, and `ConnectorIcons` also excludes `.ql-editor` / `input-area-v2` / `rich-textarea` in its MutationObserver skip filter.'] }, { version: "0.2.291", date: null, notes: ["**Extend Legacy Angular `.inline-chip` Support to Sent Prompts, Navigator Outline & Edit-Mention Catalog (`Gemini Core`, `BetterNavigator`, `EditMentions`)**:", "**Clean Sent-Prompt Extraction & Outline Chip Detection**: Include `.inline-chip` and `[data-chip-raw-text]` (with `.inline-chip-label` / `data-doc-chip-title`) in `extractCleanUserNodeText()`, `elementHasUserPromptContent()`, `BetterNavigator`'s `NAV_CHIP_SELECTOR` / chip counter, and `EditMentions`'s DOM catalog harvesting."] }, { version: "0.2.290", date: null, notes: ["**Complete Legacy Angular `.inline-chip` Mention Recognition Across Composer & Connector Plugins (`Gemini Core`, `AutoConnectors`, `AutoConnectConnector`, `BetterQueue`, `CustomInstructions`, `CompactRightSidebar`)**:", "**Recognize Legacy Quill `.inline-chip` (`[data-chip-raw-text]` / `[data-doc-chip-title]`) Everywhere**: Add `.inline-chip`, `[data-chip-raw-text]`, and `[data-doc-chip-title]` to `EDITOR_MENTION_CHIP_SEL`, `isEditorMentionChip()`, `AutoConnectors`'s `EDITOR_CHIP_SEL`, `AutoConnectConnector`'s `extractConnectorChipLabel()` (reading `.inline-chip-label`, `data-doc-chip-title`, and `data-chip-raw-text`), `BetterQueue`'s `composerHasTextOrChips()`, and `CustomInstructions`'s `hasEditorText()`, preventing duplicate connector injection or misclassifying chip-only Legacy Quill prompts as empty.", "**Protect Legacy `<spark-thinking-steps>` in `CompactRightSidebar`**: Include `spark-thinking-steps` in `EXCLUDED_CONTROL_SEL`."] }, { version: "0.2.289", date: null, notes: ["**Recover `aria-label` Fallback on Legacy Angular `aria-hidden` Thinking & Subagent Labels (`ResponseTimer`, `SubagentPill`)**:", "**Preserve Thinking & Subagent Status Text on Legacy `<spark-thinking-steps>` (`ResponseTimer`, `SubagentPill`)**: When stripping decorative icon ligatures (`[aria-hidden='true']`) empties a Legacy Angular `.thinking-header` element whose visible label `<span>` is marked `aria-hidden=\"true\"`, fall back to the parent control's `aria-label` so thinking anchor matching and subagent status extraction never miss Legacy Angular headers."] }, { version: "0.2.288", date: null, notes: ["**Fix Model Timestamp Horizontal Offset on Legacy Angular `<spark-thinking-steps>` & Indented Lists (`MessageTimestamps`)**:", '**Stop Skipping Visible `aria-hidden="true"` Thinking Header Labels (`MessageTimestamps`)**: Legacy Angular `<spark-thinking-steps>` renders its visible `"Finished thinking"` label inside `<span aria-hidden="true" class="gds-body-l">` because the parent `.thinking-header` holds `aria-label`; `isIgnoredTextParent()` previously skipped that span and anchored the timestamp to an indented list or block in the reply body below (~24px to the right). Non-icon text inside `.thinking-header` / thinking-header toggles is now kept as the anchor, and indented `ul`/`ol`/`blockquote` first blocks snap back to their container\'s left edge.'] }, { version: "0.2.287", date: null, notes: ["**Legacy Angular `.ql-editor` Parity for `CustomInstructions` & `PreferTask`**:", "**Preserve Inline Connector Chips & Verify Rollback on Legacy Quill (`CustomInstructions`)**: When prepending a custom instruction preset in Legacy Angular `.ql-editor` containing existing connector mention chips, route through `bindLexicalConnectors()` instead of flattening chips to plain text, and verify/fallback draft restoration on `.ql-editor` if a send is not accepted.", "**Re-Evaluate Task Toggle After Draft Clear in Legacy Quill (`PreferTask`)**: Observe `.ql-editor` alongside `[data-lexical-editor='true']` in `PreferTask`'s scoped mutation observer so clearing an outgoing draft or silent `@` probe in Legacy Angular UI re-triggers Task selection cleanly."] }, { version: "0.2.286", date: null, notes: ["**Fix Queued Message Send Reliability & Eliminate Mode-Menu Stall on Legacy Angular UI (`BetterQueue`, `BetterModeSelect`)**:", "**Legacy `.ql-editor` Settle, One-Shot Enter Fallback & Draft Restore Parity (`BetterQueue`)**: Extend `BetterQueue`'s post-fill settle (`60ms`), one-shot `Enter` submit fallback after `gemini.send()` if Angular has not yet flushed editor state, post-send draft restoration verification, and tray-position observer editor exclusion from `[data-lexical-editor='true']` to also cover Legacy Angular `.ql-editor`.", "**Skip Redundant Thinking-Submenu Round-Trips on Legacy Mode Pickers (`BetterModeSelect`)**: Remember when the native Angular mode picker (`[data-test-id^='bard-mode-option-']` / `gem-menu-item`) has no thinking-level submenu so `pickModelAndThinking()` short-circuits in `0ms` when the target model is already selected instead of opening/closing the CDK overlay and stealing focus before `BetterQueue` dispatches."] }, { version: "0.2.285", date: null, notes: ["**Full Legacy Angular `<spark-thinking-steps>` & `<thinking-dots-animation>` Tag Parity (`Gemini Core`, `ThinkingPanel`, `ResponseTimer`, `MessageTimestamps`, `ResponseModel`, `SubagentPill`, `ExportChat`)**:", "**Recognize Legacy Angular `<spark-thinking-steps>` & `<thinking-dots-animation>` Custom Elements (`Gemini Core`)**: Add `spark-thinking-steps` and `thinking-dots-animation` element selectors alongside Neon Island's `[data-testid='spark-thinking-steps']` / `[data-testid='thinking-dots-animation']` across `SEL.thoughts`, `computeActiveTurnSignature()`, `hasActiveThinkingOrToolCall()`, and `NON_BODY_EXCLUDED_SEL`, so active thinking detection, progress tracking, and clean reply text extraction work consistently on Legacy Angular UI.", "**Scrollable & Height-Capped Legacy Spark Thinking Panels (`ThinkingPanel`)**: Extend `THINKING_HOST_SEL`, `THINKING_SCOPED_HOST_SEL`, `buildThinkingPanelCss()`, and `unclipThinkingContainers()` to cover Legacy Angular `<spark-thinking-steps>` (`div.thinking-collapsible` and `.v2-scroll`) without breaking collapsed states or causing double scrollbars.", "**Aligned Timers, Timestamps, Model Badges, Subagent Filtering & Exports (`ResponseTimer`, `MessageTimestamps`, `ResponseModel`, `SubagentPill`, `ExportChat`)**: Include `spark-thinking-steps` and `.thinking-header` (`[role='button'][aria-expanded]`) in timer chrome/mutation checks, timestamp alignment and expand-state keys, clean reply copy chrome stripping, subagent thinking-body filtering, and Markdown chat export noise stripping."] }, { version: "0.2.284", date: null, notes: ["**Restore Default Three-Dot Thinking Indicator on Legacy Angular UI (`DefaultThinkingIndicator`)**:", '**Morph Legacy Angular `<thinking-dots-animation><span class="snowflake-thinking-indicator">` Snowflakes into Default Dots (`DefaultThinkingIndicator`)**: Extend `DEFAULT_THINKING_INDICATOR_CSS` to cover Legacy Angular UI\'s class-based seasonal snowflake markup (`.snowflake-thinking-indicator`, `.snowflake-stage`, `.snowflake-glyph-wrapper`, and `svg.snowflake-glyph`) alongside Neon Island\'s `data-thinking-variant="snowflake"` attributes—hiding the snowflake SVGs, suppressing 3D glyph tumble, and rendering crisp `currentColor` circular dots in the native 3-slot orbit.'] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.317", date: null, notes: ["**Cut Startup & Conversation Style-Recalculation Lag Across Gemini Web (`ThinkingPanel`, `Settings`, `NoStarters`, `ChatListStatus`, `ChatBar`, `Cleaner`, `NoSidebarIdentity`, `CustomSidebarIdentity`, `PreferTask`, `CompactRightSidebar`, `CustomGreeting`, `ConnectorIcons`, `Gemini Core`)**:", '**Eliminate High-Cost `:has(...)` & Substring Universal CSS Rules**: Strip `[class*="..." i]` pseudo-element rules and nested `:has(...)` expansions from `ThinkingPanel`, lazy-load the 481-line `settings.css` modal stylesheet on first open while booting with a lightweight `:has()`-free sidenav launcher sheet, replace `body:has(.ggpp-cls-native-menu)` and `form > div:has(.ggpp-chatbar:not(:empty))` with direct class/attribute toggles (`body.ggpp-cls-menu-open`, `[data-ggpp-has-chatbar="1"]`), replace `:has()` sidebar footer selectors in `NoSidebarIdentity` and `CustomSidebarIdentity` (skipping `CustomSidebarIdentity` entirely at default settings), and scope `NoStarters` (`media="not all"` outside zero-state) and `Cleaner` promo rules.', '**Remove Hot-Path Reflows & Redundant Watcher Queries**: Batch `gemini.watch` scans by unique selector while gating `:has()` user-turn probes behind `:has()`-free fast checks, add a direct `[jslog^="370080;"]` fast path and avoid `.innerText` reflows on icon buttons in `PreferTask`, pre-filter DOM signals before `getBoundingClientRect()` in `CompactRightSidebar`, and cache `CustomGreeting` computed typography.', "**Fix Text-Only Queue Persistence Across Reloads & Prevent Sudden Queue Panel Disappearance (`BetterQueue`, `BetterNavigator`, `Gemini Core`, `DOM`)**:", "**Immediate Queue Persistence & Cold-Reload Guard**: Add `.flush()` / `.pending()` to `debounce()`, persist queue updates synchronously on `setList` and `new -> <id>` conversation adoption, flush pending queue writes on `pagehide` / `beforeunload` / cleanup, and guard cold-restored text-only items against premature auto-send draining during initial page-load hydration.", '**Stop Offscreen or In-Stream Inline Previews From Hiding `.ggpp-q`**: Require positive dimensions and active viewport intersection in `chipLooksOpenFromDom()` so scrolled-off historical `<inline-preview>` / `<immersive-entry-chip>` cards never lock `body.ggpp-immersive-open` on, re-sync immersive state on scroll in `BetterNavigator`, keep `.ggpp-q` visible whenever the chat composer is uncovered (`[data-ggpp-composer-clear="1"]`), and self-heal `visibility: hidden` composer transitions in `BetterQueue`.', "**Clear Staged Image Previews Cleanly After `Enter` Submit on Neon Island & Legacy Angular UI (`Gemini Core`, `AutoConnectors`, `CustomInstructions`)**:", 'Prioritize explicit remove labels and `<mat-icon>` `fonticon` / `data-mat-icon-name` (`close` / `cancel`) before add/upload/attach/preview exclusions so buttons like `"Remove attachment"`, `"Cancel upload"`, localized CJK remove-attachment labels, and icon-only `<uploader-file-preview>` / `.attachment-preview-wrapper` close controls are never skipped, clear residual staged attachments after `1650ms` even when the composer retains focus (`postSendUserReengaged`), and tolerate `new -> <id>` route promotion across post-send attachment cleanup timers.', "**Render Connector Icons on Legacy Angular UI MCP Confirmation Cards (`ConnectorIcons`)**:", 'Upgrade `collectConfirmationCards()` ancestor resolution from inner prompt/button wrappers to the outer card container holding the connector header (e.g. `Tabbit MCP`), expand explicit consent-card and `[role="button"]` selectors plus `MutationObserver` fast-peeks, tolerate decorative inline wrapper children and hidden `0x0` placeholder images in `findConfirmationCardTitleTarget()`, and retry once when Angular binds the card header title one tick after action buttons.', "**Align Model `MessageTimestamps` With Centered Thinking Headers Without Top-Left Drift (`MessageTimestamps`)**:", 'Filter StyleX and Angular visually-hidden screen-reader ancestor wrappers (`clip: rect(0,0,0,0)`, `clip-path: inset(50%)`, `<= 2px` `overflow: hidden`, `[class*="screen-reader" i]`) in `resolveFirstVisibleTextStart()`, expand centered thinking-column anchors across `structured-thinking-card`, `spark-thinking-steps`, `chat-turn-thinking`, and `model-thoughts`, batch layout reads before `data-ggpp-ts` writes in `relabel()`, watch thinking-card mounts and scroller width resizes, and self-heal cleared or `0px` `--ggpp-ts-start` values in the settled guard.'] }, { version: "0.2.316", date: null, notes: ["**Redesign Import Settings Modal Around Material 3 Tonal Elevation & Zero-Slop Hierarchy (`Settings`, `Backup`)**:", "**Single Unified Tonal Card**: Combine the backup snapshot overview (`Backup snapshot` + `YYYY-MM-DD` recessed badge + readable metadata line) and all diff sections (`Turns on`, `Turns off`, `Plugin settings`, `Configuration data`, `Skipped invalid values`) inside ONE elevated `var(--ggpp-surface)` container with hairline dividers, eliminating both the flat unstyled look of `v0.2.315` and the multi-box KPI/dot clutter of `v0.2.312`.", "**Crisp M3 Dialog Proportions & Accessible Contrast**: Use a `24px` Material 3 dialog radius, `600 18px/24px` headline (overriding the oversized thin default), flush-left recessed `var(--ggpp-bg)` monospace tokens (`8px` radius), and WCAG-legible `>= 12px` typography throughout."] }, { version: "0.2.315", date: null, notes: ["**Rewrite Import Settings Modal With Clean Hairline Key-Value Layout (`Settings`, `Backup`)**:", "**Revert Dashboard Cards & Rewrite Directly on Modal Surface**: Replace the nested KPI grid and decorated cards from `v0.2.312`–`v0.2.314` with an understated, changelog-toast-aligned layout: a single summary lead with an inline monospace date pill (`2026-12-29`) and dot-separated metadata line, a crisp 2-column hairline key-value diff list (`Turns on`, `Turns off`, `Plugin settings`, `Config data`, `Skipped invalid`) using neutral inline monospace code tokens (`.ggpp-import-code`), and a clean hairline-divided footer with vertically centered undo hint and primary `Import` action."] }, { version: "0.2.314", date: null, notes: ["**Refine Import Settings Modal Metrics Alignment & Flush-Left Diff Sheet (`Settings`, `Backup`)**:", "**Label-Top Inline-Unit Metric Strip**: Put each metric's label on top with its tabular number and inline unit on a single clean baseline (`Plugins`: `16 / 69`, `Settings`: `0 unchanged` / `45 changed`, `Themes`: `0` / `+ Quick CSS`), and give `Plugin data` its own 4th column (`11 stored`) instead of squeezing it under `Themes`.", "**Flush-Left Chips & Clean Status Dots**: Remove the radio-button-like halo on status dots and remove the left indent gutter on `.ggpp-import-chips` so chips align flush-left with section headers; vertically center the footer undo hint with the `Cancel` and `Import` buttons."] }, { version: "0.2.313", date: null, notes: ["**Preserve Multiline Line Breaks Without Duplication in Legacy Angular Quill Composer (`Gemini Core`)**:", '**Emit Canonical `<p>` Blocks Directly for Multiline Quill Writes**: Skip `execCommand("insertText")` whenever writing multiline text (`\\n`) into `.ql-editor` and build separate `<p>` paragraphs synchronously (`ed.append(...paragraphs)` after mention chips, `ed.replaceChildren(...paragraphs)` on full replacement, `<p><br></p>` for blank lines). This eliminates both Chrome `execCommand` `<br>`-stripping (which collapsed newlines) and async `paste` races (which duplicated the prompt body).', "**Eliminate `:has()` Selectors on Import Settings Modal (`Settings`)**:", "Replace the 6 `.ggpp-modal:has([data-ggpp-import-preview])` CSS rules with a direct `.ggpp-modal.ggpp-import-modal` class added on modal creation, removing unnecessary style-recalculation invalidation overhead on page load."] }, { version: "0.2.312", date: null, notes: ["**Fix Duplicate Message Body on Send in Legacy Angular Quill Composer (`Gemini Core`, `AutoConnectors`)**:", '**Keep Quill Multiline Writes Strictly Synchronous**: Remove the `v0.2.308` async `ClipboardEvent("paste")` dispatch on `.ql-editor` (which raced with `AutoConnectors`\'s `waitUntil` retry loop and caused the message body to be appended twice), relying solely on synchronous `execCommand("insertText")` plus the fixed separate-`<p>` fallback (which still preserves all newlines and blank lines).', "**Prevent Duplicate Append on Retry (`AutoConnectors`)**: Before firing the `skipPaste: true` retry in `bindLexicalConnectors()`, verify the editor does not already contain the message body so a slow or whitespace-normalized first write can never duplicate the prompt.", "**Overhaul Import Settings Confirmation Modal Layout & Visual Polish (`Settings`, `Backup`)**:", '**Segmented 3-Column KPI Bar & Unified Grouped Sheet**: Replace stacked boxes with a 3-column metric strip (`Plugins`, `Settings`, `Themes` with tabular monospace numbers), a single scrollable grouped changes sheet with `1px` hairline dividers and semantic-tinted chips (`Turns on`, `Turns off`, `Configuration data`, `Skipped invalid values`), and an integrated footer bar placing `"You can undo the import afterwards."` opposite the `Cancel` / primary `Import` buttons.'] }, { version: "0.2.311", date: null, notes: ["**Redesign Import Settings Confirmation Modal to Match Update Toast Aesthetics (`Settings`, `Backup`)**:", '**Structured Hero Summary & Diff Cards**: Replace the plain paragraph wall in the `"Import settings?"` modal with a changelog-toast-aligned layout featuring a top summary card (`exported YYYY-MM-DD` monospace badge + metric pills for plugins, themes, Quick CSS, and plugin data), semantic diff rows with glowing status dots (`Turns on`, `Turns off`, `Plugin settings`, `Configuration data`, and warning-accented `Skipped invalid values`), monospace inline-code chips (`+N more` overflow), a divided undo hint footer, and a filled primary `Import` action button.'] }, { version: "0.2.310", date: null, notes: ["**Reduce Startup Hydration Overhead on Legacy Angular & Long Conversations (`TaskThinking`, `MessageTimestamps`)**:", '**Defer `TaskThinking` DOM Observer & Stop Legacy Polling Early**: Wait for `DOMContentLoaded` (`document.body`) before attaching `TaskThinking`\'s `MutationObserver` instead of scanning every `<script>`/`<style>`/`<link>` node during `readyState === "loading"`, fast-skip leaf text/SVG/code nodes before calling `matches()`/`querySelector()`, and stop the `50ms` bridge poll and `100ms` Relay submenu poll immediately once Legacy Angular UI (`input-area-v2` / `.ql-editor` without `[data-chat-island-root]`) is detected.', "**Avoid Per-Turn `offsetWidth` Reflows in `MessageTimestamps` Settled Guard**: Check `offsetWidth` on a single representative turn instead of every `model-response` every 2 seconds while still verifying missing live `--ggpp-ts-start` inline styles across all turns."] }, { version: "0.2.309", date: null, notes: ["**Fix Post-Send Composer Freeze After Sending Messages With Images on Legacy Angular UI (`Gemini Core`, `AutoConnectors`, `CustomInstructions`)**:", '**Ignore Cloned `uploader-file-preview` Inside `[data-ggpp-silent-mask]`**: `composerHasStagedAttachments()` previously called `scope.querySelector("uploader-file-preview, ...")` without filtering out `[data-ggpp-silent-mask]` clones mounted inside `input-container` during `beginSilentComposer("send")`. Even after Gemini cleared the real attachment preview, `hasResidualAttachments()` stayed stuck at `true`, stalling post-send acceptance/unmask loops for 2.4s–8s+ (and risking rollback/re-injection of the draft text).', "**Exclude Image Edit/Annotate Buttons in `clearComposerStagedAttachments()`**: Add `edit`, `annotate`, `draw`, `crop`, and `preview` patterns to `ATTACHMENT_EXCLUDE_ACTION_RE` so residual attachment cleanup only clicks remove/cancel buttons."] }, { version: "0.2.308", date: null, notes: ["**Preserve Multiline Line Breaks When Appending Text After Mention Chips in Legacy Angular Quill Composer (`Gemini Core`, `AutoConnectors`)**:", "**Emit Separate `<p>` Blocks Instead of `<br>` Inside `lastPara`**: When `setEditorElementText()` falls back to DOM insertion on Legacy Angular's `.ql-editor` after native `@Connector` chips, Quill's MutationObserver strips `<br>` elements inside non-empty `<p>` blocks, collapsing multiline messages onto a single line without spaces. Now emit separate `<p>` paragraphs for every newline boundary (preserving leading newlines and blank lines as `<p><br></p>`) while keeping single-line inline appends inside `lastPara`.", '**Prefer Native `ClipboardEvent("paste")` for Multiline Quill Writes**: Dispatch `text/plain` `ClipboardEvent("paste")` before `execCommand("insertText")` for multiline writes on `.ql-editor` (unless `skipPaste` is set), allowing Quill\'s native Clipboard module to convert every `\\n` directly into proper paragraph blocks.'] }, { version: "0.2.307", date: null, notes: ["**Fix Misaligned Timestamps When Angular Clears Inline Styles or Resizes Without Window Resize (`MessageTimestamps`)**:", '**Replace `v0.2.306` With Live Inline-Style & Layout-Drift Verification**: In `setStyleVar()`, check `el.style.getPropertyValue(prop)` before trusting `styleCache` so Angular/React re-renders that wipe `style=""` cannot leave `--ggpp-ts-start` stuck at `0px`. In `computeAnchorAlignment()` and the settled `setInterval` guard, bypass cached entries whenever a thinking block has a stale `0px` offset, a host element\'s `offsetWidth` changed (e.g. sidebar toggle without `window.resize`), or `--ggpp-ts-start` is missing from live inline styles.', "**Align Centered Legacy Angular `<spark-thinking-steps>`**: Check centered `<spark-thinking-steps>` / `.thinking-header` before full-width `.markdown` wrappers in `resolveModelTimestampStart()` and include `spark-thinking-steps` in `THINKING_HEADER_LABEL_ANCESTOR_SEL`."] }, { version: "0.2.305", date: null, notes: ["**Prevent Legacy Angular UI From Reverting the Selected Model After Inline Edit Submit (`TaskThinking`, `BetterModeSelect`)**:", "**Replace `v0.2.304` With Pre-Submit Immutable Model Snapshot (`TaskThinking`)**: Live client-side tracing showed Legacy Angular UI sends stale `field 15` (`modeCategory`) on edit-resend AND mutates `bard-mode-menu-button` back to the edited turn's original model ~200ms after clicking Update (without waiting for any server response). Capture an immutable snapshot of the composer's selected model on `pointerdown`/`click`/`Ctrl+Enter` of the inline edit submit button (before Angular's revert) and reconcile `x-goog-ext-525001261-bin` (`field 15` & `field 5`) strictly against that snapshot across `ProcessSession` and `StreamGenerate`, leaving normal sends and \"Redo with different model\" untouched.", "**Restore Composer Picker If Angular Reverts It Post-Edit (`BetterModeSelect`)**: Watch `bard-mode-switcher` for 2.5s after an inline edit submit on Legacy Angular UI; if Angular flips the picker away from the model the user selected before submitting, silently restore it via `pickModelAndThinkingImpl()` (cancelled immediately if the user manually clicks the picker or a pinned chip)."] }, { version: "0.2.303", date: null, notes: ["**Align Legacy Angular Task Thinking Level Submenu 1:1 With Native `gem-menu` Styling (`TaskThinking`)**:", '**Match Native Typography, Geometry & Left-Aligned Checkmarks**: Apply `"Google Sans Flex", "Google Sans", "Helvetica Neue", Roboto, sans-serif` (`13px / 17px`, weight `400`) across the trigger row, badge, and submenu options; align the `Thinking level` trigger row with a `20px` leading spacer, `36px` height, `12px` radius, and zero border; style the flyout `<gem-menu>` with `20px` border-radius, `8px` padding, borderless surface inherited from the parent `<gem-menu>`, left-side `20px` checkmark column (`52px` row height), and transparent selected background matching Gemini\'s native Chat-mode thinking submenu.'] }, { version: "0.2.302", date: null, notes: ["**Fix Legacy Angular UI Task-Mode Thinking Level Submenu & Trigger Badge (`TaskThinking`, `BetterModeSelect`)**:", "**Detect Existing Task Conversations & Avoid `.popover-menu` Overflow Clipping (`TaskThinking`)**: Replaced the reverted `v0.2.301` implementation by detecting Legacy Task mode both on the New Chat home page (`chat-spark-toggle` `data-value=\"40\"`) and inside existing Task conversations (where `chat-spark-toggle` is unmounted, via `<spark-thinking-steps>` and Task-only `<gem-menu>` options without `Auto`), mounting the flyout `Thinking level` (`Low` / `Medium` / `High`) submenu on `document.body` with `position: fixed` so `.popover-menu { overflow: auto }` never clips it, placing the active level badge inside `[data-test-id='logo-pill-label-container']`, using userscript `document` instead of page-realm `w.document` for Firefox Xray safety, and never dropping `gem-menu` / `bard-mode-option-*` mutations under observer throttling.", '**Complete Legacy Angular Thinking Submenu & Level Detection Parity (`BetterModeSelect`)**: Match Legacy `<gem-menu-item value="thinking_level">` and `TaskThinking`-restored items in `isThinkingLevelMenuOption()` and `findThinkingSubmenuTriggerEl()`, read `data-ggpp-thinking-level` in `extractTriggerThinkingLevel()`, capture `previousThinkingLevel` from checked submenu radios when the trigger omits a level suffix, and prevent Task-mode switches from poisoning `menuSupportsThinkingSubmenu`.'] }, { version: "0.2.300", date: null, notes: ["**Verify Rollback Draft Restoration on Legacy Angular `.ql-editor` (`AutoConnectors`)**:", "**Extend Verified Rollback & `skipPaste` Fallback to Legacy Quill**: Include `.ql-editor` and `rich-textarea` in `AutoConnectors`'s post-failure draft rollback verification loop (matching `BetterQueue` and `CustomInstructions`) so an unaccepted send never drops the user's original draft on Legacy Angular UI."] }, { version: "0.2.299", date: null, notes: ["**Complete Legacy Angular `.ql-editor` & `input-area-v2` Guards (`BetterQueue`, `SubagentPill`, `Gemini Core`)**:", "**Exclude Legacy Quill Editors From Attachment Preview Recovery & Enter Target Scope (`BetterQueue`)**: Exclude `.ql-editor` and `rich-textarea` in `recoverComposerPreviewFiles()` so inline chip `<img>` icons are never recovered as queued file attachments, and include `input-container` / `input-area-v2` in attachment-only Enter target matching.", "**Skip Legacy Quill Mutations & Align Clear-Draft Scope (`SubagentPill`, `Gemini Core`)**: Add `.ql-editor`, `rich-textarea`, and `input-area-v2` to `SubagentPill`'s `IGNORED_MUTATION_ANCESTOR_SEL` and `Gemini Core`'s empty-editor dock lookup."] }, { version: "0.2.298", date: null, notes: ["**Complete Legacy Angular Composer Scope & Attachment Cleanup Parity (`Gemini Core`)**:", "**Protect Legacy `.ql-editor` & `input-area-v2` Across Attachment & Post-Send Helpers**: Exclude `.ql-editor` / `rich-textarea` inside `clearComposerStagedAttachments()` so Legacy inline chip `<img>` icons are never mistaken for removable attachment tiles, and include `input-container` / `input-area-v2` in `composerHasPendingAttachmentUpload()`, `clearComposerStagedAttachments()`, `collapseIslandComposerPill()`, `syncEmptyComposerPostSend()`, and Enter-to-send attachment target checks."] }, { version: "0.2.297", date: null, notes: ["**Prevent Legacy Quill Inline Chip Icons From Triggering False Attachment Detection (`Gemini Core`)**:", "**Exclude `.ql-editor` / `rich-textarea` in `composerHasStagedAttachments()`**: Exclude `.ql-editor` and `rich-textarea` (matching `[data-lexical-editor='true']`) when scanning for staged attachment images inside the composer, and include `input-area-v2` in scope resolution so inline connector chip `<img>` icons on Legacy Angular UI are never misclassified as staged file attachments by `AutoRetry`, `InputHistory`, `PreferTask`, or `ChatStateFavicons`."] }, { version: "0.2.296", date: null, notes: ["**Fix Dual-Highlight Row in Legacy Angular `@` Mention Menu (`BetterMentions`)**:", "**Suppress Native `.at-mentions-v2-item--active` When GG++ Active Row Differs**: Legacy Angular's redesigned `@` mention menu highlights its default row with `.at-mentions-v2-item--active` rather than `[data-highlighted]`. Extended `BetterMentions`'s dual-highlight suppression CSS and overlay watcher selectors to cover `.at-mentions-v2-item--active`, `.at-mentions-v2-panel`, and `.at-mentions-menu-redesign-panel` so pinned items and keyboard navigation never leave two rows highlighted at once."] }, { version: "0.2.295", date: null, notes: ["**Complete Legacy Angular `<thinking-dots-animation>` & `<spark-thinking-steps>` Tag Parity (`Gemini Core`, `BetterNavigator`, `RecentTopics`)**:", "**Subagent Spinner Detection on Legacy `<thinking-dots-animation>` (`Gemini Core`)**: Recognize custom element tag `<thinking-dots-animation>` in `isProgressElement()`, `SUBAGENT_SPINNER_SEL`, and settled-turn filtering inside `generationState.ts` so `hasRunningSubagents()` detects active Legacy Angular subagent indicators reliably.", "**Navigator Thinking-Step Connectors & Clean Topic Previews (`BetterNavigator`, `RecentTopics`)**: Add `<spark-thinking-steps>` to `BetterNavigator`'s thinking-ticker matcher (`navItems.ts`) and add `spark-thinking-steps, thinking-dots-animation` to `RecentTopics`'s `MODEL_BODY_THOUGHT_NOISE_SEL` so Legacy thinking headers never leak into conversation preview cards."] }, { version: "0.2.294", date: null, notes: ["**Eliminate Frame-0 Menu Flash on Legacy Angular CDK Overlays (`ResponseMenuCleaner`, `SettingsMenuCleaner`)**:", "**Cover `.cdk-overlay-pane` & Actual Legacy Overflow `data-test-id`s**: Extend the Frame-0 pre-paint cloak CSS in `ResponseMenuCleaner` and `SettingsMenuCleaner` to match `.cdk-overlay-pane` alongside `.cdk-overlay-popover`, and include Legacy Angular's `tts-button`, `export-docs-button`, `export-gmail-button`, and `report-legal-issue-button` `<gem-menu-item>` identifiers so uncleaned response and settings menus never flash for a frame before rAF cleanup completes."] }, { version: "0.2.293", date: null, notes: ["**Hide Empty Response `More` (`...`) Button Proactively on Legacy Angular UI (`ResponseMenuCleaner`)**:", "**Proactive Legacy Empty-Trigger Hiding & Wrapper Collapse**: Legacy Angular `message-actions` lazy-renders `<mat-menu>`, so `readIslandMoreMenuFiberItems()` returned `null` and left the `...` overflow trigger visible even when all 4 standard Legacy overflow items (`Listen`, `Export to Docs`, `Draft in Gmail`, `Report legal issue`) were hidden and no Like/Star/GG++ items were moved into the menu. Added `isLegacyMoreMenuGuaranteedEmpty()` proactive detection, session-wide empty-signature propagation across sibling `message-actions` bars, and CSS rules collapsing `message-actions gem-icon-button` and `.more-menu-button-container` wrappers cleanly with no layout gap; also increased the Neon Island React fiber walk depth from 24 to 40."] }, { version: "0.2.292", date: null, notes: ["**Complete Legacy Angular `.at-mentions-v2-panel` / `.at-mentions-menu-redesign-panel` Recognition Across 12 Plugins**:", '**Recognize Class-Based Legacy `@` Mention Overlays (`InputHistory`, `EditMentions`, `Gemini Core`, `Menus`, `AutoConnectConnector`, `BetterModeSelect`, `ConnectorIcons`, `NoShareLink`, `ResponseTimer`, `ResponseMenuCleaner`, `SettingsMenuCleaner`, `BetterSidebar`, `Cleaner`)**: Legacy Angular UI renders the redesigned `@` mention popup as `<div class="cdk-overlay-pane at-mentions-menu-redesign-panel"><infinite-scroller class="at-mentions-v2-panel" role="menu">` with `.at-mentions-v2-item` rows (without `#at-mentions-v2-panel` / `id^="at-mentions-v2-item-"` IDs). Added `.at-mentions-v2-panel`, `.at-mentions-menu-redesign-panel`, and `.at-mentions-v2-item` parity everywhere `#at-mentions-v2-panel` was checked so `InputHistory` stops hijacking ArrowUp/ArrowDown while the `@` mention menu is open, `EditMentions` detects visible native mention panels instead of overlapping them, `Gemini Core` suppresses post-send blur and silent-composer flashes cleanly, `Menus` never treats the mention menu as a regular `role="menu"`, `AutoConnectConnector` marks truncated popups properly, and `ConnectorIcons` also excludes `.ql-editor` / `input-area-v2` / `rich-textarea` in its MutationObserver skip filter.'] }, { version: "0.2.291", date: null, notes: ["**Extend Legacy Angular `.inline-chip` Support to Sent Prompts, Navigator Outline & Edit-Mention Catalog (`Gemini Core`, `BetterNavigator`, `EditMentions`)**:", "**Clean Sent-Prompt Extraction & Outline Chip Detection**: Include `.inline-chip` and `[data-chip-raw-text]` (with `.inline-chip-label` / `data-doc-chip-title`) in `extractCleanUserNodeText()`, `elementHasUserPromptContent()`, `BetterNavigator`'s `NAV_CHIP_SELECTOR` / chip counter, and `EditMentions`'s DOM catalog harvesting."] }, { version: "0.2.290", date: null, notes: ["**Complete Legacy Angular `.inline-chip` Mention Recognition Across Composer & Connector Plugins (`Gemini Core`, `AutoConnectors`, `AutoConnectConnector`, `BetterQueue`, `CustomInstructions`, `CompactRightSidebar`)**:", "**Recognize Legacy Quill `.inline-chip` (`[data-chip-raw-text]` / `[data-doc-chip-title]`) Everywhere**: Add `.inline-chip`, `[data-chip-raw-text]`, and `[data-doc-chip-title]` to `EDITOR_MENTION_CHIP_SEL`, `isEditorMentionChip()`, `AutoConnectors`'s `EDITOR_CHIP_SEL`, `AutoConnectConnector`'s `extractConnectorChipLabel()` (reading `.inline-chip-label`, `data-doc-chip-title`, and `data-chip-raw-text`), `BetterQueue`'s `composerHasTextOrChips()`, and `CustomInstructions`'s `hasEditorText()`, preventing duplicate connector injection or misclassifying chip-only Legacy Quill prompts as empty.", "**Protect Legacy `<spark-thinking-steps>` in `CompactRightSidebar`**: Include `spark-thinking-steps` in `EXCLUDED_CONTROL_SEL`."] }, { version: "0.2.289", date: null, notes: ["**Recover `aria-label` Fallback on Legacy Angular `aria-hidden` Thinking & Subagent Labels (`ResponseTimer`, `SubagentPill`)**:", "**Preserve Thinking & Subagent Status Text on Legacy `<spark-thinking-steps>` (`ResponseTimer`, `SubagentPill`)**: When stripping decorative icon ligatures (`[aria-hidden='true']`) empties a Legacy Angular `.thinking-header` element whose visible label `<span>` is marked `aria-hidden=\"true\"`, fall back to the parent control's `aria-label` so thinking anchor matching and subagent status extraction never miss Legacy Angular headers."] }, { version: "0.2.288", date: null, notes: ["**Fix Model Timestamp Horizontal Offset on Legacy Angular `<spark-thinking-steps>` & Indented Lists (`MessageTimestamps`)**:", '**Stop Skipping Visible `aria-hidden="true"` Thinking Header Labels (`MessageTimestamps`)**: Legacy Angular `<spark-thinking-steps>` renders its visible `"Finished thinking"` label inside `<span aria-hidden="true" class="gds-body-l">` because the parent `.thinking-header` holds `aria-label`; `isIgnoredTextParent()` previously skipped that span and anchored the timestamp to an indented list or block in the reply body below (~24px to the right). Non-icon text inside `.thinking-header` / thinking-header toggles is now kept as the anchor, and indented `ul`/`ol`/`blockquote` first blocks snap back to their container\'s left edge.'] }, { version: "0.2.287", date: null, notes: ["**Legacy Angular `.ql-editor` Parity for `CustomInstructions` & `PreferTask`**:", "**Preserve Inline Connector Chips & Verify Rollback on Legacy Quill (`CustomInstructions`)**: When prepending a custom instruction preset in Legacy Angular `.ql-editor` containing existing connector mention chips, route through `bindLexicalConnectors()` instead of flattening chips to plain text, and verify/fallback draft restoration on `.ql-editor` if a send is not accepted.", "**Re-Evaluate Task Toggle After Draft Clear in Legacy Quill (`PreferTask`)**: Observe `.ql-editor` alongside `[data-lexical-editor='true']` in `PreferTask`'s scoped mutation observer so clearing an outgoing draft or silent `@` probe in Legacy Angular UI re-triggers Task selection cleanly."] }, { version: "0.2.286", date: null, notes: ["**Fix Queued Message Send Reliability & Eliminate Mode-Menu Stall on Legacy Angular UI (`BetterQueue`, `BetterModeSelect`)**:", "**Legacy `.ql-editor` Settle, One-Shot Enter Fallback & Draft Restore Parity (`BetterQueue`)**: Extend `BetterQueue`'s post-fill settle (`60ms`), one-shot `Enter` submit fallback after `gemini.send()` if Angular has not yet flushed editor state, post-send draft restoration verification, and tray-position observer editor exclusion from `[data-lexical-editor='true']` to also cover Legacy Angular `.ql-editor`.", "**Skip Redundant Thinking-Submenu Round-Trips on Legacy Mode Pickers (`BetterModeSelect`)**: Remember when the native Angular mode picker (`[data-test-id^='bard-mode-option-']` / `gem-menu-item`) has no thinking-level submenu so `pickModelAndThinking()` short-circuits in `0ms` when the target model is already selected instead of opening/closing the CDK overlay and stealing focus before `BetterQueue` dispatches."] }, { version: "0.2.285", date: null, notes: ["**Full Legacy Angular `<spark-thinking-steps>` & `<thinking-dots-animation>` Tag Parity (`Gemini Core`, `ThinkingPanel`, `ResponseTimer`, `MessageTimestamps`, `ResponseModel`, `SubagentPill`, `ExportChat`)**:", "**Recognize Legacy Angular `<spark-thinking-steps>` & `<thinking-dots-animation>` Custom Elements (`Gemini Core`)**: Add `spark-thinking-steps` and `thinking-dots-animation` element selectors alongside Neon Island's `[data-testid='spark-thinking-steps']` / `[data-testid='thinking-dots-animation']` across `SEL.thoughts`, `computeActiveTurnSignature()`, `hasActiveThinkingOrToolCall()`, and `NON_BODY_EXCLUDED_SEL`, so active thinking detection, progress tracking, and clean reply text extraction work consistently on Legacy Angular UI.", "**Scrollable & Height-Capped Legacy Spark Thinking Panels (`ThinkingPanel`)**: Extend `THINKING_HOST_SEL`, `THINKING_SCOPED_HOST_SEL`, `buildThinkingPanelCss()`, and `unclipThinkingContainers()` to cover Legacy Angular `<spark-thinking-steps>` (`div.thinking-collapsible` and `.v2-scroll`) without breaking collapsed states or causing double scrollbars.", "**Aligned Timers, Timestamps, Model Badges, Subagent Filtering & Exports (`ResponseTimer`, `MessageTimestamps`, `ResponseModel`, `SubagentPill`, `ExportChat`)**: Include `spark-thinking-steps` and `.thinking-header` (`[role='button'][aria-expanded]`) in timer chrome/mutation checks, timestamp alignment and expand-state keys, clean reply copy chrome stripping, subagent thinking-body filtering, and Markdown chat export noise stripping."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1740,7 +1740,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.316" : "0.0.0";
+  var VERSION = true ? "0.2.317" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -2646,11 +2646,32 @@ Public License instead of this License.  But first, please read
   }
   function debounce(fn2, ms) {
     let t3;
+    let pendingArgs = null;
     const wrapped2 = (...a3) => {
+      pendingArgs = a3;
       clearTimeout(t3);
-      t3 = setTimeout(() => fn2(...a3), ms);
+      t3 = setTimeout(() => {
+        t3 = void 0;
+        const args = pendingArgs;
+        pendingArgs = null;
+        if (args) fn2(...args);
+      }, ms);
     };
-    wrapped2.cancel = () => clearTimeout(t3);
+    wrapped2.cancel = () => {
+      clearTimeout(t3);
+      t3 = void 0;
+      pendingArgs = null;
+    };
+    wrapped2.flush = () => {
+      if (t3 === void 0 || !pendingArgs) return false;
+      clearTimeout(t3);
+      t3 = void 0;
+      const args = pendingArgs;
+      pendingArgs = null;
+      fn2(...args);
+      return true;
+    };
+    wrapped2.pending = () => t3 !== void 0;
     return wrapped2;
   }
   function isVisible(el) {
@@ -3056,9 +3077,13 @@ Public License instead of this License.  But first, please read
         views.add(el);
         return el;
       };
+      let cachedStyleEl = null;
+      let cachedStyleCls = "";
+      let cachedTypography = null;
+      const FAST_TURN_SEL = "user-query, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-test-id='user-prompt-content'], model-response, [data-test-id='model-response'], [data-testid='model-response'], [data-model-response-turn-id]";
       const syncHomeGreeting = () => {
         withMutationGuard(() => {
-          const isHome = gemini.route().isHome && !gemini.q(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}`);
+          const isHome = gemini.route().isHome && !gemini.q(FAST_TURN_SEL);
           if (!isHome) {
             clearHomeGreeting();
             return;
@@ -3073,7 +3098,17 @@ Public License instead of this License.  But first, please read
               }
             }
             const classes2 = [...primary.classList].filter((c3) => !c3.startsWith("ggpp-") && c3 !== "greeting-headline").join(" ");
-            const cs = getComputedStyle(primary);
+            if (cachedStyleEl !== primary || cachedStyleCls !== classes2 || !cachedTypography) {
+              const cs = getComputedStyle(primary);
+              cachedStyleEl = primary;
+              cachedStyleCls = classes2;
+              cachedTypography = {
+                font: cs.font,
+                color: cs.color,
+                letterSpacing: cs.letterSpacing,
+                margin: cs.margin
+              };
+            }
             if (!activeView) {
               activeView = makeView(classes2);
             } else {
@@ -3081,12 +3116,7 @@ Public License instead of this License.  But first, please read
               const nextCls = `ggpp-greeting${classes2 ? ` ${classes2}` : ""}${clickable}`;
               if (activeView.className !== nextCls) activeView.className = nextCls;
             }
-            Object.assign(activeView.style, {
-              font: cs.font,
-              color: cs.color,
-              letterSpacing: cs.letterSpacing,
-              margin: cs.margin
-            });
+            Object.assign(activeView.style, cachedTypography);
             for (const n2 of natives) {
               hideNative(n2);
               hiddenOriginals.add(n2);
@@ -7205,8 +7235,10 @@ Public License instead of this License.  But first, please read
     });
   }
   function chipLooksOpenFromDom(opts) {
-    if (opts.hasInlinePreview && opts.hasCloseControl) return true;
-    return isLargeImmersiveRect(opts.rect, opts.viewportHeight);
+    const vh = opts.viewportHeight ?? 800;
+    const inView = opts.rect.width > 0 && opts.rect.height > 0 && opts.rect.bottom > 0 && opts.rect.top < vh;
+    if (opts.hasInlinePreview && opts.hasCloseControl) return inView;
+    return isLargeImmersiveRect(opts.rect, vh);
   }
   function isImmersiveOpen(opts) {
     return opts.chips.some((chip) => chipLooksOpenFromDom({ ...chip, viewportHeight: opts.viewportHeight }));
@@ -10923,7 +10955,7 @@ Public License instead of this License.  But first, please read
     if (typeof scope.querySelectorAll === "function") {
       for (const c3 of Array.from(
         scope.querySelectorAll(
-          "[data-testid='attachment-tile'], [data-test-id='attachment-tile'], .file-preview-container, .attachment-preview, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]"
+          "[data-testid='attachment-tile'], [data-test-id='attachment-tile'], .file-preview-container, .attachment-preview, .attachment-preview-wrapper, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]"
         )
       )) {
         if (c3.closest?.("[data-ggpp-silent-mask], [data-ggpp-own]")) continue;
@@ -11169,7 +11201,9 @@ Public License instead of this License.  But first, please read
     return out;
   }
   var ATTACHMENT_REMOVE_LABEL_RE = /remove|delete|cancel|close|clear|dismiss|移除|删除|刪除|取消|关闭|關閉|清除|清空|舍弃|捨棄/i;
-  var ATTACHMENT_EXCLUDE_ACTION_RE = /send|submit|steer|stop|dictate|microphone|mic|add|upload|attach|plus|edit|annotate|draw|crop|preview|发送|傳送|提交|引导|引導|停止|中止|语音|語音|听写|聽寫|麦克风|麥克風|添加|新增|上传|上傳|附件|编辑|編輯|标注|標註|预览|預覽|開啟輸入選單|打开输入菜单/i;
+  var ATTACHMENT_NEVER_CLICK_ACTION_RE = /send|submit|steer|stop|dictate|microphone|\bmic\b|edit|annotate|draw|crop|more_horiz|chevron|arrow_upward|keyboard_arrow|发送|傳送|提交|引导|引導|停止|中止|语音|語音|听写|聽寫|麦克风|麥克風|编辑|編輯|标注|標註|開啟輸入選單|打开输入菜单/i;
+  var ATTACHMENT_ADD_ONLY_ACTION_RE = /\badd\b|upload|attach|plus|drive|添加|新增|上传|上傳|附件/i;
+  var ATTACHMENT_PREVIEW_OPEN_ONLY_RE = /preview|预览|預覽/i;
   function clearComposerStagedAttachments(root2, ed, opts) {
     if (!root2 || typeof root2.querySelectorAll !== "function") return true;
     const el = root2;
@@ -11191,9 +11225,19 @@ Public License instead of this License.  But first, please read
       if (b3.closest?.("[data-ggpp-own], .ggpp-chatbar, [data-ggpp-silent-mask]")) return false;
       if (b3.type === "submit") return false;
       const bTid = `${b3.getAttribute?.("data-test-id") ?? ""} ${b3.getAttribute?.("data-testid") ?? ""}`;
-      const label = `${b3.getAttribute?.("aria-label") ?? ""} ${b3.title ?? ""} ${b3.textContent ?? ""} ${bTid}`.replace(/\s+/g, " ").trim().toLowerCase();
-      if (ATTACHMENT_EXCLUDE_ACTION_RE.test(label)) return false;
-      if (ATTACHMENT_REMOVE_LABEL_RE.test(label) || !label && inExplicitPreview) {
+      let iconTokens = `${b3.getAttribute?.("fonticon") ?? ""} ${b3.getAttribute?.("data-mat-icon-name") ?? ""}`;
+      if (typeof b3.querySelectorAll === "function") {
+        for (const ic of Array.from(b3.querySelectorAll("[fonticon], [data-mat-icon-name], mat-icon"))) {
+          iconTokens += ` ${ic.getAttribute?.("fonticon") ?? ""} ${ic.getAttribute?.("data-mat-icon-name") ?? ""}`;
+        }
+      }
+      const label = `${b3.getAttribute?.("aria-label") ?? ""} ${b3.title ?? ""} ${b3.textContent ?? ""} ${bTid} ${iconTokens}`.replace(/\s+/g, " ").trim().toLowerCase();
+      if (ATTACHMENT_NEVER_CLICK_ACTION_RE.test(label)) return false;
+      const isExplicitRemove = ATTACHMENT_REMOVE_LABEL_RE.test(label);
+      if (!isExplicitRemove && (ATTACHMENT_ADD_ONLY_ACTION_RE.test(label) || ATTACHMENT_PREVIEW_OPEN_ONLY_RE.test(label))) {
+        return false;
+      }
+      if (isExplicitRemove || !label && inExplicitPreview) {
         clicked2.add(b3);
         b3.click();
         return true;
@@ -11202,12 +11246,12 @@ Public License instead of this License.  But first, please read
     };
     for (const b3 of Array.from(
       scope.querySelectorAll(
-        "uploader-file-preview button, uploader-file-preview [role='button'], user-query-file-preview button, .uploaded-file-preview button, .file-preview-container button, .xap-file-upload-preview button, [data-test-id*='file-preview' i] button, [data-test-id*='attachment' i] button, [data-testid*='file-preview' i] button, [data-testid*='attachment' i] button"
+        "uploader-file-preview button, uploader-file-preview [role='button'], .attachment-preview-wrapper button, .attachment-preview-wrapper [role='button'], user-query-file-preview button, .uploaded-file-preview button, .file-preview-container button, .xap-file-upload-preview button, [data-test-id*='file-preview' i] button, [data-test-id*='attachment' i] button, [data-testid*='file-preview' i] button, [data-testid*='attachment' i] button"
       )
     )) {
       const inExplicit = Boolean(
         b3.closest?.(
-          "uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .file-preview-container, .xap-file-upload-preview, [data-test-id*='file-preview' i], [data-testid*='file-preview' i], [data-testid='attachment-tile'], [data-test-id='attachment-tile']"
+          "uploader-file-preview, .attachment-preview-wrapper, user-query-file-preview, .uploaded-file-preview, .file-preview-container, .xap-file-upload-preview, [data-test-id*='file-preview' i], [data-testid*='file-preview' i], [data-testid='attachment-tile'], [data-test-id='attachment-tile']"
         )
       );
       tryClickRemoveButton(b3, inExplicit);
@@ -12655,33 +12699,24 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
         return null;
       };
       const qa = (s3, root2 = document) => [...root2.querySelectorAll(s3)].filter((el) => !isSilentMaskNode(el));
+      const FAST_USER_TURN_PROBE_SEL = "user-query, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-test-id='user-prompt-content'], [data-testid='user-prompt-bubble'], [data-test-id='user-prompt-bubble']";
       function runWatchers() {
         if (!watchers.size) return;
-        const selectors = [...new Set([...watchers].map((w4) => w4.selector))];
-        let found;
-        try {
-          found = qa(selectors.join(", "));
-        } catch {
-          found = selectors.flatMap((sel) => {
-            try {
-              return qa(sel);
-            } catch {
-              return [];
-            }
-          });
-        }
+        const fastGroups = /* @__PURE__ */ new Map();
+        const hasGroups = /* @__PURE__ */ new Map();
         for (const w4 of watchers) {
-          for (const el of found) {
-            if (w4.seen.has(el) || w4.checked.has(el)) continue;
-            if (el.closest?.("[data-ggpp-silent-mask]")) continue;
-            try {
-              if (!el.matches(w4.selector)) {
-                w4.checked.add(el);
-                continue;
-              }
-            } catch {
-              continue;
-            }
+          const targetMap = w4.selector.includes(":has(") ? hasGroups : fastGroups;
+          let list2 = targetMap.get(w4.selector);
+          if (!list2) {
+            list2 = [];
+            targetMap.set(w4.selector, list2);
+          }
+          list2.push(w4);
+        }
+        const dispatchGroup = (group, el) => {
+          if (el.closest?.("[data-ggpp-silent-mask]")) return;
+          for (const w4 of group) {
+            if (w4.seen.has(el)) continue;
             let dispose = void 0;
             try {
               dispose = w4.fn(el);
@@ -12690,6 +12725,59 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
             }
             w4.seen.set(el, dispose);
           }
+        };
+        if (fastGroups.size > 0) {
+          const fastSelectors = [...fastGroups.keys()];
+          let found;
+          try {
+            found = qa(fastSelectors.join(", "));
+          } catch {
+            found = fastSelectors.flatMap((sel) => {
+              try {
+                return qa(sel);
+              } catch {
+                return [];
+              }
+            });
+          }
+          if (fastGroups.size === 1) {
+            const soleGroup = fastGroups.values().next().value;
+            for (const el of found) dispatchGroup(soleGroup, el);
+          } else {
+            for (const [sel, group] of fastGroups) {
+              const primary = group[0];
+              for (const el of found) {
+                if (group.every((w4) => w4.seen.has(el)) || primary.checked.has(el)) continue;
+                try {
+                  if (!el.matches(sel)) {
+                    for (const w4 of group) w4.checked.add(el);
+                    continue;
+                  }
+                } catch {
+                  continue;
+                }
+                dispatchGroup(group, el);
+              }
+            }
+          }
+        }
+        if (hasGroups.size > 0) {
+          let hasAnyUserPrompt = null;
+          for (const [sel, group] of hasGroups) {
+            if (sel === SEL.userQuery) {
+              if (hasAnyUserPrompt === null) hasAnyUserPrompt = !!q4(FAST_USER_TURN_PROBE_SEL);
+              if (!hasAnyUserPrompt) continue;
+            }
+            let matched;
+            try {
+              matched = qa(sel);
+            } catch {
+              matched = [];
+            }
+            for (const el of matched) dispatchGroup(group, el);
+          }
+        }
+        for (const w4 of watchers) {
           for (const [el, dispose] of w4.seen) {
             if (el.isConnected) continue;
             w4.seen.delete(el);
@@ -14540,7 +14628,7 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
           const timer2 = setTimeout(() => {
             postSendAwaitClearTimers.delete(timer2);
             const ds = document.documentElement?.dataset;
-            if (ctx.signal.aborted || seq4 !== postSendBlurSeq || isRewritingBeforeSend() || ds?.ggppAcSending === "1" || ds?.ggppCiSending === "1") {
+            if (ctx.signal.aborted || seq4 !== postSendBlurSeq || isRewritingBeforeSend() || (ds?.ggppAcSending === "1" || ds?.ggppCiSending === "1") && delay < 2200) {
               return;
             }
             const ed = editor();
@@ -14558,22 +14646,24 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
             const onSameRoute = !sentConvId ? curConvId === null : Boolean(curConvId && sameConversationId(curConvId, sentConvId));
             const promotedFromNew = !sentConvId && curConvId !== null && accepted;
             if (postSendUserReengaged) {
-              if (stillHasQuote && accepted && delay >= 540 && (!ed || !hasComposerEditorContent(ed)) && (onSameRoute || promotedFromNew) && (!sentConvId || !curConvId || sameConversationId(curConvId, sentConvId)) && (sentQuotePayloads.length === 0 || areComposerQuotesSubsetOf(compNow, sentQuotePayloads))) {
-                const curEpoch2 = ed ? editorWriteEpochs.get(ed) ?? 0 : 0;
-                if (!ed || (ed === edAtSend ? curEpoch2 === sentWriteEpoch : curEpoch2 === 0)) {
-                  clearComposerNativeQuote(compNow);
-                  if (!composerHasQuoteBanner(compNow)) quotesClearedOnce = true;
-                  const activeKey = promotedFromNew && curConvId ? curConvId : sentDraftKey;
-                  for (const settleDelay of [80, 260]) {
-                    const st = setTimeout(() => {
-                      if (ctx.signal.aborted || seq4 !== postSendBlurSeq || isRewritingBeforeSend()) return;
-                      const curEd = editor();
-                      if (curEd && !hasComposerEditorContent(curEd)) {
-                        syncEmptyComposerPostSend(curEd, activeKey);
-                      }
-                    }, settleDelay);
-                    ctx.cleanup(() => clearTimeout(st));
-                  }
+              const curEpoch2 = ed ? editorWriteEpochs.get(ed) ?? 0 : 0;
+              const untouchedSinceSend = !ed || (ed === edAtSend ? curEpoch2 === sentWriteEpoch : curEpoch2 === 0);
+              if (stillHasAttachments && accepted && delay >= 1650 && !composerHasPendingAttachmentUpload(compNow) && (!ed || !hasComposerEditorContent(ed)) && (onSameRoute || promotedFromNew) && (!sentConvId || !curConvId || sameConversationId(curConvId, sentConvId)) && untouchedSinceSend) {
+                clearComposerStagedAttachments(compNow, ed);
+              }
+              if (stillHasQuote && accepted && delay >= 540 && (!ed || !hasComposerEditorContent(ed)) && (onSameRoute || promotedFromNew) && (!sentConvId || !curConvId || sameConversationId(curConvId, sentConvId)) && (sentQuotePayloads.length === 0 || areComposerQuotesSubsetOf(compNow, sentQuotePayloads)) && untouchedSinceSend) {
+                clearComposerNativeQuote(compNow);
+                if (!composerHasQuoteBanner(compNow)) quotesClearedOnce = true;
+                const activeKey = promotedFromNew && curConvId ? curConvId : sentDraftKey;
+                for (const settleDelay of [80, 260]) {
+                  const st = setTimeout(() => {
+                    if (ctx.signal.aborted || seq4 !== postSendBlurSeq || isRewritingBeforeSend()) return;
+                    const curEd = editor();
+                    if (curEd && !hasComposerEditorContent(curEd)) {
+                      syncEmptyComposerPostSend(curEd, activeKey);
+                    }
+                  }, settleDelay);
+                  ctx.cleanup(() => clearTimeout(st));
                 }
               }
               return;
@@ -14617,8 +14707,8 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
             }
             if (!ed || !hasComposerEditorContent(ed)) {
               if (stillHasAttachments) {
-                if (delay < 2200 || composerHasPendingAttachmentUpload(compNow)) return;
-                if (!hasNewTurn) return;
+                if (delay < 1650 || composerHasPendingAttachmentUpload(compNow)) return;
+                if (!accepted) return;
                 if (!sentConvId || !curConvId || sameConversationId(curConvId, sentConvId)) {
                   const cleared = clearComposerStagedAttachments(compNow, ed);
                   if (!cleared && delay < 3100) return;
@@ -18174,15 +18264,19 @@ ${bodyToAppend}`;
               while (Date.now() < acceptEnd && (hasEditorText() || hasResidualAttachments()) || hadAttachmentsBefore && Date.now() < hardUploadEnd && composerHasPendingAttachmentUpload(gemini.composer())) {
                 await sleep(25);
               }
+              const onSameOrAnyPromotedKey = () => {
+                const nk = keyFor2();
+                return nk === convKey || convKey === "new" && nk !== "new";
+              };
               let attachmentsClearedOnce = !hadAttachmentsBefore || !hasResidualAttachments();
               const dismissResidualAttachments = () => {
-                if (sendSeq !== mySeq || keyFor2() !== convKey || userInputSeq !== myInputSeq) return;
+                if (sendSeq !== mySeq || !onSameOrAnyPromotedKey() || userInputSeq !== myInputSeq) return;
                 if (attachmentsClearedOnce) return;
                 if (!hasResidualAttachments()) {
                   attachmentsClearedOnce = true;
                   return;
                 }
-                if (!hasNewSubmittedTurn() && hasEditorText()) return;
+                if (!hasNewSubmittedTurn() && !hasSendBeenAccepted() && hasEditorText()) return;
                 if (composerHasPendingAttachmentUpload(gemini.composer())) return;
                 if (clearComposerStagedAttachments(gemini.composer(), gemini.editor())) {
                   attachmentsClearedOnce = true;
@@ -18191,8 +18285,8 @@ ${bodyToAppend}`;
               if (hadAttachmentsBefore) {
                 dismissResidualAttachments();
               }
-              if (sendSeq === mySeq && keyFor2() === convKey && userInputSeq === myInputSeq && hasEditorText()) {
-                for (let attempt = 0; attempt < 3 && sendSeq === mySeq && keyFor2() === convKey && userInputSeq === myInputSeq && hasEditorText(); attempt++) {
+              if (sendSeq === mySeq && onSameOrAnyPromotedKey() && userInputSeq === myInputSeq && hasEditorText()) {
+                for (let attempt = 0; attempt < 3 && sendSeq === mySeq && onSameOrAnyPromotedKey() && userInputSeq === myInputSeq && hasEditorText(); attempt++) {
                   gemini.setEditorText("");
                   const wipeEnd = Date.now() + 200;
                   while (Date.now() < wipeEnd && hasEditorText()) {
@@ -18254,7 +18348,7 @@ ${bodyToAppend}`;
                 if (sendSeq === mySeq && (!isSameOrPromoted() || userInputSeq === myInputSeq && !hasEditorText() && !hasResidualAttachments())) syncSent();
               }, 460);
               window.setTimeout(() => {
-                if (sendSeq !== mySeq || keyFor2() !== convKey || userInputSeq !== myInputSeq) return;
+                if (sendSeq !== mySeq || !onSameOrAnyPromotedKey() || userInputSeq !== myInputSeq) return;
                 if (hadAttachmentsBefore) dismissResidualAttachments();
                 if (hasEditorText()) {
                   gemini.setEditorText("");
@@ -18265,13 +18359,15 @@ ${bodyToAppend}`;
                 }
               }, 240);
               if (hadAttachmentsBefore) {
-                window.setTimeout(() => {
-                  if (sendSeq !== mySeq || keyFor2() !== convKey || userInputSeq !== myInputSeq) return;
-                  dismissResidualAttachments();
-                  if (!hasEditorText() && !hasResidualAttachments()) {
-                    collapseIslandComposerPill(gemini.editor());
-                  }
-                }, 680);
+                for (const attDelay of [680, 1400]) {
+                  window.setTimeout(() => {
+                    if (sendSeq !== mySeq || !onSameOrAnyPromotedKey() || userInputSeq !== myInputSeq) return;
+                    dismissResidualAttachments();
+                    if (!hasEditorText() && !hasResidualAttachments()) {
+                      collapseIslandComposerPill(gemini.editor());
+                    }
+                  }, attDelay);
+                }
               }
               if (hadNativeQuote) {
                 await sleep(60);
@@ -25038,6 +25134,7 @@ ${k4}`);
       body:has(#ggpp-layer .ggpp-backdrop, .ggpp-rt-overlay, :is([data-base-ui-portal], [data-floating-ui-portal]) :is([role="dialog"][aria-modal="true"], [role="alertdialog"]):not([hidden]):not([data-closed]), .cdk-overlay-container :is(mat-dialog-container, [role="dialog"], [role="alertdialog"]), dialog[open]) .ggpp-nav-rail { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
       ${foreignTimelineHideCss()} { display: none !important; }
       ${immersiveChromeHideCss()} { display: none !important; }
+      body.ggpp-immersive-open[data-ggpp-composer-clear="1"] .ggpp-q:not([hidden]) { display: block !important; }
       .ggpp-nav-tick { all: unset; box-sizing: border-box; display: flex; justify-content: flex-end; align-items: center; width: 2.5rem; height: var(--ggpp-tick-h, .75rem); cursor: pointer; flex: none; }
       .ggpp-nav-tick::after { content: ""; height: 1px; width: .375rem; background: var(--ggpp-fg-3); transition: width .15s, background .15s; }
       .ggpp-nav-tick[data-role="model"]::after { width: .75rem; }
@@ -25377,6 +25474,31 @@ ${k4}`);
         const open = immersiveOpen(chips);
         document.documentElement.classList.toggle("ggpp-immersive-open", open);
         document.body?.classList.toggle("ggpp-immersive-open", open);
+        if (document.body) {
+          let composerClear = !open;
+          if (open) {
+            const compEl = gemini.composer();
+            const cr = compEl?.getBoundingClientRect();
+            if (cr && cr.width > 40 && cr.height > 20 && cr.bottom > 0 && cr.top < innerHeight) {
+              const compBox = { left: cr.left, right: cr.right, top: cr.top, bottom: cr.bottom };
+              const covered = chips.some((c3) => {
+                if (!chipLooksOpenFromDom({ ...c3, viewportHeight: innerHeight })) return false;
+                if (c3.rect.left === void 0 || c3.rect.right === void 0) return false;
+                return c3.rect.width > cr.width + 120 && rectsOverlap(compBox, {
+                  left: c3.rect.left,
+                  right: c3.rect.right,
+                  top: c3.rect.top,
+                  bottom: c3.rect.bottom
+                });
+              });
+              composerClear = !covered;
+            } else {
+              composerClear = false;
+            }
+          }
+          if (composerClear) document.body.setAttribute("data-ggpp-composer-clear", "1");
+          else document.body.removeAttribute("data-ggpp-composer-clear");
+        }
         return open;
       }
       function render() {
@@ -25569,6 +25691,9 @@ ${k4}`);
         head.textContent = `${i3 + 1} / ${items.length}`;
       }
       function track2() {
+        if (document.body?.classList.contains("ggpp-immersive-open") || gemini.q(gemini.SEL.immersiveHost ?? IMMERSIVE_HOST_SELECTOR)) {
+          syncImmersiveClass();
+        }
         if (Date.now() < lockUntil || !items.length) return;
         const scroller = gemini.scroller();
         if (!scroller) return;
@@ -25646,6 +25771,7 @@ ${k4}`);
       ctx.cleanup(() => {
         document.documentElement.classList.remove("ggpp-immersive-open");
         document.body?.classList.remove("ggpp-immersive-open");
+        document.body?.removeAttribute("data-ggpp-composer-clear");
       });
       ctx.cleanup(gemini.watch(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}, ${gemini.SEL.conversationTurn}, ${IMMERSIVE_HOST_SELECTOR}, ${CANVAS_WINDOW_SELECTOR}, ${FOREIGN_TIMELINE_SELECTOR}`, () => {
         scheduleRender();
@@ -26725,8 +26851,10 @@ ${body}` : quoted;
         }
         return out;
       };
+      const bootHydratedAt = Date.now();
       let queues = ctx.settings.persistAcrossRefresh ? sanitizeQueues(prune(await ctx.data.get("queues", {}), Date.now())) : {};
       let queueLoops = ctx.settings.persistAcrossRefresh ? pruneQueueLoops(await ctx.data.get("queueLoops", {}), queues) : {};
+      const coldRestoredKeys = new Set(Object.keys(queues));
       const paused = /* @__PURE__ */ new Set();
       const knownSidebarIds = /* @__PURE__ */ new Set();
       const refreshSidebarIds = () => {
@@ -26787,6 +26915,7 @@ ${body}` : quoted;
             if (!curList.some((x4) => x4.id === rec.id)) {
               mergedQueues[normK] = [...curList, rec.item].sort((a3, b3) => (a3.at || 0) - (b3.at || 0));
             }
+            coldRestoredKeys.add(normK);
           }
           queues = sanitizeQueues(mergedQueues);
         }
@@ -26818,6 +26947,8 @@ ${body}` : quoted;
         queueLoops = rest;
       };
       const setList = (k4, items) => {
+        coldRestoredKeys.delete(k4);
+        coldRestoredKeys.delete(resolveKey(k4));
         const { [`c_${k4}`]: _dropPrefixed, ...baseQueues } = queues;
         if (items.length) queues = { ...baseQueues, [k4]: items };
         else {
@@ -26827,7 +26958,7 @@ ${body}` : quoted;
           paused.delete(k4);
         }
         pruneOrphanFiles();
-        save2();
+        persistQueuesNow();
         render();
       };
       const setQueueLoop = (k4, nextLoop) => {
@@ -26848,7 +26979,8 @@ ${body}` : quoted;
           autoSend.schedule(ak, 120);
         }
       };
-      const save2 = debounce(() => {
+      const persistQueuesNow = () => {
+        save2.cancel();
         void (async () => {
           selfSaveDepth++;
           try {
@@ -26875,20 +27007,35 @@ ${body}` : quoted;
             selfSaveDepth = Math.max(0, selfSaveDepth - 1);
           }
         })();
+      };
+      const save2 = debounce(() => {
+        persistQueuesNow();
       }, 300);
-      ctx.cleanup(() => save2.cancel());
+      const flushPendingSaveOnUnload = () => {
+        if (save2.pending()) {
+          persistQueuesNow();
+        }
+      };
+      window.addEventListener("pagehide", flushPendingSaveOnUnload, { signal: ctx.signal });
+      window.addEventListener("beforeunload", flushPendingSaveOnUnload, { signal: ctx.signal });
+      ctx.cleanup(() => {
+        if (save2.pending()) persistQueuesNow();
+        else save2.cancel();
+      });
       ctx.on("data:changed", ({ key: k4, value }) => {
         if (sending || selfSaveDepth > 0) return;
         if (k4 === "betterQueue:queues") {
+          const hasUnsavedLocal = save2.pending();
           const incoming = sanitizeQueues(value && typeof value === "object" ? value : {});
           const merged = { ...incoming };
           for (const [ck, curItems] of Object.entries(queues)) {
             if (ck === "new" || !Array.isArray(curItems)) continue;
-            const localAttItems = curItems.filter((it) => it?.attachments?.length && itemFiles.has(it.id));
-            if (!localAttItems.length) continue;
+            const localAtts = curItems.filter((it) => it?.attachments?.length && itemFiles.has(it.id));
+            const localProtected = hasUnsavedLocal ? curItems : localAtts;
+            if (!localProtected.length) continue;
             const base = merged[ck] ?? [];
             const existingIds = new Set(base.map((x4) => x4.id));
-            const combined = [...base, ...localAttItems.filter((x4) => !existingIds.has(x4.id))].sort(
+            const combined = [...base, ...localProtected.filter((x4) => !existingIds.has(x4.id))].sort(
               (a3, b3) => (a3.at || 0) - (b3.at || 0)
             );
             if (combined.length) merged[ck] = combined;
@@ -27903,6 +28050,8 @@ ${body}` : quoted;
       document.addEventListener("pointerdown", onManualStop, { capture: true, signal: ctx.signal });
       document.addEventListener("click", onManualStop, { capture: true, signal: ctx.signal });
       ctx.on("gemini:response-end", (e3) => {
+        const endKey = normalizeConversationId(e3.conversationId) ?? e3.conversationId ?? key();
+        if (endKey) coldRestoredKeys.delete(resolveKey(endKey));
         autoSend.onResponseEnd({
           conversationId: e3.conversationId,
           interrupted: e3.interrupted,
@@ -27925,8 +28074,9 @@ ${body}` : quoted;
         }
       });
       ctx.on("gemini:workflow-complete", () => {
-        render();
         const ak = key();
+        if (ak) coldRestoredKeys.delete(resolveKey(ak));
+        render();
         if (ak && !paused.has(ak) && list2(ak).length && !sending && !isReplyingNow()) {
           autoSend.schedule(ak);
         }
@@ -27946,17 +28096,20 @@ ${body}` : quoted;
               void savePersistedQueueAttachment(normConvId, it, files);
             }
           }
-          save2();
+          persistQueuesNow();
         }
         refreshSidebarIds();
         if (normConvId) knownSidebarIds.add(normConvId);
         render();
-        autoSend.onRouteChange(keyOf(route), { adoptedFromNew });
+        const rk = keyOf(route);
+        if (adoptedFromNew || !rk || !coldRestoredKeys.has(resolveKey(rk))) {
+          autoSend.onRouteChange(rk, { adoptedFromNew });
+        }
       });
       ctx.css(`
       .ggpp-q-slot { flex: 0 0 auto; align-self: center; box-sizing: border-box; width: 100%; margin: 0 auto 8px; pointer-events: none; }
       .ggpp-q-slot[hidden] { display: none !important; }
-      body.ggpp-immersive-open .ggpp-q-slot, body.ggpp-immersive-open .ggpp-q { display: none !important; }
+      body.ggpp-immersive-open:not([data-ggpp-composer-clear="1"]) .ggpp-q-slot, body.ggpp-immersive-open:not([data-ggpp-composer-clear="1"]) .ggpp-q { display: none !important; }
       .ggpp-q { position: fixed; z-index: 3; pointer-events: auto !important; box-sizing: border-box; margin: 0; border-radius: 20px; background: var(--ggpp-surface); color: var(--ggpp-fg); font: 400 14px/20px var(--ggpp-font); box-shadow: 0 0 0 1px var(--ggpp-border-soft); }
       .ggpp-q[hidden] { display: none !important; }
       .ggpp-q button { pointer-events: auto !important; user-select: none; -webkit-user-drag: none; }
@@ -28691,7 +28844,8 @@ ${body}` : quoted;
             const left = Math.round(refRect.width > 0 ? refRect.left : compRect.left);
             const hPx = Math.round(trayRect.height || tray.offsetHeight);
             const top = computeTrayTop(slotRect.top, refRect.top || compRect.top, hPx);
-            if (w4 <= 0 || compRect.height <= 0) {
+            const anchorTop = refRect.top || compRect.top;
+            if (w4 <= 0 || compRect.height <= 0 || slotRect.top <= 0 && anchorTop <= 0) {
               const silentActive = document.documentElement?.hasAttribute?.("data-ggpp-silent-composer");
               if (!silentActive || lastWidth <= 0 || lastTop <= 0) {
                 if (tray.style.visibility !== "hidden") tray.style.visibility = "hidden";
@@ -28743,7 +28897,12 @@ ${body}` : quoted;
               return;
             }
           });
-          composerMo.observe(composer, { childList: true, subtree: true });
+          composerMo.observe(composer, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["class", "style", "hidden"]
+          });
           window.addEventListener("resize", onViewport);
           window.addEventListener("scroll", onViewport, true);
           syncTimerState();
@@ -28766,8 +28925,21 @@ ${body}` : quoted;
           };
         })
       );
+      let activeGenSinceBoot = false;
       ctx.on("gemini:generating", (isGen) => {
+        if (isGen) {
+          activeGenSinceBoot = true;
+          const ak2 = key();
+          if (ak2 && Date.now() - bootHydratedAt > 2500) {
+            coldRestoredKeys.delete(resolveKey(ak2));
+          }
+        }
         render();
+        const ak = key();
+        if (!isGen && ak && coldRestoredKeys.has(resolveKey(ak)) && (!activeGenSinceBoot || Date.now() - bootHydratedAt < 2500)) {
+          return;
+        }
+        if (!isGen && ak) coldRestoredKeys.delete(resolveKey(ak));
         autoSend.onGeneratingChange(isGen);
       });
       let lastObservedBusy = false;
@@ -28779,10 +28951,16 @@ ${body}` : quoted;
           lastObservedBusy = false;
           return;
         }
+        for (const { tray, syncPos } of trays) {
+          if (!tray.hidden && tray.style.visibility === "hidden") syncPos();
+        }
         const busyNow = isReplyingNow();
+        if (busyNow && Date.now() - bootHydratedAt > 2500) {
+          coldRestoredKeys.delete(resolveKey(ak));
+        }
         if (lastObservedBusy && !busyNow) {
           render();
-          if (!paused.has(ak) && !sending && !autoSend.hasPending(ak)) {
+          if (!coldRestoredKeys.has(resolveKey(ak)) && !paused.has(ak) && !sending && !autoSend.hasPending(ak)) {
             autoSend.schedule(ak);
           }
         }
@@ -30415,10 +30593,10 @@ ${body}` : quoted;
       .ggpp-chatbar-btn:focus-visible { outline: 2px solid var(--ggpp-accent, #0b57d0); }
       .ggpp-chatbar-btn span:empty { display: none; }
       /* React + StyleX Island composer dock: expand the trailing grid track to fit .ggpp-chatbar + action button cleanly. */
-      [data-chat-composer-dock] form > div:has(.ggpp-chatbar:not(:empty)) {
+      [data-chat-composer-dock] form > div[data-ggpp-has-chatbar="1"] {
         grid-template-columns: auto minmax(0, 1fr) auto !important;
       }
-      [data-chat-composer-dock] form > div:has(.ggpp-chatbar:not(:empty)) > :last-child {
+      [data-chat-composer-dock] form > div[data-ggpp-has-chatbar="1"] > :is(div, span):last-child {
         display: flex !important;
         flex-direction: row !important;
         width: auto !important;
@@ -30443,6 +30621,16 @@ ${body}` : quoted;
         .ggpp-chatbar-btn .ggpp-chatbar-label { display: none; }
       }
     `);
+      function syncBarHostState(bar) {
+        const hasItems = (bar.childElementCount ?? bar.childNodes?.length ?? 0) > 0;
+        if (hasItems) bar.setAttribute?.("data-ggpp-nonempty", "1");
+        else bar.removeAttribute?.("data-ggpp-nonempty");
+        const formRow = bar.closest?.("[data-chat-composer-dock] form > div");
+        if (formRow) {
+          if (hasItems) formRow.setAttribute?.("data-ggpp-has-chatbar", "1");
+          else formRow.removeAttribute?.("data-ggpp-has-chatbar");
+        }
+      }
       function render(bar) {
         const list2 = [...buttons.values()].sort((a3, b3) => (a3.order ?? 0) - (b3.order ?? 0));
         bar.replaceChildren(
@@ -30473,13 +30661,17 @@ ${body}` : quoted;
             return el;
           })
         );
+        syncBarHostState(bar);
       }
       const refresh = () => bars.forEach(render);
       ctx.cleanup(
         gemini.watch(gemini.SEL.composer, (composer) => {
           if (composer.parentElement?.closest(gemini.SEL.composer)) return;
           const bar = h4("div", { class: "ggpp-chatbar" });
-          const place2 = () => placeComposerChatBar(bar, composer);
+          const place2 = () => {
+            placeComposerChatBar(bar, composer);
+            syncBarHostState(bar);
+          };
           place2();
           bars.add(bar);
           render(bar);
@@ -31098,7 +31290,7 @@ ${body}` : quoted;
       .ggpp-cls-lumi-icon.ggpp-cls-google-icon { font-family: "Google Symbols", "Material Symbols Rounded", "Material Symbols Outlined", sans-serif !important; }
       .ggpp-cls-lumi-icon::before { content: attr(fonticon); }
       .ggpp-cls-native-menu { position: fixed; z-index: 2147483046; box-sizing: border-box; width: 240px; padding: 8px; margin: 0; border: none; outline: none; border-radius: 28px; background-color: rgb(255, 255, 255); color: rgb(31, 31, 31); box-shadow: rgba(0, 0, 0, 0.14) 0px 0px 20px 0px; font-family: "Google Sans Flex", "Google Sans Text", "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: block; max-height: min(70vh, calc(100vh - 16px)); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
-      body:has(.ggpp-cls-native-menu) :is([data-base-ui-portal], [data-floating-ui-portal]):not([data-ggpp-cls-portal]) :is([role="tooltip"], [data-open]:not([role="menu"]):not([role="dialog"]):not([role="alertdialog"]):not([role="listbox"]):not([role="status"]):not([role="alert"]):not([data-luminous-snackbar-content]):not(:has([role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"], [role="status"], [role="alert"], [data-luminous-snackbar-content]))) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+      body.ggpp-cls-menu-open :is([data-base-ui-portal], [data-floating-ui-portal]):not([data-ggpp-cls-portal]) :is([role="tooltip"], [data-open]:not([role="menu"]):not([role="dialog"]):not([role="alertdialog"]):not([role="listbox"]):not([role="status"]):not([role="alert"]):not([data-luminous-snackbar-content]):not(:has([role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"], [role="status"], [role="alert"], [data-luminous-snackbar-content]))) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
       :is(html[data-color-scheme="dark"], body.dark-theme) .ggpp-cls-native-menu { background-color: rgb(31, 31, 31); color: rgb(230, 230, 230); box-shadow: rgba(0, 0, 0, 0.28) 0px 0px 20px 0px; }
       .ggpp-cls-native-menu [role="menuitem"] { position: relative; display: block; box-sizing: border-box; width: 100%; min-height: 37px; padding: 8px; margin: 0; border: none; border-radius: 20px; background: transparent; color: inherit; cursor: pointer; user-select: none; outline: none; text-align: start; font: inherit; }
       .ggpp-cls-native-menu [role="menuitem"]:is(:hover, :focus-visible, [data-highlighted], [aria-expanded="true"]) { background-color: color-mix(in srgb, currentColor 8%, transparent); }
@@ -31854,6 +32046,9 @@ ${body}` : quoted;
           closed = true;
           ac.abort();
           portalEl.remove();
+          if (!document.querySelector?.(".ggpp-cls-native-menu")) {
+            document.body?.classList?.remove?.("ggpp-cls-menu-open");
+          }
           btn.setAttribute("aria-expanded", "false");
           btn.removeAttribute?.("aria-controls");
           if (activeFallbackMenuBtn === btn) {
@@ -31895,6 +32090,7 @@ ${body}` : quoted;
         });
         portalEl.append(menuEl);
         (document.body ?? row).append?.(portalEl);
+        document.body?.classList?.add?.("ggpp-cls-menu-open");
         const positionMenu = () => {
           if (typeof btn.getBoundingClientRect !== "function") return;
           const br = btn.getBoundingClientRect();
@@ -32525,6 +32721,7 @@ ${body}` : quoted;
       }
       ctx.cleanup(() => {
         if (activeFallbackMenuClose) activeFallbackMenuClose();
+        document.body?.classList?.remove?.("ggpp-cls-menu-open");
         fallbackMenuRows.clear();
         document.querySelectorAll(".ggpp-cls, .ggpp-cls-menu-btn, .ggpp-cls-fallback-menu").forEach((n2) => n2.remove());
         document.querySelectorAll("[data-ggpp-cls-active]").forEach((n2) => n2.removeAttribute("data-ggpp-cls-active"));
@@ -33286,7 +33483,7 @@ ${body}` : quoted;
       `[data-testid*='new-model-promo' i]${SAFE_CONTAINER_GUARD}`,
       `:is([data-chat-island-root], [data-chat-container]):not(:has([data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'])) :is([data-testid*='promo' i], [data-test-id*='promo' i])${SAFE_CONTAINER_GUARD}`,
       `[${CLEANER_PROMO_ATTR}='1']`,
-      `:is(div, span)${SAFE_CONTAINER_GUARD}:not([data-chat-island-root]):not([data-chat-container]):has(> [${CLEANER_PROMO_ATTR}='1']:only-child)`
+      `:is(modular-zero-state, [data-chat-island-root], [data-chat-container]) :is(div, span):has(> [${CLEANER_PROMO_ATTR}='1']:only-child)${SAFE_CONTAINER_GUARD}:not([data-chat-island-root]):not([data-chat-container])`
     ],
     hideGetApp: [
       "desktop-get-app-button",
@@ -33537,7 +33734,8 @@ ${body}` : quoted;
           if (watchPromo && !promoChanged) {
             if (!checkedHome) {
               checkedHome = true;
-              isHome = !document.querySelector(TURN_SEL);
+              const path = typeof location !== "undefined" ? location.pathname : "/app";
+              isHome = !/^\/(?:u\/\d+\/)?app\/[^/?#]+/.test(path) && !document.querySelector(TURN_SEL);
             }
             if (isHome) {
               if (target2?.closest?.(HOME_PROMO_SCOPE_SEL)) {
@@ -34301,13 +34499,11 @@ ${body}` : quoted;
   }
   function isTopRightHeaderCandidate(btn, hasConversation) {
     if (isExcludedTopBarControl(btn)) return false;
+    const strong = hasStrongRightPanelSignal(btn);
+    if (!strong && !(hasConversation && isRightSidebarEntryCandidate(btn))) return false;
     const inStrip = isInTopRightHeaderStrip(btn);
     if (inStrip === false) return false;
-    if (hasStrongRightPanelSignal(btn)) return true;
-    if (inStrip === true && hasConversation) {
-      return isRightSidebarEntryCandidate(btn);
-    }
-    return false;
+    return strong || inStrip === true;
   }
   function findRightSidebarEntryButtons(root2 = document) {
     const scopes2 = /* @__PURE__ */ new Set();
@@ -36581,8 +36777,8 @@ ${body}` : quoted;
   var STANDALONE_ROW_ROOT_CLASS = "ggpp-ci-standalone-row";
   var ADAPTIVE_CLASS = "ggpp-ci-icon-adaptive";
   var NATIVE_CHIP_SEL = "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip";
-  var EXPLICIT_CONFIRMATION_CARD_SEL = "[data-testid='vega-consent-bubble'], [data-vega-card-slot='consent-card'], [data-testid='tool-consent-tombstone'], [data-test-id='generic-action-card'], tool-confirmation, mcp-tool-confirmation, extension-confirmation";
-  var CONSENT_BUTTON_SCOPE_SEL = "model-response button, [data-test-id='model-response'] button, [data-testid='model-response'] button, [data-testid='latest-turn-exchange'] button, [data-vega-turn-key] button, .conversation-container button, article button";
+  var EXPLICIT_CONFIRMATION_CARD_SEL = "[data-testid='vega-consent-bubble'], [data-vega-card-slot='consent-card'], [data-testid='tool-consent-tombstone'], [data-test-id='generic-action-card'], [data-testid*='consent-card' i], [data-test-id*='consent-card' i], [data-testid*='tool-confirmation' i], [data-test-id*='tool-confirmation' i], tool-confirmation, mcp-tool-confirmation, extension-confirmation";
+  var CONSENT_BUTTON_SCOPE_SEL = "model-response button, model-response [role='button'], [data-test-id='model-response'] button, [data-test-id='model-response'] [role='button'], [data-testid='model-response'] button, [data-testid='model-response'] [role='button'], [data-testid='latest-turn-exchange'] button, [data-testid='latest-turn-exchange'] [role='button'], [data-vega-turn-key] button, [data-vega-turn-key] [role='button'], .conversation-container button, .conversation-container [role='button'], infinite-scroller button, article button";
   var EXCLUDED_CHIP_ANCESTOR_SEL = "input-container, input-area-v2, [data-chat-composer-dock], #at-mentions-v2-panel, .at-mentions-v2-panel, .at-mentions-menu-redesign-panel, at-mentions-menu, at-mention-menu, mention-menu, top-bar-actions, [data-testid='chat-mobile-header'], side-navigation-content, [data-sidenav-island-root], modular-zero-state";
   var MO_SKIP_ANCESTOR_SEL = "input-container, input-area-v2, [data-chat-composer-dock], [data-lexical-editor], .ql-editor, rich-textarea, #ggpp-layer, .ggpp-nav-rail, [data-ggpp-own]";
   var CONSENT_ACTION_BUTTON_RE = /^(?:allow once|always allow|allow for this chat|don['’]t allow|deny|允许一次|始终允许|允许本次对话|不允许|允許一次|始終允許|一律允許|允許本次對話|不允許)$/i;
@@ -36832,31 +37028,40 @@ ${body}` : quoted;
       if (btn.closest?.(EXCLUDED_CHIP_ANCESTOR_SEL) || btn.closest?.("#ggpp-layer")) continue;
       let cur = btn.parentElement;
       let chosen = null;
-      for (let depth = 0; depth < 8 && cur; depth++, cur = cur.parentElement) {
+      let chosenHasTitle = false;
+      for (let depth = 0; depth < 14 && cur; depth++, cur = cur.parentElement) {
         const tag = (cur.tagName ?? "").toLowerCase();
-        if (tag === "body" || tag === "main" || tag === "article" || tag === "model-response" || tag === "message-content" || cur.classList?.contains("markdown") || cur.classList?.contains("markdown-main-panel") || cur.classList?.contains("conversation-container") || cur.getAttribute?.("data-testid") === "model-response" || cur.getAttribute?.("data-test-id") === "model-response" || cur.getAttribute?.("data-testid") === "latest-turn-exchange" || cur.hasAttribute?.("data-vega-turn-key")) {
+        if (tag === "body" || tag === "main" || tag === "article" || tag === "model-response" || tag === "model-response-content" || tag === "structured-content-container" || tag === "message-content" || cur.classList?.contains("markdown") || cur.classList?.contains("markdown-main-panel") || cur.classList?.contains("conversation-container") || cur.classList?.contains("response-container") || cur.classList?.contains("response-content") || cur.getAttribute?.("data-testid") === "model-response" || cur.getAttribute?.("data-test-id") === "model-response" || cur.getAttribute?.("data-testid") === "latest-turn-exchange" || cur.hasAttribute?.("data-vega-turn-key")) {
           break;
         }
         if (cur.matches?.(EXPLICIT_CONFIRMATION_CARD_SEL)) {
           chosen = cur;
+          chosenHasTitle = true;
           break;
         }
         const fullText = (cur.textContent ?? "").replace(/\s+/g, " ").trim();
-        if (!chosen && fullText.length > btnText.length + 6) {
+        if (fullText.length > btnText.length + 6 && fullText.length <= 800) {
           const hasPrompt = CONSENT_PROMPT_TEXT_RE.test(fullText);
           const innerBtns = Array.from(cur.querySelectorAll?.("button, [role='button']") ?? []);
           const btnCombinedLen = innerBtns.reduce((acc, b3) => acc + (b3.textContent ?? "").trim().length, 0);
           if (hasPrompt || innerBtns.length >= 2 && fullText.length > btnCombinedLen + 4) {
-            chosen = cur;
+            if (!chosen) {
+              chosen = cur;
+              chosenHasTitle = Boolean(findConfirmationCardTitleTarget(cur, true));
+            } else if (!chosenHasTitle && findConfirmationCardTitleTarget(cur, true)) {
+              chosen = cur;
+              chosenHasTitle = true;
+            }
           }
         }
       }
       if (chosen) addCard(chosen, true);
     }
     const entries2 = Array.from(cardMap.entries()).map(([card, verifiedConsent]) => ({ card, verifiedConsent }));
-    return entries2.filter(({ card }) => {
+    return entries2.filter(({ card, verifiedConsent }) => {
+      const outerHasTitle = verifiedConsent ? Boolean(findConfirmationCardTitleTarget(card, true)) : false;
       return !entries2.some(
-        (other) => other.card !== card && other.verifiedConsent && card.contains?.(other.card) && !card.matches?.("[data-testid='tool-consent-tombstone'], [data-test-id='generic-action-card']")
+        (other) => other.card !== card && other.verifiedConsent && card.contains?.(other.card) && (!outerHasTitle || Boolean(findConfirmationCardTitleTarget(other.card, true))) && !card.matches?.("[data-testid='tool-consent-tombstone'], [data-test-id='generic-action-card']")
       );
     });
   }
@@ -36906,7 +37111,7 @@ ${body}` : quoted;
         if (parentTxt.length > anchorTxt.length + 4) continue;
       }
       const nonOwnChildren = Array.from(el.children ?? []).filter(
-        (c3) => !c3.classList?.contains(CARD_ICON_CLASS) && !c3.hasAttribute?.("data-ggpp-own")
+        (c3) => !c3.classList?.contains(CARD_ICON_CLASS) && !c3.hasAttribute?.("data-ggpp-own") && ((c3.textContent ?? "").trim().length > 0 || Boolean(c3.querySelector?.("img, svg, button, [role='button']")))
       );
       if (nonOwnChildren.length > 0) continue;
       if (firstPromptOrBtn && firstPromptOrBtn !== el && typeof firstPromptOrBtn.compareDocumentPosition === "function" && !(firstPromptOrBtn.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING)) {
@@ -36929,7 +37134,7 @@ ${body}` : quoted;
         const img = headerRow.querySelector?.(`:scope > img:not(.${ADAPTIVE_CLASS}):not([data-ggpp-own])`) ?? headerRow.parentElement?.querySelector?.(
           `:scope > img:not(.${ADAPTIVE_CLASS}):not([data-ggpp-own])`
         ) ?? null;
-        if (img && !(img.complete && img.naturalWidth === 0)) {
+        if (img && img.hidden !== true && img.getAttribute?.("aria-hidden") !== "true" && !(img.complete && img.naturalWidth === 0)) {
           const src = sanitizeIconUrl((img.getAttribute("src") ?? img.src ?? "").trim());
           if (src) {
             nativeLogoImg = img;
@@ -37111,6 +37316,7 @@ ${body}` : quoted;
         display: inline-flex !important;
         align-items: center !important;
         gap: 7px !important;
+        vertical-align: middle;
       }
       .${CARD_ICON_CLASS} {
         display: inline-flex;
@@ -37118,7 +37324,7 @@ ${body}` : quoted;
         justify-content: center;
         width: 18px;
         height: 18px;
-        flex: 0 0 auto;
+        flex: 0 0 18px;
         color: var(--ggpp-ci-color, #8ab4f8);
       }
       .${CARD_ICON_CLASS} svg,
@@ -37752,9 +37958,19 @@ ${body}` : quoted;
         if (!cards.length) return;
         const lookup = getLookupContext();
         const isDark = Boolean(lookup.isDark);
+        let hasPendingConsentTitle = false;
         for (const { card, verifiedConsent } of cards) {
           const target2 = findConfirmationCardTitleTarget(card, verifiedConsent, knownNames);
-          if (!target2) continue;
+          if (!target2) {
+            if (verifiedConsent) {
+              const tries = (pendingConsentCardRetries.get(card) ?? 0) + 1;
+              if (tries <= 2) {
+                pendingConsentCardRetries.set(card, tries);
+                hasPendingConsentTitle = true;
+              }
+            }
+            continue;
+          }
           const { titleEl, connectorName, nativeLogoImg, nativeLogoUrl } = target2;
           if (nativeLogoUrl) {
             recordNativeIcon(connectorName, nativeLogoUrl);
@@ -37803,7 +38019,11 @@ ${body}` : quoted;
           titleEl.setAttribute("data-ggpp-ci-sig", sig);
           enhancedCardTitles.add(titleEl);
         }
+        if (hasPendingConsentTitle) {
+          ctx.setTimeout(() => scheduleSweep(), 220);
+        }
       };
+      const pendingConsentCardRetries = /* @__PURE__ */ new WeakMap();
       let mutating = false;
       const withMutating = (fn2) => {
         if (mutating) return;
@@ -37986,7 +38206,7 @@ ${body}` : quoted;
               if (sn2.nodeType !== 1) continue;
               const sEl = sn2;
               if (sEl.closest?.(MO_SKIP_ANCESTOR_SEL)) continue;
-              if (sEl.tagName === "BUTTON" || sEl.matches?.(EXPLICIT_CONFIRMATION_CARD_SEL) || sEl.querySelector?.("button") || sEl.querySelector?.(EXPLICIT_CONFIRMATION_CARD_SEL)) {
+              if (sEl.tagName === "BUTTON" || sEl.getAttribute?.("role") === "button" || sEl.matches?.(EXPLICIT_CONFIRMATION_CARD_SEL) || sEl.querySelector?.("button, [role='button']") || sEl.querySelector?.(EXPLICIT_CONFIRMATION_CARD_SEL)) {
                 needsScheduled = true;
                 break;
               }
@@ -37995,7 +38215,7 @@ ${body}` : quoted;
           }
           const t3 = r3.target;
           if (t3?.closest?.(MO_SKIP_ANCESTOR_SEL)) continue;
-          const hostQuery = t3?.closest?.(gemini.SEL.userQuery) ?? null;
+          const hostQuery = t3?.closest?.("user-query, [data-test-id='user-query'], [data-testid='user-query'], [role='region']") ? t3.closest(gemini.SEL.userQuery) ?? null : null;
           if (hostQuery) {
             syncQueries.add(hostQuery);
             continue;
@@ -38014,7 +38234,7 @@ ${body}` : quoted;
               continue;
             }
             if (isStreamingOrEditorNode(el)) {
-              if (el.tagName === "BUTTON" || el.matches?.(EXPLICIT_CONFIRMATION_CARD_SEL) || el.querySelector?.("button") || el.querySelector?.(EXPLICIT_CONFIRMATION_CARD_SEL)) {
+              if (el.tagName === "BUTTON" || el.getAttribute?.("role") === "button" || el.matches?.(EXPLICIT_CONFIRMATION_CARD_SEL) || el.querySelector?.("button, [role='button']") || el.querySelector?.(EXPLICIT_CONFIRMATION_CARD_SEL)) {
                 needsScheduled = true;
               }
               continue;
@@ -38429,15 +38649,19 @@ ${trimmed}`;
               while (Date.now() < acceptEnd && (hasEditorText() || hasResidualAttachments()) || hadAttachmentsBefore && Date.now() < hardUploadEnd && composerHasPendingAttachmentUpload(gemini.composer())) {
                 await sleep(25);
               }
+              const onSameOrAnyPromotedKey = () => {
+                const nk = keyFor2();
+                return nk === convKey || convKey === "new" && nk !== "new";
+              };
               let attachmentsClearedOnce = !hadAttachmentsBefore || !hasResidualAttachments();
               const dismissResidualAttachments = () => {
-                if (sendSeq !== mySeq || keyFor2() !== convKey || userInputSeq !== myInputSeq) return;
+                if (sendSeq !== mySeq || !onSameOrAnyPromotedKey() || userInputSeq !== myInputSeq) return;
                 if (attachmentsClearedOnce) return;
                 if (!hasResidualAttachments()) {
                   attachmentsClearedOnce = true;
                   return;
                 }
-                if (!hasNewSubmittedTurn() && hasEditorText()) return;
+                if (!hasNewSubmittedTurn() && !hasSendBeenAccepted() && hasEditorText()) return;
                 if (composerHasPendingAttachmentUpload(gemini.composer())) return;
                 if (clearComposerStagedAttachments(gemini.composer(), gemini.editor())) {
                   attachmentsClearedOnce = true;
@@ -38446,8 +38670,8 @@ ${trimmed}`;
               if (hadAttachmentsBefore) {
                 dismissResidualAttachments();
               }
-              if (sendSeq === mySeq && keyFor2() === convKey && userInputSeq === myInputSeq && hasEditorText()) {
-                for (let attempt = 0; attempt < 3 && sendSeq === mySeq && keyFor2() === convKey && userInputSeq === myInputSeq && hasEditorText(); attempt++) {
+              if (sendSeq === mySeq && onSameOrAnyPromotedKey() && userInputSeq === myInputSeq && hasEditorText()) {
+                for (let attempt = 0; attempt < 3 && sendSeq === mySeq && onSameOrAnyPromotedKey() && userInputSeq === myInputSeq && hasEditorText(); attempt++) {
                   gemini.setEditorText("");
                   const wipeEnd = Date.now() + 200;
                   while (Date.now() < wipeEnd && hasEditorText()) {
@@ -38509,7 +38733,7 @@ ${trimmed}`;
                 if (sendSeq === mySeq && (!isSameOrPromoted() || userInputSeq === myInputSeq && !hasEditorText() && !hasResidualAttachments())) syncSent();
               }, 460);
               window.setTimeout(() => {
-                if (sendSeq !== mySeq || keyFor2() !== convKey || userInputSeq !== myInputSeq) return;
+                if (sendSeq !== mySeq || !onSameOrAnyPromotedKey() || userInputSeq !== myInputSeq) return;
                 if (hadAttachmentsBefore) dismissResidualAttachments();
                 if (hasEditorText()) {
                   gemini.setEditorText("");
@@ -38520,13 +38744,15 @@ ${trimmed}`;
                 }
               }, 240);
               if (hadAttachmentsBefore) {
-                window.setTimeout(() => {
-                  if (sendSeq !== mySeq || keyFor2() !== convKey || userInputSeq !== myInputSeq) return;
-                  dismissResidualAttachments();
-                  if (!hasEditorText() && !hasResidualAttachments()) {
-                    collapseIslandComposerPill(gemini.editor());
-                  }
-                }, 680);
+                for (const attDelay of [680, 1400]) {
+                  window.setTimeout(() => {
+                    if (sendSeq !== mySeq || !onSameOrAnyPromotedKey() || userInputSeq !== myInputSeq) return;
+                    dismissResidualAttachments();
+                    if (!hasEditorText() && !hasResidualAttachments()) {
+                      collapseIslandComposerPill(gemini.editor());
+                    }
+                  }, attDelay);
+                }
               }
               if (hadNativeQuote) {
                 await sleep(60);
@@ -38750,10 +38976,11 @@ ${trimmed}`;
       const name = displayName.trim();
       const rawUrl = /^(https:|data:image\/)/.test(avatarUrl.trim()) ? avatarUrl.trim() : "";
       let url = rawUrl && isCspAllowedGeminiImageUrl(rawUrl) ? rawUrl : "";
-      const AVATAR_BOX = `${gemini.SEL.accountFooter} :is(.mavatar-container, :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:first-child)`;
+      const CSS_FOOTER = ":is(sidenav-mavatar-footer, [data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav)";
+      const AVATAR_BOX = `${CSS_FOOTER} :is(.mavatar-container, :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:first-child)`;
       const TOPBAR_AVATAR_IMG = `a.gb_C[href*='SignOutOptions'] img, a[href*='SignOutOptions'] img.gbii`;
       const AVATAR_IMG = `${AVATAR_BOX} img, ${TOPBAR_AVATAR_IMG}`;
-      const USER_NAME = `${gemini.SEL.accountFooter} :is(.mavatar-user-name, :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:nth-child(2) > span:first-child)`;
+      const USER_NAME = `${CSS_FOOTER} :is(.mavatar-user-name, :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:nth-child(2) > span:first-child)`;
       let disposed = false;
       const syncAvatars = () => {
         if (!url) return;
@@ -38782,41 +39009,45 @@ ${trimmed}`;
         disposed = true;
         pendingPreviewImgs.clear();
       });
-      ctx.css(`
-      ${AVATAR_BOX} { width: ${avatarSize}px !important; height: ${avatarSize}px !important; }
-      ${AVATAR_BOX} img { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 50%; }
-      ${TOPBAR_AVATAR_IMG} { object-fit: cover; border-radius: 50%; }
-      side-navigation-content[data-ggpp-sidenav-collapsed="1"] sidenav-mavatar-footer .mavatar-container,
-      [data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] ${AVATAR_BOX},
-      bard-sidenav[data-ggpp-sidenav-collapsed="1"] ${AVATAR_BOX},
-      [data-test-id="side-nav"][data-collapsed="true"] ${AVATAR_BOX} { width: 32px !important; height: 32px !important; }
-      ${name ? `${USER_NAME} { font-size: 0 !important; }
-      ${USER_NAME}::after { content: ${JSON.stringify(name)}; font-size: var(--gem-sys-typography-type-scale--body-m-font-size, 14px); }` : ""}
-    `);
-      ctx.cleanup(
-        gemini.watch(AVATAR_IMG, (img) => {
-          if (!url) return;
-          const original = img.src;
-          const swap = () => {
-            if (img.src !== url) img.src = url;
-          };
-          img.classList.add("ggpp-custom-avatar");
-          swap();
-          const onError = () => {
-            img.dataset.ggppFailed = "1";
-            img.src = original;
-          };
-          img.addEventListener("error", onError, { once: true });
-          const mo3 = new MutationObserver(swap);
-          mo3.observe(img, { attributes: true, attributeFilter: ["src"] });
-          return () => {
-            mo3.disconnect();
-            img.removeEventListener("error", onError);
-            img.classList.remove("ggpp-custom-avatar");
-            img.src = original;
-          };
-        })
-      );
+      if (name || rawUrl || avatarSize !== 32) {
+        ctx.css(`
+        ${AVATAR_BOX} { width: ${avatarSize}px !important; height: ${avatarSize}px !important; }
+        ${AVATAR_BOX} img { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 50%; }
+        ${TOPBAR_AVATAR_IMG} { object-fit: cover; border-radius: 50%; }
+        side-navigation-content[data-ggpp-sidenav-collapsed="1"] sidenav-mavatar-footer .mavatar-container,
+        [data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] ${AVATAR_BOX},
+        bard-sidenav[data-ggpp-sidenav-collapsed="1"] ${AVATAR_BOX},
+        [data-test-id="side-nav"][data-collapsed="true"] ${AVATAR_BOX} { width: 32px !important; height: 32px !important; }
+        ${name ? `${USER_NAME} { font-size: 0 !important; }
+        ${USER_NAME}::after { content: ${JSON.stringify(name)}; font-size: var(--gem-sys-typography-type-scale--body-m-font-size, 14px); }` : ""}
+      `);
+      }
+      if (rawUrl) {
+        ctx.cleanup(
+          gemini.watch(AVATAR_IMG, (img) => {
+            if (!url) return;
+            const original = img.src;
+            const swap = () => {
+              if (img.src !== url) img.src = url;
+            };
+            img.classList.add("ggpp-custom-avatar");
+            swap();
+            const onError = () => {
+              img.dataset.ggppFailed = "1";
+              img.src = original;
+            };
+            img.addEventListener("error", onError, { once: true });
+            const mo3 = new MutationObserver(swap);
+            mo3.observe(img, { attributes: true, attributeFilter: ["src"] });
+            return () => {
+              mo3.disconnect();
+              img.removeEventListener("error", onError);
+              img.classList.remove("ggpp-custom-avatar");
+              img.src = original;
+            };
+          })
+        );
+      }
       if (rawUrl) {
         ctx.setInterval(() => {
           if (!url) return;
@@ -44476,6 +44707,9 @@ button[data-testid="skip-thinking-button"],
     ".cdk-visually-hidden",
     ".sr-only",
     ".visually-hidden",
+    "[class*='screen-reader' i]",
+    "[data-testid*='screen-reader' i]",
+    "[data-test-id*='screen-reader' i]",
     "[hidden]",
     "[style*='font-variation-settings']",
     "script",
@@ -44527,9 +44761,32 @@ button[data-testid="skip-thinking-button"],
       } catch {
       }
     }
-    if (typeof el.getBoundingClientRect === "function") {
-      const r3 = el.getBoundingClientRect();
-      if (r3.width <= 2 && r3.height <= 2) return true;
+    let cur = el;
+    for (let depth = 0; depth < 6 && cur && cur !== host2; depth++, cur = cur.parentElement) {
+      const isSelf = depth === 0;
+      if (typeof getComputedStyle === "function") {
+        try {
+          const cs = getComputedStyle(cur);
+          if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0") return true;
+          const clip = (cs.clip || "").replace(/\s+/g, "");
+          if (clip === "rect(0px,0px,0px,0px)" || clip === "rect(0,0,0,0)") return true;
+          const clipPath = cs.clipPath || "";
+          if (clipPath.includes("inset(50%)") || clipPath.includes("inset(100%)")) return true;
+          if (typeof cur.getBoundingClientRect === "function") {
+            const r3 = cur.getBoundingClientRect();
+            if (isSelf && r3.width <= 2 && r3.height <= 2) return true;
+            if (!isSelf && r3.width > 0 && r3.width <= 2 && r3.height > 0 && r3.height <= 2) return true;
+            if ((r3.width > 0 && r3.width <= 2 || r3.height > 0 && r3.height <= 2) && (cs.overflow === "hidden" || cs.overflowX === "hidden")) {
+              return true;
+            }
+          }
+        } catch {
+        }
+      } else if (typeof cur.getBoundingClientRect === "function") {
+        const r3 = cur.getBoundingClientRect();
+        if (isSelf && r3.width <= 2 && r3.height <= 2) return true;
+        if (!isSelf && r3.width > 0 && r3.width <= 2 && r3.height > 0 && r3.height <= 2) return true;
+      }
     }
     return false;
   }
@@ -44661,18 +44918,25 @@ button[data-testid="skip-thinking-button"],
     const textStart = resolveFirstVisibleTextStart(host2, boxLeft, hostPaddingLeft);
     if (textStart !== null && textStart.offset > 0) return textStart.offset;
     const sparkNodes = host2.querySelectorAll(
-      "[data-testid='spark-thinking-steps-header'], spark-thinking-steps .thinking-header, spark-thinking-steps"
+      "[data-testid='structured-thinking-card-toggle'], [data-testid='structured-thinking-card'], [data-testid='spark-thinking-steps-header'], [data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-testid='subagents-status-row'], [data-testid='spark-acknowledgement-row'], spark-thinking-steps .thinking-header, spark-thinking-steps .spark-thinking-container, spark-thinking-steps, model-thoughts .thoughts-header"
     );
     for (let i3 = 0; i3 < sparkNodes.length; i3++) {
-      const rect = sparkNodes[i3].getBoundingClientRect();
+      const node = sparkNodes[i3];
+      if (!node || typeof node.getBoundingClientRect !== "function") continue;
+      const rect = node.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) continue;
       const offset = Math.max(0, Math.round(rect.left - boxLeft - hostPaddingLeft));
       if (offset > 4) return offset;
     }
     if (textStart !== null && textStart.authoritative) return textStart.offset;
     const prioritySelectors = [
+      "[data-testid='structured-thinking-card-toggle']",
+      "[data-testid='structured-thinking-card']",
       "[data-testid='spark-thinking-steps-header']",
+      "[data-testid='spark-thinking-steps']",
+      "[data-testid='chat-turn-thinking']",
       "spark-thinking-steps .thinking-header",
+      "spark-thinking-steps .spark-thinking-container",
       "spark-thinking-steps",
       `${selectors.modelText} > *`,
       selectors.modelText,
@@ -45660,8 +45924,12 @@ button[data-testid="skip-thinking-button"],
           const width = el.offsetWidth ?? 0;
           const cached = width > 0 ? anchorCache.get(el) : void 0;
           const liveStart = el.style?.getPropertyValue?.("--ggpp-ts-start");
-          const staleZeroWithThinking = cached?.start === 0 && Boolean(thoughtBtn || el.querySelector?.("spark-thinking-steps, model-thoughts"));
-          const missingLiveStart = cached?.start !== void 0 && cached.start !== null && cached.start > 0 && liveStart === "";
+          const staleZeroWithThinking = cached?.start === 0 && Boolean(
+            thoughtBtn || el.querySelector?.(
+              "spark-thinking-steps, model-thoughts, [data-testid='structured-thinking-card'], [data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking']"
+            )
+          );
+          const missingLiveStart = cached?.start !== void 0 && cached.start !== null && liveStart === "";
           if (cached && !staleZeroWithThinking && !missingLiveStart && cached.width === width && cached.layoutEpoch === layoutEpoch && cached.stateKey === stateKey && cached.start !== null && cached.start !== void 0 && !activelyGenerating) {
             writes.push({ el, prop: "--ggpp-ts-start", val: `${cached.start}px` });
           } else if (typeof el.getBoundingClientRect === "function") {
@@ -46147,16 +46415,19 @@ button[data-testid="skip-thinking-button"],
                   delete el.dataset.ggppDurationMs;
                 }
               }
-              if (el.dataset.ggppTs !== text) {
-                el.dataset.ggppTs = text;
-                el.setAttribute?.("data-ggpp-ts", text);
-              }
-              pendingAlignments.push({ el, isUser, activelyGenerating });
+              pendingAlignments.push({ el, isUser, activelyGenerating, text });
             }
             const styleWrites = [];
             for (let i3 = 0; i3 < pendingAlignments.length; i3++) {
               const item = pendingAlignments[i3];
               styleWrites.push(...computeAnchorAlignment(item.el, item.isUser, item.activelyGenerating));
+            }
+            for (let i3 = 0; i3 < pendingAlignments.length; i3++) {
+              const { el, text } = pendingAlignments[i3];
+              if (el.dataset.ggppTs !== text) {
+                el.dataset.ggppTs = text;
+                el.setAttribute?.("data-ggpp-ts", text);
+              }
             }
             for (let i3 = 0; i3 < styleWrites.length; i3++) {
               setStyleVar(styleWrites[i3].el, styleWrites[i3].prop, styleWrites[i3].val);
@@ -46520,6 +46791,7 @@ button[data-testid="skip-thinking-button"],
           }
         }
         refreshKnownSidebarIds();
+        syncScrollerObserver();
         userScrolledSinceRoute = false;
         if (typeof requestAnimationFrame === "function") requestAnimationFrame(relabel);
         ctx.setTimeout(relabel, 120);
@@ -46547,6 +46819,14 @@ button[data-testid="skip-thinking-button"],
             })
           );
         }
+        ctx.cleanup(
+          gemini.watch(
+            "spark-thinking-steps, model-thoughts, [data-testid='structured-thinking-card'], [data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking']",
+            () => {
+              scheduleRelabel();
+            }
+          )
+        );
       }
       ctx.on("settings:messageTimestamps", () => {
         lastSettledSnap = "";
@@ -46563,8 +46843,13 @@ button[data-testid="skip-thinking-button"],
           const layoutDrifted = modelEls.some((el) => {
             if (!el.hasAttribute?.("data-ggpp-ts")) return false;
             const cached = anchorCache.get(el);
-            if (!cached) return true;
-            if (cached.start && cached.start > 0 && el.style?.getPropertyValue?.("--ggpp-ts-start") === "") return true;
+            if (!cached || cached.start === null || cached.start === void 0) return true;
+            if (el.style?.getPropertyValue?.("--ggpp-ts-start") === "") return true;
+            if (cached.start === 0 && el.querySelector?.(
+              "spark-thinking-steps, model-thoughts, [data-testid='structured-thinking-card'], [data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking']"
+            )) {
+              return true;
+            }
             return false;
           }) || modelEls.length > 0 && (() => {
             const sample = modelEls[modelEls.length - 1];
@@ -46591,9 +46876,30 @@ button[data-testid="skip-thinking-button"],
           scheduleRelabel();
         }
       };
+      let observedScroller = null;
+      let lastObservedScrollerWidth = 0;
+      const containerRo = typeof ResizeObserver !== "undefined" ? new ResizeObserver((entries2) => {
+        const w4 = Math.round(entries2[0]?.contentRect?.width ?? observedScroller?.offsetWidth ?? 0);
+        if (w4 > 0 && w4 !== lastObservedScrollerWidth) {
+          lastObservedScrollerWidth = w4;
+          onResize();
+        }
+      }) : null;
+      const syncScrollerObserver = () => {
+        if (!containerRo || typeof gemini.scroller !== "function") return;
+        const next = gemini.scroller();
+        if (next === observedScroller) return;
+        if (observedScroller) containerRo.unobserve(observedScroller);
+        observedScroller = next;
+        lastObservedScrollerWidth = next?.offsetWidth ?? 0;
+        if (next) containerRo.observe(next);
+      };
       window.addEventListener("resize", onResize, { signal: ctx.signal });
+      syncScrollerObserver();
       relabel();
       ctx.cleanup(() => {
+        containerRo?.disconnect();
+        observedScroller = null;
         cancelPendingEnd();
         clearTimeout(saveTimer);
         if (resizeRaf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(resizeRaf);
@@ -46878,18 +47184,19 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
     start(ctx) {
       const r3 = [];
       const { hideName, hidePlan } = ctx.settings;
-      const ISLAND_TEXT = `${ACCOUNT} :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:nth-child(2)`;
+      const CSS_ACCOUNT = ":is(sidenav-mavatar-footer, [data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav)";
+      const ISLAND_TEXT = `${CSS_ACCOUNT} :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:nth-child(2)`;
       if (hideName) {
         r3.push(
-          `${ACCOUNT} .mavatar-user-name`,
-          `${ACCOUNT} .mavatar-user-info:has(> .mavatar-user-name:only-child)`,
+          `${CSS_ACCOUNT} .mavatar-user-name`,
+          `${CSS_ACCOUNT} .mavatar-user-info:has(> .mavatar-user-name:only-child)`,
           `${ISLAND_TEXT} > span:first-child`,
           `${ISLAND_TEXT}:has(> span:only-child)`,
           ".ggpp-custom-name"
         );
       }
-      if (hidePlan) r3.push(`${ACCOUNT} .mavatar-tier-enterprise-labels`, `${ISLAND_TEXT} > div`);
-      if (hideName && hidePlan) r3.push(`${ACCOUNT} .mavatar-user-info`, ISLAND_TEXT);
+      if (hidePlan) r3.push(`${CSS_ACCOUNT} .mavatar-tier-enterprise-labels`, `${ISLAND_TEXT} > div`);
+      if (hideName && hidePlan) r3.push(`${CSS_ACCOUNT} .mavatar-user-info`, ISLAND_TEXT);
       if (ctx.settings.hideEmail) {
         const links = () => Array.from(document.querySelectorAll(ACCOUNT_EMAIL_LINK_SEL));
         const scrub = () => {
@@ -46984,8 +47291,8 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
     suggestion-block,
     suggestion,
     .bottom-section-container:has(suggestion-block, suggestion),
-    chat-spark-toggle ~ :not(input-container):not(:has(input-container)):not([data-chat-composer-dock]):not(:has([data-chat-composer-dock])):not(bard-mode-switcher):not(:has(bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar)):not(.blur-bg),
-    :has(> chat-spark-toggle) ~ :not(input-container):not(:has(input-container)):not([data-chat-composer-dock]):not(:has([data-chat-composer-dock])):not(bard-mode-switcher):not(:has(bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar)):not(.blur-bg),
+    chat-spark-toggle ~ div:not(input-container):not(:has(input-container)):not([data-chat-composer-dock]):not(:has([data-chat-composer-dock])):not(bard-mode-switcher):not(:has(bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar)):not(.blur-bg),
+    div:has(> chat-spark-toggle) ~ div:not(input-container):not(:has(input-container)):not([data-chat-composer-dock]):not(:has([data-chat-composer-dock])):not(bard-mode-switcher):not(:has(bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar)):not(.blur-bg),
     .zero-state-suggestions,
     zero-state-suggestions,
     suggested-prompts,
@@ -47156,13 +47463,14 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
     updated: "2026-12-12",
     start(ctx) {
       const gemini = ctx.use("gemini");
-      const styleEl = ctx.css(NO_STARTERS_CSS);
-      let rafId = 0;
       const isZeroStateActive = () => {
         const r3 = gemini.route();
         if (r3.conversationId || !r3.isHome) return false;
         return !document.querySelector(ISLAND_CONVERSATION_SEL2);
       };
+      const styleEl = ctx.css(NO_STARTERS_CSS);
+      if (styleEl) styleEl.media = isZeroStateActive() ? "all" : "not all";
+      let rafId = 0;
       const sync3 = () => {
         rafId = 0;
         const active2 = isZeroStateActive();
@@ -47306,7 +47614,14 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
     "gem-menu",
     "[role='menu']",
     "[role='dialog']",
-    "#ggpp-layer"
+    "#ggpp-layer",
+    "user-query",
+    "[data-test-id='user-query']",
+    "[data-testid='user-query']",
+    "model-response",
+    "[data-test-id='model-response']",
+    "[data-testid='model-response']",
+    "[data-model-response-turn-id]"
   ].join(", ");
   var CLICKABLE = "button, [role='button'], [role='tab'], [role='radio']";
   var ICON_OR_SR_NOISE_SEL = "mat-icon, gem-icon, svg, .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded, [fonticon], [data-mat-icon-name], [style*='font-variation-settings'], [aria-hidden='true'], .cdk-visually-hidden, .sr-only, .visually-hidden";
@@ -47323,12 +47638,11 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
             noise.remove?.();
           }
         }
-        const cleaned = normalizeWhitespace(clone3.textContent);
-        if (cleaned) return cleaned;
+        return normalizeWhitespace(clone3.textContent);
       }
     } catch {
     }
-    return normalizeWhitespace(el.innerText || el.textContent || "");
+    return normalizeWhitespace(el.textContent || el.innerText || "");
   }
   function taskToggleName(el) {
     const visible = extractCleanedVisibleText(el);
@@ -47386,6 +47700,23 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
     return false;
   }
   function findTaskTogglePair(root2 = document) {
+    try {
+      const directVeTasks = [...root2.querySelectorAll(`[jslog^='${TASK_VE_JSLOG_PREFIX}']`)].filter(
+        (el) => !isExcluded(el)
+      );
+      if (directVeTasks.length > 0) {
+        const directVeChats = [...root2.querySelectorAll(`[jslog^='${CHAT_VE_JSLOG_PREFIX}']`)].filter(
+          (el) => !isExcluded(el)
+        );
+        for (const task of directVeTasks) {
+          const pairedChat = directVeChats.find((chat) => sharesNearbyParent(task, chat, root2, 7)) ?? null;
+          if (pairedChat || task.closest?.("[data-zero-state-composer-foot], chat-spark-toggle")) {
+            return { chat: pairedChat, task };
+          }
+        }
+      }
+    } catch {
+    }
     const clickables = leafClickablesIn(root2);
     if (!clickables.length) return null;
     const veTasks = clickables.filter((el) => hasVeJslog(el, TASK_VE_JSLOG_PREFIX));
@@ -47540,9 +47871,9 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
       }
     };
     const searchRoot = () => gemini.q("[data-chat-island-root], modular-zero-state, chat-window, [data-test-id='chat-container'], main, [role='main']") ?? document;
-    const hasConversationTurns = () => !!gemini.q(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}`) || gemini.isGenerating();
+    const hasConversationTurns = () => !!gemini.q("user-query, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-test-id='user-prompt-content'], model-response, [data-test-id='model-response'], [data-testid='model-response'], [data-model-response-turn-id]") || gemini.isGenerating();
     const findControls = () => {
-      const sparkTaskBtn = gemini.q(gemini.SEL.sparkTaskButton) ?? gemini.qa(`${gemini.SEL.sparkToggle} button`).find((el) => (el.getAttribute("jslog") ?? "").trim().startsWith(TASK_VE_JSLOG_PREFIX) || TASK_LABEL.test(`${el.innerText} ${el.getAttribute("aria-label") ?? ""}`)) ?? null;
+      const sparkTaskBtn = gemini.q(gemini.SEL.sparkTaskButton) ?? gemini.qa(`${gemini.SEL.sparkToggle} button`).find((el) => (el.getAttribute("jslog") ?? "").trim().startsWith(TASK_VE_JSLOG_PREFIX) || TASK_LABEL.test(`${taskToggleName(el)} ${el.getAttribute("aria-label") ?? ""}`)) ?? null;
       if (sparkTaskBtn && isVisible(sparkTaskBtn)) {
         const sparkChatBtn = gemini.q(`${gemini.SEL.sparkChat} button`) ?? gemini.qa(`${gemini.SEL.sparkToggle} button`).find((el) => el !== sparkTaskBtn && ((el.getAttribute("jslog") ?? "").trim().startsWith(CHAT_VE_JSLOG_PREFIX) || TASK_TOGGLE_CHAT.test(taskToggleName(el)))) ?? null;
         return { chat: sparkChatBtn, task: sparkTaskBtn, isSpark: true };
@@ -57195,6 +57526,69 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
 `;
 
   var NEW_DAYS = 2;
+  var SIDENAV_LAUNCHER_CSS = `
+.ggpp-sidenav-settings {
+  all: unset;
+  pointer-events: auto;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  cursor: pointer;
+  color: inherit;
+  flex: none;
+  position: relative;
+}
+.ggpp-sidenav-settings .ggpp-brand-mark {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  pointer-events: none;
+}
+.ggpp-sidenav-settings:hover { background: rgb(127 127 127 / 14%); }
+.ggpp-sidenav-settings:focus-visible { outline: 2px solid #0b57d0; outline-offset: 2px; }
+:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]) .ggpp-sidenav-settings {
+  width: 36px;
+  height: 36px;
+}
+:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]) nav[data-ggpp-sidenav-nav="1"] {
+  padding-bottom: 0 !important;
+}
+:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]) nav[data-ggpp-sidenav-nav="1"] .base-ui-disable-scrollbar {
+  --lumi-scroll-scrim-size: 8px !important;
+}
+:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]) div[data-ggpp-sidenav-footer="1"] {
+  padding-top: 2px !important;
+  padding-bottom: 6px !important;
+  min-height: 0 !important;
+}
+.mavatar-settings-button-wrapper[data-ggpp-sidenav-wrap="1"] { display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 2px; }
+[data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] .mavatar-settings-button-wrapper[data-ggpp-sidenav-wrap="1"],
+bard-sidenav[data-ggpp-sidenav-collapsed="1"] .mavatar-settings-button-wrapper[data-ggpp-sidenav-wrap="1"],
+[data-test-id="side-nav"][data-collapsed="true"] .mavatar-settings-button-wrapper[data-ggpp-sidenav-wrap="1"],
+[data-testid="side-nav"][data-collapsed="true"] .mavatar-settings-button-wrapper[data-ggpp-sidenav-wrap="1"],
+side-navigation-content[data-ggpp-sidenav-collapsed="1"] .mavatar-settings-button-wrapper[data-ggpp-sidenav-wrap="1"] { flex-direction: column; gap: 2px; }
+side-navigation-content[data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings,
+bard-sidenav[data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings,
+[data-test-id="side-nav"][data-collapsed="true"] .ggpp-sidenav-settings,
+[data-testid="side-nav"][data-collapsed="true"] .ggpp-sidenav-settings,
+[data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings,
+[data-collapsed="true"] .ggpp-sidenav-settings { width: 32px; height: 32px; }
+side-navigation-content[data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings .ggpp-brand-mark,
+bard-sidenav[data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings .ggpp-brand-mark,
+[data-test-id="side-nav"][data-collapsed="true"] .ggpp-sidenav-settings .ggpp-brand-mark,
+[data-testid="side-nav"][data-collapsed="true"] .ggpp-sidenav-settings .ggpp-brand-mark,
+[data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings .ggpp-brand-mark,
+[data-collapsed="true"] .ggpp-sidenav-settings .ggpp-brand-mark { width: 16px; height: 16px; }
+[data-sidenav-island-root] .bottom-gradient,
+side-navigation-content .bottom-gradient { bottom: -2px !important; height: 18px !important; }
+[data-sidenav-island-root] .top-gradient,
+side-navigation-content .top-gradient { top: -2px !important; height: 18px !important; }
+`;
   var settings_default2 = definePlugin({
     id: "settings",
     name: "Settings",
@@ -57234,6 +57628,7 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
       ctx.provide("settingsUI", settingsUIApi);
       try {
         let openPluginDialog2 = function(id) {
+          ensureModalCss();
           const p3 = kernel.plugin(id);
           if (!p3) return;
           const schema = p3.def.settings ?? {};
@@ -57481,6 +57876,7 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
           refresh();
           setTimeout(() => search2.focus());
         }, openSettings4 = function(tabId = lastTab, pluginId) {
+          ensureModalCss();
           const resolvedTabId = normalizeTabId(tabId) ?? lastTab;
           if (open) {
             open.select(resolvedTabId);
@@ -57545,7 +57941,13 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
         var openPluginDialog = openPluginDialog2, panel = panel2, pluginsTab = pluginsTab2, openSettings3 = openSettings4;
         const kernel = ctx.use("kernel");
         const ui = ctx.use("ui");
-        ctx.css(settings_default);
+        ctx.css(SIDENAV_LAUNCHER_CSS);
+        let modalCssLoaded = false;
+        const ensureModalCss = () => {
+          if (modalCssLoaded) return;
+          modalCssLoaded = true;
+          ctx.css(settings_default);
+        };
         settingsUIApi.registerTab = (tab) => {
           tabs.set(tab.id, tab);
           kernel.emit("settings:tabs-changed", tab.id);
@@ -57749,7 +58151,18 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
           );
           ctx.cleanup(
             gemini.watch(gemini.SEL.accountFooter, (footer) => {
-              const place2 = () => placeSidenavSettingsEntry(entry, footer);
+              const place2 = () => {
+                placeSidenavSettingsEntry(entry, footer);
+                footer.setAttribute?.("data-ggpp-sidenav-footer", "1");
+                const prev = footer.previousElementSibling;
+                if (prev && prev.tagName === "NAV") {
+                  prev.setAttribute?.("data-ggpp-sidenav-nav", "1");
+                }
+                const wrap2 = entry.parentElement;
+                if (wrap2?.classList?.contains?.("mavatar-settings-button-wrapper")) {
+                  wrap2.setAttribute?.("data-ggpp-sidenav-wrap", "1");
+                }
+              };
               place2();
               const mo3 = new MutationObserver(place2);
               mo3.observe(footer, { childList: true, subtree: true });
@@ -61699,12 +62112,7 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
         .bottom-gradient,
         .scrim,
         .top-scrim,
-        .bottom-scrim,
-        [class*="fade" i],
-        [class*="gradient" i],
-        [class*="scrim" i],
-        [class*="mask" i],
-        [class*="vignette" i]
+        .bottom-scrim
       ),
       [${CLEAN_BG_ATTR}="1"] {
         background: transparent !important;
@@ -61720,14 +62128,15 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
         .thoughts-preview,
         .tool-call-container,
         .tool-calls-container,
-        [class*="thought" i],
-        [class*="thinking" i],
-        [class*="tool" i],
-        [class*="scroll" i],
-        [class*="preview" i],
-        [class*="fade" i],
-        [class*="gradient" i],
-        [class*="scrim" i]
+        .fade-overlay,
+        .top-fade,
+        .bottom-fade,
+        .gradient-overlay,
+        .top-gradient,
+        .bottom-gradient,
+        .scrim,
+        .top-scrim,
+        .bottom-scrim
       )::before,
       ${THINKING_SCOPED_HOST_SEL} :is(
         .thoughts-content,
@@ -61737,14 +62146,15 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
         .thoughts-preview,
         .tool-call-container,
         .tool-calls-container,
-        [class*="thought" i],
-        [class*="thinking" i],
-        [class*="tool" i],
-        [class*="scroll" i],
-        [class*="preview" i],
-        [class*="fade" i],
-        [class*="gradient" i],
-        [class*="scrim" i]
+        .fade-overlay,
+        .top-fade,
+        .bottom-fade,
+        .gradient-overlay,
+        .top-gradient,
+        .bottom-gradient,
+        .scrim,
+        .top-scrim,
+        .bottom-scrim
       )::after,
       [${CLEAN_PSEUDO_ATTR}="1"]::before,
       [${CLEAN_PSEUDO_ATTR}="1"]::after {
@@ -61763,12 +62173,10 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
         .thinking-content,
         .thoughts-preview,
         .thoughts-content-expanded,
-        .mat-expansion-panel-body,
-        [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])) > :not(:first-child),
-        [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])) > :not(:first-child)
+        .mat-expansion-panel-body
       ),
-      [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])) > :not(:first-child),
-      [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])) > :not(:first-child),
+      [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])) > :is(div, section):not(:first-child),
+      [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])) > :is(div, section):not(:first-child),
       spark-thinking-steps:not(:has([aria-expanded="false"])) .thinking-collapsible {
         overflow-y: auto !important;
         overscroll-behavior: contain;
@@ -61781,12 +62189,10 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
           .thinking-content,
           .thoughts-preview,
           .thoughts-content-expanded,
-          .mat-expansion-panel-body,
-          [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])) > :not(:first-child),
-          [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])) > :not(:first-child)
+          .mat-expansion-panel-body
         ),
-        [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])) > :not(:first-child),
-        [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])) > :not(:first-child),
+        [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])) > :is(div, section):not(:first-child),
+        [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])) > :is(div, section):not(:first-child),
         spark-thinking-steps:not(:has([aria-expanded="false"])) .thinking-collapsible {
           scrollbar-width: thin;
           scrollbar-color: color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 24%, transparent) transparent;
@@ -61816,9 +62222,7 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
         .thoughts-container[aria-expanded="true"],
         .mat-expanded .mat-expansion-panel-body,
         [data-expanded="true"] .thoughts-content,
-        .thoughts-content:not(.collapsed),
-        [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child),
-        [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child)
+        .thoughts-content:not(.collapsed)
       ),
       [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child),
       [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child),

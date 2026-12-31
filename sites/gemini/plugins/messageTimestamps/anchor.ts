@@ -12,6 +12,9 @@ const IGNORED_TEXT_ANCESTOR_SEL = [
   ".cdk-visually-hidden",
   ".sr-only",
   ".visually-hidden",
+  "[class*='screen-reader' i]",
+  "[data-testid*='screen-reader' i]",
+  "[data-test-id*='screen-reader' i]",
   "[hidden]",
   "[style*='font-variation-settings']",
   "script",
@@ -70,9 +73,39 @@ function isIgnoredTextParent(el: Element, host: Element): boolean {
       /* detached */
     }
   }
-  if (typeof el.getBoundingClientRect === "function") {
-    const r = el.getBoundingClientRect();
-    if (r.width <= 2 && r.height <= 2) return true;
+  // Walk up to `host` to detect StyleX / Angular visually-hidden screen-reader wrappers
+  // (e.g. `width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); clip-path: inset(50%)`)
+  // while never discarding `0x0` `display: contents` ancestor wrappers.
+  let cur: Element | null = el;
+  for (let depth = 0; depth < 6 && cur && cur !== host; depth++, cur = cur.parentElement) {
+    const isSelf = depth === 0;
+    if (typeof getComputedStyle === "function") {
+      try {
+        const cs = getComputedStyle(cur);
+        if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0") return true;
+        const clip = (cs.clip || "").replace(/\s+/g, "");
+        if (clip === "rect(0px,0px,0px,0px)" || clip === "rect(0,0,0,0)") return true;
+        const clipPath = cs.clipPath || "";
+        if (clipPath.includes("inset(50%)") || clipPath.includes("inset(100%)")) return true;
+        if (typeof cur.getBoundingClientRect === "function") {
+          const r = cur.getBoundingClientRect();
+          if (isSelf && r.width <= 2 && r.height <= 2) return true;
+          if (!isSelf && r.width > 0 && r.width <= 2 && r.height > 0 && r.height <= 2) return true;
+          if (
+            ((r.width > 0 && r.width <= 2) || (r.height > 0 && r.height <= 2)) &&
+            (cs.overflow === "hidden" || cs.overflowX === "hidden")
+          ) {
+            return true;
+          }
+        }
+      } catch {
+        /* detached */
+      }
+    } else if (typeof cur.getBoundingClientRect === "function") {
+      const r = cur.getBoundingClientRect();
+      if (isSelf && r.width <= 2 && r.height <= 2) return true;
+      if (!isSelf && r.width > 0 && r.width <= 2 && r.height > 0 && r.height <= 2) return true;
+    }
   }
   return false;
 }
@@ -253,14 +286,16 @@ export function resolveModelTimestampStart(
   const textStart = resolveFirstVisibleTextStart(host, boxLeft, hostPaddingLeft);
   if (textStart !== null && textStart.offset > 0) return textStart.offset;
 
-  // Guard against a stray 0px text node or unmeasured range shadowing a centered
-  // `<spark-thinking-steps>` header on Legacy Angular UI (`model-response` spans
-  // full width while `spark-thinking-steps` uses `margin: 0 auto`).
+  // Guard against a stray 0px text node (e.g. a full-width wrapper or screen-reader announcement)
+  // shadowing a centered thinking card/header across both Neon Island (`structured-thinking-card`,
+  // `spark-thinking-steps`, `chat-turn-thinking`) and Legacy Angular (`<spark-thinking-steps>`, `<model-thoughts>`).
   const sparkNodes = host.querySelectorAll(
-    "[data-testid='spark-thinking-steps-header'], spark-thinking-steps .thinking-header, spark-thinking-steps",
+    "[data-testid='structured-thinking-card-toggle'], [data-testid='structured-thinking-card'], [data-testid='spark-thinking-steps-header'], [data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-testid='subagents-status-row'], [data-testid='spark-acknowledgement-row'], spark-thinking-steps .thinking-header, spark-thinking-steps .spark-thinking-container, spark-thinking-steps, model-thoughts .thoughts-header",
   );
   for (let i = 0; i < sparkNodes.length; i++) {
-    const rect = sparkNodes[i].getBoundingClientRect();
+    const node = sparkNodes[i];
+    if (!node || typeof node.getBoundingClientRect !== "function") continue;
+    const rect = node.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) continue;
     const offset = Math.max(0, Math.round(rect.left - boxLeft - hostPaddingLeft));
     if (offset > 4) return offset;
@@ -269,8 +304,13 @@ export function resolveModelTimestampStart(
   if (textStart !== null && textStart.authoritative) return textStart.offset;
 
   const prioritySelectors = [
+    "[data-testid='structured-thinking-card-toggle']",
+    "[data-testid='structured-thinking-card']",
     "[data-testid='spark-thinking-steps-header']",
+    "[data-testid='spark-thinking-steps']",
+    "[data-testid='chat-turn-thinking']",
     "spark-thinking-steps .thinking-header",
+    "spark-thinking-steps .spark-thinking-container",
     "spark-thinking-steps",
     `${selectors.modelText} > *`,
     selectors.modelText,

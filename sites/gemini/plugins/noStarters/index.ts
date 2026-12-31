@@ -81,8 +81,8 @@ export const NO_STARTERS_CSS = `
     suggestion-block,
     suggestion,
     .bottom-section-container:has(suggestion-block, suggestion),
-    chat-spark-toggle ~ :not(input-container):not(:has(input-container)):not([data-chat-composer-dock]):not(:has([data-chat-composer-dock])):not(bard-mode-switcher):not(:has(bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar)):not(.blur-bg),
-    :has(> chat-spark-toggle) ~ :not(input-container):not(:has(input-container)):not([data-chat-composer-dock]):not(:has([data-chat-composer-dock])):not(bard-mode-switcher):not(:has(bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar)):not(.blur-bg),
+    chat-spark-toggle ~ div:not(input-container):not(:has(input-container)):not([data-chat-composer-dock]):not(:has([data-chat-composer-dock])):not(bard-mode-switcher):not(:has(bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar)):not(.blur-bg),
+    div:has(> chat-spark-toggle) ~ div:not(input-container):not(:has(input-container)):not([data-chat-composer-dock]):not(:has([data-chat-composer-dock])):not(bard-mode-switcher):not(:has(bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar)):not(.blur-bg),
     .zero-state-suggestions,
     zero-state-suggestions,
     suggested-prompts,
@@ -281,14 +281,14 @@ export default definePlugin({
   updated: "2026-12-12",
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
-    const styleEl = ctx.css(NO_STARTERS_CSS);
-    let rafId = 0;
-
     const isZeroStateActive = (): boolean => {
       const r = gemini.route();
       if (r.conversationId || !r.isHome) return false;
       return !document.querySelector(ISLAND_CONVERSATION_SEL);
     };
+    const styleEl = ctx.css(NO_STARTERS_CSS);
+    if (styleEl) styleEl.media = isZeroStateActive() ? "all" : "not all";
+    let rafId = 0;
 
     const sync = () => {
       rafId = 0;

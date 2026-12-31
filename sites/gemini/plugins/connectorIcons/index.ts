@@ -51,9 +51,9 @@ const ADAPTIVE_CLASS = "ggpp-ci-icon-adaptive";
 const NATIVE_CHIP_SEL =
   "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip";
 const EXPLICIT_CONFIRMATION_CARD_SEL =
-  "[data-testid='vega-consent-bubble'], [data-vega-card-slot='consent-card'], [data-testid='tool-consent-tombstone'], [data-test-id='generic-action-card'], tool-confirmation, mcp-tool-confirmation, extension-confirmation";
+  "[data-testid='vega-consent-bubble'], [data-vega-card-slot='consent-card'], [data-testid='tool-consent-tombstone'], [data-test-id='generic-action-card'], [data-testid*='consent-card' i], [data-test-id*='consent-card' i], [data-testid*='tool-confirmation' i], [data-test-id*='tool-confirmation' i], tool-confirmation, mcp-tool-confirmation, extension-confirmation";
 const CONSENT_BUTTON_SCOPE_SEL =
-  "model-response button, [data-test-id='model-response'] button, [data-testid='model-response'] button, [data-testid='latest-turn-exchange'] button, [data-vega-turn-key] button, .conversation-container button, article button";
+  "model-response button, model-response [role='button'], [data-test-id='model-response'] button, [data-test-id='model-response'] [role='button'], [data-testid='model-response'] button, [data-testid='model-response'] [role='button'], [data-testid='latest-turn-exchange'] button, [data-testid='latest-turn-exchange'] [role='button'], [data-vega-turn-key] button, [data-vega-turn-key] [role='button'], .conversation-container button, .conversation-container [role='button'], infinite-scroller button, article button";
 const EXCLUDED_CHIP_ANCESTOR_SEL =
   "input-container, input-area-v2, [data-chat-composer-dock], #at-mentions-v2-panel, .at-mentions-v2-panel, .at-mentions-menu-redesign-panel, at-mentions-menu, at-mention-menu, mention-menu, top-bar-actions, [data-testid='chat-mobile-header'], side-navigation-content, [data-sidenav-island-root], modular-zero-state";
 const MO_SKIP_ANCESTOR_SEL =
@@ -390,17 +390,22 @@ export function collectConfirmationCards(root: ParentNode): ConfirmationCardCand
 
     let cur: HTMLElement | null = btn.parentElement;
     let chosen: HTMLElement | null = null;
-    for (let depth = 0; depth < 8 && cur; depth++, cur = cur.parentElement) {
+    let chosenHasTitle = false;
+    for (let depth = 0; depth < 14 && cur; depth++, cur = cur.parentElement) {
       const tag = (cur.tagName ?? "").toLowerCase();
       if (
         tag === "body" ||
         tag === "main" ||
         tag === "article" ||
         tag === "model-response" ||
+        tag === "model-response-content" ||
+        tag === "structured-content-container" ||
         tag === "message-content" ||
         cur.classList?.contains("markdown") ||
         cur.classList?.contains("markdown-main-panel") ||
         cur.classList?.contains("conversation-container") ||
+        cur.classList?.contains("response-container") ||
+        cur.classList?.contains("response-content") ||
         cur.getAttribute?.("data-testid") === "model-response" ||
         cur.getAttribute?.("data-test-id") === "model-response" ||
         cur.getAttribute?.("data-testid") === "latest-turn-exchange" ||
@@ -410,29 +415,40 @@ export function collectConfirmationCards(root: ParentNode): ConfirmationCardCand
       }
       if (cur.matches?.(EXPLICIT_CONFIRMATION_CARD_SEL)) {
         chosen = cur;
+        chosenHasTitle = true;
         break;
       }
       const fullText = (cur.textContent ?? "").replace(/\s+/g, " ").trim();
-      if (!chosen && fullText.length > btnText.length + 6) {
+      if (fullText.length > btnText.length + 6 && fullText.length <= 800) {
         const hasPrompt = CONSENT_PROMPT_TEXT_RE.test(fullText);
         const innerBtns = Array.from(cur.querySelectorAll?.("button, [role='button']") ?? []);
         const btnCombinedLen = innerBtns.reduce((acc, b) => acc + ((b.textContent ?? "").trim().length), 0);
         if (hasPrompt || (innerBtns.length >= 2 && fullText.length > btnCombinedLen + 4)) {
-          chosen = cur;
+          if (!chosen) {
+            chosen = cur;
+            chosenHasTitle = Boolean(findConfirmationCardTitleTarget(cur, true));
+          } else if (!chosenHasTitle && findConfirmationCardTitleTarget(cur, true)) {
+            // Upgrade from an inner body/footer wrapper (prompt + buttons only) to the outer Legacy Angular
+            // card shell that also contains the top header row (e.g. `Tabbit MCP`).
+            chosen = cur;
+            chosenHasTitle = true;
+          }
         }
       }
     }
     if (chosen) addCard(chosen, true);
   }
 
-  // Deduplicate nested matches: prefer explicit card roots or innermost complete consent cards.
+  // Deduplicate nested matches: prefer explicit card roots or innermost complete consent cards that carry a title.
   const entries = Array.from(cardMap.entries()).map(([card, verifiedConsent]) => ({ card, verifiedConsent }));
-  return entries.filter(({ card }) => {
+  return entries.filter(({ card, verifiedConsent }) => {
+    const outerHasTitle = verifiedConsent ? Boolean(findConfirmationCardTitleTarget(card, true)) : false;
     return !entries.some(
       (other) =>
         other.card !== card &&
         other.verifiedConsent &&
         card.contains?.(other.card) &&
+        (!outerHasTitle || Boolean(findConfirmationCardTitleTarget(other.card, true))) &&
         !card.matches?.("[data-testid='tool-consent-tombstone'], [data-test-id='generic-action-card']"),
     );
   });
@@ -505,7 +521,10 @@ export function findConfirmationCardTitleTarget(
       if (parentTxt.length > anchorTxt.length + 4) continue;
     }
     const nonOwnChildren = Array.from(el.children ?? []).filter(
-      (c) => !c.classList?.contains(CARD_ICON_CLASS) && !c.hasAttribute?.("data-ggpp-own"),
+      (c) =>
+        !c.classList?.contains(CARD_ICON_CLASS) &&
+        !c.hasAttribute?.("data-ggpp-own") &&
+        ((c.textContent ?? "").trim().length > 0 || Boolean(c.querySelector?.("img, svg, button, [role='button']"))),
     );
     if (nonOwnChildren.length > 0) continue;
 
@@ -546,7 +565,12 @@ export function findConfirmationCardTitleTarget(
           `:scope > img:not(.${ADAPTIVE_CLASS}):not([data-ggpp-own])`,
         ) ??
         null;
-      if (img && !(img.complete && img.naturalWidth === 0)) {
+      if (
+        img &&
+        (img as HTMLElement).hidden !== true &&
+        img.getAttribute?.("aria-hidden") !== "true" &&
+        !(img.complete && img.naturalWidth === 0)
+      ) {
         const src = sanitizeIconUrl((img.getAttribute("src") ?? img.src ?? "").trim());
         if (src) {
           nativeLogoImg = img;
@@ -768,6 +792,7 @@ export default definePlugin({
         display: inline-flex !important;
         align-items: center !important;
         gap: 7px !important;
+        vertical-align: middle;
       }
       .${CARD_ICON_CLASS} {
         display: inline-flex;
@@ -775,7 +800,7 @@ export default definePlugin({
         justify-content: center;
         width: 18px;
         height: 18px;
-        flex: 0 0 auto;
+        flex: 0 0 18px;
         color: var(--ggpp-ci-color, #8ab4f8);
       }
       .${CARD_ICON_CLASS} svg,
@@ -1457,9 +1482,19 @@ export default definePlugin({
       const lookup = getLookupContext();
       const isDark = Boolean(lookup.isDark);
 
+      let hasPendingConsentTitle = false;
       for (const { card, verifiedConsent } of cards) {
         const target = findConfirmationCardTitleTarget(card, verifiedConsent, knownNames);
-        if (!target) continue;
+        if (!target) {
+          if (verifiedConsent) {
+            const tries = (pendingConsentCardRetries.get(card) ?? 0) + 1;
+            if (tries <= 2) {
+              pendingConsentCardRetries.set(card, tries);
+              hasPendingConsentTitle = true;
+            }
+          }
+          continue;
+        }
         const { titleEl, connectorName, nativeLogoImg, nativeLogoUrl } = target;
         if (nativeLogoUrl) {
           recordNativeIcon(connectorName, nativeLogoUrl);
@@ -1519,8 +1554,12 @@ export default definePlugin({
         titleEl.setAttribute("data-ggpp-ci-sig", sig);
         enhancedCardTitles.add(titleEl);
       }
+      if (hasPendingConsentTitle) {
+        ctx.setTimeout(() => scheduleSweep(), 220);
+      }
     };
 
+    const pendingConsentCardRetries = new WeakMap<HTMLElement, number>();
     let mutating = false;
     const withMutating = (fn: () => void) => {
       if (mutating) return;
@@ -1723,8 +1762,9 @@ export default definePlugin({
             if (sEl.closest?.(MO_SKIP_ANCESTOR_SEL)) continue;
             if (
               sEl.tagName === "BUTTON" ||
+              sEl.getAttribute?.("role") === "button" ||
               sEl.matches?.(EXPLICIT_CONFIRMATION_CARD_SEL) ||
-              sEl.querySelector?.("button") ||
+              sEl.querySelector?.("button, [role='button']") ||
               sEl.querySelector?.(EXPLICIT_CONFIRMATION_CARD_SEL)
             ) {
               needsScheduled = true;
@@ -1735,7 +1775,9 @@ export default definePlugin({
         }
         const t = r.target as Element | null;
         if (t?.closest?.(MO_SKIP_ANCESTOR_SEL)) continue;
-        const hostQuery = t?.closest?.<HTMLElement>(gemini.SEL.userQuery) ?? null;
+        const hostQuery = t?.closest?.("user-query, [data-test-id='user-query'], [data-testid='user-query'], [role='region']")
+          ? (t.closest<HTMLElement>(gemini.SEL.userQuery) ?? null)
+          : null;
         if (hostQuery) {
           syncQueries.add(hostQuery);
           continue;
@@ -1767,8 +1809,9 @@ export default definePlugin({
           if (isStreamingOrEditorNode(el)) {
             if (
               el.tagName === "BUTTON" ||
+              el.getAttribute?.("role") === "button" ||
               el.matches?.(EXPLICIT_CONFIRMATION_CARD_SEL) ||
-              el.querySelector?.("button") ||
+              el.querySelector?.("button, [role='button']") ||
               el.querySelector?.(EXPLICIT_CONFIRMATION_CARD_SEL)
             ) {
               needsScheduled = true;

@@ -163,14 +163,14 @@ export function startPreferTask(ctx: Parameters<NonNullable<Parameters<typeof de
       document;
 
     const hasConversationTurns = (): boolean =>
-      !!gemini.q(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}`) || gemini.isGenerating();
+      !!gemini.q("user-query, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-test-id='user-prompt-content'], model-response, [data-test-id='model-response'], [data-testid='model-response'], [data-model-response-turn-id]") || gemini.isGenerating();
 
     const findControls = (): { chat: HTMLElement | null; task: HTMLElement | null; isSpark: boolean } => {
       const sparkTaskBtn =
         gemini.q(gemini.SEL.sparkTaskButton) ??
         gemini
           .qa(`${gemini.SEL.sparkToggle} button`)
-          .find((el) => (el.getAttribute("jslog") ?? "").trim().startsWith(TASK_VE_JSLOG_PREFIX) || TASK_LABEL.test(`${el.innerText} ${el.getAttribute("aria-label") ?? ""}`)) ??
+          .find((el) => (el.getAttribute("jslog") ?? "").trim().startsWith(TASK_VE_JSLOG_PREFIX) || TASK_LABEL.test(`${taskToggleName(el)} ${el.getAttribute("aria-label") ?? ""}`)) ??
         null;
       if (sparkTaskBtn && isVisible(sparkTaskBtn)) {
         const sparkChatBtn =

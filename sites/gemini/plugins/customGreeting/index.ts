@@ -280,9 +280,15 @@ export default definePlugin({
       return el;
     };
 
+    let cachedStyleEl: HTMLElement | null = null;
+    let cachedStyleCls = "";
+    let cachedTypography: { font: string; color: string; letterSpacing: string; margin: string } | null = null;
+    const FAST_TURN_SEL =
+      "user-query, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-test-id='user-prompt-content'], model-response, [data-test-id='model-response'], [data-testid='model-response'], [data-model-response-turn-id]";
+
     const syncHomeGreeting = () => {
       withMutationGuard(() => {
-        const isHome = gemini.route().isHome && !gemini.q(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}`);
+        const isHome = gemini.route().isHome && !gemini.q(FAST_TURN_SEL);
         if (!isHome) {
           clearHomeGreeting();
           return;
@@ -301,7 +307,17 @@ export default definePlugin({
           const classes = [...primary.classList]
             .filter((c) => !c.startsWith("ggpp-") && c !== "greeting-headline")
             .join(" ");
-          const cs = getComputedStyle(primary);
+          if (cachedStyleEl !== primary || cachedStyleCls !== classes || !cachedTypography) {
+            const cs = getComputedStyle(primary);
+            cachedStyleEl = primary;
+            cachedStyleCls = classes;
+            cachedTypography = {
+              font: cs.font,
+              color: cs.color,
+              letterSpacing: cs.letterSpacing,
+              margin: cs.margin,
+            };
+          }
           if (!activeView) {
             activeView = makeView(classes);
           } else {
@@ -309,12 +325,7 @@ export default definePlugin({
             const nextCls = `ggpp-greeting${classes ? ` ${classes}` : ""}${clickable}`;
             if (activeView.className !== nextCls) activeView.className = nextCls;
           }
-          Object.assign(activeView.style, {
-            font: cs.font,
-            color: cs.color,
-            letterSpacing: cs.letterSpacing,
-            margin: cs.margin,
-          });
+          Object.assign(activeView.style, cachedTypography);
           for (const n of natives) {
             hideNative(n);
             hiddenOriginals.add(n);

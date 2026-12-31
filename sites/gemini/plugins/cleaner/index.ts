@@ -31,7 +31,7 @@ const RULES = {
     `[data-testid*='new-model-promo' i]${SAFE_CONTAINER_GUARD}`,
     `:is([data-chat-island-root], [data-chat-container]):not(:has([data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'])) :is([data-testid*='promo' i], [data-test-id*='promo' i])${SAFE_CONTAINER_GUARD}`,
     `[${CLEANER_PROMO_ATTR}='1']`,
-    `:is(div, span)${SAFE_CONTAINER_GUARD}:not([data-chat-island-root]):not([data-chat-container]):has(> [${CLEANER_PROMO_ATTR}='1']:only-child)`,
+    `:is(modular-zero-state, [data-chat-island-root], [data-chat-container]) :is(div, span):has(> [${CLEANER_PROMO_ATTR}='1']:only-child)${SAFE_CONTAINER_GUARD}:not([data-chat-island-root]):not([data-chat-container])`,
   ],
   hideGetApp: [
     "desktop-get-app-button",
@@ -328,7 +328,8 @@ export default definePlugin({
         if (watchPromo && !promoChanged) {
           if (!checkedHome) {
             checkedHome = true;
-            isHome = !document.querySelector(TURN_SEL);
+            const path = typeof location !== "undefined" ? location.pathname : "/app";
+            isHome = !/^\/(?:u\/\d+\/)?app\/[^/?#]+/.test(path) && !document.querySelector(TURN_SEL);
           }
           if (isHome) {
             if (target?.closest?.(HOME_PROMO_SCOPE_SEL)) {
