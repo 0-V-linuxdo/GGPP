@@ -6,6 +6,7 @@ import { readableText, type GeminiApi } from "../gemini";
 import { sameConversationId } from "../gemini/generationState";
 import type { MenusApi } from "../menus";
 import { getRelayThinkingPatchEpoch } from "../taskThinking/taskThinkingSubmenu";
+import { resolveModelTimestampStart } from "../messageTimestamps/anchor";
 import {
   extractIdsFromGrf1,
   getModelCatalog,
@@ -65,11 +66,38 @@ const RICH_REPLY_CONTENT_SEL = [
   "iframe",
   "table",
   "pre",
+  "inline-preview",
   "immersive-entry-chip",
   "[data-testid*='immersive' i]",
   "[data-test-id*='immersive' i]",
   "[data-testid*='attachment' i]",
   "[data-testid*='artifact' i]",
+  "gem-banner",
+  "tool-call-confirmation",
+  "tool-confirmation",
+  "mcp-tool-confirmation",
+  "extension-confirmation",
+  "mcp-tool-consent-card",
+  "[data-testid*='consent-card' i]",
+  "[data-test-id*='consent-card' i]",
+  "[data-testid*='tool-confirmation' i]",
+  "[data-test-id*='tool-confirmation' i]",
+  "[data-testid='vega-consent-bubble']",
+  "[data-vega-card-slot='consent-card']",
+  "[data-testid='subagents-status-row']",
+  "[data-test-id='subagents-status-row']",
+  "[data-testid='subagent-status']",
+  "spark-thinking-steps .thinking-header.done",
+  "spark-thinking-steps",
+  "model-thoughts",
+  "[data-testid='structured-thinking-card']",
+  "[data-test-id='structured-thinking-card']",
+  "[data-testid='chat-turn-thinking']",
+  "[data-test-id='chat-turn-thinking']",
+  ".error-message",
+  ".response-error",
+  "[data-test-id='error-message']",
+  "[data-testid='error-message']",
 ].join(", ");
 
 function countNativeActionButtons(
@@ -796,10 +824,22 @@ export const responseModelDef = {
       body.ggpp-immersive-open .${BADGE_CLASS},
       body.ggpp-immersive-open .${FALLBACK_ACTION_BAR_CLASS} { display: none !important; }
       @media print { .${FALLBACK_ACTION_BAR_CLASS} { display: none !important; } }
+      .enable-lr26-response-chrome-updates model-response message-actions,
+      .enable-lr26-response-chrome-updates .message-actions-hover-boundary message-actions,
+      .enable-lr26-response-chrome-updates .message-actions-hover-boundary .hide-action-bar,
+      model-response message-actions,
+      model-response .response-container-footer,
+      model-response .actions-container-v2,
+      model-response .buttons-container-v2,
       model-response message-actions.hide-action-bar,
+      .message-actions-hover-boundary message-actions,
+      .message-actions-hover-boundary .response-container-footer,
+      .message-actions-hover-boundary .actions-container-v2,
+      .message-actions-hover-boundary .buttons-container-v2,
       .message-actions-hover-boundary message-actions.hide-action-bar,
       .message-actions-hover-boundary .hide-action-bar,
-      [data-testid="chat-response-action-bar"]:not([data-test-id="user-query"] *, [data-testid="user-query"] *) {
+      [data-testid="chat-response-action-bar"]:not([data-test-id="user-query"] *, [data-testid="user-query"] *),
+      [data-test-id="chat-response-action-bar"]:not([data-test-id="user-query"] *, [data-testid="user-query"] *) {
         opacity: 1 !important;
         visibility: visible !important;
         pointer-events: auto !important;
@@ -807,11 +847,15 @@ export const responseModelDef = {
       .${FALLBACK_ACTION_BAR_CLASS} {
         display: flex;
         align-items: center;
+        justify-content: flex-start;
+        align-self: stretch;
+        width: 100%;
         flex-wrap: wrap;
         gap: 0;
         min-height: 32px;
         margin-top: 4px;
-        margin-inline-start: -6px;
+        margin-inline-start: var(--ggpp-fb-optical, -6px);
+        padding-inline-start: var(--ggpp-fb-start, 0px);
         box-sizing: border-box;
         opacity: 1;
         visibility: visible;
@@ -904,16 +948,44 @@ export const responseModelDef = {
 
     const USER_QUERY_SCOPE_SEL = "user-query, [data-test-id='user-query'], [data-testid='user-query']";
 
+    const hasUsableNativeActionButtons = (bar: HTMLElement | null | undefined): bar is HTMLElement => {
+      if (!bar) return false;
+      if (countNativeActionButtons(bar) < 1) return false;
+      if (typeof bar.querySelectorAll !== "function") return true;
+      const list = bar.querySelectorAll<HTMLElement>("button, [role='button']");
+      for (let i = 0; i < list.length; i++) {
+        const btn = list[i];
+        const cls = btn?.getAttribute?.("class") ?? "";
+        if (
+          btn?.classList?.contains?.("ggpp-star-btn") ||
+          btn?.hasAttribute?.("data-ggpp-own") ||
+          /\bggpp-(?:star-btn|fallback-(?:copy|like|dislike|feedback)-btn|rmc-empty-trigger|rmc-moved-inline)\b/.test(cls)
+        ) {
+          continue;
+        }
+        if ((btn as HTMLButtonElement).hidden || btn?.hasAttribute?.("hidden")) continue;
+        if (typeof getComputedStyle === "function" && bar.isConnected === true) {
+          try {
+            if (getComputedStyle(btn).display === "none") continue;
+          } catch {
+            /* ignore synthetic test stubs */
+          }
+        }
+        return true;
+      }
+      return false;
+    };
+
     const findNativeActionBarForResponse = (response: Element): HTMLElement | null => {
       const inner = response.querySelector?.<HTMLElement>(gemini.SEL.responseActions) ?? null;
-      if (inner) return inner;
+      if (hasUsableNativeActionButtons(inner)) return inner;
       let sib = (response as HTMLElement).nextElementSibling as HTMLElement | null;
       while (sib) {
         if (sib.matches?.(gemini.SEL.modelResponse) || sib.matches?.(USER_QUERY_SCOPE_SEL)) break;
         if (!sib.hasAttribute?.("data-ggpp-own") && !sib.classList?.contains?.(FALLBACK_ACTION_BAR_CLASS)) {
-          if (sib.matches?.(gemini.SEL.responseActions)) return sib;
+          if (sib.matches?.(gemini.SEL.responseActions) && hasUsableNativeActionButtons(sib)) return sib;
           const nested = sib.querySelector?.<HTMLElement>(gemini.SEL.responseActions) ?? null;
-          if (nested && !nested.closest?.(USER_QUERY_SCOPE_SEL)) return nested;
+          if (nested && !nested.closest?.(USER_QUERY_SCOPE_SEL) && hasUsableNativeActionButtons(nested)) return nested;
         }
         sib = sib.nextElementSibling as HTMLElement | null;
       }
@@ -921,18 +993,36 @@ export const responseModelDef = {
         gemini.SEL.conversationTurn || "[data-testid='latest-turn-exchange'], [data-turn-id], .conversation-container";
       const turnWrap = response.closest?.<HTMLElement>(turnSel) ?? response.parentElement;
       if (!turnWrap || turnWrap === response) return null;
-      const siblingResponses = turnWrap.querySelectorAll?.(gemini.SEL.modelResponse);
-      if (siblingResponses && siblingResponses.length > 1) return null;
+      const siblingResponses = Array.from(turnWrap.querySelectorAll?.<HTMLElement>(gemini.SEL.modelResponse) ?? []);
+      if (siblingResponses.length > 1) {
+        if (typeof response.compareDocumentPosition !== "function") return null;
+        const myIdx = siblingResponses.indexOf(response as HTMLElement);
+        const nextResp = myIdx >= 0 ? siblingResponses[myIdx + 1] ?? null : null;
+        const bars = Array.from(turnWrap.querySelectorAll?.<HTMLElement>(gemini.SEL.responseActions) ?? []);
+        for (const cand of bars) {
+          if (cand.closest?.(USER_QUERY_SCOPE_SEL) || !hasUsableNativeActionButtons(cand)) continue;
+          const afterResp = Boolean(response.compareDocumentPosition(cand) & 4 /* DOCUMENT_POSITION_FOLLOWING */);
+          const beforeNext =
+            !nextResp || Boolean(cand.compareDocumentPosition(nextResp) & 4 /* DOCUMENT_POSITION_FOLLOWING */);
+          if (afterResp && beforeNext) return cand;
+        }
+        return null;
+      }
       const bar = turnWrap.querySelector?.<HTMLElement>(gemini.SEL.responseActions) ?? null;
       if (bar && bar.closest?.(USER_QUERY_SCOPE_SEL)) {
         return null;
       }
-      return bar;
+      return hasUsableNativeActionButtons(bar) ? bar : null;
     };
 
     const getFallbackBarForResponse = (response: Element): HTMLElement | null => {
       const tracked = fallbackBarByResponse.get(response);
       if (tracked && tracked.isConnected !== false && tracked.parentElement) return tracked;
+      const innerFb = response.querySelector?.<HTMLElement>(`.${FALLBACK_ACTION_BAR_CLASS}`) ?? null;
+      if (innerFb) {
+        fallbackBarByResponse.set(response, innerFb);
+        return innerFb;
+      }
       const nextSib = (response as HTMLElement).nextElementSibling as HTMLElement | null;
       if (nextSib?.classList?.contains?.(FALLBACK_ACTION_BAR_CLASS)) {
         fallbackBarByResponse.set(response, nextSib);
@@ -973,6 +1063,7 @@ export const responseModelDef = {
       fallbackBarByResponse.delete(response);
       if (!fb) return;
       mountedFallbackBars.delete(fb);
+      unobserveFallbackAlignment(response, fb);
       if (nativeBar) {
         const nativeHost = pickActionHost(nativeBar);
         const starBtn = fb.querySelector?.<HTMLElement>(".ggpp-star-btn");
@@ -1201,6 +1292,122 @@ export const responseModelDef = {
       return bar;
     };
 
+    const fallbackObservedEls = new Set<Element>();
+    const syncFallbackBarAlignment = (response: Element, bar: HTMLElement) => {
+      try {
+        if (
+          typeof response.getBoundingClientRect !== "function" ||
+          typeof bar.getBoundingClientRect !== "function"
+        ) {
+          return;
+        }
+        const respRect = response.getBoundingClientRect();
+        const barRect = bar.getBoundingClientRect();
+        if (respRect.width <= 0 || barRect.width <= 0) return;
+
+        const isRtl =
+          typeof getComputedStyle === "function" &&
+          (() => {
+            try {
+              return getComputedStyle(bar).direction === "rtl";
+            } catch {
+              return false;
+            }
+          })();
+        if (isRtl) {
+          bar.style?.removeProperty?.("--ggpp-fb-start");
+          bar.style?.removeProperty?.("--ggpp-fb-optical");
+          return;
+        }
+        const curOpticalRaw = bar.style?.getPropertyValue?.("--ggpp-fb-optical")?.trim() ?? "";
+        const parsedOptical = curOpticalRaw !== "" ? parseFloat(curOpticalRaw) : Number.NaN;
+        const effectiveOptical = Number.isFinite(parsedOptical) ? parsedOptical : -6;
+        const barBaseLeft = barRect.left - effectiveOptical;
+
+        const tsRaw = (response as HTMLElement).style?.getPropertyValue?.("--ggpp-ts-start")?.trim() ?? "";
+        const parsedTs = tsRaw !== "" ? parseFloat(tsRaw) : Number.NaN;
+        let innerOffset = Number.isFinite(parsedTs) && parsedTs > 0 ? parsedTs : null;
+        if (innerOffset === null) {
+          innerOffset =
+            resolveModelTimestampStart(response as unknown as Parameters<typeof resolveModelTimestampStart>[0], respRect.left, {
+              modelText: gemini.SEL?.modelText ?? ".markdown",
+              thoughts: gemini.SEL?.thoughts ?? "model-thoughts",
+            }) ?? (Number.isFinite(parsedTs) ? parsedTs : 0);
+        }
+
+        // First visible 32x32 icon button centers a 20x20 glyph ((32 - 20) / 2 = 6px).
+        // Place the button box 6px left of the column start so the glyph edge sits flush at `respRect.left + innerOffset`.
+        const targetBtnLeft = Math.round(respRect.left + innerOffset - 6);
+        const delta = targetBtnLeft - Math.round(barBaseLeft);
+        if (delta >= 0 && delta < barRect.width) {
+          bar.style?.setProperty?.("--ggpp-fb-start", `${delta}px`);
+          bar.style?.setProperty?.("--ggpp-fb-optical", "0px");
+        } else {
+          bar.style?.setProperty?.("--ggpp-fb-start", "0px");
+          bar.style?.setProperty?.("--ggpp-fb-optical", `${Math.max(-12, Math.min(0, delta))}px`);
+        }
+      } catch {
+        /* detached / stubbed test node */
+      }
+    };
+
+    const syncAllFallbackBarAlignments = () => {
+      for (const bar of mountedFallbackBars) {
+        if (bar.isConnected === false) {
+          mountedFallbackBars.delete(bar);
+          continue;
+        }
+        const owner = resolveOwnerResponseForBar(bar);
+        if (owner) syncFallbackBarAlignment(owner, bar);
+      }
+    };
+
+    let fbAlignRaf = 0;
+    const scheduleFallbackBarAlignments = () => {
+      if (fbAlignRaf) return;
+      if (typeof requestAnimationFrame === "function") {
+        fbAlignRaf = requestAnimationFrame(() => {
+          fbAlignRaf = 0;
+          syncAllFallbackBarAlignments();
+        });
+      } else {
+        syncAllFallbackBarAlignments();
+      }
+    };
+
+    const fallbackAlignRo =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            scheduleFallbackBarAlignments();
+          })
+        : null;
+
+    const observeFallbackAlignment = (response: Element, bar: HTMLElement) => {
+      if (!fallbackAlignRo) return;
+      try {
+        if (!fallbackObservedEls.has(response)) {
+          fallbackAlignRo.observe(response);
+          fallbackObservedEls.add(response);
+        }
+        if (!fallbackObservedEls.has(bar)) {
+          fallbackAlignRo.observe(bar);
+          fallbackObservedEls.add(bar);
+        }
+      } catch {
+        /* ignore non-DOM test stubs */
+      }
+    };
+
+    const unobserveFallbackAlignment = (response: Element, bar: HTMLElement) => {
+      if (!fallbackAlignRo) return;
+      try {
+        if (fallbackObservedEls.delete(response)) fallbackAlignRo.unobserve(response);
+        if (fallbackObservedEls.delete(bar)) fallbackAlignRo.unobserve(bar);
+      } catch {
+        /* ignore */
+      }
+    };
+
     const ensureFallbackCopyMounted = (fb: HTMLElement, response: HTMLElement) => {
       if (fb.querySelector?.(".ggpp-fallback-copy-btn")) return;
       const copyBtn = createFallbackCopyButton(response);
@@ -1222,10 +1429,13 @@ export const responseModelDef = {
       explicitNativeBar?: HTMLElement | null,
       settleDelayElapsed = false,
     ): HTMLElement | null => {
-      const nativeBar =
+      const nativeCandidate =
         explicitNativeBar && !explicitNativeBar.classList?.contains?.(FALLBACK_ACTION_BAR_CLASS)
           ? explicitNativeBar
-          : findNativeActionBarForResponse(response);
+          : null;
+      const nativeBar = hasUsableNativeActionButtons(nativeCandidate)
+        ? nativeCandidate
+        : findNativeActionBarForResponse(response);
       if (nativeBar) {
         removeFallbackBar(response, nativeBar);
         return nativeBar;
@@ -1234,11 +1444,50 @@ export const responseModelDef = {
         removeFallbackBar(response);
         return null;
       }
+      const msgs = gemini.messages?.() ?? [];
+      const lastMsg = msgs[msgs.length - 1];
+      const allModels = gemini.qa?.(gemini.SEL.modelResponse) ?? [];
+      const lastModelEl = allModels.length > 0 ? allModels[allModels.length - 1] : null;
+      const hasFollowingTranscriptTurn = (() => {
+        const turnSel =
+          gemini.SEL.conversationTurn || "[data-testid='latest-turn-exchange'], [data-turn-id], .conversation-container";
+        const turnWrap = response.closest?.<HTMLElement>(turnSel);
+        let sib = (response as HTMLElement).nextElementSibling as HTMLElement | null;
+        while (sib) {
+          if (sib.matches?.(USER_QUERY_SCOPE_SEL) || sib.matches?.(gemini.SEL.modelResponse)) return true;
+          sib = sib.nextElementSibling as HTMLElement | null;
+        }
+        let turnSib = turnWrap?.nextElementSibling as HTMLElement | null;
+        while (turnSib) {
+          if (
+            turnSib.matches?.(USER_QUERY_SCOPE_SEL) ||
+            turnSib.matches?.(gemini.SEL.modelResponse) ||
+            turnSib.querySelector?.(`${USER_QUERY_SCOPE_SEL}, ${gemini.SEL.modelResponse}`)
+          ) {
+            return true;
+          }
+          turnSib = turnSib.nextElementSibling as HTMLElement | null;
+        }
+        return false;
+      })();
+      const isLatestTranscriptMessage =
+        !hasFollowingTranscriptTurn &&
+        (msgs.length > 0
+          ? (lastMsg?.el as unknown) === response
+          : !lastModelEl || (lastModelEl as unknown) === response);
+
+      const hasActiveInnerThinking = Boolean(
+        response.querySelector?.(
+          "thinking-dots-animation, [data-testid*='thinking-dots' i], [data-test-id*='thinking-dots' i], [data-thinking-variant], [data-snowflake-stage], mat-spinner, lottie-animation",
+        ),
+      );
       const turnStatus = response.getAttribute?.("data-turn-status");
       const isSettledTurn =
         turnStatus !== null
           ? turnStatus === "settled"
-          : response.tagName?.toLowerCase() === "model-response" && !gemini.isGenerating?.();
+          : response.tagName?.toLowerCase() === "model-response" &&
+            !hasActiveInnerThinking &&
+            (!isLatestTranscriptMessage || !gemini.isGenerating?.());
       const hasCopyText = Boolean(extractCleanReplyCopyText(response));
       const hasRichContent = !hasCopyText && Boolean(response.querySelector?.(RICH_REPLY_CONTENT_SEL));
       if (!isSettledTurn || (!hasCopyText && !hasRichContent)) {
@@ -1249,13 +1498,10 @@ export const responseModelDef = {
       const existingFb = getFallbackBarForResponse(response);
       if (existingFb && turnStatus === "settled") {
         if (hasCopyText) ensureFallbackCopyMounted(existingFb, response);
+        syncFallbackBarAlignment(response, existingFb);
         clearFallbackTimer(response);
         return existingFb;
       }
-
-      const msgs = gemini.messages?.() ?? [];
-      const lastMsg = msgs[msgs.length - 1];
-      const isLatestTranscriptMessage = !lastMsg || (lastMsg.el as unknown) === response;
 
       if (isLatestTranscriptMessage && gemini.isGenerating?.()) {
         removeFallbackBar(response);
@@ -1264,6 +1510,7 @@ export const responseModelDef = {
 
       if (existingFb) {
         if (hasCopyText) ensureFallbackCopyMounted(existingFb, response);
+        syncFallbackBarAlignment(response, existingFb);
         clearFallbackTimer(response);
         return existingFb;
       }
@@ -1287,13 +1534,18 @@ export const responseModelDef = {
 
       clearFallbackTimer(response);
       const bar = createFallbackBar(response, hasCopyText);
-      if (typeof (response as any).after === "function") {
+      const legacyFooter = response.querySelector?.<HTMLElement>(".response-container-footer") ?? null;
+      if (legacyFooter && typeof legacyFooter.append === "function") {
+        legacyFooter.append(bar);
+      } else if (typeof (response as any).after === "function") {
         (response as any).after(bar);
       } else {
         response.parentElement.append(bar);
       }
       fallbackBarByResponse.set(response, bar);
       mountedFallbackBars.add(bar);
+      syncFallbackBarAlignment(response, bar);
+      observeFallbackAlignment(response, bar);
       return bar;
     };
 
@@ -1315,9 +1567,18 @@ export const responseModelDef = {
         gemini.SEL.conversationTurn || "[data-testid='latest-turn-exchange'], [data-turn-id], .conversation-container";
       const turnWrap = bar.closest?.<HTMLElement>(turnSel) ?? bar.parentElement;
       if (!turnWrap) return null;
-      const allInTurn = turnWrap.querySelectorAll?.<HTMLElement>(gemini.SEL.modelResponse);
-      if (allInTurn && allInTurn.length > 1) return null;
-      return allInTurn?.[0] ?? turnWrap.querySelector?.<HTMLElement>(gemini.SEL.modelResponse) ?? null;
+      const allInTurn = Array.from(turnWrap.querySelectorAll?.<HTMLElement>(gemini.SEL.modelResponse) ?? []);
+      if (allInTurn.length > 1) {
+        if (typeof bar.compareDocumentPosition === "function") {
+          for (let i = allInTurn.length - 1; i >= 0; i--) {
+            if (allInTurn[i].compareDocumentPosition(bar) & 4 /* DOCUMENT_POSITION_FOLLOWING */) {
+              return allInTurn[i];
+            }
+          }
+        }
+        return null;
+      }
+      return allInTurn[0] ?? turnWrap.querySelector?.<HTMLElement>(gemini.SEL.modelResponse) ?? null;
     };
 
     const latestTurnModelResponses = (): HTMLElement[] => {
@@ -1582,6 +1843,11 @@ export const responseModelDef = {
     });
 
     ctx.on("settings:responseModel", syncAll);
+    ctx.on?.("widerChat:layout", scheduleFallbackBarAlignments);
+    ctx.on?.("settings:widerChat", scheduleFallbackBarAlignments);
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("resize", scheduleFallbackBarAlignments, ctx.signal ? { signal: ctx.signal } : undefined);
+    }
     ctx.on("gemini:route", () => ctx.setTimeout(syncAll, 300));
 
     ctx.cleanup(
@@ -1652,6 +1918,9 @@ export const responseModelDef = {
     );
 
     ctx.cleanup(() => {
+      if (fbAlignRaf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(fbAlignRaf);
+      fallbackAlignRo?.disconnect();
+      fallbackObservedEls.clear();
       for (const t of fallbackSettleTimers.values()) clearTimeout(t);
       fallbackSettleTimers.clear();
       for (const bar of mountedFallbackBars) bar.remove();

@@ -43,8 +43,22 @@ const THINKING_HEADER_LABEL_ANCESTOR_SEL = [
   "spark-thinking-steps .thinking-header",
   "spark-thinking-steps",
   ".thinking-header",
+  "[data-testid='structured-thinking-card-toggle']",
+  "[data-test-id='structured-thinking-card-toggle']",
+  "[data-testid='structured-thinking-card']",
+  "[data-test-id='structured-thinking-card']",
   "[data-testid='spark-thinking-steps-header']",
   "[data-test-id='spark-thinking-steps-header']",
+  "[data-testid='spark-thinking-steps']",
+  "[data-test-id='spark-thinking-steps']",
+  "[data-testid='chat-turn-thinking']",
+  "[data-test-id='chat-turn-thinking']",
+  "[data-testid='subagents-status-row']",
+  "[data-test-id='subagents-status-row']",
+  "[data-testid='spark-acknowledgement-row']",
+  "[data-test-id='spark-acknowledgement-row']",
+  "model-thoughts .thoughts-header",
+  ".thoughts-header",
   ".thoughts-header-button",
   "[data-test-id='thoughts-header-button']",
 ].join(", ");
@@ -77,7 +91,7 @@ function isIgnoredTextParent(el: Element, host: Element): boolean {
   // (e.g. `width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); clip-path: inset(50%)`)
   // while never discarding `0x0` `display: contents` ancestor wrappers.
   let cur: Element | null = el;
-  for (let depth = 0; depth < 6 && cur && cur !== host; depth++, cur = cur.parentElement) {
+  for (let depth = 0; depth < 10 && cur && cur !== host; depth++, cur = cur.parentElement) {
     const isSelf = depth === 0;
     if (typeof getComputedStyle === "function") {
       try {
@@ -92,8 +106,13 @@ function isIgnoredTextParent(el: Element, host: Element): boolean {
           if (isSelf && r.width <= 2 && r.height <= 2) return true;
           if (!isSelf && r.width > 0 && r.width <= 2 && r.height > 0 && r.height <= 2) return true;
           if (
-            ((r.width > 0 && r.width <= 2) || (r.height > 0 && r.height <= 2)) &&
-            (cs.overflow === "hidden" || cs.overflowX === "hidden")
+            (r.width <= 2 || r.height <= 2) &&
+            (cs.overflow === "hidden" ||
+              cs.overflowX === "hidden" ||
+              cs.overflowY === "hidden" ||
+              cs.overflow === "clip" ||
+              cs.overflowY === "clip" ||
+              cs.maxHeight === "0px")
           ) {
             return true;
           }
@@ -127,7 +146,9 @@ function snapToLeadingHeaderControl(
   let left = textRect.left;
   let snapped = false;
   try {
-    const btn = parent.closest?.("button, [role='button'], spark-thinking-steps .thinking-header, .thinking-header, .thoughts-header-button, [data-test-id='thoughts-header-button'], [data-testid='spark-thinking-steps-header']");
+    const btn = parent.closest?.(
+      "button, [role='button'], spark-thinking-steps .thinking-header, .thinking-header, .thoughts-header-button, [data-test-id='thoughts-header-button'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], [data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='subagents-status-row'], [data-test-id='subagents-status-row'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row']",
+    );
     if (btn && btn !== hostEl && typeof btn.getBoundingClientRect === "function") {
       const br = btn.getBoundingClientRect();
       const gap = textRect.left - br.left;
@@ -152,12 +173,16 @@ function snapToLeadingHeaderControl(
       }
     }
     const thoughtsHost = parent.closest?.(
-      "model-thoughts, thinking-overlay, spark-thinking-steps, .thoughts-header, .thinking-header, [data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [class*='thought' i], [class*='thinking' i]",
+      "model-thoughts, thinking-overlay, spark-thinking-steps, .thoughts-header, .thinking-header, [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-testid='subagents-status-row'], [data-test-id='subagents-status-row'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [class*='thought' i], [class*='thinking' i]",
     );
     if (thoughtsHost && thoughtsHost !== hostEl && typeof thoughtsHost.querySelectorAll === "function") {
-      const candidates = thoughtsHost.querySelectorAll("svg, img, canvas, mat-icon, gem-icon, lottie-animation, [class*='spinner' i], [class*='dot' i], [class*='icon' i], [class*='loader' i]");
+      const candidates = thoughtsHost.querySelectorAll(
+        "svg, img, canvas, mat-icon, gem-icon, lottie-animation, mat-spinner, mat-progress-spinner, [role='progressbar'], [data-testid*='thinking-dots' i], [data-test-id*='thinking-dots' i], [data-testid*='spinner' i], [data-test-id*='spinner' i], [data-thinking-variant], [data-snowflake-stage], [class*='spinner' i], [class*='dot' i], [class*='icon' i], [class*='loader' i]",
+      );
       for (let i = 0; i < candidates.length; i++) {
-        const cr = candidates[i].getBoundingClientRect();
+        const cand = candidates[i];
+        if (!cand || typeof cand.getBoundingClientRect !== "function") continue;
+        const cr = cand.getBoundingClientRect();
         if (cr.width <= 0 || cr.height <= 0) continue;
         if (cr.bottom <= textRect.top || cr.top >= textRect.bottom) continue;
         const gap = textRect.left - cr.left;
@@ -167,11 +192,13 @@ function snapToLeadingHeaderControl(
         }
       }
     }
-    const indentedBlock = parent.closest?.("ul, ol, blockquote");
+    const indentedBlock = parent.closest?.(
+      "ul, ol, blockquote, code-block, [data-testid='code-block'], [data-test-id='code-block'], pre, table-block, .table-block-component, table",
+    );
     if (indentedBlock && indentedBlock !== hostEl && typeof indentedBlock.getBoundingClientRect === "function") {
       const br = indentedBlock.getBoundingClientRect();
       const gap = left - br.left;
-      if (br.width > 0 && br.height > 0 && gap > 0 && gap <= 48) {
+      if (br.width > 0 && br.height > 0 && gap > 0 && gap <= LEADING_ICON_MAX_GAP_PX) {
         left = br.left;
         snapped = true;
       }
@@ -284,22 +311,47 @@ export function resolveModelTimestampStart(
 ): number | null {
   const hostPaddingLeft = getHostPaddingLeft(host);
   const textStart = resolveFirstVisibleTextStart(host, boxLeft, hostPaddingLeft);
-  if (textStart !== null && textStart.offset > 0) return textStart.offset;
 
-  // Guard against a stray 0px text node (e.g. a full-width wrapper or screen-reader announcement)
-  // shadowing a centered thinking card/header across both Neon Island (`structured-thinking-card`,
-  // `spark-thinking-steps`, `chat-turn-thinking`) and Legacy Angular (`<spark-thinking-steps>`, `<model-thoughts>`).
+  // Measure visible thinking / subagent header containers across both Neon Island (`structured-thinking-card`,
+  // `spark-thinking-steps`, `chat-turn-thinking`, `subagents-status-row`, `spark-acknowledgement-row`)
+  // and Legacy Angular (`<spark-thinking-steps>`, `<model-thoughts>`).
+  // Clamp `textStart.offset` when an inner text node was indented <= 64px past the outer thinking header
+  // (e.g. collapsed step text or leading icon gutter), and guard against stray 0px screen-reader wrappers.
   const sparkNodes = host.querySelectorAll(
-    "[data-testid='structured-thinking-card-toggle'], [data-testid='structured-thinking-card'], [data-testid='spark-thinking-steps-header'], [data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-testid='subagents-status-row'], [data-testid='spark-acknowledgement-row'], spark-thinking-steps .thinking-header, spark-thinking-steps .spark-thinking-container, spark-thinking-steps, model-thoughts .thoughts-header",
+    "[data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], [data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-testid='subagents-status-row'], [data-test-id='subagents-status-row'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], spark-thinking-steps .thinking-header, spark-thinking-steps .spark-thinking-container, spark-thinking-steps, model-thoughts .thoughts-header",
   );
+  let minPositiveSparkOffset: number | null = null;
   for (let i = 0; i < sparkNodes.length; i++) {
     const node = sparkNodes[i];
     if (!node || typeof node.getBoundingClientRect !== "function") continue;
+    if (typeof getComputedStyle === "function") {
+      try {
+        const scs = getComputedStyle(node as unknown as Element);
+        if (scs.display === "none" || scs.visibility === "hidden" || scs.opacity === "0") continue;
+      } catch {
+        /* ignore synthetic test stubs */
+      }
+    }
     const rect = node.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) continue;
     const offset = Math.max(0, Math.round(rect.left - boxLeft - hostPaddingLeft));
-    if (offset > 4) return offset;
+    if (offset > 4 && (minPositiveSparkOffset === null || offset < minPositiveSparkOffset)) {
+      minPositiveSparkOffset = offset;
+    }
   }
+
+  if (textStart !== null && textStart.offset > 0) {
+    if (
+      minPositiveSparkOffset !== null &&
+      minPositiveSparkOffset < textStart.offset &&
+      textStart.offset - minPositiveSparkOffset <= LEADING_ICON_MAX_GAP_PX
+    ) {
+      return minPositiveSparkOffset;
+    }
+    return textStart.offset;
+  }
+
+  if (minPositiveSparkOffset !== null) return minPositiveSparkOffset;
 
   if (textStart !== null && textStart.authoritative) return textStart.offset;
 

@@ -1001,4 +1001,155 @@ describe("buildUserFallbackKey & chronological guard", () => {
     });
     expect(start).toBe(333);
   });
+
+  test("aligns Finished thinking header at 0px drift when aria-hidden label lives inside Neon Island structured-thinking-card-toggle and collapsed +36px step list has height 0 with overflow hidden", () => {
+    const origGetCS = (globalThis as any).getComputedStyle;
+    try {
+      const cardToggle: any = {
+        getBoundingClientRect: () => ({ left: 633, top: 80, bottom: 112, width: 708, height: 32 }),
+      };
+      const finishedSpan: any = {
+        parentElement: cardToggle,
+        closest: (sel: string) => {
+          if (sel.includes("aria-hidden")) return finishedSpan;
+          if (sel.includes("structured-thinking-card-toggle") || sel.includes("structured-thinking-card")) return cardToggle;
+          return null;
+        },
+        getBoundingClientRect: () => ({ left: 633, top: 86, bottom: 106, width: 128, height: 20 }),
+      };
+      const collapsedContainer: any = {
+        parentElement: null,
+        __collapsed: true,
+        getBoundingClientRect: () => ({ left: 633, top: 112, bottom: 112, width: 708, height: 0 }),
+      };
+      const stepSpan: any = {
+        parentElement: collapsedContainer,
+        closest: () => null,
+        getBoundingClientRect: () => ({ left: 669, top: 112, bottom: 132, width: 320, height: 20 }),
+      };
+      (globalThis as any).getComputedStyle = (el: any) => ({
+        display: "block",
+        visibility: "visible",
+        opacity: "1",
+        fontFamily: "Google Sans",
+        clip: "auto",
+        clipPath: "none",
+        overflow: el?.__collapsed ? "hidden" : "visible",
+        overflowX: el?.__collapsed ? "hidden" : "visible",
+        overflowY: el?.__collapsed ? "hidden" : "visible",
+        maxHeight: el?.__collapsed ? "0px" : "none",
+        paddingLeft: "0px",
+      });
+
+      const nodes = [
+        { nodeValue: "Finished thinking", parentElement: finishedSpan },
+        { nodeValue: "Step 1: Inspecting subagent alignment", parentElement: stepSpan },
+      ];
+      let idx = 0;
+      let active: any = null;
+      const host: any = {
+        ownerDocument: {
+          createTreeWalker: () => ({
+            nextNode: () => (idx < nodes.length ? nodes[idx++] : null),
+          }),
+          createRange: () => ({
+            setStart(n: any) {
+              active = n;
+            },
+            setEnd() {},
+            getBoundingClientRect: () =>
+              active === nodes[0]
+                ? { left: 633, right: 643, top: 86, bottom: 106, width: 10, height: 20 }
+                : { left: 669, right: 679, top: 112, bottom: 132, width: 10, height: 20 },
+          }),
+        },
+        querySelectorAll: (sel: string) =>
+          sel.includes("structured-thinking-card") ? [cardToggle] : [],
+      };
+
+      expect(
+        resolveModelTimestampStart(host, 300, {
+          modelText: ".markdown",
+          thoughts: "model-thoughts",
+        }),
+      ).toBe(333);
+
+      // Even if only the collapsed +36px step node were present in DOM, it is ignored and falls back to cardToggle (333, NOT 369).
+      const collapsedOnlyNodes = [{ nodeValue: "Step 1: Inspecting subagent alignment", parentElement: stepSpan }];
+      let idx2 = 0;
+      const hostCollapsedOnly: any = {
+        ...host,
+        ownerDocument: {
+          createTreeWalker: () => ({
+            nextNode: () => (idx2 < collapsedOnlyNodes.length ? collapsedOnlyNodes[idx2++] : null),
+          }),
+          createRange: () => ({
+            setStart() {},
+            setEnd() {},
+            getBoundingClientRect: () => ({ left: 669, right: 679, top: 112, bottom: 132, width: 10, height: 20 }),
+          }),
+        },
+      };
+      expect(
+        resolveModelTimestampStart(hostCollapsedOnly, 300, {
+          modelText: ".markdown",
+          thoughts: "model-thoughts",
+        }),
+      ).toBe(333);
+    } finally {
+      (globalThis as any).getComputedStyle = origGetCS;
+    }
+  });
+
+  test("snaps pure-StyleX thinking-dots-animation, subagents-status-row leading checkmark, and code-block / table first child back to outer column edge", () => {
+    // 1. Subagent status row ("All subagents completed" preceded by leading checkmark SVG at left=333, text at left=361)
+    const checkSvg = {
+      getBoundingClientRect: () => ({ left: 333, right: 353, top: 40, bottom: 60, width: 20, height: 20 }),
+    };
+    const subagentRow = {
+      querySelectorAll: () => [checkSvg],
+      getBoundingClientRect: () => ({ left: 333, top: 36, bottom: 64, width: 708, height: 28 }),
+    };
+    const subagentTextParent = {
+      closest: (sel: string) => (sel.includes("subagents-status-row") ? subagentRow : null),
+      getBoundingClientRect: () => ({ left: 361, top: 40, bottom: 60, width: 180, height: 20 }),
+    };
+    let idx = 0;
+    const subNodes = [{ nodeValue: "All subagents completed", parentElement: subagentTextParent }];
+    const subHost: any = {
+      querySelectorAll: (sel: string) => (sel.includes("subagents-status-row") ? [subagentRow] : []),
+      ownerDocument: {
+        createTreeWalker: () => ({ nextNode: () => (idx < subNodes.length ? subNodes[idx++] : null) }),
+        createRange: () => ({
+          setStart() {},
+          setEnd() {},
+          getBoundingClientRect: () => ({ left: 361, right: 371, top: 40, bottom: 60, width: 10, height: 20 }),
+        }),
+      },
+    };
+    expect(resolveModelTimestampStart(subHost, 0, { modelText: ".markdown", thoughts: "model-thoughts" })).toBe(333);
+
+    // 2. First-child code-block with internal 20px padding/gutter snaps from 353 back to 333
+    const codeBlock = {
+      getBoundingClientRect: () => ({ left: 333, top: 40, bottom: 120, width: 708, height: 80 }),
+    };
+    const codeSpan = {
+      closest: (sel: string) => (sel.includes("code-block") ? codeBlock : null),
+      getBoundingClientRect: () => ({ left: 353, top: 52, bottom: 70, width: 120, height: 18 }),
+    };
+    let idxCode = 0;
+    const codeNodes = [{ nodeValue: "const x = 1;", parentElement: codeSpan }];
+    const codeHost: any = {
+      querySelectorAll: () => [],
+      ownerDocument: {
+        createTreeWalker: () => ({ nextNode: () => (idxCode < codeNodes.length ? codeNodes[idxCode++] : null) }),
+        createRange: () => ({
+          setStart() {},
+          setEnd() {},
+          getBoundingClientRect: () => ({ left: 353, right: 361, top: 52, bottom: 70, width: 8, height: 18 }),
+        }),
+      },
+    };
+    expect(resolveModelTimestampStart(codeHost, 0, { modelText: ".markdown", thoughts: "model-thoughts" })).toBe(333);
+  });
 });

@@ -731,7 +731,6 @@ export default definePlugin({
       const proactiveLegacyEmpty = isLegacyBar && isLegacyMoreMenuGuaranteedEmpty(getEnabledBuiltInKeys());
       const shouldHide =
         confirmedSig === sig ||
-        (isLegacyBar && legacyConfirmedEmptySig === sig) ||
         proactiveLegacyEmpty;
       moreBtn.classList.toggle("ggpp-rmc-empty-trigger", shouldHide);
     }

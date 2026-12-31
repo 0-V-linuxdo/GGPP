@@ -117,6 +117,7 @@ export default definePlugin({
         color: var(--ggpp-fg, rgb(230, 230, 230));
         letter-spacing: -0.01em;
         margin: 0 auto 24px;
+        width: 100%;
         max-width: 660px;
         padding: 0 16px;
         box-sizing: border-box;
@@ -282,7 +283,7 @@ export default definePlugin({
 
     let cachedStyleEl: HTMLElement | null = null;
     let cachedStyleCls = "";
-    let cachedTypography: { font: string; color: string; letterSpacing: string; margin: string } | null = null;
+    let cachedTypography: { font: string; color: string; letterSpacing: string; margin: string; textAlign: string } | null = null;
     const FAST_TURN_SEL =
       "user-query, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-test-id='user-prompt-content'], model-response, [data-test-id='model-response'], [data-testid='model-response'], [data-model-response-turn-id]";
 
@@ -316,6 +317,7 @@ export default definePlugin({
               color: cs.color,
               letterSpacing: cs.letterSpacing,
               margin: cs.margin,
+              textAlign: cs.textAlign || "center",
             };
           }
           if (!activeView) {

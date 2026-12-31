@@ -470,9 +470,13 @@ describe("ResponseModel plugin with running subagents", () => {
       },
     };
 
+    const cssTexts: string[] = [];
     const ctx = {
       settings: { showInline: true, showInMenu: true, format: "name" },
-      css: () => {},
+      css: (text: string) => {
+        cssTexts.push(text);
+        return {};
+      },
       use: (name: string) => (name === "gemini" ? geminiMock : menusMock),
       tryUse: (name: string) => (name === "kernel" ? opts.kernel : undefined),
       on: (ev: string, fn: (...args: any[]) => void) => {
@@ -496,7 +500,7 @@ describe("ResponseModel plugin with running subagents", () => {
       for (const cb of watchCbs) cb(el);
     };
 
-    return { emit, mountResponse, registeredMenus };
+    return { cssTexts, emit, mountResponse, registeredMenus };
   }
 
   test("shows model badge and More menu item while subagents are still running (before gemini:generating(false))", () => {
@@ -1564,5 +1568,105 @@ describe("ResponseModel plugin with running subagents", () => {
 
     likeBtn.click();
     expect(likeBtn.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  test("fallback action bar stretches full-width (justify-content: flex-start) and idempotently aligns first button glyph flush-left with centered subagent/reply column", () => {
+    const origRaf = (globalThis as any).requestAnimationFrame;
+    (globalThis as any).requestAnimationFrame = (fn: () => void) => {
+      fn();
+      return 1;
+    };
+    const makeStyleBag = () => {
+      const bag = new Map<string, string>();
+      return {
+        setProperty: (k: string, v: string) => bag.set(k, v),
+        getPropertyValue: (k: string) => bag.get(k) ?? "",
+        removeProperty: (k: string) => bag.delete(k),
+      };
+    };
+    try {
+      const turnWrap = new FakeElement("div", { id: "turn_fb_align" });
+      const resp = makeIslandResponse({ turnId: "r_9999000011112222", withActionBar: false });
+      resp.setAttribute("data-turn-status", "settled");
+      // Simulate full-width 1373px outer container with a centered 708px inner column starting at left=333px
+      (resp as any).style = makeStyleBag();
+      (resp as any).style.setProperty("--ggpp-ts-start", "333px");
+      (resp as any).getBoundingClientRect = () => ({ left: 0, right: 1373, top: 100, bottom: 160, width: 1373, height: 60 });
+      turnWrap.append(resp);
+
+      const { cssTexts, emit } = bootPlugin({
+        isGenerating: () => false,
+        messages: () => [{ role: "model", el: resp }],
+        responses: () => [resp],
+      });
+
+      const combinedCss = cssTexts.join("\n");
+      expect(combinedCss).toContain("justify-content: flex-start;");
+      expect(combinedCss).toContain("align-self: stretch;");
+      expect(combinedCss).toContain("width: 100%;");
+      expect(combinedCss).toContain("padding-inline-start: var(--ggpp-fb-start, 0px);");
+
+      const fb = resp.nextElementSibling as any;
+      expect(fb).not.toBeNull();
+      fb.style = makeStyleBag();
+      // Simulate real browser margin-inline-start reflection on bar.getBoundingClientRect().left
+      fb.getBoundingClientRect = () => {
+        const optRaw = fb.style?.getPropertyValue?.("--ggpp-fb-optical") ?? "";
+        const opt = optRaw !== "" ? parseFloat(optRaw) : -6;
+        return { left: opt, right: 1373 + opt, top: 164, bottom: 196, width: 1373, height: 32 };
+      };
+
+      // Trigger alignment sync on pass 1 and pass 2 (widerChat:layout) to prove zero 6px oscillation
+      emit("widerChat:layout");
+      expect(fb.style.getPropertyValue("--ggpp-fb-start")).toBe("327px");
+      expect(fb.style.getPropertyValue("--ggpp-fb-optical")).toBe("0px");
+
+      emit("widerChat:layout");
+      expect(fb.style.getPropertyValue("--ggpp-fb-start")).toBe("327px");
+      expect(fb.style.getPropertyValue("--ggpp-fb-optical")).toBe("0px");
+    } finally {
+      (globalThis as any).requestAnimationFrame = origRaf;
+    }
+  });
+
+  test("v0.2.318: preserves Legacy Angular <model-response> fallback action bar inside .response-container-footer while a later turn is generating and ignores 0-button empty <message-actions> shells", () => {
+    const turn1 = new FakeElement("div", { class: "conversation-container", id: "turn_hist" });
+    const histResp = new FakeElement("model-response", {
+      "data-test-id": "model-response",
+      class: "enable-lr26-response-chrome-updates",
+    });
+    const mc1 = new FakeElement(
+      "message-content",
+      {},
+      "Historical reply whose native message-actions was unmounted by LR26.",
+    );
+    // Empty <message-actions> shell with 0 buttons must NOT suppress fallback bar
+    const emptyShell = new FakeElement("message-actions");
+    const footer1 = new FakeElement("div", { class: "response-container-footer" });
+    footer1.append(emptyShell);
+    histResp.append(mc1, footer1);
+    turn1.append(histResp);
+
+    const turn2 = new FakeElement("div", { class: "conversation-container", id: "turn_live" });
+    const newUser = new FakeElement("user-query", { "data-test-id": "user-query" }, "18:58 follow-up prompt");
+    turn2.append(newUser);
+
+    const chatRoot = new FakeElement("div");
+    chatRoot.append(turn1, turn2);
+
+    // Simulate active generation right after sending newUser (before new <model-response> even mounts!)
+    let generating = true;
+    bootPlugin({
+      isGenerating: () => generating,
+      messages: () => [
+        { role: "model", el: histResp },
+        { role: "user", el: newUser },
+      ],
+      responses: () => [histResp],
+    });
+
+    const mountedFb = footer1.querySelector(`.${FALLBACK_ACTION_BAR_CLASS}`);
+    expect(mountedFb).not.toBeNull();
+    expect(mountedFb?.querySelector(".ggpp-fallback-copy-btn")).not.toBeNull();
   });
 });

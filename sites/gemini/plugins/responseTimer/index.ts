@@ -16,6 +16,7 @@ import {
   resolveLogicalModelGroup,
 } from "../gemini/islandTurnSource";
 import { readSidebarConversations } from "../gemini/sidebarSync";
+import { resolveModelTimestampStart } from "../messageTimestamps/anchor";
 import {
   canonicalizeRelayOrDomTimerId,
   extractModelBodyTextForHash,
@@ -121,7 +122,12 @@ export default definePlugin({
       .${TIMER_SLOT_CLASS} {
         display: flex;
         align-items: center;
+        justify-content: flex-start;
+        align-self: stretch;
+        width: 100%;
         min-height: 20px;
+        padding-inline-start: var(--ggpp-rt-slot-start, var(--ggpp-ts-start, 0px));
+        box-sizing: border-box;
       }
       .${TIMER_SLOT_CLASS} > .${TIMER_BADGE_CLASS} {
         margin-inline-start: 0;
@@ -981,6 +987,62 @@ export default definePlugin({
       }
     };
 
+    const syncFallbackTimerSlotAlignment = (respEl: HTMLElement, slot: HTMLElement) => {
+      try {
+        if (
+          typeof respEl?.getBoundingClientRect !== "function" ||
+          typeof slot?.getBoundingClientRect !== "function"
+        ) {
+          return;
+        }
+        const tsRaw = respEl.style?.getPropertyValue?.("--ggpp-ts-start")?.trim() ?? "";
+        const parsedTs = tsRaw !== "" ? parseFloat(tsRaw) : Number.NaN;
+        if (Number.isFinite(parsedTs) && parsedTs > 0 && slot.parentElement === respEl) {
+          slot.style?.removeProperty?.("--ggpp-rt-slot-start");
+          return;
+        }
+        const respRect = respEl.getBoundingClientRect();
+        const slotRect = slot.getBoundingClientRect();
+        if (respRect.width <= 0 || slotRect.width <= 0) return;
+        const innerOffset =
+          Number.isFinite(parsedTs) && parsedTs > 0
+            ? parsedTs
+            : (resolveModelTimestampStart(respEl as unknown as Parameters<typeof resolveModelTimestampStart>[0], respRect.left, {
+                modelText: gemini.SEL?.modelText ?? ".markdown",
+                thoughts: gemini.SEL?.thoughts ?? "model-thoughts",
+              }) ?? 0);
+        const delta = Math.max(0, Math.round(respRect.left + innerOffset - slotRect.left));
+        if (delta > 0 && delta < slotRect.width) {
+          slot.style?.setProperty?.("--ggpp-rt-slot-start", `${delta}px`);
+        } else {
+          slot.style?.removeProperty?.("--ggpp-rt-slot-start");
+        }
+      } catch {
+        /* ignore synthetic test stubs */
+      }
+    };
+
+    const syncAllFallbackTimerSlots = () => {
+      if (typeof document?.querySelectorAll !== "function") return;
+      for (const slot of document.querySelectorAll<HTMLElement>(`.${TIMER_SLOT_CLASS}`)) {
+        const owner = slot.closest?.<HTMLElement>(gemini.SEL.modelResponse) ?? slot.parentElement;
+        if (owner) syncFallbackTimerSlotAlignment(owner, slot);
+      }
+    };
+
+    let rtSlotAlignRaf = 0;
+    const scheduleAllFallbackTimerSlots = () => {
+      if (rtSlotAlignRaf) return;
+      if (typeof requestAnimationFrame === "function") {
+        rtSlotAlignRaf = requestAnimationFrame(() => {
+          rtSlotAlignRaf = 0;
+          syncAllFallbackTimerSlots();
+        });
+      } else {
+        syncAllFallbackTimerSlots();
+      }
+    };
+
     const ensureFallbackTimerAnchor = (respEl: HTMLElement, isLiveActive = false): ThinkingAnchor | null => {
       try {
         const bodyOrChrome =
@@ -1007,6 +1069,7 @@ export default definePlugin({
               else respEl.appendChild?.(existing);
             }
           }
+          syncFallbackTimerSlotAlignment(respEl, existing);
           return { el: existing, mode: "inside", isThinking: false };
         }
         const hasText = (respEl.textContent ?? "").replace(/\s+/g, " ").trim().length > 0;
@@ -1049,6 +1112,7 @@ export default definePlugin({
         } else {
           return null;
         }
+        syncFallbackTimerSlotAlignment(respEl, slot);
         return { el: slot, mode: "inside", isThinking: false };
       } catch {
         return null;
@@ -3163,6 +3227,12 @@ export default definePlugin({
       }
     }
 
+    ctx.on?.("widerChat:layout", scheduleAllFallbackTimerSlots);
+    ctx.on?.("settings:widerChat", scheduleAllFallbackTimerSlots);
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("resize", scheduleAllFallbackTimerSlots, ctx.signal ? { signal: ctx.signal } : undefined);
+    }
+
     ctx.on("settings:responseTimer", () => {
       if (active) {
         clearTimerInterval(active);
@@ -3204,6 +3274,7 @@ export default definePlugin({
     }
 
     ctx.cleanup(() => {
+      if (rtSlotAlignRaf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(rtSlotAlignRaf);
       clearTimeout(saveTimer);
       clearTimeout(generatingStopDebounce);
       clearTimerInterval(active);

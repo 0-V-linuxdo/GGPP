@@ -4,6 +4,7 @@ import { I } from "../../../../src/lib/icons";
 import { extractConnectorsFromDom } from "../autoConnectConnector";
 import {
   bindLexicalConnectors,
+  hasConnectorMention,
   isAnyMentionPopupVisible,
   readEditorChipNames,
   splitLeadingConnectorMentions,
@@ -182,7 +183,8 @@ export default definePlugin({
         return null;
       }
       if (shouldYieldToBetterQueue(altKey)) return null;
-      if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return null;
+      const activelyGen = gemini.isCurrentTurnGenerating?.() ?? gemini.isGenerating();
+      if (activelyGen && !isActionableSendButton(gemini.sendButton())) return null;
       const raw = gemini.editorText();
       const text = raw.trim();
       const convKey = keyFor();
@@ -277,19 +279,27 @@ export default definePlugin({
         ((!hasEditorText() && !hasResidualAttachments()) ||
           hasNewSubmittedTurn() ||
           (!wasGeneratingBefore && gemini.isGenerating()));
-      const expectedExpanded = norm(expanded);
-      const isQuill = !!ed?.matches?.(".ql-editor");
       const existingChips = readEditorChipNames(ed);
-      if (!isLexical && existingChips.length === 0) {
-        gemini.setEditorText(expanded);
+      const acApi = ctx.tryUse<AutoConnectorsApi>("autoConnectors");
+      const acSelected = acApi?.getForConversation(convKey) ?? [];
+      const acMissing = acSelected.filter((c) => !hasConnectorMention(expanded, c, existingChips));
+      const finalExpanded = acMissing.length > 0 ? (acApi?.apply(expanded, convKey, existingChips) ?? expanded) : expanded;
+      const expectedExpanded = norm(finalExpanded);
+      const isQuill = !!ed?.matches?.(".ql-editor");
+      const isSameOrPromotedConv = () => {
+        const nk = keyFor();
+        return nk === convKey || (convKey === "new" && nk !== "new");
+      };
+      if (!isLexical && existingChips.length === 0 && acMissing.length === 0) {
+        gemini.setEditorText(finalExpanded);
       }
       // Let Quill's MutationObserver and Angular's FormControl ingest the updated text before clicking Send.
       void (async () => {
         try {
-          if (isLexical || existingChips.length > 0) {
-            if (existingChips.length > 0 && ed) {
+          if (isLexical || existingChips.length > 0 || acMissing.length > 0) {
+            if ((existingChips.length > 0 || acMissing.length > 0) && ed) {
               const known = [
-                ...(ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.getForConversation(keyFor()) ?? []),
+                ...acSelected,
                 ...existingChips,
                 ...Object.keys(ctx.tryUse<ConnectorIconsApi>("connectorIcons")?.listNativeIcons?.() ?? {}),
                 ...extractConnectorsFromDom(document),
@@ -298,11 +308,11 @@ export default definePlugin({
               await bindLexicalConnectors({
                 editor: ed,
                 raw: expanded,
-                missing: [],
+                missing: acMissing,
                 existingChips,
                 knownConnectors: known,
                 gemini,
-                shouldAbort: () => sendSeq !== mySeq || keyFor() !== convKey,
+                shouldAbort: () => sendSeq !== mySeq || !isSameOrPromotedConv(),
               });
             } else {
               if (hasEditorText()) {
@@ -313,7 +323,7 @@ export default definePlugin({
                 }
               }
               ed?.focus?.();
-              gemini.setEditorText(expanded, false);
+              gemini.setEditorText(finalExpanded, false);
               const pasteEnd = Date.now() + 500;
               while (Date.now() < pasteEnd && norm(gemini.editorText()) !== expectedExpanded) {
                 await sleep(30);
@@ -327,7 +337,7 @@ export default definePlugin({
                   }
                 }
                 ed?.focus?.();
-                gemini.setEditorText(expanded, false, { skipPaste: true });
+                gemini.setEditorText(finalExpanded, false, { skipPaste: true });
                 const biEnd = Date.now() + 400;
                 while (Date.now() < biEnd && norm(gemini.editorText()) !== expectedExpanded) {
                   await sleep(30);
@@ -335,7 +345,7 @@ export default definePlugin({
               }
             }
           }
-          await sleep(80);
+          await sleep(110);
           const end = Date.now() + (hadAttachmentsBefore ? 10_000 : 2000);
           while (Date.now() < end && composerHasPendingAttachmentUpload(gemini.composer())) {
             await sleep(40);
@@ -343,7 +353,7 @@ export default definePlugin({
           while (Date.now() < end && !isActionableSendButton(gemini.sendButton())) {
             await sleep(40);
           }
-          if (sendSeq !== mySeq || keyFor() !== convKey) {
+          if (sendSeq !== mySeq || !isSameOrPromotedConv()) {
             delete document.documentElement.dataset.ggppRewriting;
             purgePersistedGeminiChatDraft(gemini.editor() ?? ed, convKey, { clearAttachments: false });
             endSilent?.();

@@ -366,6 +366,14 @@ export function findMentionItemForConnector(
     for (const row of rows) {
       if (row.closest?.(".ggpp-bm-actions")) continue;
       if ((row as HTMLButtonElement).disabled || row.getAttribute?.("aria-disabled") === "true") continue;
+      if (
+        (row as HTMLElement).hidden === true ||
+        row.getAttribute?.("hidden") !== null && row.getAttribute?.("hidden") !== undefined ||
+        (row as HTMLElement).dataset?.ggppBmHidden === "1" ||
+        row.classList?.contains?.("ggpp-bm-hidden")
+      ) {
+        continue;
+      }
       if (row.classList?.contains("ggpp-bm-proxy-row")) {
         if (!proxyFallback) {
           const proxyLabel = (row.querySelector?.(".ggpp-bm-proxy-label")?.textContent ?? "")
@@ -496,7 +504,8 @@ export async function bindLexicalConnectors({
   }
 
   let boundCount = 0;
-  let hadFailedTrigger = false;
+  const unboundNames: string[] = [];
+  const isTrueLexical = Boolean((editor as HTMLElement).hasAttribute?.("data-lexical-editor"));
   if (shouldAbort?.()) { dismissPopup(); return { usedChips: false, boundCount: 0 }; }
   for (const name of targetChips) {
     if (shouldAbort?.()) { dismissPopup(); return { usedChips: false, boundCount }; }
@@ -510,14 +519,16 @@ export async function bindLexicalConnectors({
       () =>
         !!findMentionItemForConnector(root, name, checkVisible) ||
         isAnyMentionPopupVisible(root, checkVisible),
-      850,
+      1500,
       25,
     );
 
+    let typedFilter = false;
     let match = findMentionItemForConnector(root, name, checkVisible);
     if (!match && isAnyMentionPopupVisible(root, checkVisible)) {
+      typedFilter = true;
       gemini.setEditorText(name, true, { skipPaste: true });
-      await waitUntil(() => !!findMentionItemForConnector(root, name, checkVisible), 380, 30);
+      await waitUntil(() => !!findMentionItemForConnector(root, name, checkVisible), 900, 30);
       match = findMentionItemForConnector(root, name, checkVisible);
     }
 
@@ -534,25 +545,50 @@ export async function bindLexicalConnectors({
             !isAnyMentionPopupVisible(root, checkVisible)
           );
         },
-        400,
+        550,
         30,
       );
-      const namesAfter = readEditorChipNames(editor);
+      let namesAfter = readEditorChipNames(editor);
+      let chipBound =
+        namesAfter.length > chipsBefore || namesAfter.some((c) => c.toLowerCase() === targetLower);
+      if (!chipBound && isAnyMentionPopupVisible(root, checkVisible)) {
+        try {
+          match.dispatchEvent?.(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+          match.dispatchEvent?.(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+          match.dispatchEvent?.(new MouseEvent("mouseup", { bubbles: true, cancelable: true }));
+          match.click();
+        } catch {
+          /* ignore synthetic test stubs */
+        }
+        await waitUntil(
+          () => {
+            const namesNow = readEditorChipNames(editor);
+            return namesNow.length > chipsBefore || namesNow.some((c) => c.toLowerCase() === targetLower);
+          },
+          300,
+          30,
+        );
+        namesAfter = readEditorChipNames(editor);
+        chipBound = namesAfter.length > chipsBefore || namesAfter.some((c) => c.toLowerCase() === targetLower);
+      }
       const boundViaLegacyText =
-        !isAnyMentionPopupVisible(root, checkVisible) && hasConnectorMention(gemini.editorText(), name, namesAfter);
-      if (namesAfter.length > chipsBefore || namesAfter.some((c) => c.toLowerCase() === targetLower) || boundViaLegacyText) {
+        !chipBound &&
+        (!isTrueLexical || !typedFilter) &&
+        !isAnyMentionPopupVisible(root, checkVisible) &&
+        hasConnectorMention(gemini.editorText(), name, namesAfter);
+      if (chipBound || boundViaLegacyText) {
         boundCount++;
         continue;
       }
     }
 
-    hadFailedTrigger = true;
+    unboundNames.push(name);
     dismissPopup();
     break;
   }
 
   if (shouldAbort?.()) { dismissPopup(); return { usedChips: false, boundCount }; }
-  if (boundCount === targetChips.length && boundCount > 0 && !hadFailedTrigger) {
+  if (boundCount === targetChips.length && boundCount > 0 && unboundNames.length === 0) {
     dismissPopup();
     if (!preserveExistingChips && bodyToAppend.trim()) {
       const expectedBody = normEditorText(bodyToAppend);
@@ -1379,6 +1415,7 @@ export default definePlugin({
     };
     refreshSidebarIds();
     discoverNow();
+    let lastNewChatSendAt = 0;
 
     ctx.on("gemini:route", ({ route, prev }) => {
       const normConvId = normalizeConversationId(route.conversationId);
@@ -1386,10 +1423,11 @@ export default definePlugin({
         prev.conversationId === null &&
         normConvId &&
         assigned.new?.length &&
-        !knownSidebarIds.has(normConvId)
+        (!knownSidebarIds.has(normConvId) || Date.now() - lastNewChatSendAt < 20_000)
       ) {
         assigned[normConvId] = normalizeConnectorList(assigned.new);
         delete assigned.new;
+        lastNewChatSendAt = 0;
         void saveAssigned();
       }
       refreshSidebarIds();
@@ -1508,7 +1546,8 @@ export default definePlugin({
       if (shouldYieldToBetterQueue(altKey)) return null;
       const list = selectedFor(keyFor());
       if (!list.length) return null;
-      if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return null;
+      const activelyGen = gemini.isCurrentTurnGenerating?.() ?? gemini.isGenerating();
+      if (activelyGen && !isActionableSendButton(gemini.sendButton())) return null;
       const rawDraft = gemini.editorText();
       if (!rawDraft.trim() && !composerHasStagedAttachments(gemini.composer())) return null;
       const convKey = keyFor();
@@ -1522,12 +1561,14 @@ export default definePlugin({
 
     function intercept(e: Event): boolean {
       if (e.defaultPrevented || paused || bypass || inFlight) return false;
-      if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return false;
+      const activelyGen = gemini.isCurrentTurnGenerating?.() ?? gemini.isGenerating();
+      if (activelyGen && !isActionableSendButton(gemini.sendButton())) return false;
       const altKey = "altKey" in e && Boolean((e as KeyboardEvent | MouseEvent).altKey);
       if (shouldYieldToBetterQueue(altKey)) return false;
       const plan = computePendingRewrite(altKey);
       if (!plan) return false;
       const { rawDraft, convKey, raw, existingChips, missing, expanded } = plan;
+      if (convKey === "new") lastNewChatSendAt = Date.now();
       e.preventDefault();
       e.stopImmediatePropagation();
       inFlight = true;
@@ -1603,6 +1644,10 @@ export default definePlugin({
       if (!ed) {
         gemini.setEditorText(expanded);
       }
+      const isSameOrPromotedConv = () => {
+        const nk = keyFor();
+        return nk === convKey || (convKey === "new" && nk !== "new");
+      };
       void (async () => {
         try {
           if (ed) {
@@ -1613,12 +1658,12 @@ export default definePlugin({
               existingChips,
               knownConnectors: getKnownConnectorPool([...selectedFor(convKey), ...existingChips]),
               gemini,
-              shouldAbort: () => sendSeq !== mySeq || keyFor() !== convKey,
+              shouldAbort: () => sendSeq !== mySeq || !isSameOrPromotedConv(),
             });
           }
           // Let Quill's MutationObserver and Angular's FormControl ingest the updated text before clicking Send,
           // and wait up to 10s when staged attachments are still finishing their upload (`uploadsPending`).
-          await sleep(80);
+          await sleep(110);
           const end = Date.now() + (hadAttachmentsBefore ? 10_000 : 2000);
           while (
             Date.now() < end &&
@@ -1626,7 +1671,7 @@ export default definePlugin({
           ) {
             await sleep(40);
           }
-          if (sendSeq !== mySeq || keyFor() !== convKey) {
+          if (sendSeq !== mySeq || !isSameOrPromotedConv()) {
             delete document.documentElement.dataset.ggppRewriting;
             purgePersistedGeminiChatDraft(gemini.editor() ?? ed, convKey, { clearAttachments: false });
             endSilent?.();
@@ -1899,7 +1944,19 @@ export default definePlugin({
           e.isComposing ||
           e.keyCode === 229 ||
           !gemini.editor()?.contains(e.target as Node) ||
-          isAnyMentionPopupVisible(document)
+          (() => {
+            const explicitHostSel =
+              "#at-mentions-v2-panel, .at-mentions-menu-redesign-panel, [data-test-id*='at-mention' i], [data-testid*='at-mention' i], [aria-label='Mentions' i], [aria-label='提及']";
+            const popups = Array.from(document.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL));
+            const editorHasAt = /(?:^|\s)@[^\s@]*$/.test(gemini.editorText());
+            return popups.some(
+              (p) =>
+                isOverlayElementVisible(p, isVisible) &&
+                (p.matches?.(explicitHostSel) || Boolean(p.closest?.(explicitHostSel))
+                  ? isMentionPopup(p, false)
+                  : editorHasAt && isMentionPopup(p, true)),
+            );
+          })()
         ) {
           return;
         }
@@ -1933,10 +1990,11 @@ export default definePlugin({
     const suppressSpeculativeSendPointer = (e: Event) => {
       if (!e.isTrusted || e.defaultPrevented) return;
       if ("button" in e && typeof (e as MouseEvent).button === "number" && (e as MouseEvent).button !== 0) return;
-      if (shouldYieldToBetterQueue(Boolean((e as MouseEvent).altKey))) return;
+      const altKey = Boolean((e as MouseEvent).altKey);
+      if (shouldYieldToBetterQueue(altKey)) return;
       const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
       if (!btn || !isMainComposerSendButton(btn)) return;
-      if (!inFlight && document.documentElement.dataset.ggppAcSending !== "1" && !computePendingRewrite()) return;
+      if (!inFlight && document.documentElement.dataset.ggppAcSending !== "1" && !computePendingRewrite(altKey)) return;
       e.stopPropagation();
       e.stopImmediatePropagation();
     };

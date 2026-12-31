@@ -310,10 +310,22 @@ export default definePlugin({
       :where(declared-route-island-page, [data-chat-island-root]) .ggpp-stars-wrap.ggpp-has .ggpp-star-glyph { font-variation-settings: "FILL" 1, "GRAD" 0, "ROND" 100, "opsz" 24, "wght" 300; }
       .ggpp-star-btn > * { pointer-events: none; }
       .ggpp-star-btn[hidden] { display: none; }
+      .enable-lr26-response-chrome-updates model-response message-actions,
+      .enable-lr26-response-chrome-updates .message-actions-hover-boundary message-actions,
+      .enable-lr26-response-chrome-updates .message-actions-hover-boundary .hide-action-bar,
+      model-response message-actions,
+      model-response .response-container-footer,
+      model-response .actions-container-v2,
+      model-response .buttons-container-v2,
       model-response message-actions.hide-action-bar,
+      .message-actions-hover-boundary message-actions,
+      .message-actions-hover-boundary .response-container-footer,
+      .message-actions-hover-boundary .actions-container-v2,
+      .message-actions-hover-boundary .buttons-container-v2,
       .message-actions-hover-boundary message-actions.hide-action-bar,
       .message-actions-hover-boundary .hide-action-bar,
-      [data-testid="chat-response-action-bar"]:not([data-test-id="user-query"] *, [data-testid="user-query"] *) {
+      [data-testid="chat-response-action-bar"]:not([data-test-id="user-query"] *, [data-testid="user-query"] *),
+      [data-test-id="chat-response-action-bar"]:not([data-test-id="user-query"] *, [data-testid="user-query"] *) {
         opacity: 1 !important;
         visibility: visible !important;
         pointer-events: auto !important;
@@ -483,7 +495,8 @@ export default definePlugin({
         const msg = resolveModelResponseForActionRow(row, gemini.SEL.modelResponse, gemini.SEL.conversationTurn);
         if (!msg) return;
         const isFallback = row.classList.contains("ggpp-fallback-action-bar");
-        if (isFallback && msg.querySelector(gemini.SEL.responseActions)) return;
+        const nativeInMsg = isFallback ? msg.querySelector<HTMLElement>(gemini.SEL.responseActions) : null;
+        if (nativeInMsg && countNativeActionControls(nativeInMsg) >= 1) return;
         const actions =
           row.closest("message-actions, [data-testid='chat-response-action-bar'], .ggpp-fallback-action-bar") ?? row;
         const host = pickModelStarHost(actions) as HTMLElement;
@@ -729,7 +742,9 @@ export default definePlugin({
       for (const row of modelRows) {
         if (!row.classList.contains("ggpp-fallback-action-bar")) continue;
         const msg = resolveModelResponseForActionRow(row, gemini.SEL.modelResponse, gemini.SEL.conversationTurn);
-        if (!msg || msg.querySelector(gemini.SEL.responseActions)) continue;
+        if (!msg) continue;
+        const nativeInMsg = msg.querySelector<HTMLElement>(gemini.SEL.responseActions);
+        if (nativeInMsg && countNativeActionControls(nativeInMsg) >= 1) continue;
         const host = pickModelStarHost(row) as HTMLElement;
         mountStar(msg, host, row, chips);
       }

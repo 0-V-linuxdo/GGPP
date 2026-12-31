@@ -17,4 +17,16 @@ describe("widerChat Neon Island & live CSS generation", () => {
     expect(css).toContain("max-width: 64rem !important;");
     expect(css).not.toContain("user-prompt-bubble");
   });
+
+  test("widens thinking headers, subagent status rows, action bars, and fallback rows uniformly across Neon Island and Legacy Angular", () => {
+    const css = buildWiderChatCss({ width: 88, fullUserBubble: true });
+    expect(css).toContain("spark-thinking-steps");
+    expect(css).toContain("message-actions");
+    expect(css).toContain('[data-testid="structured-thinking-card"]');
+    expect(css).toContain('[data-testid="subagents-status-row"]');
+    expect(css).toContain('[data-testid="chat-response-action-bar"]');
+    expect(css).toContain(".ggpp-fallback-action-bar");
+    expect(css).toContain(".ggpp-timer-fallback-row");
+    expect(css).toContain("[data-ggpp-wide-bubble='1']");
+  });
 });

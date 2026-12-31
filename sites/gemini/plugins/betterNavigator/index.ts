@@ -814,6 +814,7 @@ export default definePlugin({
     });
     ctx.cleanup(gemini.watch(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}, ${gemini.SEL.conversationTurn}, ${IMMERSIVE_HOST_SELECTOR}, ${CANVAS_WINDOW_SELECTOR}, ${FOREIGN_TIMELINE_SELECTOR}`, () => { scheduleRender(); return scheduleRender; }));
     ctx.on("settings:betterNavigator", scheduleRender);
+    ctx.on("widerChat:layout", scheduleRender);
     ctx.on("settings:connectorIcons", scheduleRender);
     ctx.on("connectorIcons:updated", scheduleRender);
     ctx.on("betterMentions:icons-changed", scheduleRender);

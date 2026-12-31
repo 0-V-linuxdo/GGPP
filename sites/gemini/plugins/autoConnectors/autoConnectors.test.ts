@@ -142,7 +142,7 @@ describe("autoConnectors helpers", () => {
   test("betterQueue applies autoConnectors with empty existingChips when draining queued messages", () => {
     const bqSrc = readFileSync(resolve(HERE, "../betterQueue/index.ts"), "utf8");
     expect(bqSrc).toContain(`ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.apply(withInstructions, convKey, [])`);
-    expect(bqSrc).toContain('document.documentElement.dataset.ggppAcSending === "1"');
+    expect(bqSrc).toContain('document.documentElement.dataset.ggppAcSending = "1"');
   });
 });
 
@@ -150,13 +150,14 @@ test("autoConnectors listens on document capture (after betterQueue window captu
   const src = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
   expect(src).toContain('document.addEventListener(\n      "keydown"');
   expect(src).toContain('document.addEventListener(\n      "click"');
-  expect(src).toContain("await sleep(80);");
+  expect(src).toContain("await sleep(110);");
 });
 
 test("autoConnectors yields when betterQueue prevented default, still handles live steer sends, and supports right-click pause/resume", () => {
   const src = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
   expect(src).toContain("if (e.defaultPrevented || paused || bypass || inFlight) return false;");
-  expect(src).toContain("if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return false;");
+  expect(src).toContain("const activelyGen = gemini.isCurrentTurnGenerating?.() ?? gemini.isGenerating();");
+  expect(src).toContain("if (activelyGen && !isActionableSendButton(gemini.sendButton())) return false;");
   expect(src).toContain('document.documentElement.dataset.ggppAcSending = "1"');
   expect(src).toContain('"contextmenu"');
   expect(src).toContain("if (paused) return rawText;");
@@ -1027,5 +1028,110 @@ describe("autoConnectors Island UI mention chip extraction", () => {
     expect(acSrc).toContain("const clickAcceptEnd = Date.now() + (hadAttachmentsBefore ? 8000 : 1100);");
     expect(ciSrc).toContain("const clickAcceptEnd = Date.now() + (hadAttachmentsBefore ? 8000 : 1100);");
     expect(bqSrc).toContain("[data-lexical-editor='true'], [enterkeyhint='send'], .ql-editor");
+  });
+
+  test("v0.2.318: findMentionItemForConnector skips hidden BetterMentions native rows in favor of visible proxy rows, and CustomInstructions + BetterQueue compose AutoConnectors chips", async () => {
+    const hiddenNativeRow = {
+      tagName: "BUTTON",
+      className: "ggpp-bm-hidden",
+      hidden: true,
+      dataset: { ggppBmHidden: "1" },
+      classList: { contains: (c: string) => c === "ggpp-bm-hidden" },
+      disabled: false,
+      textContent: "Webcodex",
+      getAttribute: (k: string) => (k === "hidden" ? "" : null),
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    };
+    const visibleProxyRow = {
+      tagName: "DIV",
+      className: "ggpp-bm-proxy-row",
+      hidden: false,
+      dataset: {},
+      classList: { contains: (c: string) => c === "ggpp-bm-proxy-row" },
+      disabled: false,
+      getAttribute: () => null,
+      closest: () => null,
+      querySelector: (sel: string) => (sel === ".ggpp-bm-proxy-label" ? { textContent: "Webcodex" } : null),
+    };
+    const popup = {
+      tagName: "DIV",
+      id: "at-mentions-v2-panel",
+      className: "",
+      textContent: "Pinned Webcodex",
+      getAttribute: () => null,
+      closest: (sel: string) => (sel.includes("#at-mentions-v2-panel") ? {} : null),
+      querySelector: () => null,
+      querySelectorAll: () => [hiddenNativeRow, visibleProxyRow],
+    };
+    const root = { querySelectorAll: () => [popup] } as unknown as ParentNode;
+    expect(findMentionItemForConnector(root, "Webcodex", () => true)).toBe(visibleProxyRow as unknown as HTMLElement);
+
+    // Neon Island Lexical (`data-lexical-editor="true"`) must NOT accept un-chipped typed filter text as boundViaLegacyText
+    let lexicalText = "run check";
+    let popupVisible = false;
+    const deadBtn = {
+      tagName: "BUTTON",
+      className: "",
+      hidden: false,
+      dataset: {},
+      classList: { contains: () => false },
+      disabled: false,
+      textContent: "Webcodex",
+      getAttribute: () => null,
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      click: () => {
+        // Closes popup WITHOUT inserting a chip!
+        popupVisible = false;
+      },
+    };
+    const lazyPopup = {
+      tagName: "DIV",
+      id: "at-mentions-v2-panel",
+      className: "",
+      textContent: "Connectors Webcodex",
+      getAttribute: () => null,
+      closest: (sel: string) => (sel.includes("#at-mentions-v2-panel") ? {} : null),
+      querySelector: () => null,
+      querySelectorAll: () => (lexicalText.includes("Webcodex") ? [deadBtn] : []),
+    };
+    const lexicalEditor = {
+      hasAttribute: (k: string) => k === "data-lexical-editor",
+      querySelectorAll: () => [],
+      dispatchEvent: () => true,
+      focus: () => {},
+    } as unknown as HTMLElement;
+    const res = await bindLexicalConnectors({
+      editor: lexicalEditor,
+      raw: "run check",
+      missing: ["Webcodex"],
+      existingChips: [],
+      gemini: {
+        editorText: () => lexicalText,
+        setEditorText: (t: string, append?: boolean) => {
+          if (!t && !append) {
+            lexicalText = "";
+            return true;
+          }
+          if (t.includes("@") && t.trim() === "@") popupVisible = true;
+          lexicalText = append ? `${lexicalText}${t}` : t;
+          return true;
+        },
+      },
+      root: { querySelectorAll: () => (popupVisible ? [lazyPopup] : []) } as unknown as ParentNode,
+      checkVisible: () => true,
+      sleepFn: async () => {},
+    });
+    expect(res.usedChips).toBe(false);
+    expect(lexicalText).toBe("@Webcodex\nrun check");
+
+    const ciSrc = readFileSync(resolve(HERE, "../customInstructions/index.ts"), "utf8");
+    const bqSrc = readFileSync(resolve(HERE, "../betterQueue/index.ts"), "utf8");
+    expect(ciSrc).toContain("missing: acMissing,");
+    expect(bqSrc).toContain("missing: acMissingForQueue,");
+    expect(bqSrc).toContain('document.documentElement.dataset.ggppAcSending = "1"');
   });
 });

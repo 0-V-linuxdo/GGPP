@@ -8,7 +8,12 @@ import {
   resolvePickerLocale,
   type ModelsApi,
 } from "../betterModeSelect";
-import type { AutoConnectorsApi } from "../autoConnectors";
+import {
+  bindLexicalConnectors,
+  hasConnectorMention,
+  readEditorChipNames,
+  type AutoConnectorsApi,
+} from "../autoConnectors";
 import { isMentionPopup, MENTION_POPUP_SEL } from "../betterMentions/dom";
 import type { CustomInstructionsApi } from "../customInstructions";
 import {
@@ -1248,17 +1253,60 @@ export default definePlugin({
         const withInstructions = rawSendText
           ? (ctx.tryUse<CustomInstructionsApi>("customInstructions")?.apply(rawSendText, convKey) ?? rawSendText)
           : "";
+        const acSelected =
+          withInstructions || files.length > 0
+            ? (ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.getForConversation(convKey) ?? [])
+            : [];
+        const acMissingForQueue = acSelected.filter((c) => !hasConnectorMention(withInstructions, c, []));
         const sendText =
           withInstructions || files.length > 0
             ? (ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.apply(withInstructions, convKey, []) ?? withInstructions)
             : "";
 
         const expectedSendText = normEditorText(sendText);
-        const editorHasExpectedText = () =>
-          expectedSendText ? normEditorText(gemini.editorText()) === expectedSendText : !composerHasTextOrChips();
+        const expectedBodyText = normEditorText(withInstructions);
+        const editorHasExpectedText = () => {
+          if (!expectedSendText) return !composerHasTextOrChips();
+          const curNorm = normEditorText(gemini.editorText());
+          if (curNorm === expectedSendText) return true;
+          if (acMissingForQueue.length > 0) {
+            const chipsNow = readEditorChipNames(gemini.editor());
+            if (
+              acMissingForQueue.every((c) => hasConnectorMention(curNorm, c, chipsNow)) &&
+              (!expectedBodyText || curNorm.includes(expectedBodyText))
+            ) {
+              return true;
+            }
+          }
+          return false;
+        };
         const fillComposerText = async () => {
           if (expectedSendText && editorHasExpectedText()) return;
           if (!expectedSendText && !composerHasTextOrChips()) return;
+          const edNow = gemini.editor();
+          if (
+            acMissingForQueue.length > 0 &&
+            edNow &&
+            Boolean(
+              edNow.hasAttribute?.("data-lexical-editor") ||
+                edNow.classList?.contains?.("ql-editor") ||
+                edNow.closest?.("rich-textarea"),
+            )
+          ) {
+            await bindLexicalConnectors({
+              editor: edNow,
+              raw: withInstructions,
+              missing: acMissingForQueue,
+              existingChips: [],
+              knownConnectors: acSelected,
+              gemini,
+              shouldAbort: () => key() !== resolveKey(k),
+            });
+            if (editorHasExpectedText()) {
+              if (isRichComposerEditor()) await sleep(60);
+              return;
+            }
+          }
           // Clear any existing draft/chips in its own step so Lexical finishes reconciling the
           // deletion before we dispatch paste (preventing old+new text or chip concatenation).
           if (composerHasTextOrChips()) {
@@ -1421,10 +1469,12 @@ export default definePlugin({
             setTaskThinkingQueueOverride(effectiveSendLevel);
           }
           bypassSendClick = true;
+          document.documentElement.dataset.ggppAcSending = "1";
           try {
             clicked = gemini.send();
           } finally {
             bypassSendClick = false;
+            delete document.documentElement.dataset.ggppAcSending;
           }
           if (!clicked && canEnterFallback) {
             const ed = gemini.editor();
