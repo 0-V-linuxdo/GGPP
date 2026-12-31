@@ -21,6 +21,59 @@ export function isCollapsedSidenav(nav: Element | null | undefined): boolean {
   return width > 0 && width <= 120;
 }
 
+const BELOW_TOOLTIP_ZONE_SEL = [
+  "top-bar-actions",
+  "[data-testid='chat-mobile-header']",
+  ".top-action-bar",
+  ".side-nav-header",
+  "[data-test-id='side-nav-header']",
+  "[data-testid='side-nav-header']",
+  ".ggpp-ct-stack",
+  "message-actions",
+  ".response-container-footer",
+  ".actions-container-v2",
+  ".buttons-container-v2",
+  ".response-actions",
+  "[data-testid='chat-response-action-bar']",
+  "[data-test-id='chat-response-action-bar']",
+  ".ggpp-fallback-action-bar",
+  "[data-ggpp-fallback-action-bar]",
+  "user-query .luminous-actions-container",
+  "user-query .query-content-actions",
+  "[data-testid='user-turn-actions']",
+  "[data-test-id='user-turn-actions']",
+].join(", ");
+
+function normalizeNativeTooltipDir(raw: string | null | undefined): TooltipPlacement | null {
+  if (!raw) return null;
+  const v = raw.trim().toLowerCase();
+  if (v === "above" || v === "top") return "above";
+  if (v === "below" || v === "bottom") return "below";
+  if (v === "right" || v === "after") return "right";
+  if (v === "left" || v === "before") return "left";
+  return null;
+}
+
+function resolveSiblingNativePlacement(anchor: Element): TooltipPlacement | null {
+  const selfDir =
+    normalizeNativeTooltipDir(anchor.getAttribute?.("mattooltipposition")) ??
+    normalizeNativeTooltipDir(anchor.getAttribute?.("data-mat-tooltip-position"));
+  if (selfDir) return selfDir;
+  const parent = anchor.parentElement;
+  const siblings = parent?.children;
+  if (!siblings) return null;
+  for (let i = 0; i < siblings.length; i++) {
+    const sib = siblings[i];
+    if (!sib || sib === anchor || sib.hasAttribute?.("data-ggpp-tooltip")) continue;
+    const dir =
+      normalizeNativeTooltipDir(sib.getAttribute?.("mattooltipposition")) ??
+      normalizeNativeTooltipDir(sib.getAttribute?.("data-mat-tooltip-position")) ??
+      normalizeNativeTooltipDir(sib.getAttribute?.("data-side"));
+    if (dir) return dir;
+  }
+  return null;
+}
+
 export function resolvePreferredPlacement(
   anchor: Element,
   explicit?: string | null,
@@ -34,7 +87,9 @@ export function resolvePreferredPlacement(
   if (explicit === "above" || explicit === "below" || explicit === "right" || explicit === "left") {
     return explicit;
   }
-  if (anchor.closest?.("top-bar-actions, [data-testid='chat-mobile-header']")) return "below";
+  const siblingDir = resolveSiblingNativePlacement(anchor);
+  if (siblingDir) return siblingDir;
+  if (anchor.closest?.(BELOW_TOOLTIP_ZONE_SEL)) return "below";
   if (
     anchor.closest?.("[data-header-mode]") &&
     !anchor.closest?.(

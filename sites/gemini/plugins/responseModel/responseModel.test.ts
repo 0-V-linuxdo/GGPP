@@ -535,7 +535,7 @@ describe("ResponseModel plugin with running subagents", () => {
     expect(badge).not.toBeNull();
     expect(badge?.textContent).toBe("4 Neon");
     expect(badge?.getAttribute("data-ggpp-tooltip")).toBe("Used 4 Neon model");
-    expect(badge?.getAttribute("data-ggpp-tooltip-pos")).toBe("above");
+    expect(badge?.getAttribute("data-ggpp-tooltip-pos")).toBe("below");
     expect(badge?.getAttribute("title")).toBeNull();
     expect(getReplyModel("r_ab12cd3411111111")?.inferred).toBe(true);
 
@@ -584,7 +584,7 @@ describe("ResponseModel plugin with running subagents", () => {
     });
     expect(respEl.querySelector(".ggpp-reply-model")?.textContent).toBe("4 Carbon");
     expect(respEl.querySelector(".ggpp-reply-model")?.getAttribute("data-ggpp-tooltip")).toBe("Used 4 Carbon model");
-    expect(respEl.querySelector(".ggpp-reply-model")?.getAttribute("data-ggpp-tooltip-pos")).toBe("above");
+    expect(respEl.querySelector(".ggpp-reply-model")?.getAttribute("data-ggpp-tooltip-pos")).toBe("below");
     expect(respEl.querySelector(".ggpp-reply-model")?.getAttribute("title")).toBeNull();
   });
 

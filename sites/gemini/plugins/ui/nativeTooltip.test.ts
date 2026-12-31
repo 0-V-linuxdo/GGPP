@@ -71,6 +71,43 @@ describe("nativeTooltip positioning & placement", () => {
     } as unknown as Element;
     expect(resolvePreferredPlacement(neonComposerBtnInsideHeaderMode, null)).toBe("above");
 
+    const modelActionBarBtn = {
+      closest: (sel: string) => (sel.includes("message-actions") ? {} : null),
+    } as unknown as Element;
+    expect(resolvePreferredPlacement(modelActionBarBtn, null)).toBe("below");
+
+    const neonModelActionBarBtn = {
+      closest: (sel: string) => (sel.includes("[data-testid='chat-response-action-bar']") ? {} : null),
+    } as unknown as Element;
+    expect(resolvePreferredPlacement(neonModelActionBarBtn, null)).toBe("below");
+
+    const fallbackActionBarBtn = {
+      closest: (sel: string) => (sel.includes(".ggpp-fallback-action-bar") ? {} : null),
+    } as unknown as Element;
+    expect(resolvePreferredPlacement(fallbackActionBarBtn, null)).toBe("below");
+
+    const userTurnActionBarBtn = {
+      closest: (sel: string) => (sel.includes("[data-testid='user-turn-actions']") ? {} : null),
+    } as unknown as Element;
+    expect(resolvePreferredPlacement(userTurnActionBarBtn, null)).toBe("below");
+
+    const legacyUserTurnActionBtn = {
+      closest: (sel: string) => (sel.includes("user-query .luminous-actions-container") ? {} : null),
+    } as unknown as Element;
+    expect(resolvePreferredPlacement(legacyUserTurnActionBtn, null)).toBe("below");
+
+    // Sibling native button explicit mattooltipposition inheritance
+    const nativeSiblingBelow = {
+      hasAttribute: (name: string) => name !== "data-ggpp-tooltip" && name === "mattooltipposition",
+      getAttribute: (name: string) => (name === "mattooltipposition" ? "below" : null),
+    };
+    const siblingFollowingBtn: Record<string, unknown> = {
+      closest: () => null,
+      getAttribute: () => null,
+    };
+    siblingFollowingBtn.parentElement = { children: [nativeSiblingBelow, siblingFollowingBtn] };
+    expect(resolvePreferredPlacement(siblingFollowingBtn as unknown as Element, null)).toBe("below");
+
     const footerBtn = {
       closest: () => null,
     } as unknown as Element;
@@ -110,16 +147,25 @@ describe("nativeTooltip positioning & placement", () => {
     expect(flipped.top).toBe(60);
   });
 
-  test("messageStars action-bar button and betterSidebar plus button align tooltip placement above, and ui resets tip coords before measuring", () => {
+  test("action-bar controls follow native below placement while sidebar plus stays above, and ui resets tip coords & stale placement", () => {
     const here = dirname(fileURLToPath(import.meta.url));
     const starsSrc = readFileSync(resolve(here, "../messageStars/index.ts"), "utf8");
+    const rmSrc = readFileSync(resolve(here, "../responseModel/index.ts"), "utf8");
+    const rtSrc = readFileSync(resolve(here, "../recentTopics/index.ts"), "utf8");
+    const ctSrc = readFileSync(resolve(here, "../completeToast/index.ts"), "utf8");
     const uiSrc = readFileSync(resolve(here, "./index.ts"), "utf8");
     const sbSrc = readFileSync(resolve(here, "../betterSidebar/index.ts"), "utf8");
 
-    expect(starsSrc).toContain('btn.setAttribute("data-ggpp-tooltip-pos", "above")');
-    expect(starsSrc).not.toContain('btn.setAttribute("data-ggpp-tooltip-pos", "below")');
+    expect(starsSrc).toContain('btn.setAttribute("data-ggpp-tooltip-pos", "below")');
+    expect(starsSrc).not.toContain('btn.setAttribute("data-ggpp-tooltip-pos", "above")');
+    expect(rmSrc).not.toContain('"data-ggpp-tooltip-pos": "above"');
+    expect(rmSrc).toContain('"data-ggpp-tooltip-pos": "below"');
+    expect(rtSrc).not.toContain('badge.setAttribute("title", label)');
+    expect(rtSrc).toContain('badge.setAttribute("data-ggpp-tooltip", label)');
+    expect(ctSrc).toContain('"data-ggpp-tooltip-pos": "below"');
     expect(uiSrc).toContain('tipEl.style.left = "0px";');
     expect(uiSrc).toContain('tipEl.style.top = "0px";');
+    expect(uiSrc).toContain('else el.removeAttribute("data-ggpp-tooltip-pos");');
     expect(sbSrc).toContain('"data-ggpp-tooltip": "New chat"');
     expect(sbSrc).toContain('"data-ggpp-tooltip-pos": "above"');
 
@@ -152,7 +198,8 @@ describe("RecentTopics Google four-color tonal palette", () => {
     expect(cssSrc).toContain("--ggpp-tooltip-bg: #e3e3e3;");
     expect(cssSrc).toContain("--ggpp-tooltip-fg: #1f1f1f;");
     expect(cssSrc).toContain("color: var(--gem-sys-color--inverse-on-surface, var(--ggpp-tooltip-fg)) !important;");
-    expect(cssSrc).toContain("border-radius: 8px;");
+    expect(cssSrc).toContain("padding: 8px 16px;");
+    expect(cssSrc).toContain("border-radius: 12px;");
     expect(cssSrc).toContain("white-space: pre-line;");
     expect(cssSrc).toContain("overflow-wrap: break-word;");
     expect(cssSrc).toContain("transition: opacity 0.08s");

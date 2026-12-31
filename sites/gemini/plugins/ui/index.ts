@@ -261,6 +261,7 @@ export default definePlugin({
     );
     document.addEventListener("scroll", () => hideTip(true), { capture: true, passive: true, signal: ctx.signal });
     document.addEventListener("wheel", () => hideTip(true), { capture: true, passive: true, signal: ctx.signal });
+    window.addEventListener("resize", () => hideTip(true), { passive: true, signal: ctx.signal });
     window.addEventListener("blur", () => hideTip(true), { signal: ctx.signal });
     document.addEventListener(
       "visibilitychange",
@@ -829,7 +830,9 @@ export default definePlugin({
         if (text) {
           el.setAttribute("data-ggpp-tooltip", text);
           if (placement) el.setAttribute("data-ggpp-tooltip-pos", placement);
+          else el.removeAttribute("data-ggpp-tooltip-pos");
           if (!el.getAttribute("aria-label")) el.setAttribute("aria-label", text);
+          if (tipAnchor === el && !tipEl.hidden) showTipFor(el);
         } else {
           el.removeAttribute("data-ggpp-tooltip");
           el.removeAttribute("data-ggpp-tooltip-pos");

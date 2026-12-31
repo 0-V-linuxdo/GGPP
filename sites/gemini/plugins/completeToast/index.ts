@@ -347,6 +347,7 @@ export default definePlugin({
         if (!chip) continue;
         chip.setAttribute?.("data-mode", mode);
         chip.setAttribute?.("data-ggpp-tooltip", tip);
+        chip.setAttribute?.("data-ggpp-tooltip-pos", "below");
         chip.setAttribute?.("aria-label", tip);
         const labelEl = chip.querySelector?.(".ggpp-ct-mode-label");
         if (labelEl) labelEl.textContent = label;
@@ -454,6 +455,7 @@ export default definePlugin({
                     type: "button",
                     "data-mode": mode,
                     "data-ggpp-tooltip": chipTip,
+                    "data-ggpp-tooltip-pos": "below",
                     "aria-label": chipTip,
                     onclick: (ev: MouseEvent) => {
                       ev?.preventDefault?.();

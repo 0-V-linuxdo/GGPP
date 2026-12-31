@@ -1109,7 +1109,7 @@ export const responseModelDef = {
           type: "button",
           "aria-label": copyLabel,
           "data-ggpp-tooltip": copyLabel,
-          "data-ggpp-tooltip-pos": "above",
+          "data-ggpp-tooltip-pos": "below",
           onclick: (e: Event) => {
             e.stopPropagation();
             const text = extractCleanReplyCopyText(response);
@@ -1233,7 +1233,7 @@ export const responseModelDef = {
           "aria-label": likeLabel,
           "aria-pressed": initialVote === "like" ? "true" : "false",
           "data-ggpp-tooltip": likeLabel,
-          "data-ggpp-tooltip-pos": "above",
+          "data-ggpp-tooltip-pos": "below",
           ...(showLike ? {} : { hidden: true }),
           onclick: (e: Event) => {
             e.stopPropagation();
@@ -1259,7 +1259,7 @@ export const responseModelDef = {
           "aria-label": dislikeLabel,
           "aria-pressed": initialVote === "dislike" ? "true" : "false",
           "data-ggpp-tooltip": dislikeLabel,
-          "data-ggpp-tooltip-pos": "above",
+          "data-ggpp-tooltip-pos": "below",
           onclick: (e: Event) => {
             e.stopPropagation();
             const next = getSavedVote() === "dislike" ? null : "dislike";
@@ -1793,14 +1793,16 @@ export const responseModelDef = {
         if (existing.hasAttribute?.("title")) existing.removeAttribute?.("title");
         if (existing.getAttribute("data-ggpp-tooltip") !== usedTitle) {
           existing.setAttribute("data-ggpp-tooltip", usedTitle);
-          existing.setAttribute("data-ggpp-tooltip-pos", "above");
+        }
+        if (existing.getAttribute("data-ggpp-tooltip-pos") !== "below") {
+          existing.setAttribute("data-ggpp-tooltip-pos", "below");
         }
         placeModelBadge(host, existing);
         return;
       }
       const badge = h(
         "span",
-        { class: BADGE_CLASS, "data-ggpp-tooltip": usedTitle, "data-ggpp-tooltip-pos": "above" },
+        { class: BADGE_CLASS, "data-ggpp-tooltip": usedTitle, "data-ggpp-tooltip-pos": "below" },
         text,
       );
       placeModelBadge(host, badge);

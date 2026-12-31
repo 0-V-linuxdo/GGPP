@@ -533,8 +533,14 @@ export default definePlugin({
       if (g) badge.replaceChildren(g);
       else badge.replaceChildren();
       const label = STATUS_LABELS[next];
-      if (label) badge.setAttribute("title", label);
-      else badge.removeAttribute("title");
+      if (badge.hasAttribute?.("title")) badge.removeAttribute?.("title");
+      if (label) {
+        badge.setAttribute("data-ggpp-tooltip", label);
+        badge.setAttribute("data-ggpp-tooltip-pos", "above");
+      } else {
+        badge.removeAttribute("data-ggpp-tooltip");
+        badge.removeAttribute("data-ggpp-tooltip-pos");
+      }
     };
 
     const resolveTopicStatus = (key: string): TopicReplyStatus => {
