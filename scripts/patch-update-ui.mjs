@@ -329,39 +329,88 @@ const NOTIFY_JS_OLD = `export function notify(opts = {}) {
 
 const NOTIFY_JS_NEW = `export function notify(opts = {}) {
     const duration = opts.duration ?? 5000;
-    const n = { id: ++seq, at: Date.now(), type: String(opts.type || "INFO").toUpperCase(), title: opts.title ?? SCRIPT_NAME, body: opts.body ?? "", icon: opts.icon, onClick: opts.onClick, plugin: opts.plugin, duration, remaining: duration, startedAt: 0, timer: null, paused: false };
+    const isDocHidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
+    const n = { id: ++seq, at: Date.now(), type: String(opts.type || "INFO").toUpperCase(), title: opts.title ?? SCRIPT_NAME, body: opts.body ?? "", icon: opts.icon, onClick: opts.onClick, onMounted: opts.onMounted, mountedCalled: false, domMounted: false, plugin: opts.plugin, duration, remaining: duration, startedAt: 0, timer: null, paused: false, hoverPaused: false, visHandler: null };
+    const cleanupVis = () => {
+        if (n.visHandler && typeof document !== "undefined") {
+            try { document.removeEventListener("visibilitychange", n.visHandler); } catch { /* ignore */ }
+            n.visHandler = null;
+        }
+    };
     const close = () => {
+        cleanupVis();
         if (n.timer) { clearTimeout(n.timer); n.timer = null; }
         if (!shown.includes(n)) return;
         shown = shown.filter(x => x !== n);
         emit();
     };
     const startTimer = () => {
+        if (duration <= 0 || n.timer || n.paused || !n.domMounted || isDocHidden()) return;
         if (n.remaining <= 0) { close(); return; }
         n.startedAt = Date.now();
         n.timer = setTimeout(close, n.remaining);
     };
+    const pauseTimerInternal = () => {
+        if (n.timer) {
+            clearTimeout(n.timer);
+            n.timer = null;
+            n.remaining = Math.max(0, n.remaining - (Date.now() - n.startedAt));
+        }
+        if (!n.paused) {
+            n.paused = true;
+            emit();
+        }
+    };
+    const syncTimerState = () => {
+        if (n.hoverPaused || isDocHidden()) {
+            pauseTimerInternal();
+            return;
+        }
+        if (n.paused) {
+            n.paused = false;
+            emit();
+        }
+        if (n.domMounted && !n.mountedCalled) {
+            n.mountedCalled = true;
+            if (typeof n.onMounted === "function") {
+                try { n.onMounted(); } catch { /* ignore */ }
+            }
+        }
+        startTimer();
+    };
     n.close = close;
     n.pause = () => {
-        if (n.paused || !n.timer) return;
-        clearTimeout(n.timer);
-        n.timer = null;
-        n.remaining = Math.max(0, n.remaining - (Date.now() - n.startedAt));
-        n.paused = true;
-        emit();
+        n.hoverPaused = true;
+        pauseTimerInternal();
     };
     n.resume = () => {
-        if (!n.paused) return;
-        n.paused = false;
-        startTimer();
-        emit();
+        n.hoverPaused = false;
+        syncTimerState();
     };
+    n.markDomMounted = el => {
+        if (!el || n.domMounted) return;
+        n.domMounted = true;
+        setTimeout(() => {
+            if (!shown.includes(n)) return;
+            if (!isDocHidden() && !n.mountedCalled) {
+                n.mountedCalled = true;
+                if (typeof n.onMounted === "function") {
+                    try { n.onMounted(); } catch { /* ignore */ }
+                }
+            }
+            syncTimerState();
+        }, 0);
+    };
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+        n.visHandler = () => syncTimerState();
+        document.addEventListener("visibilitychange", n.visHandler, { passive: true });
+        if (isDocHidden()) n.paused = true;
+    }
     history.unshift(n);
     if (history.length > MAX_HISTORY) history.length = MAX_HISTORY;
     shown = [n, ...shown].slice(0, MAX_SHOWN);
-    ensureRoot();
+    ensureRoot({ interactive: true });
     emit();
-    if (duration > 0) startTimer();
     if (opts.system) sendSystem(n);
     return close;
 }`;
@@ -405,6 +454,11 @@ function bindNotifyStackRef(el) {
         notifyStackRo = null;
     }
     notifyStackEl = el;
+    if (el) {
+        for (const item of shown) {
+            if (item && typeof item.markDomMounted === "function") item.markDomMounted(el);
+        }
+    }
     syncNotifyOffsetVar(el);
     if (el && typeof ResizeObserver === "function") {
         notifyStackRo = new ResizeObserver(() => syncNotifyOffsetVar(notifyStackEl));
@@ -418,7 +472,7 @@ function NotifyHost() {
     const rawLang = typeof document !== "undefined" ? String(document.documentElement?.lang || navigator?.language || "") : "";
     const closeAria = /^zh-(?:tw|hk|mo|hant)\\b/i.test(rawLang) ? "關閉" : /^zh\\b/i.test(rawLang) ? "关闭" : "Close";
     return h("div", { className: "uspp-notify-stack", ref: bindNotifyStackRef }, shown.map(n => h("div", {
-        key: n.id, className: "uspp-notify", "data-type": n.type, role: "status",
+        key: n.id, ref: n.markDomMounted, className: "uspp-notify", "data-type": n.type, role: "status",
         "data-clickable": n.onClick ? "" : undefined,
         "data-paused": n.paused ? "" : undefined,
         onMouseEnter: n.pause,
@@ -476,23 +530,82 @@ function buildUpdateBody(changed, t) {
 }
 
 let afterStartRan = false;
+let autoCheckRan = false;
+let waitingForVisibleUpdateToast = false;
 const UPDATE_SHOWN_KEY = "ggpp:updateToastShown";
+const UPDATE_BASE_KEY = "ggpp:updateToastFrom";
 
-function claimUpdateToast(version) {
-    const v = String(version ?? "");
-    if (!v) return false;
-    try {
-        if (localStorage.getItem(UPDATE_SHOWN_KEY) === v) return false;
-        localStorage.setItem(UPDATE_SHOWN_KEY, v);
-    } catch { /* ignore storage errors */ }
-    return true;
+function isValidVersionToken(v) {
+    return typeof v === "string" && /^\\d+\\.\\d+/.test(v.trim());
 }
 
-function afterStart() {
+function resolvePendingUpdateInfo() {
+    let alreadyShown = null;
+    let savedBase = null;
+    try {
+        alreadyShown = localStorage.getItem(UPDATE_SHOWN_KEY);
+        savedBase = localStorage.getItem(UPDATE_BASE_KEY);
+    } catch { /* ignore storage errors */ }
+
+    if (alreadyShown === VERSION) {
+        try { localStorage.removeItem(UPDATE_BASE_KEY); } catch { /* ignore */ }
+        noteRunningVersion();
+        return null;
+    }
+
+    const plainPrev = typeof PlainSettings?.plugins?.Settings?.lastVersion === "string"
+        ? PlainSettings.plugins.Settings.lastVersion
+        : null;
+    const candidates = [plainPrev, savedBase, alreadyShown]
+        .filter(v => isValidVersionToken(v) && compareVersions(VERSION, v) > 0)
+        .sort(compareVersions);
+
+    if (!candidates.length) {
+        const direct = noteRunningVersion();
+        if (!direct) {
+            if (!plainPrev && !alreadyShown) {
+                try { localStorage.setItem(UPDATE_SHOWN_KEY, String(VERSION)); } catch { /* ignore */ }
+            }
+            return null;
+        }
+        try { localStorage.setItem(UPDATE_BASE_KEY, String(direct.from)); } catch { /* ignore */ }
+        return direct;
+    }
+
+    const baseFrom = candidates[0];
+    try { localStorage.setItem(UPDATE_BASE_KEY, String(baseFrom)); } catch { /* ignore */ }
+    noteRunningVersion();
+    const entries = CHANGELOG.filter(e => compareVersions(e.version, baseFrom) > 0 && compareVersions(e.version, VERSION) <= 0);
+    return { from: baseFrom, to: VERSION, entries };
+}
+
+function markUpdateToastShown(version) {
+    const v = String(version ?? "");
+    if (!v) return;
+    try {
+        localStorage.setItem(UPDATE_SHOWN_KEY, v);
+        localStorage.removeItem(UPDATE_BASE_KEY);
+    } catch { /* ignore storage errors */ }
+}
+
+function runForegroundUpdateToast() {
     if (afterStartRan) return;
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        if (!waitingForVisibleUpdateToast && typeof document.addEventListener === "function") {
+            waitingForVisibleUpdateToast = true;
+            const onVis = () => {
+                if (document.visibilityState === "hidden") return;
+                document.removeEventListener("visibilitychange", onVis);
+                waitingForVisibleUpdateToast = false;
+                runForegroundUpdateToast();
+            };
+            document.addEventListener("visibilitychange", onVis, { passive: true });
+        }
+        return;
+    }
     afterStartRan = true;
-    const changed = noteRunningVersion();
-    if (changed && claimUpdateToast(changed.to)) {
+    const changed = resolvePendingUpdateInfo();
+    if (changed) {
         const t = getUpdateUiStrings();
         const verLabel = changed.from ? \`v\${changed.from} → v\${changed.to}\` : \`v\${changed.to}\`;
         notify({
@@ -502,10 +615,18 @@ function afterStart() {
                 h("span", { className: "uspp-update-ver" }, verLabel)),
             body: buildUpdateBody(changed, t),
             type: "success", duration: 12000,
+            onMounted: () => markUpdateToastShown(changed.to),
             onClick: changed.entries.length ? () => openChangelog({ entries: changed.entries, title: t.changelogTitle(changed.from) }) : undefined,
         });
     }
-    maybeAutoCheck(announceUpdate).catch(() => { });
+}
+
+function afterStart() {
+    runForegroundUpdateToast();
+    if (!autoCheckRan) {
+        autoCheckRan = true;
+        maybeAutoCheck(announceUpdate).catch(() => { });
+    }
 }`;
 
 export function patchSettingsIndex(src) {
@@ -514,6 +635,27 @@ export function patchSettingsIndex(src) {
     const anchor = 'import { notify } from "../ui/notify.js";';
     if (!out.includes(anchor)) throw new Error("USPP core/settings/index.js missing notify import anchor");
     out = out.replace(anchor, `${anchor}\nimport { h } from "../ui/react.js";`);
+  }
+  if (!out.includes("VERSION") && out.includes('import { SCRIPT_NAME, SUPPORT_URL, W, GM } from "../env.js";')) {
+    out = out.replace(
+      'import { SCRIPT_NAME, SUPPORT_URL, W, GM } from "../env.js";',
+      'import { SCRIPT_NAME, SUPPORT_URL, W, GM, VERSION } from "../env.js";',
+    );
+  }
+  if (!out.includes("PlainSettings") && out.includes('import { SettingsStore } from "../lib/settings.js";')) {
+    out = out.replace(
+      'import { SettingsStore } from "../lib/settings.js";',
+      'import { SettingsStore, PlainSettings } from "../lib/settings.js";',
+    );
+  }
+  if (
+    !out.includes("CHANGELOG") &&
+    out.includes('import { canUpdate, checkForUpdate, installUpdate, noteRunningVersion, maybeAutoCheck } from "../lib/updater.js";')
+  ) {
+    out = out.replace(
+      'import { canUpdate, checkForUpdate, installUpdate, noteRunningVersion, maybeAutoCheck } from "../lib/updater.js";',
+      'import { canUpdate, checkForUpdate, installUpdate, noteRunningVersion, maybeAutoCheck, CHANGELOG, compareVersions } from "../lib/updater.js";',
+    );
   }
   if (!out.includes(SETTINGS_AFTER_START_OLD)) {
     throw new Error("USPP core/settings/index.js missing afterStart update notify block");

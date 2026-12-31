@@ -1045,8 +1045,7 @@ export default definePlugin({
           document.documentElement.dataset.ggppRewriting === "1" ||
           e.key !== "Enter" ||
           (e.shiftKey && !e.altKey) ||
-          e.ctrlKey ||
-          e.metaKey ||
+          (e.altKey && (e.ctrlKey || e.metaKey)) ||
           e.isComposing ||
           e.keyCode === 229
         ) {
@@ -1254,12 +1253,12 @@ export default definePlugin({
           ? (ctx.tryUse<CustomInstructionsApi>("customInstructions")?.apply(rawSendText, convKey) ?? rawSendText)
           : "";
         const acSelected =
-          withInstructions || files.length > 0
+          withInstructions || files.length > 0 || nativeQuoteRestored
             ? (ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.getForConversation(convKey) ?? [])
             : [];
         const acMissingForQueue = acSelected.filter((c) => !hasConnectorMention(withInstructions, c, []));
         const sendText =
-          withInstructions || files.length > 0
+          withInstructions || files.length > 0 || nativeQuoteRestored
             ? (ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.apply(withInstructions, convKey, []) ?? withInstructions)
             : "";
 

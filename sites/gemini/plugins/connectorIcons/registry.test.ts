@@ -573,6 +573,41 @@ describe("connectorIcons Island UI chip name & fallback-plug label guard", () =>
     expect(targetLegacy?.connectorName).toBe("Tabbit MCP");
     const resolvedTabbit = resolveConnectorIcon("Tabbit MCP", {});
     expect(resolvedTabbit.kind).toBe("svg");
+
+    // 4) Gemini Share-Info / Sensitive-Action MCP consent card (`要允许 Gemini 共享信息来完成任务吗?` + `不允许`/`允许` + long >800-char payload)
+    const shareTitle = mkEl("div", { text: "Webcodex" });
+    const shareQuestion = mkEl("div", { text: "要允许 Gemini 共享信息来完成任务吗?" });
+    const longCmd = "set -euo pipefail " + "git status --short && ".repeat(48);
+    expect(longCmd.length).toBeGreaterThan(900);
+    const shareToolRow = mkEl("li", {
+      children: [mkEl("span", { attrs: { class: "google-symbols" }, text: "power" }), mkEl("span", { text: " 工具： Run shell" })],
+    });
+    const shareCmdRow = mkEl("li", { text: `Command: ${longCmd}` });
+    const shareList = mkEl("ul", { children: [shareToolRow, shareCmdRow] });
+    const shareDisclaimer = mkEl("div", {
+      children: [mkEl("span", { text: "请审核你认为可能敏感的操作和信息。" }), mkEl("a", { text: "了解相关风险" })],
+    });
+    const shareBtns = mkEl("div", {
+      children: [mkEl("button", { text: "不允许" }), mkEl("button", { text: "允许" })],
+    });
+    const shareCard = mkEl("div", {
+      children: [shareTitle, shareQuestion, shareList, shareDisclaimer, shareBtns],
+    });
+    for (const parent of [shareToolRow, shareList, shareDisclaimer, shareBtns, shareCard]) {
+      for (const ch of parent.children) ch.parentElement = parent;
+    }
+    const shareTurn = mkEl("model-response", { children: [shareCard] });
+    shareCard.parentElement = shareTurn;
+
+    const foundShare = collectConfirmationCards(shareTurn as unknown as ParentNode);
+    expect(foundShare.length).toBe(1);
+    expect(foundShare[0].card).toBe(shareCard);
+    expect(foundShare[0].verifiedConsent).toBe(true);
+    const targetShare = findConfirmationCardTitleTarget(foundShare[0].card, true, []);
+    expect(targetShare?.titleEl).toBe(shareTitle);
+    expect(targetShare?.connectorName).toBe("Webcodex");
+    expect(src).toContain("CARD_TOOL_ICON_CLASS");
+    expect(src).toContain("CARD_TOOL_ROW_TEXT_RE");
   });
 
   test("coalesceSplitConnectorRowsIn merges split 2+1 connector paragraphs and enforces default standalone icon row", async () => {

@@ -274,9 +274,10 @@ export default definePlugin({
       const hasResidualAttachments = () =>
         hadAttachmentsBefore && composerHasStagedAttachments(gemini.composer());
       let dispatchTriggered = false;
+      let rollingBackEditor = false;
       const hasSendBeenAccepted = () =>
         dispatchTriggered &&
-        ((!hasEditorText() && !hasResidualAttachments()) ||
+        ((!rollingBackEditor && !hasEditorText() && !hasResidualAttachments()) ||
           hasNewSubmittedTurn() ||
           (!wasGeneratingBefore && gemini.isGenerating()));
       const existingChips = readEditorChipNames(ed);
@@ -413,6 +414,7 @@ export default definePlugin({
               !composerHasPendingAttachmentUpload(gemini.composer())
             ) {
               if (hasEditorText()) {
+                rollingBackEditor = true;
                 gemini.setEditorText("");
                 const clearEnd = Date.now() + 500;
                 while (Date.now() < clearEnd && hasEditorText()) {

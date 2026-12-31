@@ -43,6 +43,7 @@ const CHIP_ICON_CLASS = "ggpp-ci-chip-icon";
 const CHIP_NATIVE_CLASS = "ggpp-ci-chip-native";
 const CHIP_ENHANCED_CLASS = "ggpp-ci-chip-enhanced";
 const CARD_ICON_CLASS = "ggpp-ci-card-icon";
+const CARD_TOOL_ICON_CLASS = "ggpp-ci-card-tool-icon";
 const CARD_TITLE_CLASS = "ggpp-ci-card-title";
 const CARD_NATIVE_LOGO_HIDDEN_CLASS = "ggpp-ci-card-native-logo-hidden";
 const COMPACT_ROOT_CLASS = "ggpp-ci-compact";
@@ -60,11 +61,12 @@ const MO_SKIP_ANCESTOR_SEL =
   "input-container, input-area-v2, [data-chat-composer-dock], [data-lexical-editor], .ql-editor, rich-textarea, #ggpp-layer, .ggpp-nav-rail, [data-ggpp-own]";
 
 const CONSENT_ACTION_BUTTON_RE =
-  /^(?:allow once|always allow|allow for this chat|don['’]t allow|deny|允许一次|始终允许|允许本次对话|不允许|允許一次|始終允許|一律允許|允許本次對話|不允許)$/i;
+  /^(?:allow|allow once|always allow|allow for this chat|don['’]t allow|deny|允许|允许一次|始终允许|允许本次对话|不允许|允許|允許一次|始終允許|一律允許|允許本次對話|不允許)$/i;
 const CONSENT_PERMISSIONS_LINK_RE =
-  /^(?:view permissions?|review permissions?|manage permissions?|查看权限|查看權限|檢視權限|管理权限|管理權限)$/i;
+  /^(?:view permissions?|review permissions?|manage permissions?|learn about (?:the )?risks?|learn more|查看权限|查看權限|檢視權限|管理权限|管理權限|了解相关风险|瞭解相關風險|了解風險)$/i;
 const CONSENT_PROMPT_TEXT_RE =
-  /(?:allow gemini to use|要允许\s*gemini\s*使用|要允許\s*gemini\s*使用|在此应用上执行操作|在此應用程式上執行操作|without asking again|无需再询问|無需再詢問)/i;
+  /(?:allow gemini to (?:use|share)|要允许\s*gemini\s*(?:使用|共享)|要允許\s*gemini\s*(?:使用|共享)|共享信息来完成任务|共享資訊來完成任務|share info(?:rmation)? to complete|请审核你认为可能敏感的操作和信息|請審核你認為可能敏感的操作和資訊|review actions and info|在此应用上执行操作|在此應用程式上執行操作|without asking again|无需再询问|無需再詢問)/i;
+const CARD_TOOL_ROW_TEXT_RE = /(?:^|[\s•·])(?:工具|tools?)\s*[：:]/i;
 const CARD_UI_NOISE_TEXT_RE =
   /^(?:keyboard_arrow_down|keyboard_arrow_up|expand_more|expand_less|chevron_right|chevron_left|chevron_down|chevron_up|info|cancel|close|check|check_circle|error|warning|more_vert|more_horiz|open_in_new|lock|shield)$/i;
 
@@ -419,7 +421,7 @@ export function collectConfirmationCards(root: ParentNode): ConfirmationCardCand
         break;
       }
       const fullText = (cur.textContent ?? "").replace(/\s+/g, " ").trim();
-      if (fullText.length > btnText.length + 6 && fullText.length <= 800) {
+      if (fullText.length > btnText.length + 6 && fullText.length <= 16000) {
         const hasPrompt = CONSENT_PROMPT_TEXT_RE.test(fullText);
         const innerBtns = Array.from(cur.querySelectorAll?.("button, [role='button']") ?? []);
         const btnCombinedLen = innerBtns.reduce((acc, b) => acc + ((b.textContent ?? "").trim().length), 0);
@@ -432,6 +434,9 @@ export function collectConfirmationCards(root: ParentNode): ConfirmationCardCand
             // card shell that also contains the top header row (e.g. `Tabbit MCP`).
             chosen = cur;
             chosenHasTitle = true;
+          }
+          if (chosen && chosenHasTitle && hasPrompt) {
+            break;
           }
         }
       }
@@ -784,7 +789,7 @@ export default definePlugin({
         object-fit: contain;
       }
       :where(body.dark-theme, html.dark-theme, :root[data-ggpp-theme="dark"], html[data-color-scheme="dark"], [data-root-style="dark"])
-        :is(.${BADGE_CLASS} .ggpp-ci-icon, .${CHIP_ICON_CLASS}, .${CARD_ICON_CLASS}, .ggpp-nav-ci) img.${ADAPTIVE_CLASS} {
+        :is(.${BADGE_CLASS} .ggpp-ci-icon, .${CHIP_ICON_CLASS}, .${CARD_ICON_CLASS}, .${CARD_TOOL_ICON_CLASS}, .ggpp-nav-ci) img.${ADAPTIVE_CLASS} {
         filter: invert(1) hue-rotate(180deg);
       }
       .${CARD_TITLE_CLASS},
@@ -807,6 +812,24 @@ export default definePlugin({
       .${CARD_ICON_CLASS} img {
         width: 18px;
         height: 18px;
+        display: block;
+        object-fit: contain;
+      }
+      .${CARD_TOOL_ICON_CLASS} {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 16px;
+        height: 16px;
+        flex: 0 0 16px;
+        margin-right: 6px;
+        vertical-align: -0.18em;
+        color: var(--ggpp-ci-color, #8ab4f8);
+      }
+      .${CARD_TOOL_ICON_CLASS} svg,
+      .${CARD_TOOL_ICON_CLASS} img {
+        width: 16px;
+        height: 16px;
         display: block;
         object-fit: contain;
       }
@@ -1134,6 +1157,7 @@ export default definePlugin({
     const createdBadges = new Set<HTMLSpanElement>();
     const enhancedChips = new Set<HTMLElement>();
     const enhancedCardTitles = new Set<HTMLElement>();
+    const enhancedCardToolIcons = new Set<HTMLElement>();
     let processedQueryText = new WeakMap<HTMLElement, string>();
 
     const refreshIcons = () => {
@@ -1236,6 +1260,23 @@ export default definePlugin({
         titleEl.setAttribute("data-ggpp-ci-source", resolved.source);
         titleEl.setAttribute("data-ggpp-ci-sig", sig);
       }
+      for (const toolIconEl of Array.from(enhancedCardToolIcons)) {
+        if (!toolIconEl.isConnected) {
+          enhancedCardToolIcons.delete(toolIconEl);
+          continue;
+        }
+        const name = toolIconEl.getAttribute("data-ggpp-ci-name") ?? "";
+        if (!name) continue;
+        const resolved = resolveConnectorIcon(name, lookup);
+        const sig = iconSignature(isDark, resolved);
+        if (toolIconEl.getAttribute("data-ggpp-ci-sig") === sig) continue;
+        toolIconEl.style.setProperty("--ggpp-ci-color", resolved.color);
+        toolIconEl.replaceChildren(
+          renderResolvedConnectorIcon(resolved, { size: 16, adaptiveClass: ADAPTIVE_CLASS }),
+        );
+        toolIconEl.setAttribute("data-ggpp-ci-source", resolved.source);
+        toolIconEl.setAttribute("data-ggpp-ci-sig", sig);
+      }
       notifyIconsUpdated();
     };
 
@@ -1302,10 +1343,12 @@ export default definePlugin({
         titleEl.removeAttribute("data-ggpp-ci-sig");
         titleEl.removeAttribute("data-ggpp-ci-source");
       }
+      document.querySelectorAll(`.${CARD_TOOL_ICON_CLASS}`).forEach((el) => el.remove());
       document.querySelectorAll(`.${CARD_NATIVE_LOGO_HIDDEN_CLASS}`).forEach((el) => {
         el.classList.remove(CARD_NATIVE_LOGO_HIDDEN_CLASS);
       });
       enhancedCardTitles.clear();
+      enhancedCardToolIcons.clear();
     };
 
     const transformUserQuery = (queryEl: HTMLElement) => {
@@ -1504,6 +1547,102 @@ export default definePlugin({
         }
 
         const resolved = resolveConnectorIcon(connectorName, lookup);
+        const sig = iconSignature(isDark, resolved);
+
+        // Also upgrade any generic plug / fallback tool icon inside the card's "工具： ..." / "Tool: ..."
+        // bullet row (or inner fallback-plug chip) to this confirmation card's resolved connector icon.
+        const syncCardInnerToolIcons = () => {
+          for (const innerChip of Array.from(card.querySelectorAll?.<HTMLElement>(NATIVE_CHIP_SEL) ?? [])) {
+            if (innerChip.getAttribute("data-ggpp-ci-fallback") === "1" && !isFallbackPlugIcon(resolved)) {
+              const chipIconWrap = innerChip.querySelector<HTMLElement>(`:scope > .${CHIP_ICON_CLASS}`);
+              if (chipIconWrap) {
+                chipIconWrap.style.setProperty("--ggpp-ci-color", resolved.color);
+                chipIconWrap.replaceChildren(
+                  renderResolvedConnectorIcon(resolved, { size: 17, adaptiveClass: ADAPTIVE_CLASS }),
+                );
+                innerChip.setAttribute("data-ggpp-ci-name", connectorName);
+                innerChip.setAttribute("data-ggpp-ci-source", resolved.source);
+                innerChip.setAttribute("data-ggpp-ci-sig", sig);
+                innerChip.removeAttribute("data-ggpp-ci-fallback");
+              }
+            }
+          }
+
+          const rowCandidates = Array.from(card.querySelectorAll?.<HTMLElement>("li, div, p") ?? []);
+          for (const row of rowCandidates) {
+            if (row === titleEl || titleEl.contains?.(row) || row.contains?.(titleEl)) continue;
+            if (row.closest?.("button, [role='button'], a")) continue;
+            const rowText = (row.textContent ?? "").replace(/\s+/g, " ").trim();
+            if (!rowText || rowText.length > 260 || !CARD_TOOL_ROW_TEXT_RE.test(rowText)) continue;
+            const hasMoreSpecificChild = Array.from(row.querySelectorAll?.<HTMLElement>("li, div, p") ?? []).some(
+              (sub) => {
+                const st = (sub.textContent ?? "").replace(/\s+/g, " ").trim();
+                return Boolean(st && st.length <= 260 && CARD_TOOL_ROW_TEXT_RE.test(st));
+              },
+            );
+            if (hasMoreSpecificChild) continue;
+
+            const existingToolIcon = row.querySelector<HTMLElement>(`.${CARD_TOOL_ICON_CLASS}`);
+            const nativeGlyph = Array.from(
+              row.querySelectorAll<HTMLElement>(
+                "mat-icon, gem-icon, .google-symbols, .lumi-symbols, .material-symbols-outlined, svg, img",
+              ),
+            ).find(
+              (g) =>
+                !g.hasAttribute("data-ggpp-own") &&
+                !g.classList.contains(ADAPTIVE_CLASS) &&
+                !g.closest(`.${CARD_TOOL_ICON_CLASS}, .${CARD_ICON_CLASS}, .${CHIP_ICON_CLASS}, .${BADGE_CLASS}, button, [role='button']`),
+            );
+            if (!nativeGlyph && !existingToolIcon) continue;
+
+            let targetNative: HTMLElement | null = nativeGlyph ?? null;
+            if (
+              targetNative &&
+              targetNative.tagName.toUpperCase() === "SVG" &&
+              targetNative.parentElement &&
+              /^(?:MAT-ICON|GEM-ICON)$/i.test(targetNative.parentElement.tagName)
+            ) {
+              targetNative = targetNative.parentElement;
+            }
+            if (targetNative) {
+              targetNative.classList.add(CARD_NATIVE_LOGO_HIDDEN_CLASS);
+            }
+
+            if (existingToolIcon) {
+              if (existingToolIcon.getAttribute("data-ggpp-ci-sig") !== sig) {
+                existingToolIcon.style.setProperty("--ggpp-ci-color", resolved.color);
+                existingToolIcon.replaceChildren(
+                  renderResolvedConnectorIcon(resolved, { size: 16, adaptiveClass: ADAPTIVE_CLASS }),
+                );
+                existingToolIcon.setAttribute("data-ggpp-ci-name", connectorName);
+                existingToolIcon.setAttribute("data-ggpp-ci-source", resolved.source);
+                existingToolIcon.setAttribute("data-ggpp-ci-sig", sig);
+              }
+              enhancedCardToolIcons.add(existingToolIcon);
+              continue;
+            }
+
+            if (targetNative && targetNative.parentElement) {
+              const toolIconEl = h(
+                "span",
+                {
+                  class: CARD_TOOL_ICON_CLASS,
+                  "data-ggpp-own": "1",
+                  "data-ggpp-ci-name": connectorName,
+                  "data-ggpp-ci-source": resolved.source,
+                  "data-ggpp-ci-sig": sig,
+                  "aria-hidden": "true",
+                },
+                renderResolvedConnectorIcon(resolved, { size: 16, adaptiveClass: ADAPTIVE_CLASS }),
+              );
+              toolIconEl.style.setProperty("--ggpp-ci-color", resolved.color);
+              targetNative.parentElement.insertBefore(toolIconEl, targetNative);
+              enhancedCardToolIcons.add(toolIconEl);
+            }
+          }
+        };
+        syncCardInnerToolIcons();
+
         // If Gemini already renders a non-broken native logo next to the card title and the user has NOT
         // configured a custom icon override in BetterMentions, avoid rendering a duplicate second icon.
         if (nativeLogoImg && resolved.source !== "custom") {
@@ -1523,7 +1662,6 @@ export default definePlugin({
           nativeLogoImg.classList.add(CARD_NATIVE_LOGO_HIDDEN_CLASS);
         }
 
-        const sig = iconSignature(isDark, resolved);
         const existingIcon = titleEl.querySelector<HTMLElement>(`:scope > .${CARD_ICON_CLASS}`);
         if (
           titleEl.getAttribute("data-ggpp-ci-card-title") === "1" &&

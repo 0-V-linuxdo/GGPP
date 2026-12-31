@@ -3436,14 +3436,28 @@ export default definePlugin({
       } satisfies ResponseEvent);
     };
 
+    let lastInteractedModelEl: HTMLElement | null = null;
+    let pendingInlineEditCandidate: {
+      userEl: HTMLElement;
+      inputEl: HTMLElement;
+      touchedAt: number;
+    } | null = null;
+    let lastTurnRestartAt = 0;
+    let emitTurnRestartHook:
+      | ((
+          reason: TurnRestartReason,
+          opts?: { userEl?: HTMLElement | null; modelEl?: HTMLElement | null; startedAt?: number },
+        ) => void)
+      | null = null;
+
     function checkGenerating() {
       checkRoute();
       const { active: now, rawActive, replyStreaming, subagentsRunning } = isGeneratingState();
       if (pendingInlineEditCandidate && (now || replyStreaming)) {
         const cand = pendingInlineEditCandidate;
         pendingInlineEditCandidate = null;
-        if (Date.now() - cand.touchedAt <= 20_000) {
-          emitTurnRestart("edit", { userEl: cand.userEl });
+        if (!cand.inputEl.isConnected && Date.now() - cand.touchedAt <= 15_000) {
+          emitTurnRestartHook?.("edit", { userEl: cand.userEl });
         }
       }
       const curWKey = unsettledKeyOf(route.conversationId);
@@ -4726,14 +4740,6 @@ export default definePlugin({
       genStateDirty = true;
     };
 
-    let lastInteractedModelEl: HTMLElement | null = null;
-    let pendingInlineEditCandidate: {
-      userEl: HTMLElement;
-      inputEl: HTMLElement;
-      touchedAt: number;
-    } | null = null;
-    let lastTurnRestartAt = 0;
-
     const emitTurnRestart = (
       reason: TurnRestartReason,
       opts: { userEl?: HTMLElement | null; modelEl?: HTMLElement | null; startedAt?: number } = {},
@@ -4771,6 +4777,7 @@ export default definePlugin({
       };
       ctx.emit("gemini:turn-restart", payload);
     };
+    emitTurnRestartHook = emitTurnRestart;
 
     // Clear composer focus right after a prompt is submitted so the box returns to its default
     // unfocused state immediately instead of lingering in focused state for 2-6s (across Gemini's
@@ -5182,8 +5189,6 @@ export default definePlugin({
           e.key === "Enter" &&
           !e.shiftKey &&
           !e.altKey &&
-          !e.ctrlKey &&
-          !e.metaKey &&
           !e.isComposing &&
           e.keyCode !== 229 &&
           !e.defaultPrevented &&
@@ -5194,12 +5199,14 @@ export default definePlugin({
             return;
           }
           const compNow = edNow!.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
-          // Image/file-attached Enter submission guard:
+          const isCmdOrCtrlEnter = Boolean(e.metaKey || e.ctrlKey);
+          // Image/file-attached Enter & Cmd/Ctrl+Enter submission guard:
           // 1) When an attachment is staged with empty Lexical text (image-only prompt), Neon Island's
           //    Lexical `Enter` handler inserts `<p><br></p>` or ignores `Enter` instead of submitting.
           // 2) When an attachment is still mid-upload (`uploadsPending`) right after paste/drop, Neon Island
           //    drops `Enter` because `[data-test-id="send-button"]` is temporarily disabled.
-          // Bridge both cleanly to `sendButton().click()` as soon as upload finishes!
+          // 3) When `Cmd+Enter` / `Ctrl+Enter` is pressed with no rewrite/queue interceptor active, route it
+          //    cleanly through the main Send/Steer button (or preserve the draft if Send is blocked/busy).
           const betterQueueShouldIntercept = Boolean(
             ctx
               .tryUse?.<{ shouldInterceptSubmit?: (opts?: { altKey?: boolean }) => boolean }>("betterQueue")
@@ -5225,14 +5232,37 @@ export default definePlugin({
           })();
           if (
             e.isTrusted &&
+            isCmdOrCtrlEnter &&
+            (generating || isAwaitingSubagentSynthesis()) &&
+            !betterQueueShouldIntercept &&
+            !isMentionMenuOpenNow()
+          ) {
+            const isMainSend = (b: HTMLElement) =>
+              (isVisible(b) || Boolean(b.closest?.('[data-ggpp-silent-shell="1"]'))) && isMainComposerSendButton(b);
+            const steerBtn =
+              (compNow ? qa(SEL.sendButton, compNow).find(isMainSend) : undefined) ??
+              qa(SEL.sendButton).find(isMainSend);
+            e.preventDefault();
+            e.stopPropagation();
+            if (steerBtn && !preSendRewriteNeeded && (hasComposerEditorContent(edNow) || composerHasStagedAttachments(compNow))) {
+              snapshotAndRecordSendBreadcrumb();
+              ctx.emit("gemini:send");
+              steerBtn.click();
+              scheduleBlurWhenComposerClears();
+            }
+            return;
+          }
+          if (
+            e.isTrusted &&
             !generating &&
             !isAwaitingSubagentSynthesis() &&
             !e.altKey &&
             !betterQueueShouldIntercept &&
             !preSendRewriteNeeded &&
             !isMentionMenuOpenNow() &&
-            composerHasStagedAttachments(compNow) &&
-            (!hasComposerEditorContent(edNow) || composerHasPendingAttachmentUpload(compNow))
+            ((composerHasStagedAttachments(compNow) &&
+              (!hasComposerEditorContent(edNow) || composerHasPendingAttachmentUpload(compNow))) ||
+              (isCmdOrCtrlEnter && (hasComposerEditorContent(edNow) || composerHasStagedAttachments(compNow))))
           ) {
             e.preventDefault();
             e.stopPropagation();

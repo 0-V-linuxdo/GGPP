@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -2246,5 +2247,12 @@ process.exit(0);
     expect(out.redoUserTs).toContain("20:28");
     expect(out.redoModelTs).toBe("20:35");
     expect(out.redoTimerElapsedMs).toBeLessThan(3_000);
+
+    // Guard against TDZ regression in gemini/index.ts when booting on an active conversation tab
+    const geminiSrc = readFileSync(resolve(dirname(mtTarget), "../gemini/index.ts"), "utf8");
+    const declIdx = geminiSrc.indexOf("let pendingInlineEditCandidate:");
+    const checkGenIdx = geminiSrc.indexOf("function checkGenerating()");
+    expect(declIdx).toBeGreaterThan(0);
+    expect(checkGenIdx).toBeGreaterThan(declIdx);
   });
 });

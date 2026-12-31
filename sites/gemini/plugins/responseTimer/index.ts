@@ -1874,8 +1874,8 @@ export default definePlugin({
         if (
           !active.postThinking &&
           hostIsCurrentTurn &&
-          (hostIsCurrentTurn || convSendAt <= 0 || authStart >= convSendAt - 5_000) &&
           typeof authStart === "number" &&
+          (hostIsCurrentTurn || convSendAt <= 0 || authStart >= convSendAt - 5_000) &&
           (rFloorTick <= 0 || authStart >= rFloorTick - 2_000) &&
           (active.postThinkingFloorMs <= 0 || authStart >= active.postThinkingFloorMs - 1_000) &&
           now >= authStart - 5_000 &&
@@ -2611,8 +2611,6 @@ export default definePlugin({
           e.key !== "Enter" ||
           e.shiftKey ||
           e.altKey ||
-          e.ctrlKey ||
-          e.metaKey ||
           e.isComposing ||
           e.defaultPrevented ||
           gemini.isGenerating() ||

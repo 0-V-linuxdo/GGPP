@@ -380,7 +380,7 @@ export default definePlugin({
       }
       if (!ed.contains(e.target as Node)) return;
 
-      if (e.key === "Enter" && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      if (e.key === "Enter" && !e.shiftKey && !e.altKey) {
         capture();
         return;
       }

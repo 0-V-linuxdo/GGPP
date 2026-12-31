@@ -180,9 +180,65 @@ describe("update notification & changelog UI patch", () => {
     expect(js).toContain("--gem-sys-color--inverse-surface");
     expect(js).toContain('preferredPlacement: "above"');
     expect(js).toContain("ggpp:updateToastShown");
+    expect(js).toContain("ggpp:updateToastFrom");
     expect(js).toContain("afterStartRan");
+    expect(js).toContain("ensureRoot({ interactive: true })");
+    expect(js).toContain("runForegroundUpdateToast");
     expect(js).toContain("uspp-ggpp-root { position: fixed; inset: 0; z-index: 2147483500; pointer-events: none; }");
     expect(js).toContain("--ggpp-notify-stack-offset");
+  });
+
+  test("patched afterStart defers update toast in hidden tabs and commits ggpp:updateToastShown only on DOM mount", () => {
+    const notifySrc = `export function notify(opts = {}) {
+    const n = { id: ++seq, at: Date.now(), type: String(opts.type || "INFO").toUpperCase(), title: opts.title ?? SCRIPT_NAME, body: opts.body ?? "", icon: opts.icon, onClick: opts.onClick, plugin: opts.plugin };
+    history.unshift(n);
+    if (history.length > MAX_HISTORY) history.length = MAX_HISTORY;
+    shown = [n, ...shown].slice(0, MAX_SHOWN);
+    ensureRoot();
+    emit();
+    const close = () => { if (!shown.includes(n)) return; shown = shown.filter(x => x !== n); emit(); };
+    const duration = opts.duration ?? 5000;
+    if (duration > 0) setTimeout(close, duration);
+    if (opts.system) sendSystem(n);
+    return close;
+}
+function NotifyHost() {
+    useSubscription(subscribeNotifications);
+    if (!shown.length) return null;
+    return h("div", { className: "uspp-notify-stack" }, shown.map(n => h("div", {
+        key: n.id, className: "uspp-notify", "data-type": n.type, role: "status", "data-clickable": n.onClick ? "" : undefined,
+        onClick: () => { if (!n.onClick) return; try { n.onClick(); } catch (e) { logger.error("通知点击处理出错", e); } shown = shown.filter(x => x !== n); emit(); },
+    },
+    n.icon && h("div", { className: "uspp-notify-icon" }, typeof n.icon === "function" ? h(n.icon, { size: 5 }) : n.icon),
+    h("div", { className: "uspp-notify-text" },
+        h("div", { className: "uspp-notify-title" }, n.title),
+        n.body && h("div", { className: "uspp-notify-body" }, n.body)),
+    h("button", { type: "button", className: "uspp-btn uspp-btn-icon", "aria-label": "Close", onClick: e => { e.stopPropagation(); shown = shown.filter(x => x !== n); emit(); } }, h(CloseIcon, { size: 4 })))));
+}`;
+    const patchedNotify = patchNotifyJs(notifySrc);
+    expect(patchedNotify).toContain("ensureRoot({ interactive: true })");
+    expect(patchedNotify).toContain("ref: n.markDomMounted");
+
+    const settingsSrc = `import { SCRIPT_NAME, SUPPORT_URL, W, GM } from "../env.js";
+import { SettingsStore } from "../lib/settings.js";
+import { notify } from "../ui/notify.js";
+import { canUpdate, checkForUpdate, installUpdate, noteRunningVersion, maybeAutoCheck } from "../lib/updater.js";
+function afterStart() {
+    const changed = noteRunningVersion();
+    if (changed) notify({
+        title: \`\${SCRIPT_NAME} updated to v\${changed.to}\`,
+        body: changed.entries.length ? \`\${changed.entries.flatMap(e => e.notes).slice(0, 2).join(" · ")}\${changed.entries.flatMap(e => e.notes).length > 2 ? " …" : ""} — click for details.\` : \`Updated from v\${changed.from}.\`,
+        type: "success", duration: 12000,
+        onClick: changed.entries.length ? () => openChangelog({ entries: changed.entries, title: \`What's new since v\${changed.from}\` }) : undefined,
+    });
+    maybeAutoCheck(announceUpdate).catch(() => { });
+}`;
+    const patchedSettings = patchSettingsIndex(settingsSrc);
+    expect(patchedSettings).toContain("VERSION");
+    expect(patchedSettings).toContain("PlainSettings");
+    expect(patchedSettings).toContain("CHANGELOG, compareVersions");
+    expect(patchedSettings).toContain('document.visibilityState === "hidden"');
+    expect(patchedSettings).toContain("onMounted: () => markUpdateToastShown(changed.to)");
   });
 
   test("patchers fail fast if upstream anchors disappear", () => {

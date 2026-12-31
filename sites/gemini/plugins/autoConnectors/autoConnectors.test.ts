@@ -1250,9 +1250,17 @@ describe("autoConnectors Island UI mention chip extraction", () => {
     expect(lexicalText).toContain("请检查这个问题");
 
     const acSrc = readFileSync(resolve(HERE, "./index.ts"), "utf8");
+    const ciSrc = readFileSync(resolve(HERE, "../customInstructions/index.ts"), "utf8");
+    const bqSrc = readFileSync(resolve(HERE, "../betterQueue/index.ts"), "utf8");
     const geminiSrc = readFileSync(resolve(HERE, "../gemini/index.ts"), "utf8");
     expect(acSrc).toContain("getForConversation: (k = keyFor()) => (paused ? [] : selectedFor(k)),");
+    expect(acSrc).toContain("let rollingBackEditor = false;");
+    expect(acSrc).toContain("(!rollingBackEditor && !hasEditorText() && !hasResidualAttachments())");
+    expect(ciSrc).toContain("let rollingBackEditor = false;");
+    expect(ciSrc).toContain("(!rollingBackEditor && !hasEditorText() && !hasResidualAttachments())");
+    expect(bqSrc).toContain("(e.altKey && (e.ctrlKey || e.metaKey)) ||");
     expect(geminiSrc).toContain("!preSendRewriteNeeded &&");
+    expect(geminiSrc).toContain("isCmdOrCtrlEnter");
     expect(geminiSrc).toContain("input-area-v2) button[aria-label*='Steer' i]");
   });
 });
