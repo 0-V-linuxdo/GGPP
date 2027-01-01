@@ -1,4 +1,4 @@
-import type { KernelFacade as Kernel, PluginInfo } from "../../runtime";
+import { getU, type KernelFacade as Kernel, type PluginInfo } from "../../runtime";
 import { definePlugin, TAGS, type Tag } from "../../shims/types";
 import { eventElement, h, icon, isEditable } from "../../../../src/lib/dom";
 import { brandMark } from "../../../../src/lib/brandMark";
@@ -663,7 +663,26 @@ export default definePlugin({
               h("span", null, t.label),
             ),
           ),
-          h("div", { class: "ggpp-version" }, `GG++ ${kernel.version}`, h("br"), __GGPP_TARGET__),
+          h(
+            "button",
+            {
+              type: "button",
+              class: "ggpp-version",
+              "data-ggpp-tooltip": "What's new",
+              "data-ggpp-tooltip-pos": "above",
+              "aria-label": `GG++ ${kernel.version} changelog`,
+              onclick: () => {
+                try {
+                  getU()?.openChangelog?.();
+                } catch {
+                  /* ignore */
+                }
+              },
+            },
+            `GG++ ${kernel.version}`,
+            h("br"),
+            __GGPP_TARGET__,
+          ),
         );
       };
       renderNav();

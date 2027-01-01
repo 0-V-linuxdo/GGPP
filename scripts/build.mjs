@@ -24,12 +24,69 @@ const SITE = join(root, "sites/gemini");
 const OUT = join(root, "userscript");
 mkdirSync(OUT, { recursive: true });
 
+const READ_CHANGELOG_OLD = `function readChangelog(site) {
+    const file = join(site.dir, "CHANGELOG.md");
+    if (!existsSync(file)) return [];
+    const out = [];
+    let cur = null;
+    for (const raw of readFileSync(file, "utf8").split(/\\r?\\n/)) {
+        const line = raw.trim();
+        const m = /^##\\s+v?([0-9][\\w.+-]*)\\s*(?:[-–—(]\\s*([^)]*?)\\)?)?\\s*$/.exec(line);
+        if (m) { cur = { version: m[1], date: m[2] || null, notes: [] }; out.push(cur); continue; }
+        if (/^#/.test(line)) { cur = null; continue; }
+        if (!cur || !line) continue;
+        cur.notes.push(line.replace(/^[-*]\\s+/, ""));
+    }
+    return out.slice(0, 30);
+}`;
+
+const READ_CHANGELOG_NEW = `function readChangelog(site) {
+    const file = join(site.dir, "CHANGELOG.md");
+    if (!existsSync(file)) return [];
+    const out = [];
+    let cur = null;
+    let sectionCat = null;
+    const headingCat = rawHeading => {
+        const key = String(rawHeading || "").trim().toLowerCase().replace(/[^a-z]+/g, " ").trim();
+        if (/^(?:new|added|add|feat|features?|new features?)$/.test(key)) return "New";
+        if (/^(?:improved|improve|improvements?|changed|changes?|enhance|enhanced|enhancements?|polish|ui|ux|refactor)$/.test(key)) return "Improved";
+        if (/^(?:perf|performance|speed|optimizations?)$/.test(key)) return "Perf";
+        if (/^(?:fixed|fix|fixes|bug ?fixes?|hotfix|hotfixes)$/.test(key)) return "Fixed";
+        if (/^(?:removed|remove|deprecated|breaking|breaking changes?|security)$/.test(key)) return "Removed";
+        return null;
+    };
+    for (const raw of readFileSync(file, "utf8").split(/\\r?\\n/)) {
+        const line = raw.trim();
+        const m = /^##\\s+\\[?v?([0-9][\\w.+-]*)\\]?\\s*(?:[-–—(]\\s*([^)]*?)\\)?)?\\s*$/.exec(line);
+        if (m) { cur = { version: m[1], date: m[2] ? m[2].trim() || null : null, notes: [] }; sectionCat = null; out.push(cur); continue; }
+        const sub = /^###+\\s+(.+?)\\s*$/.exec(line);
+        if (sub && cur) { sectionCat = headingCat(sub[1]); continue; }
+        if (/^#/.test(line)) { cur = null; sectionCat = null; continue; }
+        if (!cur || !line) continue;
+        const indent = /^(\\s*)/.exec(raw)?.[1]?.length ?? 0;
+        const isBullet = /^[-*]\\s+/.test(line);
+        const body = line.replace(/^[-*]\\s+/, "");
+        if (indent >= 2 && isBullet && cur.notes.length > 0) {
+            cur.notes.push("  - " + body);
+        } else if (sectionCat && !/^\\[[A-Za-z][A-Za-z -]{1,18}\\]/.test(body)) {
+            cur.notes.push(\`[\${sectionCat}] \${body}\`);
+        } else {
+            cur.notes.push(body);
+        }
+    }
+    return out.slice(0, 30);
+}`;
+
 function patchUsppBuild(srcText, pluginUpdated = {}) {
   const pluginFile = join(root, "scripts/ggpp-esbuild-plugins.mjs");
   let text = srcText;
   if (!text.includes("plugins: [scopeNames(")) {
     throw new Error("USPP build.mjs does not contain plugins: [scopeNames( — cannot inject ggpp-css-text");
   }
+  if (!text.includes(READ_CHANGELOG_OLD)) {
+    throw new Error("USPP build.mjs does not contain expected readChangelog() anchor");
+  }
+  text = text.replace(READ_CHANGELOG_OLD, () => READ_CHANGELOG_NEW);
   if (!text.includes("ggppPlugins")) {
     const nl = text.indexOf("\n");
     text = text.slice(0, nl + 1) + `import { ggppPlugins } from ${JSON.stringify(pluginFile)};\n` + text.slice(nl + 1);

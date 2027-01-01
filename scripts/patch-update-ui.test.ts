@@ -1,10 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  CHANGELOG_CATEGORIES,
+  classifyChangelogNote,
+  flattenChangelogToastItems,
   getUpdateUiStrings,
+  groupChangelogNotes,
   markUpdateToastShownWithEnv,
+  parseChangelogMarkdown,
   parseInlineMarkdown,
   patchNotifyJs,
   patchSettingsIndex,
@@ -14,6 +19,7 @@ import {
   renderInlineMdWithH,
   resolvePendingUpdateWithEnv,
   sanitizeChangelogNoteForLocale,
+  structureChangelogNotes,
   UPDATE_BASE_KEY,
   UPDATE_SHOWN_KEY,
 } from "./patch-update-ui.mjs";
@@ -143,6 +149,15 @@ describe("getUpdateUiStrings", () => {
     expect(t.pausedHint).toBe("已暂停自动关闭");
     expect(t.viewDetails).toBe("查看详情 →");
     expect(t.moreChanges(2)).toBe("另有 2 项更新");
+    expect(t.categories).toEqual({
+      new: "新增",
+      improved: "优化",
+      perf: "性能",
+      fixed: "修复",
+      removed: "移除",
+    });
+    expect(t.allFilter).toBe("全部");
+    expect(t.whatsNewTitle).toBe("更新日志");
 
     const tw = getUpdateUiStrings("zh-TW");
     expect(tw.updatedTitle("GG++")).toBe("GG++ 已更新");
@@ -150,6 +165,10 @@ describe("getUpdateUiStrings", () => {
     expect(tw.pausedHint).toBe("已暫停自動關閉");
     expect(tw.viewDetails).toBe("查看詳情 →");
     expect(tw.moreChanges(2)).toBe("另有 2 項更新");
+    expect(tw.categories.improved).toBe("改進");
+    expect(tw.categories.fixed).toBe("修復");
+    expect(tw.categories.perf).toBe("效能");
+    expect(tw.whatsNewTitle).toBe("更新日誌");
   });
 
   test("returns English strings for en and non-zh locales", () => {
@@ -220,6 +239,105 @@ describe("update notification & changelog UI patch", () => {
     expect(out).not.toContain('.uspp-notify[data-type="SUCCESS"]');
     expect(out).not.toContain("--uspp-fg-success");
     expect(out).toContain(".uspp-notify-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--uspp-notify-accent); opacity: .7;");
+    expect(out).toContain("--uspp-cat-new-fg:#15803d;");
+    expect(out).toContain("--uspp-cat-new-fg:#4ade80;");
+    expect(out).toContain('.uspp-changelog-badge[data-cat="fixed"]');
+    expect(out).toContain(".uspp-changelog-filters");
+    expect(out).toContain(".uspp-changelog-subnotes");
+  });
+
+  test("parseChangelogMarkdown, classifyChangelogNote, groupChangelogNotes, and flattenChangelogToastItems categorize Keep-a-Changelog sections, historical bullets, and nested sub-items cleanly", () => {
+    expect(CHANGELOG_CATEGORIES).toEqual(["new", "improved", "perf", "fixed", "removed"]);
+
+    const sampleMd = [
+      "## 0.2.331 - 2027-01-01",
+      "",
+      "### Added",
+      "- **Categorized Changelog UI (`Updates`)**: Group entries by semantic category.",
+      "",
+      "### Improved",
+      "- **Toast Category Pills (`Update UI`)**: Show semantic pills on toast bullets.",
+      "",
+      "### Fixed",
+      "- **Umbrella Bug Fix (`Core`)**:",
+      "  - **Sub-fix One**: Resolve storage race.",
+      "  - **Sub-fix Two**: Clamp rollback watermarks.",
+      "",
+      "## 0.2.323",
+      "",
+      "- **Eliminate Blink `:has()` Subtree Style-Invalidation Cascade (`ThinkingPanel`)**:",
+      "  - **Replace Broad `:has()` Selectors**: Cut recalc latency by 10x.",
+    ].join("\n");
+
+    const entries = parseChangelogMarkdown(sampleMd);
+    expect(entries.length).toBe(2);
+    expect(entries[0]?.version).toBe("0.2.331");
+    expect(entries[0]?.date).toBe("2027-01-01");
+
+    const groups331 = groupChangelogNotes(entries[0]!.notes);
+    expect(groups331.map((g: any) => g.category)).toEqual(["new", "improved", "fixed"]);
+    const fixedGroup = groups331.find((g: any) => g.category === "fixed");
+    expect(fixedGroup?.items.length).toBe(1);
+    // Dangling trailing colon stripped on umbrella item, with 2 nested children preserved!
+    expect(fixedGroup?.items[0]?.text).toBe("**Umbrella Bug Fix (`Core`)**");
+    expect(fixedGroup?.items[0]?.children.length).toBe(2);
+
+    // Toast flattener expands bodyless umbrella items into concrete actionable bullets without dangling colons:
+    const toastItems = flattenChangelogToastItems([entries[0]!]);
+    expect(toastItems.length).toBe(4);
+    expect(toastItems.map((i: any) => i.category)).toEqual(["new", "improved", "fixed", "fixed"]);
+    for (const item of toastItems) {
+      expect(item.text.endsWith(":")).toBe(false);
+    }
+
+    // Historical un-sectioned performance entry auto-classifies as "perf" with nested child preserved:
+    const groups323 = groupChangelogNotes(entries[1]!.notes);
+    expect(groups323.map((g: any) => g.category)).toEqual(["perf"]);
+    expect(groups323[0]?.items[0]?.text.endsWith(":")).toBe(false);
+    expect(groups323[0]?.items[0]?.children.length).toBe(1);
+
+    // Verify all 30 real bundled entries in sites/gemini/CHANGELOG.md parse into >=1 valid category with zero dangling colons:
+    const realChangelog = parseChangelogMarkdown(readFileSync(resolve(ROOT, "sites/gemini/CHANGELOG.md"), "utf8"), 30);
+    expect(realChangelog.length).toBe(30);
+    for (const entry of realChangelog) {
+      const structured = structureChangelogNotes(entry.notes);
+      expect(structured.length).toBeGreaterThan(0);
+      for (const item of structured) {
+        expect(CHANGELOG_CATEGORIES).toContain(item.category);
+        expect(item.text.trim().endsWith(":")).toBe(false);
+      }
+    }
+
+    // Verify patchUpdatesTab upgrades upstream UpdatesTab.js cleanly:
+    const upstreamPath = resolve(
+      process.env.USPP_DIR || resolve(ROOT, ".build-deps/UserscriptPP"),
+      "core/settings/UpdatesTab.js",
+    );
+    const rawUpdatesTab = existsSync(upstreamPath)
+      ? readFileSync(upstreamPath, "utf8")
+      : [
+          'import { h, useSubscription } from "../ui/react.js";',
+          'const when = t => (t ? new Date(t).toLocaleString() : "never");',
+          "export function ChangelogList({ entries = CHANGELOG, current = VERSION }) {",
+          '    if (!entries.length) return h("div", { className: "uspp-empty" }, "No changelog in this build.");',
+          '    return h("div", { className: "uspp-changelog" }, entries.map(e => h("div", { key: e.version, className: "uspp-section", "data-uspp-changelog-version": e.version },',
+          '        h("div", { className: "uspp-row-title" }, `v${e.version}`, e.date && h("span", { className: "uspp-muted uspp-small" }, ` · ${e.date}`),',
+          '            compareVersions(e.version, current) === 0 && h("span", { className: "uspp-muted uspp-small" }, " · installed")),',
+          '        e.notes.length > 0 && h("ul", { className: "uspp-changelog-notes" }, e.notes.map((n, i) => h("li", { key: i }, n))))));',
+          "}",
+          "",
+          "/** 更新日志弹窗:entries 缺省为全部 */",
+          'export function openChangelog({ entries = CHANGELOG, title = "What\'s new" } = {}) {',
+          '    const key = "uspp-changelog";',
+          "    openModal(() => h(ModalCard, { title, subtitle: `Installed: v${VERSION}`, width: 560, onClose: () => closeModal(key) }, h(ChangelogList, { entries })), { modalKey: key });",
+          "    return key;",
+          "}",
+        ].join("\n");
+    const patchedUpdatesTab = patchUpdatesTab(rawUpdatesTab);
+    expect(patchedUpdatesTab).toContain("useState");
+    expect(patchedUpdatesTab).toContain("uspp-changelog-filters");
+    expect(patchedUpdatesTab).toContain("uspp-changelog-badge");
+    expect(patchedUpdatesTab).toContain("uspp-changelog-subnotes");
   });
 
   test("patched afterStart defers update toast in hidden tabs and commits ggpp:updateToastShown only on DOM mount", () => {

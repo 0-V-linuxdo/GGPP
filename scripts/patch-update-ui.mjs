@@ -168,6 +168,18 @@ export function getUpdateUiStrings(lang) {
       pausedHint: "已暫停自動關閉",
       viewDetails: "查看詳情 →",
       changelogTitle: (from) => `v${from} 之後的更新內容`,
+      whatsNewTitle: "更新日誌",
+      installedSubtitle: (v) => `目前安裝：v${v}`,
+      installedBadge: "目前版本",
+      allFilter: "全部",
+      emptyCategory: "此分類下暫無更新記錄。",
+      categories: {
+        new: "新增",
+        improved: "改進",
+        perf: "效能",
+        fixed: "修復",
+        removed: "移除",
+      },
       closeLabel: "關閉",
     };
   }
@@ -181,6 +193,18 @@ export function getUpdateUiStrings(lang) {
       pausedHint: "已暂停自动关闭",
       viewDetails: "查看详情 →",
       changelogTitle: (from) => `v${from} 之后的更新内容`,
+      whatsNewTitle: "更新日志",
+      installedSubtitle: (v) => `当前安装：v${v}`,
+      installedBadge: "当前版本",
+      allFilter: "全部",
+      emptyCategory: "该分类下暂无更新记录。",
+      categories: {
+        new: "新增",
+        improved: "优化",
+        perf: "性能",
+        fixed: "修复",
+        removed: "移除",
+      },
       closeLabel: "关闭",
     };
   }
@@ -192,6 +216,18 @@ export function getUpdateUiStrings(lang) {
     pausedHint: "Auto-close paused",
     viewDetails: "View details →",
     changelogTitle: (from) => `What's new since v${from}`,
+    whatsNewTitle: "What's new",
+    installedSubtitle: (v) => `Installed: v${v}`,
+    installedBadge: "Installed",
+    allFilter: "All",
+    emptyCategory: "No entries in this category.",
+    categories: {
+      new: "New",
+      improved: "Improved",
+      perf: "Perf",
+      fixed: "Fixed",
+      removed: "Removed",
+    },
     closeLabel: "Close",
   };
 }
@@ -267,6 +303,189 @@ function renderInlineMd(text) {
   return out.length ? out : s;
 }
 
+export const CHANGELOG_CATEGORIES = ["new", "improved", "perf", "fixed", "removed"];
+
+function mapCategoryToken(rawToken) {
+  const key = String(rawToken ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z]+/g, " ")
+    .trim();
+  if (/^(?:new|added|add|feat|features?|new features?)$/.test(key)) return "new";
+  if (/^(?:improved|improve|improvements?|changed|changes?|enhance|enhanced|enhancements?|polish|ui|ux|refactor)$/.test(key)) {
+    return "improved";
+  }
+  if (/^(?:perf|performance|speed|optimizations?)$/.test(key)) return "perf";
+  if (/^(?:fixed|fix|fixes|bug ?fixes?|hotfix|hotfixes)$/.test(key)) return "fixed";
+  if (/^(?:removed|remove|deprecated|breaking|breaking changes?|security)$/.test(key)) return "removed";
+  return null;
+}
+
+export function parseChangelogMarkdown(markdownText, maxEntries = 30) {
+  const out = [];
+  let cur = null;
+  let sectionCat = null;
+  const labelForCat = {
+    new: "New",
+    improved: "Improved",
+    perf: "Perf",
+    fixed: "Fixed",
+    removed: "Removed",
+  };
+  for (const raw of String(markdownText ?? "").split(/\r?\n/)) {
+    const line = raw.trim();
+    const m = /^##\s+\[?v?([0-9][\w.+-]*)\]?\s*(?:[-–—(]\s*([^)]*?)\)?)?\s*$/.exec(line);
+    if (m) {
+      cur = { version: m[1], date: m[2] ? m[2].trim() || null : null, notes: [] };
+      sectionCat = null;
+      out.push(cur);
+      continue;
+    }
+    const sub = /^###+\s+(.+?)\s*$/.exec(line);
+    if (sub && cur) {
+      sectionCat = mapCategoryToken(sub[1]);
+      continue;
+    }
+    if (/^#/.test(line)) {
+      cur = null;
+      sectionCat = null;
+      continue;
+    }
+    if (!cur || !line) continue;
+    const indent = /^(\s*)/.exec(raw)?.[1]?.length ?? 0;
+    const isBullet = /^[-*]\s+/.test(line);
+    const body = line.replace(/^[-*]\s+/, "");
+    if (indent >= 2 && isBullet && cur.notes.length > 0) {
+      cur.notes.push("  - " + body);
+    } else if (sectionCat && !/^\[[A-Za-z][A-Za-z -]{1,18}\]/.test(body)) {
+      cur.notes.push(`[${labelForCat[sectionCat]}] ${body}`);
+    } else {
+      cur.notes.push(body);
+    }
+  }
+  return out.slice(0, maxEntries);
+}
+
+export function classifyChangelogNote(rawNote) {
+  const s = String(rawNote ?? "").trim();
+  if (!s) return { category: "improved", text: "" };
+
+  const bracket = /^\[([A-Za-z][A-Za-z -]{1,18})\]\s*:?\s+([\s\S]+)$/.exec(s);
+  if (bracket) {
+    const mapped = mapCategoryToken(bracket[1]);
+    if (mapped) return { category: mapped, text: bracket[2].trim() };
+  }
+
+  const conventional = /^(feat|fix|perf|refactor|improve|improved|added|new|removed|deprecated|security)(?:\([^)\n]{1,32}\))?!?:\s+([\s\S]+)$/i.exec(s);
+  if (conventional) {
+    const mapped = mapCategoryToken(conventional[1]);
+    if (mapped) return { category: mapped, text: conventional[2].trim() };
+  }
+
+  const boldLeadMatch = /^\*\*([^*]+(?:\*(?!\*)[^*]+)*)\*\*/.exec(s);
+  const rawLead = boldLeadMatch ? boldLeadMatch[1] : s.split(/:\s|\.\s/)[0] || s.slice(0, 100);
+  const cleanLead = rawLead.replace(/[`*_]/g, "").trim();
+
+  if (/^(?:new\b|add(?:ed|s)?\b(?!\s+(?:automated|regression|unit)\b)|introduce[ds]?\b)/i.test(cleanLead)) {
+    return { category: "new", text: s };
+  }
+  if (
+    /^(?:cut\s+startup\b|reduce\s+startup\b|optimize[ds]?\b|speed\s+up\b|accelerate[ds]?\b|eliminate\s+(?:blink\s+|high-cost\s+)?:has\(|avoid\s+per-turn\b|remove\s+hot-path\s+reflows\b)/i.test(
+      cleanLead,
+    )
+  ) {
+    return { category: "perf", text: s };
+  }
+  if (/^(?:remove[ds]?\b(?!\s+(?:green|duplicate|hot-path)\b)|retire[ds]?\b|deprecate[ds]?\b|drop(?:ped|s)?\b)/i.test(cleanLead)) {
+    return { category: "removed", text: s };
+  }
+  if (
+    /^(?:fix(?:ed|es)?\b|prevent(?:ed|s)?\b|restore[ds]?\b|recover(?:ed|s)?\b|eliminate[ds]?\b|resolve[ds]?\b|guard(?:ed|s)?\b|block(?:ed|s)?\b|stop(?:ped|s)?\b|repair(?:ed|s)?\b|self-heal\b|preserve[ds]?\b|clear\s+staged\b|verify\s+rollback\b|guarantee\s+reliable\b|ignore\s+completed\b|ignore\s+cloned\b|suppress\s+native\b|protect\s+legacy\b|exclude\b)/i.test(
+      cleanLead,
+    ) ||
+    /\b(?:bug|crash|regression|race\s+condition|dead\s+zone|split-brain|memory\s+leak|referenceerror|flicker(?:ing)?|ghost\s+queued?|misaligned|offset|drift|swallow(?:ed|ing)?|stall(?:ing)?|freeze)\b/i.test(
+      cleanLead,
+    )
+  ) {
+    return { category: "fixed", text: s };
+  }
+  return { category: "improved", text: s };
+}
+
+export function structureChangelogNotes(notes) {
+  const items = [];
+  let lastTop = null;
+  for (const raw of Array.isArray(notes) ? notes : []) {
+    const str = String(raw ?? "");
+    if (!str.trim()) continue;
+    if (/^\s{2,}[-*]\s+/.test(str) && lastTop) {
+      const childBody = str.replace(/^\s+[-*]\s+/, "").trim();
+      const parsedChild = classifyChangelogNote(childBody);
+      lastTop.children.push(parsedChild.text);
+      if (lastTop.umbrellaOnly) {
+        lastTop.text = lastTop.text.replace(/:\s*$/, "");
+      }
+      continue;
+    }
+    const trimmed = str.replace(/^[-*]\s+/, "").trim();
+    const parsed = classifyChangelogNote(trimmed);
+    const umbrellaOnly = /:\s*$/.test(parsed.text);
+    lastTop = {
+      category: parsed.category,
+      text: parsed.text,
+      umbrellaOnly,
+      children: [],
+    };
+    items.push(lastTop);
+  }
+  // Strip any leftover trailing colon on bodyless single items
+  for (const item of items) {
+    if (item.umbrellaOnly) item.text = item.text.replace(/:\s*$/, "");
+  }
+  return items;
+}
+
+export function groupChangelogNotes(notes) {
+  const items = structureChangelogNotes(notes);
+  const byCat = new Map();
+  for (const cat of CHANGELOG_CATEGORIES) byCat.set(cat, []);
+  for (const item of items) {
+    const bucket = byCat.get(item.category) || byCat.get("improved");
+    bucket.push(item);
+  }
+  const groups = [];
+  for (const cat of CHANGELOG_CATEGORIES) {
+    const list = byCat.get(cat);
+    if (list && list.length > 0) groups.push({ category: cat, items: list });
+  }
+  return groups;
+}
+
+export function flattenChangelogToastItems(entries) {
+  const out = [];
+  for (const e of Array.isArray(entries) ? entries : []) {
+    for (const item of structureChangelogNotes(e?.notes)) {
+      if (item.umbrellaOnly && item.children.length > 0) {
+        for (const child of item.children) {
+          out.push({ category: item.category, text: child });
+        }
+      } else {
+        out.push({ category: item.category, text: item.text });
+      }
+    }
+  }
+  return out;
+}
+
+const CHANGELOG_CATEGORY_HELPER = [
+  `const CHANGELOG_CATEGORIES = ${JSON.stringify(CHANGELOG_CATEGORIES)};`,
+  mapCategoryToken.toString(),
+  classifyChangelogNote.toString().replace(/^export\s+/, ""),
+  structureChangelogNotes.toString().replace(/^export\s+/, ""),
+  groupChangelogNotes.toString().replace(/^export\s+/, ""),
+  flattenChangelogToastItems.toString().replace(/^export\s+/, ""),
+].join("\n\n");
+
 const INLINE_MD_HELPER = [
   normalizeInlineCodeContent.toString(),
   sanitizeChangelogNoteForLocale.toString().replace(/^export\s+/, ""),
@@ -274,44 +493,7 @@ const INLINE_MD_HELPER = [
   renderInlineMd.toString(),
 ].join("\n\n");
 
-const UPDATE_I18N_HELPER = `function getUpdateUiStrings() {
-    const raw = String(
-        (typeof document !== "undefined" && document.documentElement && document.documentElement.lang) ||
-        (typeof navigator !== "undefined" && navigator.language) ||
-        "en"
-    ).trim();
-    if (/^zh-(?:tw|hk|mo|hant)\\b/i.test(raw)) {
-        return {
-            updatedTitle: name => \`\${name} 已更新\`,
-            updatedFrom: from => \`已從 v\${from} 更新。\`,
-            moreChanges: n => \`另有 \${n} 項更新\`,
-            idleHint: "懸停可暫停",
-            pausedHint: "已暫停自動關閉",
-            viewDetails: "查看詳情 →",
-            changelogTitle: from => \`v\${from} 之後的更新內容\`,
-        };
-    }
-    if (/^zh\\b/i.test(raw)) {
-        return {
-            updatedTitle: name => \`\${name} 已更新\`,
-            updatedFrom: from => \`已从 v\${from} 更新。\`,
-            moreChanges: n => \`另有 \${n} 项更新\`,
-            idleHint: "悬停可暂停",
-            pausedHint: "已暂停自动关闭",
-            viewDetails: "查看详情 →",
-            changelogTitle: from => \`v\${from} 之后的更新内容\`,
-        };
-    }
-    return {
-        updatedTitle: name => \`\${name} updated\`,
-        updatedFrom: from => \`Updated from v\${from}.\`,
-        moreChanges: n => \`+\${n} more \${n === 1 ? "change" : "changes"}\`,
-        idleHint: "Hover to pause",
-        pausedHint: "Auto-close paused",
-        viewDetails: "View details →",
-        changelogTitle: from => \`What's new since v\${from}\`,
-    };
-}`;
+const UPDATE_I18N_HELPER = getUpdateUiStrings.toString().replace(/^export\s+/, "");
 
 const NOTIFY_JS_OLD = `export function notify(opts = {}) {
     const n = { id: ++seq, at: Date.now(), type: String(opts.type || "INFO").toUpperCase(), title: opts.title ?? SCRIPT_NAME, body: opts.body ?? "", icon: opts.icon, onClick: opts.onClick, plugin: opts.plugin };
@@ -739,17 +921,27 @@ const SETTINGS_AFTER_START_NEW = `${INLINE_MD_HELPER}
 
 ${UPDATE_I18N_HELPER}
 
+${CHANGELOG_CATEGORY_HELPER}
+
 ${UPDATE_VERSION_STATE_HELPER}
 
+function renderToastItemContent(item, t) {
+    const label = (t.categories && t.categories[item.category]) || item.category;
+    return [
+        h("span", { key: "badge", className: "uspp-changelog-badge uspp-changelog-badge-sm", "data-cat": item.category }, label),
+        h("span", { key: "text" }, renderInlineMd(item.text)),
+    ];
+}
+
 function buildUpdateBody(changed, t) {
-    const notes = changed.entries.flatMap(e => e.notes);
-    if (!notes.length) return t.updatedFrom(changed.from);
-    const shown = notes.slice(0, 2);
-    const rest = notes.length - shown.length;
+    const items = flattenChangelogToastItems(changed.entries);
+    if (!items.length) return t.updatedFrom(changed.from);
+    const shown = items.slice(0, 2);
+    const rest = items.length - shown.length;
     return h("div", { className: "uspp-update-body" },
         shown.length === 1
-            ? h("p", { className: "uspp-update-summary" }, renderInlineMd(shown[0]))
-            : h("ul", { className: "uspp-update-notes" }, shown.map((n, i) => h("li", { key: i }, renderInlineMd(n)))),
+            ? h("p", { className: "uspp-update-summary" }, renderToastItemContent(shown[0], t))
+            : h("ul", { className: "uspp-update-notes" }, shown.map((item, i) => h("li", { key: i, "data-categorized": "1" }, renderToastItemContent(item, t)))),
         rest > 0 && h("div", { className: "uspp-update-more" }, t.moreChanges(rest)),
         h("div", { className: "uspp-update-cta" },
             h("span", { className: "uspp-update-status" },
@@ -870,26 +1062,123 @@ export function patchSettingsIndex(src) {
   return out.replace(SETTINGS_AFTER_START_OLD, () => SETTINGS_AFTER_START_NEW);
 }
 
-const UPDATES_TAB_OLD = `        e.notes.length > 0 && h("ul", { className: "uspp-changelog-notes" }, e.notes.map((n, i) => h("li", { key: i }, n))))));`;
-const UPDATES_TAB_NEW = `        e.notes.length > 0 && h("ul", { className: "uspp-changelog-notes" }, e.notes.map((n, i) => h("li", { key: i }, renderInlineMd(n)))))));`;
+const UPDATES_REACT_IMPORT_OLD = `import { h, useSubscription } from "../ui/react.js";`;
+const UPDATES_REACT_IMPORT_NEW = `import { h, useState, useSubscription } from "../ui/react.js";`;
+
+const UPDATES_TAB_OLD = `export function ChangelogList({ entries = CHANGELOG, current = VERSION }) {
+    if (!entries.length) return h("div", { className: "uspp-empty" }, "No changelog in this build.");
+    return h("div", { className: "uspp-changelog" }, entries.map(e => h("div", { key: e.version, className: "uspp-section", "data-uspp-changelog-version": e.version },
+        h("div", { className: "uspp-row-title" }, \`v\${e.version}\`, e.date && h("span", { className: "uspp-muted uspp-small" }, \` · \${e.date}\`),
+            compareVersions(e.version, current) === 0 && h("span", { className: "uspp-muted uspp-small" }, " · installed")),
+        e.notes.length > 0 && h("ul", { className: "uspp-changelog-notes" }, e.notes.map((n, i) => h("li", { key: i }, n))))));
+}
+
+/** 更新日志弹窗:entries 缺省为全部 */
+export function openChangelog({ entries = CHANGELOG, title = "What's new" } = {}) {
+    const key = "uspp-changelog";
+    openModal(() => h(ModalCard, { title, subtitle: \`Installed: v\${VERSION}\`, width: 560, onClose: () => closeModal(key) }, h(ChangelogList, { entries })), { modalKey: key });
+    return key;
+}`;
+
+const UPDATES_TAB_NEW = `export function ChangelogList({ entries = CHANGELOG, current = VERSION }) {
+    const [activeCat, setActiveCat] = useState("all");
+    const t = getUpdateUiStrings();
+    if (!entries.length) return h("div", { className: "uspp-empty" }, "No changelog in this build.");
+
+    const parsedEntries = entries.map(e => ({ ...e, groups: groupChangelogNotes(e.notes) }));
+    const catCounts = { new: 0, improved: 0, perf: 0, fixed: 0, removed: 0 };
+    let totalCount = 0;
+    for (const e of parsedEntries) {
+        for (const g of e.groups) {
+            catCounts[g.category] = (catCounts[g.category] || 0) + g.items.length;
+            totalCount += g.items.length;
+        }
+    }
+    const presentCats = CHANGELOG_CATEGORIES.filter(c => catCounts[c] > 0);
+    const effectiveCat = activeCat !== "all" && !catCounts[activeCat] ? "all" : activeCat;
+    const filteredEntries = parsedEntries
+        .map(e => ({
+            ...e,
+            visibleGroups: effectiveCat === "all" ? e.groups : e.groups.filter(g => g.category === effectiveCat),
+        }))
+        .filter(e => e.visibleGroups.length > 0 || (effectiveCat === "all" && !e.groups.length));
+
+    return h("div", { className: "uspp-changelog" },
+        presentCats.length >= 2 && h("div", { className: "uspp-changelog-filters", role: "tablist" },
+            h("button", {
+                type: "button",
+                role: "tab",
+                "aria-selected": effectiveCat === "all",
+                className: "uspp-changelog-filter",
+                "data-cat": "all",
+                "data-active": effectiveCat === "all" ? "true" : undefined,
+                onClick: () => setActiveCat("all"),
+            }, h("span", null, t.allFilter), h("span", { className: "uspp-changelog-filter-count" }, String(totalCount))),
+            presentCats.map(cat => h("button", {
+                key: cat,
+                type: "button",
+                role: "tab",
+                "aria-selected": effectiveCat === cat,
+                className: "uspp-changelog-filter",
+                "data-cat": cat,
+                "data-active": effectiveCat === cat ? "true" : undefined,
+                onClick: () => setActiveCat(cat),
+            },
+            h("span", { className: "uspp-changelog-filter-dot", "aria-hidden": "true" }),
+            h("span", null, t.categories[cat] || cat),
+            h("span", { className: "uspp-changelog-filter-count" }, String(catCounts[cat]))))),
+        !filteredEntries.length
+            ? h("div", { className: "uspp-empty" }, t.emptyCategory)
+            : filteredEntries.map(e => h("div", { key: e.version, className: "uspp-section", "data-uspp-changelog-version": e.version },
+                h("div", { className: "uspp-changelog-ver-head" },
+                    h("div", { className: "uspp-changelog-ver-title" },
+                        h("span", { className: "uspp-changelog-ver-num" }, \`v\${e.version}\`),
+                        e.date && h("span", { className: "uspp-muted uspp-small" }, \` · \${e.date}\`)),
+                    compareVersions(e.version, current) === 0 && h("span", { className: "uspp-changelog-installed" }, t.installedBadge)),
+                e.visibleGroups.length > 0 && h("div", { className: "uspp-changelog-groups" },
+                    e.visibleGroups.map(g => h("div", { key: g.category, className: "uspp-changelog-group", "data-cat": g.category },
+                        h("div", { className: "uspp-changelog-cat-head" },
+                            h("span", { className: "uspp-changelog-badge", "data-cat": g.category }, t.categories[g.category] || g.category),
+                            g.items.length > 1 && h("span", { className: "uspp-changelog-cat-count" }, String(g.items.length))),
+                        h("ul", { className: "uspp-changelog-notes" },
+                            g.items.map((item, idx) => h("li", { key: idx },
+                                renderInlineMd(item.text),
+                                item.children.length > 0 && h("ul", { className: "uspp-changelog-subnotes" },
+                                    item.children.map((sub, sIdx) => h("li", { key: sIdx }, renderInlineMd(sub)))))))))))));
+}
+
+/** 更新日志弹窗:entries 缺省为全部 */
+export function openChangelog({ entries = CHANGELOG, title } = {}) {
+    const key = "uspp-changelog";
+    const t = getUpdateUiStrings();
+    const resolvedTitle = title ?? t.whatsNewTitle;
+    openModal(() => h(ModalCard, { title: resolvedTitle, subtitle: t.installedSubtitle(VERSION), width: 600, onClose: () => closeModal(key) }, h(ChangelogList, { entries })), { modalKey: key });
+    return key;
+}`;
 
 export function patchUpdatesTab(src) {
-  if (!src.includes(UPDATES_TAB_OLD)) {
+  let out = src;
+  if (out.includes(UPDATES_REACT_IMPORT_OLD)) {
+    out = out.replace(UPDATES_REACT_IMPORT_OLD, UPDATES_REACT_IMPORT_NEW);
+  } else if (!out.includes("useState")) {
+    throw new Error("USPP core/settings/UpdatesTab.js missing react import anchor");
+  }
+  if (!out.includes(UPDATES_TAB_OLD)) {
     throw new Error("USPP core/settings/UpdatesTab.js missing ChangelogList notes anchor");
   }
   const anchor = "const when = t =>";
-  if (!src.includes(anchor)) {
+  if (!out.includes(anchor)) {
     throw new Error("USPP core/settings/UpdatesTab.js missing helper anchor");
   }
-  return src
-    .replace(anchor, () => `${INLINE_MD_HELPER}\n\n${anchor}`)
+  return out
+    .replace(anchor, () => `${INLINE_MD_HELPER}\n\n${UPDATE_I18N_HELPER}\n\n${CHANGELOG_CATEGORY_HELPER}\n\n${anchor}`)
     .replace(UPDATES_TAB_OLD, () => UPDATES_TAB_NEW);
 }
 
 const LIGHT_TOKEN_OLD = `--uspp-button-ghost-hover:rgb(0 0 0 / .06);`;
-const LIGHT_TOKEN_NEW = `--uspp-button-ghost-hover:rgb(0 0 0 / .06);--uspp-accent:#1a73e8;--uspp-fg-warning:#e37400;`;
+const LIGHT_TOKEN_NEW = `--uspp-button-ghost-hover:rgb(0 0 0 / .06);--uspp-accent:#1a73e8;--uspp-fg-warning:#e37400;--uspp-cat-new-fg:#15803d;--uspp-cat-new-bg:rgb(21 128 61 / .11);--uspp-cat-new-bd:rgb(21 128 61 / .26);--uspp-cat-improved-fg:#1a73e8;--uspp-cat-improved-bg:rgb(26 115 232 / .11);--uspp-cat-improved-bd:rgb(26 115 232 / .26);--uspp-cat-perf-fg:#7c3aed;--uspp-cat-perf-bg:rgb(124 58 237 / .11);--uspp-cat-perf-bd:rgb(124 58 237 / .26);--uspp-cat-fixed-fg:#b45309;--uspp-cat-fixed-bg:rgb(180 83 9 / .11);--uspp-cat-fixed-bd:rgb(180 83 9 / .28);--uspp-cat-removed-fg:#be123c;--uspp-cat-removed-bg:rgb(190 18 60 / .11);--uspp-cat-removed-bd:rgb(190 18 60 / .26);`;
 const DARK_TOKEN_OLD = `--uspp-button-ghost-hover:rgb(255 255 255 / .08);`;
-const DARK_TOKEN_NEW = `--uspp-button-ghost-hover:rgb(255 255 255 / .08);--uspp-accent:#8ab4f8;--uspp-fg-warning:#fdd663;`;
+const DARK_TOKEN_NEW = `--uspp-button-ghost-hover:rgb(255 255 255 / .08);--uspp-accent:#8ab4f8;--uspp-fg-warning:#fdd663;--uspp-cat-new-fg:#4ade80;--uspp-cat-new-bg:rgb(74 222 128 / .13);--uspp-cat-new-bd:rgb(74 222 128 / .28);--uspp-cat-improved-fg:#8ab4f8;--uspp-cat-improved-bg:rgb(138 180 248 / .14);--uspp-cat-improved-bd:rgb(138 180 248 / .3);--uspp-cat-perf-fg:#c084fc;--uspp-cat-perf-bg:rgb(192 132 252 / .14);--uspp-cat-perf-bd:rgb(192 132 252 / .3);--uspp-cat-fixed-fg:#fbbf24;--uspp-cat-fixed-bg:rgb(251 191 36 / .13);--uspp-cat-fixed-bd:rgb(251 191 36 / .28);--uspp-cat-removed-fg:#fb7185;--uspp-cat-removed-bg:rgb(251 113 133 / .14);--uspp-cat-removed-bd:rgb(251 113 133 / .3);`;
 
 const STYLES_OLD = `.uspp-notify-stack { position: fixed; right: 16px; bottom: 16px; z-index: 2147483600; display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100vw - 32px)); pointer-events: none; }
 .uspp-notify { display: flex; align-items: flex-start; gap: 10px; padding: 10px 8px 10px 14px; border-radius: 14px; background: var(--uspp-surface-l2); color: var(--uspp-fg-primary); border: 1px solid var(--uspp-border-l2); box-shadow: 0 8px 32px rgb(0 0 0 / .3); font-size: 14px; pointer-events: auto; animation: uspp-fade .12s ease-out; }
@@ -926,6 +1215,8 @@ const STYLES_NEW = `.uspp-notify-stack { position: fixed; right: 16px; bottom: 1
 .uspp-update-notes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .uspp-update-notes li { position: relative; padding-left: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .uspp-update-notes li::before { content: ""; position: absolute; left: 0; top: 8px; width: 4px; height: 4px; border-radius: 50%; background: var(--uspp-fg-tertiary); }
+.uspp-update-notes li[data-categorized="1"] { padding-left: 0; }
+.uspp-update-notes li[data-categorized="1"]::before { display: none; }
 .uspp-update-more { font-size: 12px; color: var(--uspp-fg-tertiary); }
 .uspp-update-cta { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 9px; border-top: 1px solid var(--uspp-border-l1); font-size: 12px; }
 .uspp-update-status { color: var(--uspp-fg-tertiary); }
@@ -941,7 +1232,37 @@ const USPP_ROOT_CSS_OLD = `uspp-root { position: fixed; inset: 0; z-index: 21474
 const USPP_ROOT_CSS_NEW = `uspp-root { position: fixed; inset: 0; z-index: 2147483500; pointer-events: none; }`;
 
 const CHANGELOG_CSS_OLD = `.uspp-changelog-notes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }`;
-const CHANGELOG_CSS_NEW = `.uspp-changelog-notes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; line-height: 1.5; color: var(--uspp-fg-secondary); }`;
+const CHANGELOG_CSS_NEW = `.uspp-changelog-badge { --cat-fg: var(--uspp-cat-improved-fg); --cat-bg: var(--uspp-cat-improved-bg); --cat-bd: var(--uspp-cat-improved-bd); display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 9999px; border: 1px solid var(--cat-bd); background: var(--cat-bg); color: var(--cat-fg); font: 600 11px/1 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .02em; white-space: nowrap; flex: none; box-sizing: border-box; }
+.uspp-changelog-badge::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex: none; }
+.uspp-changelog-badge[data-cat="new"] { --cat-fg: var(--uspp-cat-new-fg); --cat-bg: var(--uspp-cat-new-bg); --cat-bd: var(--uspp-cat-new-bd); }
+.uspp-changelog-badge[data-cat="improved"] { --cat-fg: var(--uspp-cat-improved-fg); --cat-bg: var(--uspp-cat-improved-bg); --cat-bd: var(--uspp-cat-improved-bd); }
+.uspp-changelog-badge[data-cat="perf"] { --cat-fg: var(--uspp-cat-perf-fg); --cat-bg: var(--uspp-cat-perf-bg); --cat-bd: var(--uspp-cat-perf-bd); }
+.uspp-changelog-badge[data-cat="fixed"] { --cat-fg: var(--uspp-cat-fixed-fg); --cat-bg: var(--uspp-cat-fixed-bg); --cat-bd: var(--uspp-cat-fixed-bd); }
+.uspp-changelog-badge[data-cat="removed"] { --cat-fg: var(--uspp-cat-removed-fg); --cat-bg: var(--uspp-cat-removed-bg); --cat-bd: var(--uspp-cat-removed-bd); }
+.uspp-changelog-badge-sm { height: 18px; padding: 0 6px; gap: 4px; font-size: 10.5px; margin-right: 6px; vertical-align: 1px; }
+.uspp-changelog-badge-sm::before { width: 4px; height: 4px; }
+.uspp-changelog-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 2px; }
+.uspp-changelog-filter { --cat-fg: var(--uspp-fg-primary); --cat-bg: var(--uspp-surface-l3); --cat-bd: var(--uspp-border-l2); display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 9999px; border: 1px solid var(--uspp-border-l1); background: var(--uspp-surface-l2); color: var(--uspp-fg-secondary); font: 500 12px/1 inherit; cursor: pointer; transition: background .14s, border-color .14s, color .14s; }
+.uspp-changelog-filter:hover { background: var(--uspp-button-ghost-hover); color: var(--uspp-fg-primary); }
+.uspp-changelog-filter[data-cat="new"] { --cat-fg: var(--uspp-cat-new-fg); --cat-bg: var(--uspp-cat-new-bg); --cat-bd: var(--uspp-cat-new-bd); }
+.uspp-changelog-filter[data-cat="improved"] { --cat-fg: var(--uspp-cat-improved-fg); --cat-bg: var(--uspp-cat-improved-bg); --cat-bd: var(--uspp-cat-improved-bd); }
+.uspp-changelog-filter[data-cat="perf"] { --cat-fg: var(--uspp-cat-perf-fg); --cat-bg: var(--uspp-cat-perf-bg); --cat-bd: var(--uspp-cat-perf-bd); }
+.uspp-changelog-filter[data-cat="fixed"] { --cat-fg: var(--uspp-cat-fixed-fg); --cat-bg: var(--uspp-cat-fixed-bg); --cat-bd: var(--uspp-cat-fixed-bd); }
+.uspp-changelog-filter[data-cat="removed"] { --cat-fg: var(--uspp-cat-removed-fg); --cat-bg: var(--uspp-cat-removed-bg); --cat-bd: var(--uspp-cat-removed-bd); }
+.uspp-changelog-filter-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cat-fg); flex: none; opacity: .85; }
+.uspp-changelog-filter[data-active="true"] { background: var(--cat-bg); border-color: var(--cat-bd); color: var(--cat-fg); font-weight: 600; }
+.uspp-changelog-filter-count { font-size: 11px; opacity: .75; font-variant-numeric: tabular-nums; }
+.uspp-changelog-ver-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--uspp-border-l1); }
+.uspp-changelog-ver-title { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 2px; min-width: 0; }
+.uspp-changelog-ver-num { font: 600 15px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--uspp-fg-primary); }
+.uspp-changelog-installed { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 9999px; background: var(--uspp-surface-l2); border: 1px solid var(--uspp-border-l1); color: var(--uspp-fg-secondary); font-size: 11px; font-weight: 500; white-space: nowrap; flex: none; }
+.uspp-changelog-groups { display: flex; flex-direction: column; gap: 12px; padding-top: 2px; }
+.uspp-changelog-group { display: flex; flex-direction: column; gap: 7px; }
+.uspp-changelog-group + .uspp-changelog-group { padding-top: 10px; border-top: 1px solid var(--uspp-border-l1); }
+.uspp-changelog-cat-head { display: flex; align-items: center; gap: 6px; }
+.uspp-changelog-cat-count { font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--uspp-fg-tertiary); }
+.uspp-changelog-notes { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 7px; line-height: 1.55; color: var(--uspp-fg-secondary); }
+.uspp-changelog-subnotes { margin: 6px 0 2px; padding: 0 0 0 12px; list-style: none; border-left: 2px solid var(--uspp-border-l2); display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.5; color: var(--uspp-fg-secondary); }`;
 
 export function patchStylesCss(src) {
   if (!src.includes(LIGHT_TOKEN_OLD) || !src.includes(DARK_TOKEN_OLD)) {
