@@ -330,12 +330,41 @@ const NOTIFY_JS_OLD = `export function notify(opts = {}) {
 const NOTIFY_JS_NEW = `export function notify(opts = {}) {
     const duration = opts.duration ?? 5000;
     const isDocHidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
-    const n = { id: ++seq, at: Date.now(), type: String(opts.type || "INFO").toUpperCase(), title: opts.title ?? SCRIPT_NAME, body: opts.body ?? "", icon: opts.icon, onClick: opts.onClick, onMounted: opts.onMounted, mountedCalled: false, domMounted: false, plugin: opts.plugin, duration, remaining: duration, startedAt: 0, timer: null, paused: false, hoverPaused: false, visHandler: null };
+    const n = { id: ++seq, at: Date.now(), type: String(opts.type || "INFO").toUpperCase(), title: opts.title ?? SCRIPT_NAME, body: opts.body ?? "", icon: opts.icon, onClick: opts.onClick, onMounted: opts.onMounted, mountedCalled: false, domMounted: false, mountEl: null, mountTimer: null, plugin: opts.plugin, duration, remaining: duration, startedAt: 0, timer: null, paused: false, hoverPaused: false, visHandler: null };
+    const clearMountTimer = () => {
+        if (n.mountTimer) {
+            clearTimeout(n.mountTimer);
+            n.mountTimer = null;
+        }
+    };
     const cleanupVis = () => {
+        clearMountTimer();
         if (n.visHandler && typeof document !== "undefined") {
             try { document.removeEventListener("visibilitychange", n.visHandler); } catch { /* ignore */ }
             n.visHandler = null;
         }
+    };
+    const commitMounted = () => {
+        clearMountTimer();
+        if (n.mountedCalled || !n.domMounted || !shown.includes(n)) return;
+        n.mountedCalled = true;
+        if (typeof n.onMounted === "function") {
+            try { n.onMounted(); } catch { /* ignore */ }
+        }
+    };
+    const scheduleMountCommit = () => {
+        if (n.mountedCalled || !n.domMounted || n.mountTimer || isDocHidden() || !shown.includes(n)) return;
+        const commitDelay = duration > 0 ? Math.min(600, Math.max(50, Math.floor(duration / 4))) : 600;
+        n.mountTimer = setTimeout(() => {
+            n.mountTimer = null;
+            if (!shown.includes(n) || isDocHidden()) return;
+            if (n.mountEl && n.mountEl.isConnected === false) {
+                ensureRoot({ interactive: true });
+                scheduleMountCommit();
+                return;
+            }
+            commitMounted();
+        }, commitDelay);
     };
     const close = () => {
         cleanupVis();
@@ -351,6 +380,7 @@ const NOTIFY_JS_NEW = `export function notify(opts = {}) {
         n.timer = setTimeout(close, n.remaining);
     };
     const pauseTimerInternal = () => {
+        if (isDocHidden()) clearMountTimer();
         if (n.timer) {
             clearTimeout(n.timer);
             n.timer = null;
@@ -371,14 +401,12 @@ const NOTIFY_JS_NEW = `export function notify(opts = {}) {
             emit();
         }
         if (n.domMounted && !n.mountedCalled) {
-            n.mountedCalled = true;
-            if (typeof n.onMounted === "function") {
-                try { n.onMounted(); } catch { /* ignore */ }
-            }
+            scheduleMountCommit();
         }
         startTimer();
     };
     n.close = close;
+    n.commitMounted = commitMounted;
     n.pause = () => {
         n.hoverPaused = true;
         pauseTimerInternal();
@@ -388,16 +416,12 @@ const NOTIFY_JS_NEW = `export function notify(opts = {}) {
         syncTimerState();
     };
     n.markDomMounted = el => {
-        if (!el || n.domMounted) return;
+        if (!el) return;
+        n.mountEl = el;
+        if (n.domMounted) return;
         n.domMounted = true;
         setTimeout(() => {
             if (!shown.includes(n)) return;
-            if (!isDocHidden() && !n.mountedCalled) {
-                n.mountedCalled = true;
-                if (typeof n.onMounted === "function") {
-                    try { n.onMounted(); } catch { /* ignore */ }
-                }
-            }
             syncTimerState();
         }, 0);
     };
@@ -410,6 +434,8 @@ const NOTIFY_JS_NEW = `export function notify(opts = {}) {
     if (history.length > MAX_HISTORY) history.length = MAX_HISTORY;
     shown = [n, ...shown].slice(0, MAX_SHOWN);
     ensureRoot({ interactive: true });
+    setTimeout(() => { if (shown.includes(n)) ensureRoot({ interactive: true }); }, 400);
+    setTimeout(() => { if (shown.includes(n)) ensureRoot({ interactive: true }); }, 1500);
     emit();
     if (opts.system) sendSystem(n);
     return close;
@@ -477,12 +503,12 @@ function NotifyHost() {
         "data-paused": n.paused ? "" : undefined,
         onMouseEnter: n.pause,
         onMouseLeave: n.resume,
-        onClick: () => { if (!n.onClick) return; try { n.onClick(); } catch (e) { logger.error("通知点击处理出错", e); } n.close ? n.close() : (shown = shown.filter(x => x !== n), emit()); },
+        onClick: () => { if (!n.onClick) return; if (typeof n.commitMounted === "function") n.commitMounted(); try { n.onClick(); } catch (e) { logger.error("通知点击处理出错", e); } n.close ? n.close() : (shown = shown.filter(x => x !== n), emit()); },
     },
     h("div", { className: "uspp-notify-head" },
         n.icon && h("div", { className: "uspp-notify-icon" }, typeof n.icon === "function" ? h(n.icon, { size: 5 }) : n.icon),
         h("div", { className: "uspp-notify-title" }, n.title),
-        h("button", { type: "button", className: "uspp-btn uspp-btn-icon uspp-notify-close", "aria-label": closeAria, onClick: e => { e.stopPropagation(); n.close ? n.close() : (shown = shown.filter(x => x !== n), emit()); } }, h(CloseIcon, { size: 3.5 }))),
+        h("button", { type: "button", className: "uspp-btn uspp-btn-icon uspp-notify-close", "aria-label": closeAria, onClick: e => { e.stopPropagation(); if (typeof n.commitMounted === "function") n.commitMounted(); n.close ? n.close() : (shown = shown.filter(x => x !== n), emit()); } }, h(CloseIcon, { size: 3.5 }))),
     n.body && h("div", { className: "uspp-notify-body" }, n.body),
     n.duration > 0 && h("div", { className: "uspp-notify-progress", style: { animationDuration: \`\${n.duration}ms\` } }))));
 }`;
@@ -508,9 +534,212 @@ const SETTINGS_AFTER_START_OLD = `function afterStart() {
     maybeAutoCheck(announceUpdate).catch(() => { });
 }`;
 
+export const UPDATE_SHOWN_KEY = "ggpp:updateToastShown";
+export const UPDATE_BASE_KEY = "ggpp:updateToastFrom";
+
+function isValidVersionToken(v) {
+  return typeof v === "string" && /^\d+\.\d+/.test(v.trim().replace(/^v/i, ""));
+}
+
+function normalizeVersionToken(v) {
+  return isValidVersionToken(v) ? v.trim().replace(/^v/i, "") : null;
+}
+
+export function resolvePendingUpdateWithEnv(env) {
+  const {
+    version,
+    plainSettings,
+    settingsProxy,
+    storage,
+    changelog,
+    compareVersions: cmp,
+    noteRunningVersion: noteVer,
+  } = env;
+  const current = normalizeVersionToken(String(version ?? ""));
+  if (!current) return null;
+
+  const ensureSys = () => {
+    try {
+      if (plainSettings && typeof plainSettings === "object") {
+        plainSettings.plugins ??= {};
+        plainSettings.plugins.Settings ??= {};
+      }
+      if (settingsProxy?.plugins?.Settings && typeof settingsProxy.plugins.Settings === "object") {
+        return settingsProxy.plugins.Settings;
+      }
+      return plainSettings?.plugins?.Settings ?? null;
+    } catch {
+      return null;
+    }
+  };
+
+  const lsGet = (k) => {
+    try {
+      return storage ? storage.getItem(k) : null;
+    } catch {
+      return null;
+    }
+  };
+  const lsSet = (k, v) => {
+    try {
+      if (storage) storage.setItem(k, v);
+    } catch {
+      /* ignore */
+    }
+  };
+  const lsDel = (k) => {
+    try {
+      if (storage) storage.removeItem(k);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const plainSys = plainSettings?.plugins?.Settings ?? null;
+  const plainPrev = normalizeVersionToken(plainSys?.lastVersion);
+  let gmShown = normalizeVersionToken(plainSys?.updateToastShown);
+  let gmBase = normalizeVersionToken(plainSys?.updateToastFrom);
+  let lsShown = normalizeVersionToken(lsGet(UPDATE_SHOWN_KEY));
+  let lsBase = normalizeVersionToken(lsGet(UPDATE_BASE_KEY));
+
+  // 1. Downgrade / rollback normalization: clamp any higher `updateToastShown` down to `current`
+  // and clear stale `>= current` pending bases so later upgrades are never swallowed.
+  const gmDowngraded = Boolean(plainPrev && cmp(plainPrev, current) > 0);
+  if (gmShown && cmp(gmShown, current) > 0) {
+    const sys = ensureSys();
+    if (sys) sys.updateToastShown = current;
+    gmShown = current;
+  }
+  if (gmBase && cmp(gmBase, current) >= 0) {
+    const sys = ensureSys();
+    if (sys && "updateToastFrom" in sys) delete sys.updateToastFrom;
+    gmBase = null;
+  }
+  if (lsShown && cmp(lsShown, current) > 0) {
+    lsSet(UPDATE_SHOWN_KEY, current);
+    lsShown = current;
+  }
+  if (lsBase && cmp(lsBase, current) >= 0) {
+    lsDel(UPDATE_BASE_KEY);
+    lsBase = null;
+  }
+  if (gmDowngraded) {
+    const sys = ensureSys();
+    if (sys) sys.updateToastShown = current;
+    lsSet(UPDATE_SHOWN_KEY, current);
+    lsDel(UPDATE_BASE_KEY);
+    noteVer();
+    return null;
+  }
+
+  // 2. Authoritative GM upgrade detection: when GM `lastVersion < current`, the userscript
+  // manager itself just upgraded. Shared page `localStorage` (`ggpp:updateToastShown`)
+  // must never suppress the update toast.
+  const gmUpgraded = Boolean(plainPrev && cmp(current, plainPrev) > 0);
+  const hasGmHistory = Boolean(plainPrev || gmShown || gmBase);
+
+  if (!gmUpgraded) {
+    if (gmShown === current) {
+      if (gmBase) {
+        const sys = ensureSys();
+        if (sys && "updateToastFrom" in sys) delete sys.updateToastFrom;
+      }
+      lsSet(UPDATE_SHOWN_KEY, current);
+      lsDel(UPDATE_BASE_KEY);
+      noteVer();
+      return null;
+    }
+    if (!gmShown && !gmBase && !lsBase && lsShown === current && (!hasGmHistory || plainPrev === current)) {
+      if (plainPrev === current) {
+        const sys = ensureSys();
+        if (sys) sys.updateToastShown = current;
+      }
+      lsDel(UPDATE_BASE_KEY);
+      noteVer();
+      return null;
+    }
+  }
+
+  // 3. Resolve oldest unacknowledged base `< current`, preferring GM-backed `gmShown`/`gmBase`.
+  const effectiveShown = gmShown ?? lsShown;
+  const effectiveBase = gmBase ?? (lsBase && (!gmShown || cmp(lsBase, gmShown) >= 0) ? lsBase : null);
+  const candidates = [plainPrev, effectiveBase, effectiveShown]
+    .filter((v) => v && cmp(current, v) > 0)
+    .sort(cmp);
+
+  if (!candidates.length) {
+    const direct = noteVer();
+    if (!direct) {
+      const sys = ensureSys();
+      if (sys && !gmShown) sys.updateToastShown = current;
+      lsSet(UPDATE_SHOWN_KEY, current);
+      lsDel(UPDATE_BASE_KEY);
+      return null;
+    }
+    const fromVer = String(direct.from);
+    const sys = ensureSys();
+    if (sys) sys.updateToastFrom = fromVer;
+    if (lsShown === current) lsSet(UPDATE_SHOWN_KEY, fromVer);
+    lsSet(UPDATE_BASE_KEY, fromVer);
+    return direct;
+  }
+
+  const baseFrom = candidates[0];
+  const sys = ensureSys();
+  if (sys) sys.updateToastFrom = baseFrom;
+  if (lsShown === current) lsSet(UPDATE_SHOWN_KEY, baseFrom);
+  lsSet(UPDATE_BASE_KEY, baseFrom);
+  noteVer();
+  const entries = (Array.isArray(changelog) ? changelog : []).filter(
+    (e) => cmp(e.version, baseFrom) > 0 && cmp(e.version, current) <= 0,
+  );
+  return { from: baseFrom, to: current, entries };
+}
+
+export function markUpdateToastShownWithEnv(version, env) {
+  const v = normalizeVersionToken(String(version ?? ""));
+  if (!v) return;
+  const { plainSettings, settingsProxy, storage } = env;
+  try {
+    if (plainSettings && typeof plainSettings === "object") {
+      plainSettings.plugins ??= {};
+      plainSettings.plugins.Settings ??= {};
+    }
+    const sys =
+      settingsProxy?.plugins?.Settings && typeof settingsProxy.plugins.Settings === "object"
+        ? settingsProxy.plugins.Settings
+        : plainSettings?.plugins?.Settings ?? null;
+    if (sys) {
+      sys.updateToastShown = v;
+      if ("updateToastFrom" in sys) delete sys.updateToastFrom;
+    }
+  } catch {
+    /* ignore */
+  }
+  try {
+    if (storage) {
+      storage.setItem(UPDATE_SHOWN_KEY, v);
+      storage.removeItem(UPDATE_BASE_KEY);
+    }
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
+const UPDATE_VERSION_STATE_HELPER = [
+  `const UPDATE_SHOWN_KEY = ${JSON.stringify(UPDATE_SHOWN_KEY)};`,
+  `const UPDATE_BASE_KEY = ${JSON.stringify(UPDATE_BASE_KEY)};`,
+  isValidVersionToken.toString(),
+  normalizeVersionToken.toString(),
+  resolvePendingUpdateWithEnv.toString().replace(/^export\s+/, ""),
+  markUpdateToastShownWithEnv.toString().replace(/^export\s+/, ""),
+].join("\n\n");
+
 const SETTINGS_AFTER_START_NEW = `${INLINE_MD_HELPER}
 
 ${UPDATE_I18N_HELPER}
+
+${UPDATE_VERSION_STATE_HELPER}
 
 function buildUpdateBody(changed, t) {
     const notes = changed.entries.flatMap(e => e.notes);
@@ -532,60 +761,33 @@ function buildUpdateBody(changed, t) {
 let afterStartRan = false;
 let autoCheckRan = false;
 let waitingForVisibleUpdateToast = false;
-const UPDATE_SHOWN_KEY = "ggpp:updateToastShown";
-const UPDATE_BASE_KEY = "ggpp:updateToastFrom";
 
-function isValidVersionToken(v) {
-    return typeof v === "string" && /^\\d+\\.\\d+/.test(v.trim());
+function getSafeLocalStorage() {
+    try {
+        return typeof localStorage !== "undefined" ? localStorage : null;
+    } catch {
+        return null;
+    }
 }
 
 function resolvePendingUpdateInfo() {
-    let alreadyShown = null;
-    let savedBase = null;
-    try {
-        alreadyShown = localStorage.getItem(UPDATE_SHOWN_KEY);
-        savedBase = localStorage.getItem(UPDATE_BASE_KEY);
-    } catch { /* ignore storage errors */ }
-
-    if (alreadyShown === VERSION) {
-        try { localStorage.removeItem(UPDATE_BASE_KEY); } catch { /* ignore */ }
-        noteRunningVersion();
-        return null;
-    }
-
-    const plainPrev = typeof PlainSettings?.plugins?.Settings?.lastVersion === "string"
-        ? PlainSettings.plugins.Settings.lastVersion
-        : null;
-    const candidates = [plainPrev, savedBase, alreadyShown]
-        .filter(v => isValidVersionToken(v) && compareVersions(VERSION, v) > 0)
-        .sort(compareVersions);
-
-    if (!candidates.length) {
-        const direct = noteRunningVersion();
-        if (!direct) {
-            if (!plainPrev && !alreadyShown) {
-                try { localStorage.setItem(UPDATE_SHOWN_KEY, String(VERSION)); } catch { /* ignore */ }
-            }
-            return null;
-        }
-        try { localStorage.setItem(UPDATE_BASE_KEY, String(direct.from)); } catch { /* ignore */ }
-        return direct;
-    }
-
-    const baseFrom = candidates[0];
-    try { localStorage.setItem(UPDATE_BASE_KEY, String(baseFrom)); } catch { /* ignore */ }
-    noteRunningVersion();
-    const entries = CHANGELOG.filter(e => compareVersions(e.version, baseFrom) > 0 && compareVersions(e.version, VERSION) <= 0);
-    return { from: baseFrom, to: VERSION, entries };
+    return resolvePendingUpdateWithEnv({
+        version: VERSION,
+        plainSettings: PlainSettings,
+        settingsProxy: Settings,
+        storage: getSafeLocalStorage(),
+        changelog: CHANGELOG,
+        compareVersions,
+        noteRunningVersion,
+    });
 }
 
 function markUpdateToastShown(version) {
-    const v = String(version ?? "");
-    if (!v) return;
-    try {
-        localStorage.setItem(UPDATE_SHOWN_KEY, v);
-        localStorage.removeItem(UPDATE_BASE_KEY);
-    } catch { /* ignore storage errors */ }
+    markUpdateToastShownWithEnv(version, {
+        plainSettings: PlainSettings,
+        settingsProxy: Settings,
+        storage: getSafeLocalStorage(),
+    });
 }
 
 function runForegroundUpdateToast() {
@@ -642,10 +844,15 @@ export function patchSettingsIndex(src) {
       'import { SCRIPT_NAME, SUPPORT_URL, W, GM, VERSION } from "../env.js";',
     );
   }
-  if (!out.includes("PlainSettings") && out.includes('import { SettingsStore } from "../lib/settings.js";')) {
+  if (out.includes('import { SettingsStore } from "../lib/settings.js";')) {
     out = out.replace(
       'import { SettingsStore } from "../lib/settings.js";',
+      'import { Settings, SettingsStore, PlainSettings } from "../lib/settings.js";',
+    );
+  } else if (out.includes('import { SettingsStore, PlainSettings } from "../lib/settings.js";')) {
+    out = out.replace(
       'import { SettingsStore, PlainSettings } from "../lib/settings.js";',
+      'import { Settings, SettingsStore, PlainSettings } from "../lib/settings.js";',
     );
   }
   if (

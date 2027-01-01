@@ -1,3 +1,9 @@
+## 0.2.330
+
+- **Guarantee Reliable Post-Update Changelog Toast Display Across Userscript Upgrades, Early Redirects & Rollbacks (`Userscript++ UI Patch`)**:
+  - **Prioritize GM-Backed `Settings.plugins.Settings` State Over Shared Page `localStorage` (`patch-update-ui.mjs`)**: Persist `updateToastShown` and `updateToastFrom` inside authoritative userscript-manager GM storage (`Settings.plugins.Settings`) so cross-world or shared page `localStorage["ggpp:updateToastShown"]` entries can never suppress the post-update changelog toast when Violentmonkey upgrades `lastVersion -> VERSION`.
+  - **Normalize Rollback Version Watermarks & Gate Mount Acknowledgement on Sustained Foreground Visibility**: Clamp `updateToastShown` down to `VERSION` on downgrades/rollbacks so subsequent upgrades never get swallowed by a stale higher version token, re-verify `<uspp-ggpp-root>` attachment across SPA hydration swaps, and commit `markUpdateToastShown` only after sustained foreground DOM visibility (`600ms`) or explicit user click/dismissal so sub-second `/ -> /app` redirects and rapid reloads never consume the update notification prematurely.
+
 ## 0.2.329
 
 - **Eliminate False `New` Badges Across All Baseline Plugin Cards After Initial Install (`Settings`)**:

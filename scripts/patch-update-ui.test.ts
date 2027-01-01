@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   getUpdateUiStrings,
+  markUpdateToastShownWithEnv,
   parseInlineMarkdown,
   patchNotifyJs,
   patchSettingsIndex,
@@ -11,7 +12,10 @@ import {
   patchToastJs,
   patchUpdatesTab,
   renderInlineMdWithH,
+  resolvePendingUpdateWithEnv,
   sanitizeChangelogNoteForLocale,
+  UPDATE_BASE_KEY,
+  UPDATE_SHOWN_KEY,
 } from "./patch-update-ui.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -265,10 +269,110 @@ function afterStart() {
 }`;
     const patchedSettings = patchSettingsIndex(settingsSrc);
     expect(patchedSettings).toContain("VERSION");
-    expect(patchedSettings).toContain("PlainSettings");
+    expect(patchedSettings).toContain("Settings, SettingsStore, PlainSettings");
     expect(patchedSettings).toContain("CHANGELOG, compareVersions");
     expect(patchedSettings).toContain('document.visibilityState === "hidden"');
     expect(patchedSettings).toContain("onMounted: () => markUpdateToastShown(changed.to)");
+    expect(patchedNotify).toContain("scheduleMountCommit");
+    expect(patchedNotify).toContain("n.commitMounted()");
+  });
+
+  test("resolvePendingUpdateWithEnv & markUpdateToastShownWithEnv prioritize GM settings over polluted localStorage, survive early redirects, and heal downgrades", () => {
+    const compareVersions = (a: string, b: string) => {
+      const na = String(a).replace(/^v/i, "").split(".").map(Number);
+      const nb = String(b).replace(/^v/i, "").split(".").map(Number);
+      for (let i = 0; i < Math.max(na.length, nb.length); i++) {
+        const x = na[i] ?? 0;
+        const y = nb[i] ?? 0;
+        if (x !== y) return x > y ? 1 : -1;
+      }
+      return 0;
+    };
+    const changelog = [
+      { version: "0.2.330", date: null, notes: ["Fix post-update changelog toast reliability."] },
+      { version: "0.2.329", date: null, notes: ["Fix baseline New badges on plugin cards."] },
+      { version: "0.2.328", date: null, notes: ["Restore accent-blue progress bar."] },
+    ];
+    const makeMemoryStorage = (initial: Record<string, string> = {}) => {
+      const map = new Map(Object.entries(initial));
+      return {
+        getItem: (k: string) => (map.has(k) ? map.get(k)! : null),
+        setItem: (k: string, v: string) => {
+          map.set(k, String(v));
+        },
+        removeItem: (k: string) => {
+          map.delete(k);
+        },
+      };
+    };
+    const makeEnv = (version: string, plainSettings: any, storage: ReturnType<typeof makeMemoryStorage>) => ({
+      version,
+      plainSettings,
+      settingsProxy: plainSettings,
+      storage,
+      changelog,
+      compareVersions,
+      noteRunningVersion() {
+        plainSettings.plugins ??= {};
+        const plain = (plainSettings.plugins.Settings ??= {});
+        const prev = typeof plain.lastVersion === "string" ? plain.lastVersion : null;
+        if (prev !== version) plain.lastVersion = version;
+        if (!prev || compareVersions(version, prev) <= 0) return null;
+        const entries = changelog.filter(
+          (e) => compareVersions(e.version, prev) > 0 && compareVersions(e.version, version) <= 0,
+        );
+        return { from: prev, to: version, entries };
+      },
+    });
+
+    // 1) Cross-world split-brain: page localStorage already has "0.2.330" (e.g. from MAIN-world script),
+    // while Violentmonkey GM `lastVersion` is "0.2.329" -> MUST STILL pop v0.2.329 -> v0.2.330!
+    const gmState1: any = { plugins: { Settings: { lastVersion: "0.2.329" } } };
+    const ls1 = makeMemoryStorage({ [UPDATE_SHOWN_KEY]: "0.2.330" });
+    const env1 = makeEnv("0.2.330", gmState1, ls1);
+    const res1 = resolvePendingUpdateWithEnv(env1);
+    expect(res1).not.toBeNull();
+    expect(res1?.from).toBe("0.2.329");
+    expect(res1?.to).toBe("0.2.330");
+    expect(res1?.entries.map((e: any) => e.version)).toEqual(["0.2.330"]);
+    expect(gmState1.plugins.Settings.lastVersion).toBe("0.2.330");
+    expect(gmState1.plugins.Settings.updateToastFrom).toBe("0.2.329");
+    expect(ls1.getItem(UPDATE_SHOWN_KEY)).toBe("0.2.329");
+
+    // 2) Early SPA redirect / sub-600ms reload BEFORE markUpdateToastShown runs -> second load STILL pops!
+    const res1Retry = resolvePendingUpdateWithEnv(makeEnv("0.2.330", gmState1, ls1));
+    expect(res1Retry?.from).toBe("0.2.329");
+    expect(res1Retry?.to).toBe("0.2.330");
+
+    // Once visible for >= 600ms (or clicked/closed), markUpdateToastShown commits in both GM and localStorage:
+    markUpdateToastShownWithEnv("0.2.330", env1);
+    expect(gmState1.plugins.Settings.updateToastShown).toBe("0.2.330");
+    expect(gmState1.plugins.Settings.updateToastFrom).toBeUndefined();
+    expect(ls1.getItem(UPDATE_SHOWN_KEY)).toBe("0.2.330");
+    expect(ls1.getItem(UPDATE_BASE_KEY)).toBeNull();
+
+    // Subsequent reload on 0.2.330 does not duplicate the toast:
+    expect(resolvePendingUpdateWithEnv(makeEnv("0.2.330", gmState1, ls1))).toBeNull();
+
+    // 3) Rollback / downgrade (0.2.330 -> 0.2.328) clamps shown version down without popping a toast,
+    // and upgrading back up (0.2.328 -> 0.2.330) pops v0.2.328 -> v0.2.330 cleanly!
+    expect(resolvePendingUpdateWithEnv(makeEnv("0.2.328", gmState1, ls1))).toBeNull();
+    expect(gmState1.plugins.Settings.lastVersion).toBe("0.2.328");
+    expect(gmState1.plugins.Settings.updateToastShown).toBe("0.2.328");
+    expect(ls1.getItem(UPDATE_SHOWN_KEY)).toBe("0.2.328");
+
+    const afterRollbackUpgrade = resolvePendingUpdateWithEnv(makeEnv("0.2.330", gmState1, ls1));
+    expect(afterRollbackUpgrade?.from).toBe("0.2.328");
+    expect(afterRollbackUpgrade?.to).toBe("0.2.330");
+    expect(afterRollbackUpgrade?.entries.map((e: any) => e.version)).toEqual(["0.2.330", "0.2.329"]);
+
+    // 4) Brand-new fresh install does not pop an update toast and seeds baseline shown version:
+    const freshGm: any = { plugins: {} };
+    const freshLs = makeMemoryStorage();
+    expect(resolvePendingUpdateWithEnv(makeEnv("0.2.330", freshGm, freshLs))).toBeNull();
+    expect(freshGm.plugins.Settings.lastVersion).toBe("0.2.330");
+    expect(freshGm.plugins.Settings.updateToastShown).toBe("0.2.330");
+    expect(freshLs.getItem(UPDATE_SHOWN_KEY)).toBe("0.2.330");
   });
 
   test("patchers fail fast if upstream anchors disappear", () => {
