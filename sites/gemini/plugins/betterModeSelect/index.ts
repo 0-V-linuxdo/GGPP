@@ -848,7 +848,7 @@ export default definePlugin({
       .ggpp-ms-chip[aria-pressed='true'] { color: #ff7a17; }
       .ggpp-ms-chip:focus-visible { outline: 2px solid var(--ggpp-accent); }
       body.ggpp-ms-hide :is(bard-mode-switcher, .model-picker-container, [data-test-id="bard-mode-menu-button"], [data-testid="bard-mode-menu-button"])[data-ggpp-ms-hidden="1"],
-      body.ggpp-ms-hide [data-chat-composer-dock] :is(div, span):has(> :is([data-test-id="bard-mode-menu-button"], [data-testid="bard-mode-menu-button"])[data-ggpp-ms-hidden="1"]:only-child):not(:has(.ggpp-ms, [data-chat-composer-dock])) { display: none !important; }
+      body.ggpp-ms-hide [data-chat-composer-dock] [data-ggpp-ms-hidden-wrap="1"] { display: none !important; }
       body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] [data-ggpp-ms-chevron="1"],
       body.ggpp-ms-no-chevron [data-testid="bard-mode-menu-button"] [data-ggpp-ms-chevron="1"],
       body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="arrow"],
@@ -898,8 +898,8 @@ export default definePlugin({
       body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]) > gem-menu-item:not([data-ggpp-task-thinking-item="1"]),
       body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"],
       body.ggpp-ms-compact-menu [data-testid^="bard-mode-option-"],
-      body.ggpp-ms-compact-menu [data-base-ui-portal] [role="menu"]:has([role="menuitemradio"]):not([data-ggpp-thinking-submenu="1"]) [role="menuitemradio"],
-      body.ggpp-ms-compact-menu [data-floating-ui-portal] [role="menu"]:has([role="menuitemradio"]):not([data-ggpp-thinking-submenu="1"]) [role="menuitemradio"] {
+      body.ggpp-ms-compact-menu [data-base-ui-portal] [role="menu"]:not([data-ggpp-thinking-submenu="1"]) [role="menuitemradio"],
+      body.ggpp-ms-compact-menu [data-floating-ui-portal] [role="menu"]:not([data-ggpp-thinking-submenu="1"]) [role="menuitemradio"] {
         min-width: 0 !important; padding-inline-end: 0 !important; margin-inline-end: 0 !important;
       }
       body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]) gem-menu-item-content,
@@ -1391,6 +1391,10 @@ export default definePlugin({
       if (el?.getAttribute("data-ggpp-ms-hidden") === "1") {
         el.removeAttribute("data-ggpp-ms-hidden");
       }
+      const p = el?.parentElement;
+      if (p?.getAttribute("data-ggpp-ms-hidden-wrap") === "1") {
+        p.removeAttribute("data-ggpp-ms-hidden-wrap");
+      }
     }
 
     /** Ensure every tracked switcher still has its chip bar mounted directly before it and accurate hide state. */
@@ -1435,6 +1439,19 @@ export default definePlugin({
           }
           if (sw.getAttribute("data-ggpp-ms-hidden") !== "1") {
             sw.setAttribute("data-ggpp-ms-hidden", "1");
+          }
+          const swWrap = sw.parentElement;
+          if (
+            swWrap &&
+            (swWrap.tagName === "DIV" || swWrap.tagName === "SPAN") &&
+            swWrap.children.length === 1 &&
+            !swWrap.querySelector(".ggpp-ms, [data-chat-composer-dock]")
+          ) {
+            if (swWrap.getAttribute("data-ggpp-ms-hidden-wrap") !== "1") {
+              swWrap.setAttribute("data-ggpp-ms-hidden-wrap", "1");
+            }
+          } else if (swWrap?.hasAttribute("data-ggpp-ms-hidden-wrap")) {
+            swWrap.removeAttribute("data-ggpp-ms-hidden-wrap");
           }
           anyHidden = true;
         } else {

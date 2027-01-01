@@ -1569,18 +1569,23 @@ export default definePlugin({
           }
 
           const rowCandidates = Array.from(card.querySelectorAll?.<HTMLElement>("li, div, p") ?? []);
-          for (const row of rowCandidates) {
+          const matchedRows: HTMLElement[] = [];
+          const hasMatchedDescendant = new Set<Element>();
+          for (let rIdx = rowCandidates.length - 1; rIdx >= 0; rIdx--) {
+            const row = rowCandidates[rIdx]!;
+            if (hasMatchedDescendant.has(row)) continue;
             if (row === titleEl || titleEl.contains?.(row) || row.contains?.(titleEl)) continue;
             if (row.closest?.("button, [role='button'], a")) continue;
             const rowText = (row.textContent ?? "").replace(/\s+/g, " ").trim();
             if (!rowText || rowText.length > 260 || !CARD_TOOL_ROW_TEXT_RE.test(rowText)) continue;
-            const hasMoreSpecificChild = Array.from(row.querySelectorAll?.<HTMLElement>("li, div, p") ?? []).some(
-              (sub) => {
-                const st = (sub.textContent ?? "").replace(/\s+/g, " ").trim();
-                return Boolean(st && st.length <= 260 && CARD_TOOL_ROW_TEXT_RE.test(st));
-              },
-            );
-            if (hasMoreSpecificChild) continue;
+            matchedRows.push(row);
+            for (let anc = row.parentElement; anc && anc !== card; anc = anc.parentElement) {
+              if (hasMatchedDescendant.has(anc)) break;
+              hasMatchedDescendant.add(anc);
+            }
+          }
+          for (let mIdx = matchedRows.length - 1; mIdx >= 0; mIdx--) {
+            const row = matchedRows[mIdx]!;
 
             const existingToolIcon = row.querySelector<HTMLElement>(`.${CARD_TOOL_ICON_CLASS}`);
             const nativeGlyph = Array.from(

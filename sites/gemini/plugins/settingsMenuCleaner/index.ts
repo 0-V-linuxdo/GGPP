@@ -30,6 +30,7 @@ export function stepVisibleSettingsIndex(
 }
 
 const SMC_HIDDEN_ATTR = "data-ggpp-smc-hidden";
+const SMC_HIDDEN_WRAP_ATTR = "data-ggpp-smc-hidden-wrap";
 const SMC_ROW_ATTR = "data-ggpp-smc-row";
 const SMC_HAS_TRAIL_ATTR = "data-ggpp-smc-has-trail";
 
@@ -49,6 +50,23 @@ function setSmcHidden(el: HTMLElement, hidden: boolean): void {
   el.classList.toggle("ggpp-smc-hidden", hidden);
   if (hidden) el.setAttribute(SMC_HIDDEN_ATTR, "1");
   else el.removeAttribute(SMC_HIDDEN_ATTR);
+  const p = el.parentElement;
+  if (p && (p.tagName === "DIV" || p.tagName === "SPAN" || p.tagName === "LI")) {
+    const validWrap =
+      p.children.length === 1 &&
+      !el.classList.contains("ggpp-native-item") &&
+      p.getAttribute("role") !== "menu" &&
+      !p.classList.contains("mat-mdc-menu-panel") &&
+      !p.classList.contains("mat-mdc-menu-content") &&
+      !p.classList.contains("desktop-settings-menu") &&
+      p.id !== "ggpp-layer" &&
+      p.getAttribute("data-ggpp-smc-ready") !== "1";
+    if (hidden && validWrap) {
+      if (p.getAttribute(SMC_HIDDEN_WRAP_ATTR) !== "1") p.setAttribute(SMC_HIDDEN_WRAP_ATTR, "1");
+    } else if (p.hasAttribute(SMC_HIDDEN_WRAP_ATTR)) {
+      p.removeAttribute(SMC_HIDDEN_WRAP_ATTR);
+    }
+  }
 }
 
 export function collectVisibleSettingsRows(panel: ParentNode): HTMLElement[] {
@@ -81,7 +99,7 @@ const CSS = `
 }
 .ggpp-smc-hidden:not(.ggpp-native-item),
 [${SMC_HIDDEN_ATTR}="1"]:not(.ggpp-native-item),
-:is(.cdk-overlay-container, .cdk-overlay-popover, [data-base-ui-portal], [data-floating-ui-portal], .desktop-settings-menu, [role="menu"], gem-menu) :is(div, span, li):not([role="menu"]):not(.mat-mdc-menu-panel):not(.mat-mdc-menu-content):not(.desktop-settings-menu):not(#ggpp-layer):not([data-ggpp-smc-ready="1"]):has(> :is(.ggpp-smc-hidden, [${SMC_HIDDEN_ATTR}="1"]):not(.ggpp-native-item):only-child) {
+:is(.cdk-overlay-container, .cdk-overlay-popover, [data-base-ui-portal], [data-floating-ui-portal], .desktop-settings-menu, [role="menu"], gem-menu) :is(div, span, li)[${SMC_HIDDEN_WRAP_ATTR}="1"]:not([role="menu"]):not(.mat-mdc-menu-panel):not(.mat-mdc-menu-content):not(.desktop-settings-menu):not(#ggpp-layer):not([data-ggpp-smc-ready="1"]) {
   display: none !important;
 }
 .ggpp-smc-row,
@@ -416,6 +434,7 @@ export default definePlugin({
         if (!label || isProtectedGgppRow(row, label)) {
           row.classList.remove("ggpp-smc-hidden", "ggpp-smc-row", "ggpp-smc-has-trail");
           row.removeAttribute(SMC_HIDDEN_ATTR);
+          row.parentElement?.removeAttribute(SMC_HIDDEN_WRAP_ATTR);
           row.removeAttribute(SMC_ROW_ATTR);
           row.removeAttribute(SMC_HAS_TRAIL_ATTR);
           row.querySelector(":scope > .ggpp-smc-hide-btn")?.remove();

@@ -88,14 +88,14 @@ const CSS = `
 .ggpp-bm-kbd-nav .ggpp-bm-proxy-row:not(.ggpp-bm-default-active),
 .ggpp-bm-kbd-nav [role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active):not([data-ggpp-bm-default-active="1"]),
 .ggpp-bm-kbd-nav .at-mentions-v2-item--active:not(.ggpp-bm-default-active):not([data-ggpp-bm-default-active="1"]),
-:is(#at-mentions-v2-panel, .at-mentions-v2-panel, .at-mentions-menu-redesign-panel, [id^="at-mentions-"], [role="menu"], [role="listbox"]):has(.ggpp-bm-default-active, [data-ggpp-bm-default-active="1"]) :is([role="menuitem"][data-highlighted], .at-mentions-v2-item--active):not(.ggpp-bm-default-active):not([data-ggpp-bm-default-active="1"]) {
+.ggpp-bm-has-default :is([role="menuitem"][data-highlighted], .at-mentions-v2-item--active):not(.ggpp-bm-default-active):not([data-ggpp-bm-default-active="1"]) {
   background: transparent !important;
   box-shadow: none !important;
   outline: none !important;
 }
 .ggpp-bm-kbd-nav .ggpp-bm-row:not(.ggpp-bm-default-active)::before,
 .ggpp-bm-kbd-nav :is([role="menuitem"][data-highlighted], .at-mentions-v2-item--active):not(.ggpp-bm-default-active)::before,
-:is(#at-mentions-v2-panel, .at-mentions-v2-panel, .at-mentions-menu-redesign-panel, [id^="at-mentions-"], [role="menu"], [role="listbox"]):has(.ggpp-bm-default-active) :is([role="menuitem"][data-highlighted], .at-mentions-v2-item--active):not(.ggpp-bm-default-active)::before,
+.ggpp-bm-has-default :is([role="menuitem"][data-highlighted], .at-mentions-v2-item--active):not(.ggpp-bm-default-active)::before,
 .ggpp-bm-kbd-nav .ggpp-bm-row:not(.ggpp-bm-default-active) .mat-mdc-focus-indicator::before,
 .ggpp-bm-kbd-nav .ggpp-bm-row:not(.ggpp-bm-default-active) .mdc-list-item__ripple::before {
   opacity: 0 !important;
@@ -308,11 +308,12 @@ const CSS = `
 .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn {
   width: 20px;
   height: 20px;
+  --ggpp-bm-pin-icon-size: 16px;
   color: var(--ggpp-fg-2, #c4c7c5) !important;
 }
 .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg {
-  width: 16px;
-  height: 16px;
+  width: var(--ggpp-bm-pin-icon-size, 16px);
+  height: var(--ggpp-bm-pin-icon-size, 16px);
 }
 /* Expand into full hover toolbar on row hover / action focus */
 .ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin,
@@ -340,15 +341,8 @@ const CSS = `
 .ggpp-bm-actions.ggpp-bm-has-pin:focus-within .ggpp-bm-pin-btn {
   width: 22px;
   height: 22px;
+  --ggpp-bm-pin-icon-size: 14px;
   color: var(--ggpp-accent, #a8c7fa) !important;
-}
-.ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
-[data-ggpp-bm-row="1"]:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
-:is([role="menuitem"], [role="option"], .at-mentions-v2-item):has(> .ggpp-bm-actions):hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
-.ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
-.ggpp-bm-actions.ggpp-bm-has-pin:focus-within .ggpp-bm-pin-btn svg {
-  width: 14px;
-  height: 14px;
 }
 .ggpp-bm-btn {
   width: 22px;
@@ -1095,7 +1089,7 @@ export default definePlugin({
         el.classList.remove("ggpp-bm-default-active");
         delete el.dataset.ggppBmDefaultActive;
       });
-      document.querySelectorAll(".ggpp-bm-kbd-nav").forEach((el) => el.classList.remove("ggpp-bm-kbd-nav"));
+      document.querySelectorAll(".ggpp-bm-kbd-nav, .ggpp-bm-has-default").forEach((el) => el.classList.remove("ggpp-bm-kbd-nav", "ggpp-bm-has-default"));
       activeDefaultEl = null;
       activeDefaultClickTarget = null;
       keyboardNavActive = false;
@@ -1108,7 +1102,7 @@ export default definePlugin({
         activeDefaultEl.classList.remove("ggpp-bm-default-active");
         delete activeDefaultEl.dataset.ggppBmDefaultActive;
       }
-      popup.classList.add("ggpp-bm-kbd-nav");
+      popup.classList.add("ggpp-bm-kbd-nav", "ggpp-bm-has-default");
       visualEl.classList.add("ggpp-bm-default-active");
       visualEl.dataset.ggppBmDefaultActive = "1";
       activeDefaultEl = visualEl;
@@ -3219,6 +3213,7 @@ export default definePlugin({
             if (matchProxy) visualEl = matchProxy;
           }
           clearDefaultSelection();
+          popup.classList.add("ggpp-bm-has-default");
           visualEl.classList.add("ggpp-bm-default-active");
           visualEl.dataset.ggppBmDefaultActive = "1";
           activeDefaultEl = visualEl;
@@ -3450,8 +3445,8 @@ export default definePlugin({
         (el as HTMLElement).style.removeProperty("display");
         (el as HTMLElement).hidden = false;
       });
-      document.querySelectorAll(".ggpp-bm-has-footer, .ggpp-bm-default-active, [data-ggpp-bm-default-active='1']").forEach((el) => {
-        el.classList.remove("ggpp-bm-has-footer", "ggpp-bm-default-active");
+      document.querySelectorAll(".ggpp-bm-has-footer, .ggpp-bm-has-default, .ggpp-bm-default-active, [data-ggpp-bm-default-active='1']").forEach((el) => {
+        el.classList.remove("ggpp-bm-has-footer", "ggpp-bm-has-default", "ggpp-bm-default-active");
         delete (el as HTMLElement).dataset.ggppBmDefaultActive;
       });
       document.querySelectorAll(".ggpp-bm-native-search-hint, [data-ggpp-bm-native-search-hint='1']").forEach((el) => {

@@ -107,11 +107,10 @@ describe("noStarters", () => {
     expect(NO_STARTERS_CSS).toContain('data-ggpp-no-starters="1"');
   });
 
-  test("CSS collapses starter-only rows while guarding composer, greeting, and mixed containers", () => {
-    expect(NO_STARTERS_CSS).toContain(
-      "div:not([data-chat-composer-dock] ~ div):not([data-ggpp-no-starters-keep=\"1\"]):not(:has([data-chat-composer-dock], input-container, bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar, h1, .ggpp-greeting)):has(> :is(",
-    );
-    expect(NO_STARTERS_CSS).toContain(")):not(:has(> :not(:is(");
+  test("CSS collapses starter-only rows via JS-synced attributes without broad bare-div :has() invalidation", () => {
+    expect(NO_STARTERS_CSS).toContain("[data-chat-island-root][data-ggpp-zero-state='1']");
+    expect(NO_STARTERS_CSS).not.toContain(":not(:has(");
+    expect(NO_STARTERS_CSS).not.toContain("div:not([data-chat-composer-dock] ~ div)");
   });
 
   test("marks Island UI zero-state starter blocks and chip rows while protecting composer, greeting, sidebar, and disclaimer", () => {

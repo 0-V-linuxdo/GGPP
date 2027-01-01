@@ -348,49 +348,11 @@ export default definePlugin({
       }
     }
 
-    if (pageNodeProto && pageNodeTextDesc?.configurable && typeof pageNodeTextDesc.set === "function") {
-      try {
-        const origNodeSet = pageNodeTextDesc.set;
-        const patchedNodeTextSet = exportToScope(pageWin, function (this: any, val: unknown) {
-          if (
-            disposed ||
-            applying ||
-            !this ||
-            this.nodeType !== 1 ||
-            (this.tagName !== "TITLE" && this.tagName !== "title")
-          ) {
-            return origNodeSet.call(this, val);
-          }
-          const raw = String(val ?? "");
-          lastRawTitle = raw;
-          const cleaned = stripGeminiTitleSuffix(raw, getHomeFallback());
-          lastAppliedTitle = cleaned !== raw ? cleaned : null;
-          applying = true;
-          try {
-            rawSetElementText(this, cleaned);
-          } finally {
-            applying = false;
-          }
-        });
-        Reflect.defineProperty(pageNodeProto, "textContent", {
-          configurable: true,
-          enumerable: pageNodeTextDesc.enumerable ?? true,
-          get: pageNodeTextDesc.get,
-          set: patchedNodeTextSet,
-        });
-        restoreDescriptors.push(() => {
-          try {
-            Reflect.defineProperty(pageNodeProto, "textContent", pageNodeTextDesc);
-          } catch {
-            /* ignore */
-          }
-        });
-      } catch {
-        /* ignore */
-      }
-    }
-
-    if (pageCharProto && pageCharDesc?.configurable && typeof pageCharDesc.set === "function") {
+    const patchedTitleInstances = new WeakSet<object>();
+    const patchTitleTextNodeInstance = (textNode: any) => {
+      if (!textNode || typeof textNode !== "object" || patchedTitleInstances.has(textNode)) return;
+      if (!pageCharDesc?.configurable || typeof pageCharDesc.set !== "function") return;
+      patchedTitleInstances.add(textNode);
       try {
         const origCharSet = pageCharDesc.set;
         const patchedCharSet = exportToScope(pageWin, function (this: any, val: unknown) {
@@ -412,7 +374,7 @@ export default definePlugin({
             return origCharSet.call(this, cleaned);
           }
         });
-        Reflect.defineProperty(pageCharProto, "data", {
+        Reflect.defineProperty(textNode, "data", {
           configurable: true,
           enumerable: pageCharDesc.enumerable ?? true,
           get: pageCharDesc.get,
@@ -420,7 +382,7 @@ export default definePlugin({
         });
         restoreDescriptors.push(() => {
           try {
-            Reflect.defineProperty(pageCharProto, "data", pageCharDesc);
+            Reflect.deleteProperty(textNode, "data");
           } catch {
             /* ignore */
           }
@@ -428,11 +390,60 @@ export default definePlugin({
       } catch {
         /* ignore */
       }
-    }
+    };
+
+    const patchTitleElementInstance = (titleEl: any) => {
+      if (!titleEl || typeof titleEl !== "object") return;
+      if (titleEl.firstChild?.nodeType === 3) {
+        patchTitleTextNodeInstance(titleEl.firstChild);
+      }
+      if (patchedTitleInstances.has(titleEl)) return;
+      if (!pageNodeTextDesc?.configurable || typeof pageNodeTextDesc.set !== "function") return;
+      patchedTitleInstances.add(titleEl);
+      try {
+        const origNodeSet = pageNodeTextDesc.set;
+        const patchedNodeTextSet = exportToScope(pageWin, function (this: any, val: unknown) {
+          if (disposed || applying) {
+            const res = origNodeSet.call(this, val);
+            if (this?.firstChild?.nodeType === 3) patchTitleTextNodeInstance(this.firstChild);
+            return res;
+          }
+          const raw = String(val ?? "");
+          lastRawTitle = raw;
+          const cleaned = stripGeminiTitleSuffix(raw, getHomeFallback());
+          lastAppliedTitle = cleaned !== raw ? cleaned : null;
+          applying = true;
+          try {
+            rawSetElementText(this, cleaned);
+            if (this?.firstChild?.nodeType === 3) patchTitleTextNodeInstance(this.firstChild);
+          } finally {
+            applying = false;
+          }
+        });
+        Reflect.defineProperty(titleEl, "textContent", {
+          configurable: true,
+          enumerable: pageNodeTextDesc.enumerable ?? true,
+          get: pageNodeTextDesc.get,
+          set: patchedNodeTextSet,
+        });
+        restoreDescriptors.push(() => {
+          try {
+            Reflect.deleteProperty(titleEl, "textContent");
+          } catch {
+            /* ignore */
+          }
+        });
+      } catch {
+        /* ignore */
+      }
+    };
 
     const syncTitle = () => {
       if (disposed || applying || !activeDoc) return;
       const titles = listTitleElements(activeDoc);
+      for (let i = 0; i < titles.length; i++) {
+        patchTitleElementInstance(titles[i]);
+      }
       if (titles.length > 1) {
         applying = true;
         try {

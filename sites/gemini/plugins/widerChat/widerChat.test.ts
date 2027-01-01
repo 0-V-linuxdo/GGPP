@@ -9,7 +9,9 @@ describe("widerChat Neon Island & live CSS generation", () => {
     expect(css).toContain('[data-testid="model-response"]');
     expect(css).toContain("[data-test-id='user-query']");
     expect(css).toContain("[data-testid='user-query']");
-    expect(css).toContain("div:has(> [data-testid='user-prompt-bubble'])");
+    expect(css).toContain("[data-test-id='user-prompt-bubble']");
+    expect(css).toContain("[data-ggpp-wide-bubble='1']");
+    expect(css).not.toContain(":has(");
   });
 
   test("omits user bubble max-width override when fullUserBubble is false and clamps invalid widths", () => {

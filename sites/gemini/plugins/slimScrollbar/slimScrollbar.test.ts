@@ -50,7 +50,8 @@ describe("slimScrollbar plugin", () => {
     expect(cssSidebarOnly).toContain("width: 4px !important;");
     expect(cssSidebarOnly).not.toContain("body:not(.base-ui-disable-scrollbar)");
     expect(cssSidebarOnly).toContain("#ggpp-layer *:not(.base-ui-disable-scrollbar)");
-    expect(cssSidebarOnly).toContain(":has(> .base-ui-disable-scrollbar):hover");
+    expect(cssSidebarOnly).toContain(".base-ui-disable-scrollbar:hover ~");
+    expect(cssSidebarOnly).not.toContain(":has(> .base-ui-disable-scrollbar):hover");
     expect(cssSidebarOnly).toContain("opacity: 0 !important;");
   });
 

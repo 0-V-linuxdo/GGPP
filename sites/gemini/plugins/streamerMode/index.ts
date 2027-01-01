@@ -42,7 +42,7 @@ export const AREAS = {
   greeting: [
     ".greeting-container",
     "h1.greeting-headline",
-    ":is([data-chat-island-root], [data-chat-container]):not(:has([data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'])) h1:not(.ggpp-greeting)",
+    ":is([data-chat-island-root][data-ggpp-zero-state='1'], [data-chat-container][data-ggpp-zero-state='1']) h1:not(.ggpp-greeting)",
   ],
 };
 

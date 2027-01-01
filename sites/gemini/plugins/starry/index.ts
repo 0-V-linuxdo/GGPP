@@ -30,7 +30,7 @@ export default definePlugin({
     }
     ctx.cleanup(() => canvas.remove());
     const DARK_ACTIVE_SEL =
-      ':root[data-ggpp-theme="dark"], html.dark-theme, html[data-color-scheme="dark"], body.dark-theme, body:has([data-root-style="dark"])';
+      ':root[data-ggpp-theme="dark"], html.dark-theme, html[data-color-scheme="dark"], body.dark-theme';
     ctx.css(`
       .ggpp-starry { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 0; mix-blend-mode: screen; }
       ${ctx.settings.darkOnly ? `.ggpp-starry { display: none; } :is(${DARK_ACTIVE_SEL}) .ggpp-starry, :is(body.dark-theme).ggpp-starry { display: block; }` : ""}

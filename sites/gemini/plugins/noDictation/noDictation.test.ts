@@ -92,17 +92,13 @@ describe("noDictation definition contract (isolated adapter)", () => {
     expect("語音輸入").toContain("語音");
     expect(css).toContain(':not([class*="ggpp-"])');
 
-    // Direct Island wrapper hiding guarded against .ggpp-chatbar and non-mic buttons
-    expect(css).toContain("[data-chat-composer-dock] :is(div, span):has(> button:is(");
-    expect(css).toContain("):not(:has(.ggpp-chatbar)):not(:has(button:not(");
-
-    // Idle trailing-column collapse guarded against non-empty .ggpp-chatbar and non-mic buttons
-    expect(css).toContain("[data-chat-composer-dock] form > div:has(> :last-child button:is(");
-    expect(css).toContain(":not(:has(> :last-child .ggpp-chatbar:not(:empty))):not(:has(> :last-child button:not(");
+    // Direct Island wrapper hiding & idle trailing-column collapse via chatBar-synced attributes (zero bare-tag :has() invalidation)
+    expect(css).toContain('[data-chat-composer-dock] :is(div, span)[data-ggpp-mic-wrap="1"]');
+    expect(css).toContain('[data-chat-composer-dock] form > div[data-ggpp-mic-only-grid="1"]');
     expect(css).toContain("grid-template-columns: auto minmax(0, 1fr) !important;");
-    expect(css).toContain("[data-chat-composer-dock] form > div > :last-child:has(button:is(");
-    expect(css).toContain(":not(:has(.ggpp-chatbar:not(:empty))):not(:has(button:not(");
+    expect(css).toContain('[data-chat-composer-dock] form > div > [data-ggpp-mic-only-col="1"]:last-child');
     expect(css).toContain("display: none !important; width: 0 !important; min-width: 0 !important;");
+    expect(css).not.toContain("div:has(");
   });
 
   test("actual start registers the CSS once per enable and uses no other ctx API", () => {

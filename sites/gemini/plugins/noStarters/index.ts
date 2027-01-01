@@ -6,7 +6,7 @@ import type { GeminiApi } from "../gemini";
 const HIDE_ATTR = "data-ggpp-no-starters";
 
 const ZERO_STATE_ROOT =
-  ":is(modular-zero-state, [data-chat-island-root]:not(:has([data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'])), [data-chat-container]:not(:has([data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'])))";
+  ":is(modular-zero-state, [data-chat-island-root][data-ggpp-zero-state='1'], [data-chat-container][data-ggpp-zero-state='1'])";
 
 const EXPLICIT_STARTER_ITEMS = [
   "suggestion-block",
@@ -77,12 +77,11 @@ const ISLAND_KEEP_SEL = [
 export const NO_STARTERS_CSS = `
   ${ZERO_STATE_ROOT} :is(
     zero-state-block-picker:has(suggestion-block, suggestion),
-    zero-state-block-picker ~ :not(assistant-messages-primary):not(h1):not(:has(assistant-messages-primary, h1)),
     suggestion-block,
     suggestion,
     .bottom-section-container:has(suggestion-block, suggestion),
-    chat-spark-toggle ~ div:not(input-container):not(:has(input-container)):not([data-chat-composer-dock]):not(:has([data-chat-composer-dock])):not(bard-mode-switcher):not(:has(bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar)):not(.blur-bg),
-    div:has(> chat-spark-toggle) ~ div:not(input-container):not(:has(input-container)):not([data-chat-composer-dock]):not(:has([data-chat-composer-dock])):not(bard-mode-switcher):not(:has(bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar)):not(.blur-bg),
+    chat-spark-toggle ~ .task-recommendations,
+    chat-spark-toggle ~ [${HIDE_ATTR}="1"],
     .zero-state-suggestions,
     zero-state-suggestions,
     suggested-prompts,
@@ -102,7 +101,6 @@ export const NO_STARTERS_CSS = `
     card-zero-state,
     .greeting-container button
   ),
-  ${ZERO_STATE_ROOT} div:not([data-chat-composer-dock] ~ div):not([data-ggpp-no-starters-keep="1"]):not(:has([data-chat-composer-dock], input-container, bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar, h1, .ggpp-greeting)):has(> :is(${STARTER_ITEM_SEL})):not(:has(> :not(:is(${STARTER_ITEM_SEL})))),
   [${HIDE_ATTR}="1"],
   prompt-flow-bar:not(.in-conversation) { display: none !important; }
 `;
@@ -127,6 +125,15 @@ function isProtected(el: HTMLElement, keepSel: string): boolean {
 export function markZeroStateRecommendations(root: ParentNode, hide: boolean): void {
   const zeroStates = root.querySelectorAll<HTMLElement>("modular-zero-state");
   for (const zs of zeroStates) {
+    for (const picker of zs.querySelectorAll<HTMLElement>("zero-state-block-picker")) {
+      let sib = picker.nextElementSibling as HTMLElement | null;
+      while (sib) {
+        if (!isProtected(sib, LEGACY_KEEP_SEL)) {
+          setHidden(sib, hide);
+        }
+        sib = sib.nextElementSibling as HTMLElement | null;
+      }
+    }
     const toggle = zs.querySelector<HTMLElement>("chat-spark-toggle");
     if (!toggle) continue;
     let cur: HTMLElement | null = toggle;
@@ -146,6 +153,9 @@ export function markZeroStateRecommendations(root: ParentNode, hide: boolean): v
   for (const islandRoot of islandRoots) {
     const hasConversation = !!islandRoot.querySelector(ISLAND_CONVERSATION_SEL);
     if (!hide || hasConversation) {
+      if (hasConversation && islandRoot.getAttribute("data-ggpp-zero-state") !== null) {
+        islandRoot.removeAttribute("data-ggpp-zero-state");
+      }
       for (const marked of islandRoot.querySelectorAll<HTMLElement>(`[${HIDE_ATTR}]`)) {
         marked.removeAttribute(HIDE_ATTR);
       }
@@ -154,10 +164,24 @@ export function markZeroStateRecommendations(root: ParentNode, hide: boolean): v
       }
       continue;
     }
+    if (islandRoot.getAttribute("data-ggpp-zero-state") !== "1") {
+      islandRoot.setAttribute("data-ggpp-zero-state", "1");
+    }
 
     for (const item of islandRoot.querySelectorAll<HTMLElement>(EXPLICIT_STARTER_SEL)) {
       if (!isProtected(item, ISLAND_KEEP_SEL)) {
         setHidden(item, true);
+        let parent = item.parentElement;
+        while (parent && parent !== islandRoot && (parent.tagName ?? "").toUpperCase() === "DIV") {
+          if (parent.getAttribute("data-ggpp-no-starters-keep") === "1" || isProtected(parent, ISLAND_KEEP_SEL)) break;
+          const kids = Array.from(parent.children) as HTMLElement[];
+          if (kids.length > 0 && kids.every((k) => k.getAttribute(HIDE_ATTR) === "1" || k.matches?.(EXPLICIT_STARTER_SEL))) {
+            setHidden(parent, true);
+            parent = parent.parentElement;
+          } else {
+            break;
+          }
+        }
       }
     }
 

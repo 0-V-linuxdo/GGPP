@@ -53,9 +53,8 @@ const CSS = `
 .ggpp-rmc-empty-trigger:not([aria-expanded="true"]),
 message-actions gem-icon-button:has(.ggpp-rmc-empty-trigger:not([aria-expanded="true"])),
 message-actions .more-menu-button-container:has(.ggpp-rmc-empty-trigger:not([aria-expanded="true"])),
-:is([role="menu"], .mat-mdc-menu-content, gem-menu) > :is(div, li):not([role^="menuitem"]):not(.ggpp-native-item):not(.ggpp-rmc-moved-item):has(> .ggpp-rmc-hidden):not(:has(> :not(.ggpp-rmc-hidden))),
-:is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):not([data-testid="chat-response-action-bar"] > div):not(.buttons-container-v2):not(.actions-container-v2):not(.response-actions):not(:has(button:not(.ggpp-rmc-moved-inline):not(.ggpp-rmc-empty-trigger), .ggpp-reply-model, .ggpp-star-btn)):has(> .ggpp-rmc-moved-inline:only-child),
-:is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):not([data-testid="chat-response-action-bar"] > div):not(.buttons-container-v2):not(.actions-container-v2):not(.response-actions):not(:has(button:not(.ggpp-rmc-moved-inline):not(.ggpp-rmc-empty-trigger), .ggpp-reply-model, .ggpp-star-btn)):has(> .ggpp-rmc-empty-trigger:not([aria-expanded="true"]):only-child),
+:is([role="menu"], .mat-mdc-menu-content, gem-menu) > .ggpp-rmc-hidden-wrap:not([role^="menuitem"]):not(.ggpp-native-item):not(.ggpp-rmc-moved-item),
+:is([data-testid="chat-response-action-bar"], message-actions) .ggpp-rmc-inline-wrap-hidden:not([data-testid="chat-response-action-bar"] > div):not(.buttons-container-v2):not(.actions-container-v2):not(.response-actions),
 [data-testid="response-more-menu"]:has(.ggpp-rmc-empty-trigger:not([aria-expanded="true"])) {
   display: none !important;
 }
@@ -735,6 +734,30 @@ export default definePlugin({
       moreBtn.classList.toggle("ggpp-rmc-empty-trigger", shouldHide);
     }
 
+    function syncInlineWrapperForBtn(btn: Element | null | undefined) {
+      const wrap = btn?.parentElement;
+      if (!wrap) return;
+      const tag = wrap.tagName;
+      if (tag !== "DIV" && tag !== "SPAN") return;
+      if (!wrap.closest?.("[data-testid='chat-response-action-bar'], message-actions")) return;
+      if (
+        wrap.parentElement?.getAttribute("data-testid") === "chat-response-action-bar" ||
+        wrap.classList.contains("buttons-container-v2") ||
+        wrap.classList.contains("actions-container-v2") ||
+        wrap.classList.contains("response-actions")
+      ) {
+        wrap.classList.remove("ggpp-rmc-inline-wrap-hidden");
+        return;
+      }
+      const onlyChild = wrap.children.length === 1 && wrap.firstElementChild === btn;
+      const hiddenChild =
+        onlyChild &&
+        (btn.classList.contains("ggpp-rmc-moved-inline") ||
+          (btn.classList.contains("ggpp-rmc-empty-trigger") && btn.getAttribute("aria-expanded") !== "true")) &&
+        !wrap.querySelector("button:not(.ggpp-rmc-moved-inline):not(.ggpp-rmc-empty-trigger), .ggpp-reply-model, .ggpp-star-btn");
+      wrap.classList.toggle("ggpp-rmc-inline-wrap-hidden", hiddenChild);
+    }
+
     function syncInlineBar(bar: HTMLElement) {
       const owner = resolveResponseOwnerForBar(bar);
       if (!owner) return;
@@ -745,10 +768,19 @@ export default definePlugin({
       const hideStarInline = isFallbackBar ? starAction === "hide" : starAction === "menu" || starAction === "hide";
 
       const likeBtn = findLikeButton(bar);
-      if (likeBtn) likeBtn.classList.toggle("ggpp-rmc-moved-inline", hideLikeInline);
+      if (likeBtn) {
+        likeBtn.classList.toggle("ggpp-rmc-moved-inline", hideLikeInline);
+        syncInlineWrapperForBtn(likeBtn);
+      }
       const starBtn = findStarButton(bar);
-      if (starBtn) starBtn.classList.toggle("ggpp-rmc-moved-inline", hideStarInline);
-      if (!isFallbackBar) syncMoreTriggerVisibility(bar, owner);
+      if (starBtn) {
+        starBtn.classList.toggle("ggpp-rmc-moved-inline", hideStarInline);
+        syncInlineWrapperForBtn(starBtn);
+      }
+      if (!isFallbackBar) {
+        syncMoreTriggerVisibility(bar, owner);
+        syncInlineWrapperForBtn(findMoreButton(bar));
+      }
     }
 
     function syncInlineButtons() {
@@ -769,25 +801,33 @@ export default definePlugin({
         const isFallbackBar = bar.classList.contains("ggpp-fallback-action-bar");
         const hideLikeInline = isFallbackBar ? likeAction === "hide" : likeAction === "menu" || likeAction === "hide";
         const hideStarInline = isFallbackBar ? starAction === "hide" : starAction === "menu" || starAction === "hide";
-        if (hideLikeInline) {
-          const likeBtn = findLikeButton(bar);
-          if (likeBtn) {
+        const likeBtn = findLikeButton(bar);
+        if (likeBtn) {
+          if (hideLikeInline) {
             likeBtn.classList.add("ggpp-rmc-moved-inline");
             activeHidden.add(likeBtn);
           }
+          syncInlineWrapperForBtn(likeBtn);
         }
-        if (hideStarInline) {
-          const starBtn = findStarButton(bar);
-          if (starBtn) {
+        const starBtn = findStarButton(bar);
+        if (starBtn) {
+          if (hideStarInline) {
             starBtn.classList.add("ggpp-rmc-moved-inline");
             activeHidden.add(starBtn);
           }
+          syncInlineWrapperForBtn(starBtn);
         }
-        if (!isFallbackBar) syncMoreTriggerVisibility(bar, owner);
+        if (!isFallbackBar) {
+          syncMoreTriggerVisibility(bar, owner);
+          syncInlineWrapperForBtn(findMoreButton(bar));
+        }
       }
 
       document.querySelectorAll<HTMLElement>(".ggpp-rmc-moved-inline").forEach((el) => {
-        if (!activeHidden.has(el)) el.classList.remove("ggpp-rmc-moved-inline");
+        if (!activeHidden.has(el)) {
+          el.classList.remove("ggpp-rmc-moved-inline");
+          syncInlineWrapperForBtn(el);
+        }
       });
     }
 
@@ -972,6 +1012,26 @@ export default definePlugin({
         div.classList.toggle("ggpp-rmc-hidden", orphaned.has(div));
       }
 
+      // 4b. Collapse non-menuitem wrapper div/li elements whose children are all .ggpp-rmc-hidden.
+      for (const container of [contentRoot, panel]) {
+        for (const child of Array.from(container.children) as HTMLElement[]) {
+          const tag = child.tagName;
+          if (tag !== "DIV" && tag !== "LI") continue;
+          const role = child.getAttribute("role") ?? "";
+          if (
+            role.startsWith("menuitem") ||
+            child.classList.contains("ggpp-native-item") ||
+            child.classList.contains("ggpp-rmc-moved-item")
+          ) {
+            child.classList.remove("ggpp-rmc-hidden-wrap");
+            continue;
+          }
+          const kids = Array.from(child.children);
+          const allKidsHidden = kids.length > 0 && kids.every((k) => k.classList.contains("ggpp-rmc-hidden"));
+          child.classList.toggle("ggpp-rmc-hidden-wrap", allKidsHidden);
+        }
+      }
+
       // 5. Collapse the menu shell when we hid at least one item and zero visible items remain
       // so Gemini doesn't render an empty dark rounded pill.
       // Wait for the `menus` plugin (`data-ggpp-menus-ready="1"`) before collapsing so we never
@@ -985,6 +1045,7 @@ export default definePlugin({
           const sig = computeEmptyTriggerSig();
           confirmedEmptyTriggers.set(lastMoreTriggerEl, sig);
           lastMoreTriggerEl.classList.add("ggpp-rmc-empty-trigger");
+          syncInlineWrapperForBtn(lastMoreTriggerEl);
           if (lastActionBarEl?.matches?.("message-actions, .response-actions") || lastActionBarEl?.closest?.("message-actions")) {
             legacyConfirmedEmptySig = sig;
             syncInlineButtons();
@@ -992,6 +1053,7 @@ export default definePlugin({
         } else {
           confirmedEmptyTriggers.delete(lastMoreTriggerEl);
           lastMoreTriggerEl.classList.remove("ggpp-rmc-empty-trigger");
+          syncInlineWrapperForBtn(lastMoreTriggerEl);
           if (legacyConfirmedEmptySig !== null) {
             legacyConfirmedEmptySig = null;
             syncInlineButtons();
@@ -1173,7 +1235,7 @@ export default definePlugin({
           if (isModelBadgeOnlyMutation(records)) return;
           syncInlineBar(bar);
         });
-        barMo.observe(bar, { childList: true, subtree: true });
+        barMo.observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-expanded"] });
         return () => barMo.disconnect();
       }),
     );
@@ -1194,8 +1256,8 @@ export default definePlugin({
       mo.disconnect();
       if (rafId) cancelAnimationFrame(rafId);
       document.querySelectorAll("[data-ggpp-rmc-ready]").forEach((el) => el.removeAttribute("data-ggpp-rmc-ready"));
-      document.querySelectorAll(".ggpp-rmc-empty-panel, .ggpp-rmc-empty-trigger").forEach((el) =>
-        el.classList.remove("ggpp-rmc-empty-panel", "ggpp-rmc-empty-trigger"),
+      document.querySelectorAll(".ggpp-rmc-empty-panel, .ggpp-rmc-empty-trigger, .ggpp-rmc-hidden-wrap, .ggpp-rmc-inline-wrap-hidden").forEach((el) =>
+        el.classList.remove("ggpp-rmc-empty-panel", "ggpp-rmc-empty-trigger", "ggpp-rmc-hidden-wrap", "ggpp-rmc-inline-wrap-hidden"),
       );
       document.querySelectorAll(".ggpp-rmc-moved-item").forEach((el) => el.remove());
       document.querySelectorAll<HTMLElement>(".ggpp-rmc-hidden, .ggpp-rmc-moved-inline").forEach((el) => {

@@ -2454,8 +2454,45 @@ export default definePlugin({
 
     const FAST_USER_TURN_PROBE_SEL =
       "user-query, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-test-id='user-prompt-content'], [data-testid='user-prompt-bubble'], [data-test-id='user-prompt-bubble']";
+    const FAST_ANY_TURN_PROBE_SEL =
+      "user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'], [data-model-response-turn-id]";
+    const OVERLAY_BODY_OPEN_SEL =
+      '#ggpp-layer .ggpp-backdrop, .ggpp-rt-overlay, :is([data-base-ui-portal], [data-floating-ui-portal]) :is([role="dialog"][aria-modal="true"], [role="alertdialog"]):not([hidden]):not([data-closed]), .cdk-overlay-container :is(mat-dialog-container, [role="dialog"], [role="alertdialog"]), dialog[open]';
+    const SNACKBAR_BODY_OPEN_SEL = "[data-luminous-snackbar-content]:not([hidden])";
+    const OVERLAY_MUTATION_HINT_SEL =
+      "#ggpp-layer, .ggpp-backdrop, .ggpp-rt-overlay, [data-base-ui-portal], [data-floating-ui-portal], .cdk-overlay-container, mat-dialog-container, dialog, [role='dialog'], [role='alertdialog'], [data-luminous-snackbar-content]";
+
+    const syncOverlayBodyState = () => {
+      const body = document.body;
+      if (!body) return;
+      const overlayOpen = Boolean(document.querySelector(OVERLAY_BODY_OPEN_SEL));
+      if (body.classList.contains("ggpp-overlay-open") !== overlayOpen) {
+        body.classList.toggle("ggpp-overlay-open", overlayOpen);
+      }
+      const snackbarOpen = Boolean(document.querySelector(SNACKBAR_BODY_OPEN_SEL));
+      if (body.classList.contains("ggpp-snackbar-open") !== snackbarOpen) {
+        body.classList.toggle("ggpp-snackbar-open", snackbarOpen);
+      }
+    };
+
+    const syncZeroStateRoots = () => {
+      const isZeroRoute = Boolean(route.isHome && !route.conversationId);
+      const hosts = document.querySelectorAll<HTMLElement>("[data-chat-island-root], [data-chat-container]");
+      for (let i = 0; i < hosts.length; i++) {
+        const hEl = hosts[i]!;
+        const empty = isZeroRoute && !hEl.querySelector(FAST_ANY_TURN_PROBE_SEL);
+        if (empty) {
+          if (hEl.getAttribute("data-ggpp-zero-state") !== "1") {
+            hEl.setAttribute("data-ggpp-zero-state", "1");
+          }
+        } else if (hEl.hasAttribute("data-ggpp-zero-state")) {
+          hEl.removeAttribute("data-ggpp-zero-state");
+        }
+      }
+    };
 
     function runWatchers() {
+      syncZeroStateRoots();
       if (!watchers.size) return;
       type WatcherEntry = typeof watchers extends Set<infer T> ? T : never;
       const fastGroups = new Map<string, WatcherEntry[]>();
@@ -2624,6 +2661,7 @@ export default definePlugin({
         releaseAllSilentTokens();
       }
       lastRouteChangeAt = Date.now();
+      syncZeroStateRoots();
       ctx.emit("gemini:route", { route, prev });
     }
 
@@ -4273,11 +4311,25 @@ export default definePlugin({
       return true;
     };
 
+    const nodeTouchesOverlay = (node: Node | null): boolean => {
+      if (!node || node.nodeType !== 1) return false;
+      const el = node as Element;
+      return Boolean(
+        el.id === "ggpp-layer" ||
+          el.matches?.(OVERLAY_MUTATION_HINT_SEL) ||
+          el.closest?.(OVERLAY_MUTATION_HINT_SEL) ||
+          el.querySelector?.(
+            ".ggpp-backdrop, .ggpp-rt-overlay, [role='dialog'], [role='alertdialog'], mat-dialog-container, dialog, [data-luminous-snackbar-content]",
+          ),
+      );
+    };
+
     const onMutations = (records: MutationRecord[]) => {
       let hasStructuralChildList = false;
       let hasAnyChildList = false;
       let hasAttr = false;
       let invalidatedChecked = false;
+      let overlayMaybeChanged = false;
       let lastTarget: Node | null = null;
       let lastTargetSkip = false;
       let lastTargetInMarkdown = false;
@@ -4285,6 +4337,18 @@ export default definePlugin({
       for (let idx = 0; idx < records.length; idx++) {
         const r = records[idx];
         const target = r.target;
+        if (!overlayMaybeChanged) {
+          if (nodeTouchesOverlay(target)) {
+            overlayMaybeChanged = true;
+          } else if (r.type === "childList") {
+            for (let i = 0; i < r.addedNodes.length && !overlayMaybeChanged; i++) {
+              if (nodeTouchesOverlay(r.addedNodes[i])) overlayMaybeChanged = true;
+            }
+            for (let i = 0; i < r.removedNodes.length && !overlayMaybeChanged; i++) {
+              if (nodeTouchesOverlay(r.removedNodes[i])) overlayMaybeChanged = true;
+            }
+          }
+        }
         if (target !== lastTarget) {
           lastTarget = target;
           lastTargetSkip = isHiddenFileInput(target) || isEditorOrSilentMaskNode(target) || isGgppOwnNode(target);
@@ -4337,11 +4401,19 @@ export default definePlugin({
           }
         }
       }
+      if (overlayMaybeChanged) {
+        syncOverlayBodyState();
+      }
+      if (hasStructuralChildList) {
+        syncZeroStateRoots();
+      }
       if (!hasAnyChildList && !hasAttr) return;
       genStateDirty = true;
       schedule(hasStructuralChildList || invalidatedChecked);
     };
 
+    syncOverlayBodyState();
+    syncZeroStateRoots();
     const mo = new MutationObserver(onMutations);
     const observeRoot = document.documentElement ?? document;
     if (observeRoot) {
@@ -4353,6 +4425,8 @@ export default definePlugin({
           "class",
           "aria-label",
           "hidden",
+          "open",
+          "data-closed",
           "aria-hidden",
           "disabled",
           "aria-disabled",
@@ -4366,7 +4440,11 @@ export default definePlugin({
         ],
       });
     }
-    ctx.cleanup(() => mo.disconnect());
+    ctx.cleanup(() => {
+      mo.disconnect();
+      document.body?.classList.remove("ggpp-overlay-open", "ggpp-snackbar-open");
+      document.querySelectorAll("[data-ggpp-zero-state]").forEach((el) => el.removeAttribute("data-ggpp-zero-state"));
+    });
     const notifyHistoryRoute = () => {
       if (ctx.signal.aborted) return;
       queueMicrotask(() => {

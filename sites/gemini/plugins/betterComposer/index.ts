@@ -394,7 +394,7 @@ export function buildComposerBottomOffsetCss(scale: unknown): string {
   if (pct === 0) {
     return `
       hallucination-disclaimer, .hallucination-disclaimer,
-      [data-chat-composer-dock] [data-test-id*='disclaimer' i], [data-chat-composer-dock] [data-testid*='disclaimer' i], [data-chat-composer-dock] > p:last-of-type:not(:has(button, input, textarea)) {
+      [data-chat-composer-dock] [data-test-id*='disclaimer' i], [data-chat-composer-dock] [data-testid*='disclaimer' i], [data-chat-composer-dock] > p[data-ggpp-disclaimer-p="1"] {
         height: 0 !important;
         min-height: 0 !important;
         max-height: 0 !important;
@@ -418,7 +418,7 @@ export function buildComposerBottomOffsetCss(scale: unknown): string {
     const containerPadBottom = Math.round(BASE_CONTAINER_PAD_BOTTOM_PX * factor);
     return `
       hallucination-disclaimer, .hallucination-disclaimer,
-      [data-chat-composer-dock] [data-test-id*='disclaimer' i], [data-chat-composer-dock] [data-testid*='disclaimer' i], [data-chat-composer-dock] > p:last-of-type:not(:has(button, input, textarea)) {
+      [data-chat-composer-dock] [data-test-id*='disclaimer' i], [data-chat-composer-dock] [data-testid*='disclaimer' i], [data-chat-composer-dock] > p[data-ggpp-disclaimer-p="1"] {
         min-height: 0 !important;
         max-height: ${disclaimerMaxH}px !important;
         margin-top: 0 !important;
@@ -597,6 +597,19 @@ export default definePlugin({
       });
       glowClearedForActiveConv = false;
       if (typeof document !== "undefined") {
+        for (const dock of document.querySelectorAll<HTMLElement>("[data-chat-composer-dock]")) {
+          const ps = dock.querySelectorAll<HTMLElement>(":scope > p");
+          const lastP = ps.length > 0 ? ps[ps.length - 1] : null;
+          for (let i = 0; i < ps.length; i++) {
+            const p = ps[i];
+            const isDisclaimer = p === lastP && !p.querySelector("button, input, textarea");
+            if (isDisclaimer) {
+              if (p.getAttribute("data-ggpp-disclaimer-p") !== "1") p.setAttribute("data-ggpp-disclaimer-p", "1");
+            } else if (p.hasAttribute("data-ggpp-disclaimer-p")) {
+              p.removeAttribute("data-ggpp-disclaimer-p");
+            }
+          }
+        }
         runGlowSync();
       }
       if (op < 100) {

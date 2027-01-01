@@ -44,6 +44,11 @@ export interface FoldedSidebarEntry {
 }
 
 const FOLD_ATTR = "data-ggpp-sidebar-folded";
+const FOLD_WRAP_ATTR = "data-ggpp-sidebar-folded-wrap";
+const SB_PLUS_HOST_ATTR = "data-ggpp-sb-plus-host";
+const SB_PLUS_SECTION_ATTR = "data-ggpp-sb-plus-section";
+const SB_ACTIONS_OPEN_ATTR = "data-ggpp-sb-actions-open";
+const SB_EDITING_ATTR = "data-ggpp-sb-editing";
 const INJECT_ATTR = "data-ggpp-sidebar-more";
 const PROMOTE_ATTR = "data-ggpp-sidebar-promoted";
 const HIDE_MORE_ATTR = "data-ggpp-sidebar-more-hidden";
@@ -423,14 +428,13 @@ export default definePlugin({
         s.titleRowHover
           ? `@media (min-width: 48rem) {
         ${gemini.SEL.sidenav} .expandable-section-header-actions,
-        :is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) :is(div, span):has(> .ggpp-sb-plus):not(:has(> button[aria-controls])) { opacity: 0; transition: opacity .15s; }
-        :is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) :is(div, span):has(> .ggpp-sb-plus):not(:has(> button[aria-controls])) { pointer-events: none; }
+        :is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) [${SB_PLUS_HOST_ATTR}="1"] { opacity: 0; transition: opacity .15s; pointer-events: none; }
         ${gemini.SEL.sidenav} expandable-section:is(:hover, :focus-within) .expandable-section-header-actions,
-        ${gemini.SEL.sidenav} .expandable-section-header-actions:has([aria-expanded='true']),
-        :is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) :is(div, section):has(> :is(div, span) > .ggpp-sb-plus):is(:hover, :focus-within) :is(div, span):has(> .ggpp-sb-plus):not(:has(> button[aria-controls])),
-        :is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) :is(div, span):has(> .ggpp-sb-plus):not(:has(> button[aria-controls])):is(:hover, :focus-within, :has([aria-expanded='true'])) { opacity: 1; pointer-events: auto; }
+        ${gemini.SEL.sidenav} .expandable-section-header-actions[${SB_ACTIONS_OPEN_ATTR}="1"],
+        :is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) [${SB_PLUS_SECTION_ATTR}="1"]:is(:hover, :focus-within) [${SB_PLUS_HOST_ATTR}="1"],
+        :is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) [${SB_PLUS_HOST_ATTR}="1"]:is(:hover, :focus-within, [${SB_ACTIONS_OPEN_ATTR}="1"]) { opacity: 1; pointer-events: auto; }
       }
-      @media (prefers-reduced-motion: reduce) { ${gemini.SEL.sidenav} .expandable-section-header-actions, :is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) :is(div, span):has(> .ggpp-sb-plus):not(:has(> button[aria-controls])) { transition: none; } }`
+      @media (prefers-reduced-motion: reduce) { ${gemini.SEL.sidenav} .expandable-section-header-actions, :is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) [${SB_PLUS_HOST_ATTR}="1"] { transition: none; } }`
           : ""
       }
       .ggpp-sb-plus { all: unset; pointer-events: inherit; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; color: inherit; }
@@ -441,7 +445,7 @@ export default definePlugin({
         accent-color: var(--ggpp-accent); cursor: pointer; opacity: 0; pointer-events: none;
       }
       ${gemini.SEL.conversationRow} { position: relative; }
-      ${gemini.SEL.conversationRow}:not(:has(input:not(.ggpp-sb-check), textarea, [contenteditable='true'])):hover .ggpp-sb-check, .ggpp-sb-check:checked, .ggpp-sb-selecting .ggpp-sb-check, [data-ggpp-sb-selecting="1"] .ggpp-sb-check { opacity: 1; pointer-events: auto; }
+      ${gemini.SEL.conversationRow}:not([data-ggpp-cls-editing="1"]):not([${SB_EDITING_ATTR}="1"]):hover .ggpp-sb-check, .ggpp-sb-check:checked, .ggpp-sb-selecting .ggpp-sb-check, [data-ggpp-sb-selecting="1"] .ggpp-sb-check { opacity: 1; pointer-events: auto; }
       ${gemini.SEL.conversationRow}:is(.ggpp-sb-selected, [data-ggpp-sb-selected="1"]) > a { background: color-mix(in srgb, var(--ggpp-accent) 14%, transparent) !important; }
       .ggpp-sb-bar {
         display: flex; align-items: center; gap: 6px; margin: 4px 8px; padding: 6px 6px 6px 12px; border-radius: 18px;
@@ -453,7 +457,7 @@ export default definePlugin({
       :is([data-ggpp-sidenav-collapsed="1"], [data-collapsed="true"]) .ggpp-sb-bar,
       :is([data-ggpp-sidenav-collapsed="1"], [data-collapsed="true"]) .ggpp-sb-plus { display: none !important; }
       ${gemini.SEL.sidenav} [${FOLD_ATTR}="1"],
-      ${gemini.SEL.sidenav} :is(div, li):has(> [${FOLD_ATTR}="1"]:only-child),
+      ${gemini.SEL.sidenav} [${FOLD_WRAP_ATTR}="1"],
       gem-nav-list-item[${FOLD_ATTR}="1"] { display: none !important; }
       @keyframes ggpp-bs-reveal-fallback { to { opacity: 1; } }
       .cdk-overlay-popover gem-menu:has(> gem-menu-item.overflow-menu-item):not([data-ggpp-bs-ready="1"])${
@@ -499,8 +503,57 @@ export default definePlugin({
     if (s.notebooksDefaultCollapsed) once("notebooks", false);
     if (s.chatsDefaultExpanded) once("chats", true);
 
+    if (s.titleRowHover) {
+      const syncActionsOpen = (el: HTMLElement) => {
+        const open = !!el.querySelector("[aria-expanded='true']");
+        if (open) {
+          if (el.getAttribute(SB_ACTIONS_OPEN_ATTR) !== "1") el.setAttribute(SB_ACTIONS_OPEN_ATTR, "1");
+        } else if (el.hasAttribute(SB_ACTIONS_OPEN_ATTR)) {
+          el.removeAttribute(SB_ACTIONS_OPEN_ATTR);
+        }
+      };
+      ctx.cleanup(
+        gemini.watch(`${gemini.SEL.sidenav} .expandable-section-header-actions`, (actions) => {
+          syncActionsOpen(actions);
+          const mo = new MutationObserver(() => syncActionsOpen(actions));
+          mo.observe(actions, { attributes: true, attributeFilter: ["aria-expanded"], childList: true, subtree: true });
+          return () => {
+            mo.disconnect();
+            actions.removeAttribute(SB_ACTIONS_OPEN_ATTR);
+          };
+        }),
+      );
+    }
+
     // ---------- chats plus ----------
     if (s.chatsPlus) {
+      const syncPlusHostState = (host: HTMLElement) => {
+        const tag = host.tagName;
+        const isDivOrSpan = tag === "DIV" || tag === "SPAN";
+        const hasPlus = isDivOrSpan && !!host.querySelector(":scope > .ggpp-sb-plus");
+        const hasSectionToggle = !!host.querySelector(":scope > button[aria-controls]");
+        const activeHost = hasPlus && !hasSectionToggle;
+        if (activeHost) {
+          if (host.getAttribute(SB_PLUS_HOST_ATTR) !== "1") host.setAttribute(SB_PLUS_HOST_ATTR, "1");
+          const sec = host.parentElement;
+          if (sec && (sec.tagName === "DIV" || sec.tagName === "SECTION")) {
+            if (sec.getAttribute(SB_PLUS_SECTION_ATTR) !== "1") sec.setAttribute(SB_PLUS_SECTION_ATTR, "1");
+          }
+          const open = !!host.querySelector("[aria-expanded='true']");
+          if (open) {
+            if (host.getAttribute(SB_ACTIONS_OPEN_ATTR) !== "1") host.setAttribute(SB_ACTIONS_OPEN_ATTR, "1");
+          } else if (host.hasAttribute(SB_ACTIONS_OPEN_ATTR)) {
+            host.removeAttribute(SB_ACTIONS_OPEN_ATTR);
+          }
+        } else {
+          if (host.hasAttribute(SB_PLUS_HOST_ATTR)) host.removeAttribute(SB_PLUS_HOST_ATTR);
+          if (host.hasAttribute(SB_ACTIONS_OPEN_ATTR)) host.removeAttribute(SB_ACTIONS_OPEN_ATTR);
+          const sec = host.parentElement;
+          if (sec?.hasAttribute(SB_PLUS_SECTION_ATTR) && !sec.querySelector(`:scope > [${SB_PLUS_HOST_ATTR}="1"]`)) {
+            sec.removeAttribute(SB_PLUS_SECTION_ATTR);
+          }
+        }
+      };
       const makeChatsPlusBtn = () =>
         h(
           "button",
@@ -550,7 +603,14 @@ export default definePlugin({
           if (!host || host.querySelector(":scope > .ggpp-sb-plus")) return;
           const btn = makeChatsPlusBtn();
           anchor.before(btn);
-          return () => btn.remove();
+          syncPlusHostState(host);
+          const hostMo = new MutationObserver(() => syncPlusHostState(host));
+          hostMo.observe(host, { attributes: true, attributeFilter: ["aria-expanded", "aria-controls"], childList: true, subtree: true });
+          return () => {
+            hostMo.disconnect();
+            btn.remove();
+            syncPlusHostState(host);
+          };
         }),
       );
     }
@@ -621,6 +681,22 @@ export default definePlugin({
         return clone;
       }
 
+      const setFoldAttr = (el: HTMLElement, on: boolean) => {
+        if (on) {
+          if (el.getAttribute(FOLD_ATTR) !== "1") el.setAttribute(FOLD_ATTR, "1");
+        } else if (el.hasAttribute(FOLD_ATTR)) {
+          el.removeAttribute(FOLD_ATTR);
+        }
+        const p = el.parentElement;
+        if (p && (p.tagName === "DIV" || p.tagName === "LI")) {
+          if (on && p.children.length === 1) {
+            if (p.getAttribute(FOLD_WRAP_ATTR) !== "1") p.setAttribute(FOLD_WRAP_ATTR, "1");
+          } else if (p.hasAttribute(FOLD_WRAP_ATTR)) {
+            p.removeAttribute(FOLD_WRAP_ATTR);
+          }
+        }
+      };
+
       function syncSidebar() {
         folded.clear();
         const newChatTargets = new Set<HTMLElement>();
@@ -659,13 +735,13 @@ export default definePlugin({
             if (label) customizeLabel = label;
           }
           if (isKeyEnabled(key)) {
-            if (item.getAttribute(FOLD_ATTR) !== "1") item.setAttribute(FOLD_ATTR, "1");
+            setFoldAttr(item, true);
             const prev = folded.get(key);
             if (!prev || (!prev.label && label) || (label && item.querySelector(".title-text"))) {
               folded.set(key, { key, label: label || prev?.label || key, icon: iconName || prev?.icon || "", href: href || prev?.href || null, itemEl: item, triggerEl: trigger });
             }
           } else if (item.hasAttribute(FOLD_ATTR)) {
-            item.removeAttribute(FOLD_ATTR);
+            setFoldAttr(item, false);
           }
         }
 
@@ -682,7 +758,7 @@ export default definePlugin({
                 newChatTargets.add(hideTarget);
                 if (hideTarget !== link && newChatTargets.has(link)) {
                   newChatTargets.delete(link);
-                  if (link.hasAttribute(FOLD_ATTR)) link.removeAttribute(FOLD_ATTR);
+                  if (link.hasAttribute(FOLD_ATTR)) setFoldAttr(link, false);
                 }
                 continue;
               }
@@ -700,8 +776,8 @@ export default definePlugin({
                 if (label) customizeLabel = label;
               }
               if (isKeyEnabled(key)) {
-                if (hideTarget.getAttribute(FOLD_ATTR) !== "1") hideTarget.setAttribute(FOLD_ATTR, "1");
-                if (hideTarget !== link && link.hasAttribute(FOLD_ATTR)) link.removeAttribute(FOLD_ATTR);
+                setFoldAttr(hideTarget, true);
+                if (hideTarget !== link && link.hasAttribute(FOLD_ATTR)) setFoldAttr(link, false);
                 const prev = folded.get(key);
                 if (!prev || (!prev.label && label)) {
                   folded.set(key, {
@@ -714,8 +790,8 @@ export default definePlugin({
                   });
                 }
               } else {
-                if (hideTarget.hasAttribute(FOLD_ATTR)) hideTarget.removeAttribute(FOLD_ATTR);
-                if (link.hasAttribute(FOLD_ATTR)) link.removeAttribute(FOLD_ATTR);
+                if (hideTarget.hasAttribute(FOLD_ATTR)) setFoldAttr(hideTarget, false);
+                if (link.hasAttribute(FOLD_ATTR)) setFoldAttr(link, false);
               }
             }
           }
@@ -723,9 +799,14 @@ export default definePlugin({
 
         for (const target of newChatTargets) {
           if (ctx.settings.hideNewChat) {
-            if (target.getAttribute(FOLD_ATTR) !== "1") target.setAttribute(FOLD_ATTR, "1");
+            setFoldAttr(target, true);
           } else if (target.hasAttribute(FOLD_ATTR)) {
-            target.removeAttribute(FOLD_ATTR);
+            setFoldAttr(target, false);
+          }
+        }
+        for (const wrap of document.querySelectorAll<HTMLElement>(`[${FOLD_WRAP_ATTR}]`)) {
+          if (wrap.children.length !== 1 || wrap.firstElementChild?.getAttribute(FOLD_ATTR) !== "1") {
+            wrap.removeAttribute(FOLD_WRAP_ATTR);
           }
         }
 
@@ -1151,8 +1232,9 @@ export default definePlugin({
 
       ctx.cleanup(() => {
         if (raf) cancelAnimationFrame(raf);
-        for (const el of document.querySelectorAll<HTMLElement>(`[${FOLD_ATTR}]`)) {
+        for (const el of document.querySelectorAll<HTMLElement>(`[${FOLD_ATTR}], [${FOLD_WRAP_ATTR}]`)) {
           el.removeAttribute(FOLD_ATTR);
+          el.removeAttribute(FOLD_WRAP_ATTR);
         }
         for (const el of document.querySelectorAll(`[${INJECT_ATTR}], [${PROMOTE_ATTR}]`)) {
           el.remove();
@@ -1348,6 +1430,17 @@ export default definePlugin({
 
       ctx.cleanup(
         gemini.watch(gemini.SEL.conversationRow, (row) => {
+          const syncRowEditing = () => {
+            const editing = !!row.querySelector("input:not(.ggpp-sb-check), textarea, [contenteditable='true']");
+            if (editing) {
+              if (row.getAttribute(SB_EDITING_ATTR) !== "1") row.setAttribute(SB_EDITING_ATTR, "1");
+            } else if (row.hasAttribute(SB_EDITING_ATTR)) {
+              row.removeAttribute(SB_EDITING_ATTR);
+            }
+          };
+          row.addEventListener("pointerenter", syncRowEditing);
+          row.addEventListener("focusin", syncRowEditing);
+          row.addEventListener("focusout", syncRowEditing);
           const box = h("input", {
             type: "checkbox",
             class: "ggpp-sb-check",
@@ -1360,7 +1453,13 @@ export default definePlugin({
           });
           row.append(box);
           scheduleBatchSync();
-          return () => box.remove();
+          return () => {
+            row.removeEventListener("pointerenter", syncRowEditing);
+            row.removeEventListener("focusin", syncRowEditing);
+            row.removeEventListener("focusout", syncRowEditing);
+            row.removeAttribute(SB_EDITING_ATTR);
+            box.remove();
+          };
         }),
       );
       document.addEventListener(

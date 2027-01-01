@@ -167,7 +167,7 @@ export default definePlugin({
         display: flex; flex-direction: column; gap: 8px;
         overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: none;
       }
-      body:has(#ggpp-layer .ggpp-backdrop, .ggpp-rt-overlay, :is([data-base-ui-portal], [data-floating-ui-portal]) :is([role="dialog"][aria-modal="true"], [role="alertdialog"]):not([hidden]):not([data-closed]), [data-luminous-snackbar-content]:not([hidden]), .cdk-overlay-container :is(mat-dialog-container, [role="dialog"], [role="alertdialog"]), dialog[open]) .ggpp-ct-stack {
+      :is(body.ggpp-overlay-open, body.ggpp-snackbar-open) .ggpp-ct-stack {
         opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;
       }
       .ggpp-ct-stack::-webkit-scrollbar { display: none; }

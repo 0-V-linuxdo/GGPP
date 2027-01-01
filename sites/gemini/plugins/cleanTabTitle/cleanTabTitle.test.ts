@@ -190,6 +190,9 @@ describe("cleanTabTitle plugin", () => {
     (globalThis as any).unsafeWindow = mainWin;
     globalThis.MutationObserver = FakeMo as unknown as typeof MutationObserver;
 
+    const origNodeTextDesc = Object.getOwnPropertyDescriptor(FakeNode.prototype, "textContent");
+    const origCharDataDesc = Object.getOwnPropertyDescriptor(FakeCharacterData.prototype, "data");
+
     try {
       const def = (cleanTabTitlePlugin as any).ggDef ?? cleanTabTitlePlugin;
       def.start({
@@ -197,6 +200,11 @@ describe("cleanTabTitle plugin", () => {
         on: () => {},
         cleanup: (fn: () => void) => cleanups.push(fn),
       });
+
+      // Global Node.prototype.textContent and CharacterData.prototype.data must NEVER be wrapped
+      // (preserving native Blink/V8 C++ DOM text setters during typing and streaming).
+      expect(Object.getOwnPropertyDescriptor(FakeNode.prototype, "textContent")?.set).toBe(origNodeTextDesc?.set);
+      expect(Object.getOwnPropertyDescriptor(FakeCharacterData.prototype, "data")?.set).toBe(origCharDataDesc?.set);
 
       // Initial startup stripped suffix in-place without replacing React 19's single Text node
       expect(mainDoc.title).toBe("Browser Sessions");

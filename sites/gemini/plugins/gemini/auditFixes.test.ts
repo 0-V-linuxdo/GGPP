@@ -154,7 +154,9 @@ describe("v0.2.92 cross-plugin audit fixes", () => {
     expect(ctSrc).toMatch(
       /\.ggpp-ct-stack\s*\{[^}]*z-index:\s*2147482500;[^}]*max-height:\s*calc\(100vh\s*-\s*9\.5rem(?:\s*-\s*var\(--ggpp-notify-stack-offset,\s*0px\))?\);/,
     );
-    expect(ctSrc).toContain("[data-luminous-snackbar-content]");
+    expect(ctSrc).toContain("body.ggpp-snackbar-open");
+    const geminiCoreSrc = readFileSync(resolve(PLUGINS, "gemini/index.ts"), "utf8");
+    expect(geminiCoreSrc).toContain("[data-luminous-snackbar-content]");
 
     // High-tier GG++ modals, menus, toasts, hover previews, and tooltips follow a strict monotonic ladder
     expect(uiCss).toMatch(/\.ggpp-backdrop\s*\{[^}]*z-index:\s*2147483030;/);

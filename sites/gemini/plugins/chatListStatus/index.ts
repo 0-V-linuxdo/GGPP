@@ -565,9 +565,24 @@ export function goalBadgeHasVisibleNativeContent(row: ParentNode): boolean {
 
 /** Put the fallback mark in Gemini's trailing status slot, never before the title. */
 export function placeStatusMark(row: Element, mark: HTMLElement): void {
+  const prevParent = mark.parentElement;
+  const setSlot = (slot: Element | null) => {
+    if (prevParent && prevParent !== slot && !prevParent.querySelector?.(".ggpp-cls")) {
+      prevParent.removeAttribute?.("data-ggpp-cls-slot");
+    }
+    if (slot && slot.getAttribute?.("data-ggpp-cls-slot") !== "1") {
+      slot.setAttribute?.("data-ggpp-cls-slot", "1");
+    }
+    if (slot === row) {
+      if (row.getAttribute?.("data-ggpp-cls-direct") !== "1") row.setAttribute?.("data-ggpp-cls-direct", "1");
+    } else if (row.hasAttribute?.("data-ggpp-cls-direct")) {
+      row.removeAttribute?.("data-ggpp-cls-direct");
+    }
+  };
   const badge = row.querySelector("remy-goal-status-badge");
   if (badge) {
     if (mark.parentElement !== badge) badge.append(mark);
+    setSlot(badge);
     return;
   }
   const trail = row.querySelector(".hovered-trailing-content");
@@ -578,14 +593,17 @@ export function placeStatusMark(row: Element, mark: HTMLElement): void {
     if (mark.parentElement !== trail || (anchor && mark.nextElementSibling !== anchor)) {
       trail.insertBefore(mark, anchor ?? null);
     }
+    setSlot(trail);
     return;
   }
   const pin = row.querySelector(".conversation-pin-icon");
   if (pin) {
     if (mark.nextElementSibling !== pin) pin.before(mark);
+    setSlot(mark.parentElement ?? row);
     return;
   }
   if (mark.parentElement !== row) row.append(mark);
+  setSlot(row);
 }
 
 type ChatStatusWaitMode = "full" | "turn";
@@ -638,14 +656,14 @@ export default definePlugin({
     const ROW_MENU_BTN_CSS =
       "[data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], .ggpp-cls-menu-btn, [style*='--x-insetInlineEnd'] > [style*='--x-width'] > button[aria-haspopup='menu']";
     const ROW_HOST_CSS = "[data-test-id='conversation'], [data-testid='conversation'], gem-nav-list-item[data-test-id='conversation']";
-    const ROW_ENGAGED_PSEUDO_CSS = `:is(:hover, :focus-within, :has(:where(${ROW_MENU_BTN_CSS})[aria-expanded='true']))`;
+    const ROW_ENGAGED_PSEUDO_CSS = ":is(:hover, :focus-within, [data-ggpp-cls-row-menu-open='1'])";
     const COLLAPSED_SIDENAV_CSS =
       ":is([data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], side-navigation-content, bard-sidenav):is([data-collapsed='true'], [data-ggpp-sidenav-collapsed='1'])";
 
     ctx.css(`
       ${gemini.SEL.conversationRow} { position: relative; }
       .ggpp-cls { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 16px; height: 16px; margin: 0; padding: 0; line-height: 1; border-radius: 50%; pointer-events: none; vertical-align: middle; align-self: center; color: var(--gem-sys-color--on-surface, currentColor); }
-      ${gemini.SEL.conversationRow}:not(:has(${ROW_MENU_BTN_CSS})) .ggpp-cls { pointer-events: auto; }
+      ${gemini.SEL.conversationRow}:not([data-ggpp-cls-has-menu="1"]) .ggpp-cls { pointer-events: auto; }
       .ggpp-cls[data-s="live"] { background: transparent; border: none; }
       .ggpp-cls[data-s="live"] .ggpp-cls-icon { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "Material Symbols Rounded", "lumi-symbols" !important; font-size: 16px; width: 16px; height: 16px; line-height: 16px; display: inline-flex; align-items: center; justify-content: center; color: currentColor; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "GRAD" 0, "ROND" 100, "opsz" 16, "wght" 330; -webkit-font-smoothing: antialiased; animation: ggpp-cls-spin 1.5s linear infinite; }
       .ggpp-cls[data-s="live"] .ggpp-cls-icon::before { content: attr(fonticon); }
@@ -662,7 +680,7 @@ export default definePlugin({
       .ggpp-cls-lumi-icon.ggpp-cls-google-icon { font-family: "Google Symbols", "Material Symbols Rounded", "Material Symbols Outlined", sans-serif !important; }
       .ggpp-cls-lumi-icon::before { content: attr(fonticon); }
       .ggpp-cls-native-menu { position: fixed; z-index: 2147483046; box-sizing: border-box; width: 240px; padding: 8px; margin: 0; border: none; outline: none; border-radius: 28px; background-color: rgb(255, 255, 255); color: rgb(31, 31, 31); box-shadow: rgba(0, 0, 0, 0.14) 0px 0px 20px 0px; font-family: "Google Sans Flex", "Google Sans Text", "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: block; max-height: min(70vh, calc(100vh - 16px)); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
-      body.ggpp-cls-menu-open :is([data-base-ui-portal], [data-floating-ui-portal]):not([data-ggpp-cls-portal]) :is([role="tooltip"], [data-open]:not([role="menu"]):not([role="dialog"]):not([role="alertdialog"]):not([role="listbox"]):not([role="status"]):not([role="alert"]):not([data-luminous-snackbar-content]):not(:has([role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"], [role="status"], [role="alert"], [data-luminous-snackbar-content]))) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+      body.ggpp-cls-menu-open :is([data-base-ui-portal], [data-floating-ui-portal]):not([data-ggpp-cls-portal]) :is([role="tooltip"], [data-open][data-side]:not([role="menu"]):not([role="dialog"]):not([role="alertdialog"]):not([role="listbox"]):not([role="status"]):not([role="alert"]):not([data-luminous-snackbar-content])) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
       :is(html[data-color-scheme="dark"], body.dark-theme) .ggpp-cls-native-menu { background-color: rgb(31, 31, 31); color: rgb(230, 230, 230); box-shadow: rgba(0, 0, 0, 0.28) 0px 0px 20px 0px; }
       .ggpp-cls-native-menu [role="menuitem"] { position: relative; display: block; box-sizing: border-box; width: 100%; min-height: 37px; padding: 8px; margin: 0; border: none; border-radius: 20px; background: transparent; color: inherit; cursor: pointer; user-select: none; outline: none; text-align: start; font: inherit; }
       .ggpp-cls-native-menu [role="menuitem"]:is(:hover, :focus-visible, [data-highlighted], [aria-expanded="true"]) { background-color: color-mix(in srgb, currentColor 8%, transparent); }
@@ -677,33 +695,33 @@ export default definePlugin({
       .ggpp-cls-native-item-label, .ggpp-cls-native-menu .ggpp-native-label { flex: 1; min-width: 0; font-size: 13px; font-weight: 400; line-height: 21px; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       @keyframes ggpp-cls-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .ggpp-cls[data-s="live"] .ggpp-cls-icon { animation: none; } }
-      remy-goal-status-badge:has(.ggpp-cls) { display: inline-flex !important; flex-direction: row !important; align-items: center !important; justify-content: center !important; align-self: center !important; flex: none !important; min-width: 16px; height: 16px; min-height: 0 !important; line-height: 1 !important; opacity: 1 !important; visibility: visible !important; }
-      ${gemini.SEL.conversationRow} :is(.hovered-trailing-content, .conversation-actions-container, .trailing-content):has(.ggpp-cls) { display: inline-flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: flex-end !important; align-self: center !important; width: auto !important; min-height: 0 !important; gap: 4px; opacity: 1 !important; visibility: visible !important; }
-      ${gemini.SEL.conversationRow}:has(.ggpp-cls) .conversation-pin-icon { display: inline-flex !important; align-items: center !important; align-self: center !important; flex: none !important; margin: 0 !important; }
-      ${gemini.SEL.conversationRow}:not(:hover):not(:focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls):not(.conversation-pin-icon),
-      gem-nav-list-item[data-test-id='conversation']:not(:hover):not(:focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls):not(.conversation-pin-icon) { display: none !important; }
-      ${gemini.SEL.conversationRow}:is(:hover, :focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls),
-      gem-nav-list-item[data-test-id='conversation']:is(:hover, :focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { display: inline-flex !important; opacity: 1 !important; visibility: visible !important; }
+      remy-goal-status-badge[data-ggpp-cls-slot="1"] { display: inline-flex !important; flex-direction: row !important; align-items: center !important; justify-content: center !important; align-self: center !important; flex: none !important; min-width: 16px; height: 16px; min-height: 0 !important; line-height: 1 !important; opacity: 1 !important; visibility: visible !important; }
+      ${gemini.SEL.conversationRow} :is(.hovered-trailing-content, .conversation-actions-container, .trailing-content)[data-ggpp-cls-slot="1"] { display: inline-flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: flex-end !important; align-self: center !important; width: auto !important; min-height: 0 !important; gap: 4px; opacity: 1 !important; visibility: visible !important; }
+      ${gemini.SEL.conversationRow}[data-ggpp-cls-active="1"] .conversation-pin-icon { display: inline-flex !important; align-items: center !important; align-self: center !important; flex: none !important; margin: 0 !important; }
+      ${gemini.SEL.conversationRow}:not(:hover):not(:focus-within) .hovered-trailing-content[data-ggpp-cls-slot="1"] > :not(.ggpp-cls):not(.conversation-pin-icon),
+      gem-nav-list-item[data-test-id='conversation']:not(:hover):not(:focus-within) .hovered-trailing-content[data-ggpp-cls-slot="1"] > :not(.ggpp-cls):not(.conversation-pin-icon) { display: none !important; }
+      ${gemini.SEL.conversationRow}:is(:hover, :focus-within) .hovered-trailing-content[data-ggpp-cls-slot="1"] > :not(.ggpp-cls),
+      gem-nav-list-item[data-test-id='conversation']:is(:hover, :focus-within) .hovered-trailing-content[data-ggpp-cls-slot="1"] > :not(.ggpp-cls) { display: inline-flex !important; opacity: 1 !important; visibility: visible !important; }
       [data-test-id='conversation'] > .ggpp-cls,
       [data-testid='conversation'] > .ggpp-cls,
       gem-nav-list-item[data-test-id='conversation'] > .ggpp-cls { position: absolute; inset-inline-end: 14px; top: 50%; transform: translateY(-50%); }
-      :is([data-test-id='conversation'], [data-testid='conversation']):has(> .ggpp-cls) a { padding-inline-end: 28px; }
+      :is([data-test-id='conversation'], [data-testid='conversation'])[data-ggpp-cls-direct="1"] a { padding-inline-end: 28px; }
       :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item) > .ggpp-cls { inset-inline-end: 8px; }
-      :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item):has(> .ggpp-cls) a { padding-inline-end: 32px; }
-      :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item):has(> .ggpp-cls-menu-btn)${ROW_ENGAGED_PSEUDO_CSS} a { padding-inline-end: 32px; }
+      :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item)[data-ggpp-cls-direct="1"] a { padding-inline-end: 32px; }
+      :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item)[data-ggpp-cls-has-fallback-menu="1"]${ROW_ENGAGED_PSEUDO_CSS} a { padding-inline-end: 32px; }
       :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation'])[data-ggpp-cls-pinned="1"]:not(gem-nav-list-item) > .ggpp-cls { inset-inline-end: 30px; }
-      :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation'])[data-ggpp-cls-pinned="1"]:not(gem-nav-list-item):has(> .ggpp-cls) a { padding-inline-end: 52px; }
-      ${gemini.SEL.conversationRow}:has([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu']):is(:hover, :focus-within, :has([aria-expanded='true'])) > .ggpp-cls { display: none !important; }
+      :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation'])[data-ggpp-cls-pinned="1"]:not(gem-nav-list-item)[data-ggpp-cls-direct="1"] a { padding-inline-end: 52px; }
+      ${gemini.SEL.conversationRow}[data-ggpp-cls-has-menu="1"]${ROW_ENGAGED_PSEUDO_CSS} > .ggpp-cls { display: none !important; }
       :where(${ROW_HOST_CSS}):where(:not([data-ggpp-cls-editing='1'])):where(${ROW_ENGAGED_PSEUDO_CSS}) :where(${ROW_MENU_BTN_CSS}):where(:not([hidden])) { display: inline-flex !important; opacity: 0.89 !important; visibility: visible !important; pointer-events: auto !important; z-index: 2 !important; }
       :where(${ROW_HOST_CSS}):where(:not([data-ggpp-cls-editing='1'])) :where(${ROW_MENU_BTN_CSS}):where(:not([hidden])):where(:hover, :focus-visible, [aria-expanded='true']) { display: inline-flex !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; z-index: 2 !important; }
-      :where(${ROW_HOST_CSS}):where(:not([data-ggpp-cls-editing='1'])):where(:has(:where(${ROW_MENU_BTN_CSS}):not([hidden]))):where(${ROW_ENGAGED_PSEUDO_CSS}) [style*='--x-width'] > :where(:not(button):not(:has(button))) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+      :where(${ROW_HOST_CSS}):where(:not([data-ggpp-cls-editing='1']))[data-ggpp-cls-has-menu='1']:where(${ROW_ENGAGED_PSEUDO_CSS}) [style*='--x-width'] > :where(:not(button):not([data-ggpp-cls-has-btn='1'])) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
       ${COLLAPSED_SIDENAV_CSS} :where(${ROW_MENU_BTN_CSS}) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
       ${COLLAPSED_SIDENAV_CSS} .ggpp-cls { display: none !important; opacity: 0 !important; pointer-events: none !important; }
-      ${COLLAPSED_SIDENAV_CSS} :is([data-test-id='conversation'], [data-testid='conversation']):has(> .ggpp-cls, > .ggpp-cls-menu-btn) a { padding-inline-end: 0 !important; }
-      ${gemini.SEL.conversationRow}:has(${ROW_MENU_BTN_CSS})${ROW_ENGAGED_PSEUDO_CSS} :is(remy-goal-status-badge, .hovered-trailing-content) .ggpp-cls { display: none !important; opacity: 0 !important; pointer-events: none !important; }
+      ${COLLAPSED_SIDENAV_CSS} :is([data-test-id='conversation'], [data-testid='conversation']):is([data-ggpp-cls-direct="1"], [data-ggpp-cls-has-fallback-menu="1"]) a { padding-inline-end: 0 !important; }
+      ${gemini.SEL.conversationRow}[data-ggpp-cls-has-menu="1"]${ROW_ENGAGED_PSEUDO_CSS} :is(remy-goal-status-badge, .hovered-trailing-content) .ggpp-cls { display: none !important; opacity: 0 !important; pointer-events: none !important; }
       [data-ggpp-cls-active="1"]:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [aria-busy='true'], [data-test-id*='spinner' i], [data-testid*='spinner' i], [data-test-id*='loading' i], [data-testid*='loading' i], [data-test-id*='progress' i], [data-testid*='progress' i], [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon)) .ggpp-cls { display: none !important; }
       [data-ggpp-cls-active="1"]:has([data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i]:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [aria-label*='旗']:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [data-testid*='unread' i], [aria-label*='未读']:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [aria-label*='未讀']:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)) .ggpp-cls:not([data-s="live"]) { display: none !important; }
-      [data-ggpp-cls-live="1"] :is([data-ggpp-cls-stale-flag="1"], [data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i], [aria-label*='旗'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [data-testid*='unread' i], [aria-label*='未读'], [aria-label*='未讀'], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)):not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']):not(:has([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu'], .ggpp-cls-menu-btn)):not([data-test-id='conversation-title']):not([data-testid='conversation-title']):not(a) { display: none !important; }
+      [data-ggpp-cls-live="1"] :is([data-ggpp-cls-stale-flag="1"], [data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i], [aria-label*='旗'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [data-testid*='unread' i], [aria-label*='未读'], [aria-label*='未讀'], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)):not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']):not(button):not([role='button']):not([data-ggpp-cls-has-btn='1']):not([data-test-id='conversation-title']):not([data-testid='conversation-title']):not(a) { display: none !important; }
     `);
 
     const createNativeProgressIcon = () => {
@@ -1564,6 +1582,7 @@ export default definePlugin({
         }
         btn.setAttribute("aria-expanded", "false");
         btn.removeAttribute?.("aria-controls");
+        syncRowMenuAttributes(row);
         if (activeFallbackMenuBtn === btn) {
           activeFallbackMenuBtn = null;
           activeFallbackMenuClose = null;
@@ -1606,6 +1625,7 @@ export default definePlugin({
       portalEl.append(menuEl);
       (document.body ?? row).append?.(portalEl);
       document.body?.classList?.add?.("ggpp-cls-menu-open");
+      syncRowMenuAttributes(row);
 
       const positionMenu = () => {
         if (typeof btn.getBoundingClientRect !== "function") return;
@@ -1708,6 +1728,37 @@ export default definePlugin({
       activeFallbackMenuClose = closeNativeMenu;
     };
 
+    const toggleFlagAttr = (el: Element, attr: string, on: boolean) => {
+      if (on) {
+        if (el.getAttribute?.(attr) !== "1") el.setAttribute?.(attr, "1");
+      } else if (el.hasAttribute?.(attr)) {
+        el.removeAttribute?.(attr);
+      }
+    };
+
+    function syncRowMenuAttributes(row: HTMLElement) {
+      if (typeof row.querySelectorAll !== "function") return;
+      const menuBtns = Array.from(
+        row.querySelectorAll<HTMLElement>(
+          "[data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu'], .ggpp-cls-menu-btn",
+        ),
+      );
+      const hasMenu = menuBtns.some((b) => !b.hasAttribute("hidden"));
+      const hasDirectFallback = Array.from(row.children ?? []).some((c) => c.classList?.contains("ggpp-cls-menu-btn"));
+      const menuOpen = menuBtns.some((b) => b.getAttribute("aria-expanded") === "true");
+      toggleFlagAttr(row, "data-ggpp-cls-has-menu", hasMenu);
+      toggleFlagAttr(row, "data-ggpp-cls-has-fallback-menu", hasDirectFallback);
+      toggleFlagAttr(row, "data-ggpp-cls-row-menu-open", menuOpen);
+
+      for (const slot of Array.from(row.querySelectorAll<HTMLElement>("[style*='--x-width']"))) {
+        for (const child of Array.from(slot.children ?? [])) {
+          if ((child.tagName ?? "").toUpperCase() === "BUTTON") continue;
+          const wrapsBtn = Boolean(child.querySelector?.("button"));
+          toggleFlagAttr(child, "data-ggpp-cls-has-btn", wrapsBtn);
+        }
+      }
+    }
+
     const syncRowFallbackMenuButton = (row: HTMLElement, normId: string | null) => {
       if (typeof row.querySelector !== "function" || typeof row.append !== "function") return;
       const existing = row.querySelector<HTMLElement>(".ggpp-cls-menu-btn");
@@ -1728,6 +1779,7 @@ export default definePlugin({
           existing.remove();
         }
         fallbackMenuRows.delete(row);
+        syncRowMenuAttributes(row);
         return;
       }
 
@@ -1764,6 +1816,7 @@ export default definePlugin({
         hostSlot.append(btn);
       }
       fallbackMenuRows.add(row);
+      syncRowMenuAttributes(row);
       if (row.matches?.(":hover")) {
         dismissConcealedRowBadgeTooltip(row);
       }
@@ -1899,8 +1952,14 @@ export default definePlugin({
         if (hide || !s) {
           if (row.hasAttribute?.("data-ggpp-cls-active")) row.removeAttribute?.("data-ggpp-cls-active");
           if (row.hasAttribute?.("data-ggpp-cls-pinned")) row.removeAttribute?.("data-ggpp-cls-pinned");
+          if (row.hasAttribute?.("data-ggpp-cls-direct")) row.removeAttribute?.("data-ggpp-cls-direct");
+          if (row.hasAttribute?.("data-ggpp-cls-slot")) row.removeAttribute?.("data-ggpp-cls-slot");
+          const prevParent = plan.mark?.parentElement;
           clearStaleFlagMarks(row);
           plan.mark?.remove();
+          if (prevParent && !prevParent.querySelector?.(".ggpp-cls")) {
+            prevParent.removeAttribute?.("data-ggpp-cls-slot");
+          }
           continue;
         }
         if (row.getAttribute?.("data-ggpp-cls-active") !== "1") row.setAttribute?.("data-ggpp-cls-active", "1");
@@ -2270,6 +2329,10 @@ export default definePlugin({
               if (r.type === "attributes") {
                 const attr = r.attributeName ?? "";
                 if (attr.startsWith("data-ggpp-")) continue;
+                if (attr === "aria-expanded" && t) {
+                  const ownerRow = t.closest?.<HTMLElement>(gemini.SEL.conversationRow);
+                  if (ownerRow) syncRowMenuAttributes(ownerRow);
+                }
               }
               schedulePaint();
               return;
@@ -2279,7 +2342,7 @@ export default definePlugin({
             childList: true,
             subtree: true,
             attributes: true,
-            attributeFilter: ["aria-label", "fonticon", "data-mat-icon-name", "stroke", "hidden", "aria-current", "style", "data-status", "data-conversation-id"],
+            attributeFilter: ["aria-label", "aria-expanded", "fonticon", "data-mat-icon-name", "stroke", "hidden", "aria-current", "style", "data-status", "data-conversation-id"],
           });
           return () => mo.disconnect();
         }),
@@ -2290,9 +2353,23 @@ export default definePlugin({
       document.body?.classList?.remove?.("ggpp-cls-menu-open");
       fallbackMenuRows.clear();
       document.querySelectorAll(".ggpp-cls, .ggpp-cls-menu-btn, .ggpp-cls-fallback-menu").forEach((n) => n.remove());
-      document.querySelectorAll("[data-ggpp-cls-active]").forEach((n) => n.removeAttribute("data-ggpp-cls-active"));
-      document.querySelectorAll("[data-ggpp-cls-live]").forEach((n) => n.removeAttribute("data-ggpp-cls-live"));
-      document.querySelectorAll("[data-ggpp-cls-stale-flag]").forEach((n) => n.removeAttribute("data-ggpp-cls-stale-flag"));
+      document
+        .querySelectorAll(
+          "[data-ggpp-cls-active], [data-ggpp-cls-live], [data-ggpp-cls-stale-flag], [data-ggpp-cls-slot], [data-ggpp-cls-direct], [data-ggpp-cls-has-menu], [data-ggpp-cls-has-fallback-menu], [data-ggpp-cls-row-menu-open], [data-ggpp-cls-has-btn], [data-ggpp-cls-editing], [data-ggpp-cls-pinned]",
+        )
+        .forEach((n) => {
+          n.removeAttribute("data-ggpp-cls-active");
+          n.removeAttribute("data-ggpp-cls-live");
+          n.removeAttribute("data-ggpp-cls-stale-flag");
+          n.removeAttribute("data-ggpp-cls-slot");
+          n.removeAttribute("data-ggpp-cls-direct");
+          n.removeAttribute("data-ggpp-cls-has-menu");
+          n.removeAttribute("data-ggpp-cls-has-fallback-menu");
+          n.removeAttribute("data-ggpp-cls-row-menu-open");
+          n.removeAttribute("data-ggpp-cls-has-btn");
+          n.removeAttribute("data-ggpp-cls-editing");
+          n.removeAttribute("data-ggpp-cls-pinned");
+        });
     });
   },
 });

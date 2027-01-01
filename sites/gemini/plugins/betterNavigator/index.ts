@@ -72,7 +72,7 @@ export default definePlugin({
       }
       .ggpp-nav-rail *, .ggpp-nav-rail *::before, .ggpp-nav-rail *::after { box-sizing: border-box; }
       .ggpp-nav-rail[hidden] { display: none; }
-      body:has(#ggpp-layer .ggpp-backdrop, .ggpp-rt-overlay, :is([data-base-ui-portal], [data-floating-ui-portal]) :is([role="dialog"][aria-modal="true"], [role="alertdialog"]):not([hidden]):not([data-closed]), .cdk-overlay-container :is(mat-dialog-container, [role="dialog"], [role="alertdialog"]), dialog[open]) .ggpp-nav-rail { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+      body.ggpp-overlay-open .ggpp-nav-rail { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
       ${foreignTimelineHideCss()} { display: none !important; }
       ${immersiveChromeHideCss()} { display: none !important; }
       body.ggpp-immersive-open[data-ggpp-composer-clear="1"] .ggpp-q:not([hidden]) { display: block !important; }

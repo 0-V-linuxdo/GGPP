@@ -1,12 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import {
+  CLEANER_GETAPP_WRAP_ATTR,
+  CLEANER_KEEP_ATTR,
   CLEANER_LOCKED_MODEL_ATTR,
+  CLEANER_LOCKED_WRAP_ATTR,
   CLEANER_PROMO_ATTR,
+  CLEANER_UPGRADE_WRAP_ATTR,
   cleanerCss,
   clearCleanerMarks,
   hasLockIcon,
   isIslandPromoGreeting,
   isLockedModelMenuItem,
+  markCleanerSingleChildWrappers,
   markIslandPromoGreetings,
   markLockedModels,
 } from "./index";
@@ -38,18 +43,37 @@ test("cleaner emits no CSS when all toggles are off", () => {
   expect(css).toEqual([]);
 });
 
-test("cleaner collapses guarded single-child wrappers for upgrade, get-app, and empty promo greeting", () => {
+test("cleaner collapses guarded single-child wrappers for upgrade, get-app, and empty promo greeting without bare-tag :has() CSS", () => {
   const upgradeCss = cleanerCss({ ...on, hidePromoGreeting: false, hideGetApp: false, hideBanners: false, hideLockedModels: false })[0];
-  expect(upgradeCss).toContain(":is(div, span):not(:is(user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'], [data-testid='chat-split-layout'], [data-test-id='chat-split-layout'], [data-header-mode], chat-spark-toggle, [role='tablist'], [role='tab'])):not(:has(.ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button'], chat-spark-toggle, [role='tablist'], [role='tab'], [data-testid='chat-split-layout'], [data-test-id='chat-split-layout'], user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'])):has(> :is(");
-  expect(upgradeCss).toContain("[data-test-id='desktop-upgrade-tier2-button']");
-  expect(upgradeCss).toContain(":only-child)");
+  expect(upgradeCss).toContain(`:is(div, span)[${CLEANER_UPGRADE_WRAP_ATTR}='1']`);
+  expect(upgradeCss).toContain(`[data-test-id='desktop-upgrade-tier2-button']`);
+  expect(upgradeCss).not.toContain(":has(");
 
   const getAppCss = cleanerCss({ ...on, hideUpgrade: false, hidePromoGreeting: false, hideBanners: false, hideLockedModels: false })[0];
-  expect(getAppCss).toContain(":is(div, span):not(:is(user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'], [data-testid='chat-split-layout'], [data-test-id='chat-split-layout'], [data-header-mode], chat-spark-toggle, [role='tablist'], [role='tab'])):not(:has(.ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button'], chat-spark-toggle, [role='tablist'], [role='tab'], [data-testid='chat-split-layout'], [data-test-id='chat-split-layout'], user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'])):has(> :is(desktop-get-app-button,");
-  expect(getAppCss).toContain(":only-child)");
+  expect(getAppCss).toContain(`:is(div, span)[${CLEANER_GETAPP_WRAP_ATTR}='1']`);
+  expect(getAppCss).not.toContain(":has(");
 
   const promoCss = cleanerCss({ ...on, hideUpgrade: false, hideGetApp: false, hideBanners: false, hideLockedModels: false })[0];
-  expect(promoCss).toContain("new-model-promo-greeting:not(:has(.ggpp-greeting))");
+  expect(promoCss).toContain(`new-model-promo-greeting:not([${CLEANER_KEEP_ATTR}='1'])`);
+  expect(promoCss).not.toContain(":has(");
+
+  const upgradeBtn = new FakeEl("button", { "data-test-id": "desktop-upgrade-tier2-button" });
+  const upgradeWrap = new FakeEl("div", {}, [upgradeBtn]);
+  const getAppBtn = new FakeEl("desktop-get-app-button");
+  const getAppWrap = new FakeEl("span", {}, [getAppBtn]);
+  const protectedDock = new FakeEl("div", { "data-chat-composer-dock": "" });
+  const protectedShell = new FakeEl("div", { "data-testid": "upgrade-shell" }, [protectedDock]);
+  const root = new FakeEl("div", {}, [upgradeWrap, getAppWrap, protectedShell]);
+
+  markCleanerSingleChildWrappers(root as unknown as ParentNode, on);
+  expect(upgradeWrap.getAttribute(CLEANER_UPGRADE_WRAP_ATTR)).toBe("1");
+  expect(getAppWrap.getAttribute(CLEANER_GETAPP_WRAP_ATTR)).toBe("1");
+  expect(protectedShell.getAttribute(CLEANER_KEEP_ATTR)).toBe("1");
+
+  clearCleanerMarks(root as unknown as ParentNode);
+  expect(upgradeWrap.getAttribute(CLEANER_UPGRADE_WRAP_ATTR)).toBeNull();
+  expect(getAppWrap.getAttribute(CLEANER_GETAPP_WRAP_ATTR)).toBeNull();
+  expect(protectedShell.getAttribute(CLEANER_KEEP_ATTR)).toBeNull();
 });
 
 class FakeEl {
@@ -165,8 +189,7 @@ describe("cleaner Island UI hideLockedModels & hidePromoGreeting", () => {
   test("CSS includes Island UI locked-model and promo-greeting rules with wrapper collapse", () => {
     const lockedCss = cleanerCss({ ...on, hideUpgrade: false, hidePromoGreeting: false, hideGetApp: false, hideBanners: false })[0];
     expect(lockedCss).toContain(`[${CLEANER_LOCKED_MODEL_ATTR}='1']`);
-    expect(lockedCss).toContain(`:is(div, span, li):not([role='menu'])`);
-    expect(lockedCss).toContain(":only-child)");
+    expect(lockedCss).toContain(`:is(div, span, li)[${CLEANER_LOCKED_WRAP_ATTR}='1']:not([role='menu'])`);
 
     const promoCss = cleanerCss({ ...on, hideUpgrade: false, hideGetApp: false, hideBanners: false, hideLockedModels: false })[0];
     expect(promoCss).toContain("[data-testid*='promo-greeting' i]");

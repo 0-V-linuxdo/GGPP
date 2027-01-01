@@ -583,13 +583,13 @@ describe("placeStatusMark", () => {
   test("collapses non-hovered trailing menu siblings with display: none so .ggpp-cls aligns with the spinner column", () => {
     const src = readFileSync(resolve(HERE, "index.ts"), "utf8");
     expect(src).toContain(
-      "gem-nav-list-item[data-test-id='conversation']:not(:hover):not(:focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls):not(.conversation-pin-icon) { display: none !important; }",
+      'gem-nav-list-item[data-test-id=\'conversation\']:not(:hover):not(:focus-within) .hovered-trailing-content[data-ggpp-cls-slot="1"] > :not(.ggpp-cls):not(.conversation-pin-icon) { display: none !important; }',
     );
     expect(src).not.toContain(
       ".hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls):not(.conversation-pin-icon) { opacity: 0; }",
     );
     expect(src).toContain(
-      "gem-nav-list-item[data-test-id='conversation']:is(:hover, :focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { display: inline-flex !important; opacity: 1 !important; visibility: visible !important; }",
+      'gem-nav-list-item[data-test-id=\'conversation\']:is(:hover, :focus-within) .hovered-trailing-content[data-ggpp-cls-slot="1"] > :not(.ggpp-cls) { display: inline-flex !important; opacity: 1 !important; visibility: visible !important; }',
     );
   });
 
@@ -605,11 +605,11 @@ describe("placeStatusMark", () => {
       ":is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item) > .ggpp-cls { inset-inline-end: 8px; }",
     );
     expect(src).toContain(
-      ":is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item):has(> .ggpp-cls) a { padding-inline-end: 32px; }",
+      ':is([data-sidenav-island-root], [data-test-id=\'side-nav\'], bard-sidenav) :is([data-test-id=\'conversation\'], [data-testid=\'conversation\']):not(gem-nav-list-item)[data-ggpp-cls-direct="1"] a { padding-inline-end: 32px; }',
     );
     expect(src).not.toContain("inset-inline-end: 22px");
     expect(src).toContain(
-      "${gemini.SEL.conversationRow}:has([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu']):is(:hover, :focus-within, :has([aria-expanded='true'])) > .ggpp-cls { display: none !important; }",
+      '${gemini.SEL.conversationRow}[data-ggpp-cls-has-menu="1"]${ROW_ENGAGED_PSEUDO_CSS} > .ggpp-cls { display: none !important; }',
     );
     expect(src).toContain("[aria-label*='釘選']");
     expect(src).toContain("[aria-label*='更多動作選項']");
@@ -1308,7 +1308,7 @@ console.log(JSON.stringify({
     expect(src).toContain(".ggpp-cls-menu-btn");
     expect(src).not.toContain(":not([data-pending='true'])");
     expect(src).not.toContain("[data-sidenav-island-root] > *");
-    expect(src).toContain("[style*='--x-width'] > :where(:not(button):not(:has(button)))");
+    expect(src).toContain("[style*='--x-width'] > :where(:not(button):not([data-ggpp-cls-has-btn='1']))");
     expect(src).toContain("visibility: hidden !important; pointer-events: none !important;");
     expect(src).toContain(":where(:not([data-ggpp-cls-editing='1']))");
     expect(src).not.toContain(":not(:has(input:not(.ggpp-sb-check), textarea, [contenteditable='true']))");

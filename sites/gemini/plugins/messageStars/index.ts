@@ -331,8 +331,8 @@ export default definePlugin({
         pointer-events: auto !important;
       }
       user-query .ggpp-star-btn, [data-test-id="user-query"] .ggpp-star-btn, [data-testid="user-query"] .ggpp-star-btn { opacity: 0; pointer-events: none; }
-      :is([data-test-id="user-query"], [data-testid="user-query"]):not(:has(textarea, [contenteditable="true"])):is(:hover, :focus-within, :has([aria-expanded="true"])) [data-testid="user-turn-actions"]:not([hidden]) { opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; }
-      user-query:hover .luminous-actions-container .ggpp-star-btn, user-query:focus-within .luminous-actions-container .ggpp-star-btn, user-query:hover .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, user-query:focus-within .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, :is([data-test-id="user-query"], [data-testid="user-query"]):is(:hover, :focus-within, :has([aria-expanded="true"])) [data-testid="user-turn-actions"] .ggpp-star-btn { opacity: 1; pointer-events: auto; }
+      :is([data-test-id="user-query"], [data-testid="user-query"]):not([data-ggpp-uq-editing="1"]):is(:hover, :focus-within, [data-ggpp-uq-menu-open="1"]) .ggpp-user-turn-actions[data-testid="user-turn-actions"]:not([hidden]) { opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; }
+      user-query:hover .luminous-actions-container .ggpp-star-btn, user-query:focus-within .luminous-actions-container .ggpp-star-btn, user-query:hover .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, user-query:focus-within .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, :is([data-test-id="user-query"], [data-testid="user-query"]):is(:hover, :focus-within, [data-ggpp-uq-menu-open="1"]) [data-testid="user-turn-actions"] .ggpp-star-btn { opacity: 1; pointer-events: auto; }
       @media (hover: none) { user-query .luminous-actions-container .ggpp-star-btn, user-query .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, :is([data-test-id="user-query"], [data-testid="user-query"]) [data-testid="user-turn-actions"] .ggpp-star-btn { opacity: 1; pointer-events: auto; } }
       .ggpp-star-btn:hover, .ggpp-star-btn:focus-visible { color: var(--gem-sys-color--on-surface, var(--ggpp-fg, currentColor)); background: var(--ggpp-hover, rgb(127 127 127 / 14%)); }
       .ggpp-star-btn[aria-pressed="true"] { color: ${ORANGE}; background: color-mix(in srgb, ${ORANGE} 14%, transparent); }
@@ -514,10 +514,43 @@ export default definePlugin({
       gemini.watch(`${gemini.SEL.userQuery} .luminous-actions-container, ${gemini.SEL.userQuery} .query-content-actions, ${gemini.SEL.userQuery} [data-testid="user-turn-actions"]`, (row) => {
         const msg = row.closest<HTMLElement>(gemini.SEL.userQuery)!;
         if (!gemini.hasUserPromptContent(msg)) return;
+        const isIslandActions = row.getAttribute("data-testid") === "user-turn-actions";
+        if (isIslandActions) row.classList.add("ggpp-user-turn-actions");
+        const syncMsgFlags = () => {
+          const editing = !!msg.querySelector("textarea, [contenteditable='true']");
+          if (editing) {
+            if (msg.getAttribute("data-ggpp-uq-editing") !== "1") msg.setAttribute("data-ggpp-uq-editing", "1");
+          } else if (msg.hasAttribute("data-ggpp-uq-editing")) {
+            msg.removeAttribute("data-ggpp-uq-editing");
+          }
+          const menuOpen = !!msg.querySelector("[aria-expanded='true']");
+          if (menuOpen) {
+            if (msg.getAttribute("data-ggpp-uq-menu-open") !== "1") msg.setAttribute("data-ggpp-uq-menu-open", "1");
+          } else if (msg.hasAttribute("data-ggpp-uq-menu-open")) {
+            msg.removeAttribute("data-ggpp-uq-menu-open");
+          }
+        };
+        syncMsgFlags();
+        const onDelayedSync = () => setTimeout(syncMsgFlags, 0);
+        msg.addEventListener("pointerenter", syncMsgFlags);
+        msg.addEventListener("pointerleave", onDelayedSync);
+        msg.addEventListener("focusin", syncMsgFlags);
+        msg.addEventListener("focusout", onDelayedSync);
+        msg.addEventListener("click", onDelayedSync);
+        msg.addEventListener("keydown", onDelayedSync);
         const host = pickUserStarHost(row) as HTMLElement;
         const btn = mountStar(msg, host, row);
         scheduleSyncNavMarks();
         return () => {
+          msg.removeEventListener("pointerenter", syncMsgFlags);
+          msg.removeEventListener("pointerleave", onDelayedSync);
+          msg.removeEventListener("focusin", syncMsgFlags);
+          msg.removeEventListener("focusout", onDelayedSync);
+          msg.removeEventListener("click", onDelayedSync);
+          msg.removeEventListener("keydown", onDelayedSync);
+          msg.removeAttribute("data-ggpp-uq-editing");
+          msg.removeAttribute("data-ggpp-uq-menu-open");
+          if (isIslandActions) row.classList.remove("ggpp-user-turn-actions");
           if (btn.parentElement === host) releaseStarButton(buttons, msg, btn);
           scheduleSyncNavMarks();
         };

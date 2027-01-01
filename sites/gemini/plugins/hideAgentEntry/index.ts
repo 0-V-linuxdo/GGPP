@@ -20,11 +20,12 @@ export const AGENT_CTA_VE_JSLOG_PREFIX = "388490;";
 export const AGENT_CTA_LABEL_RE =
   /^(?:let['’]?s\s+get\s+started|try\s+(?:your\s+new\s+)?agent|open\s+agent|開始使用|开始使用|試用\s*agent|试用\s*agent|體驗全新\s*agent|体验全新\s*agent)$/i;
 
-const ZERO_STATE_SCOPE =
-  ":is(modular-zero-state, [data-chat-island-root]:not(:has([data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'])), [data-chat-container]:not(:has([data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'])))";
+export const AGENT_ENTRY_KEEP_ATTR = "data-ggpp-agent-keep";
 
-const SAFE_NOT_CHROME =
-  ":not(:has(.ggpp-greeting, h1, [data-chat-composer-dock], [data-zero-state-composer-foot], input-container, chat-spark-toggle, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button']))";
+const ZERO_STATE_SCOPE =
+  ":is(modular-zero-state, [data-chat-island-root][data-ggpp-zero-state='1'], [data-chat-container][data-ggpp-zero-state='1'])";
+
+const SAFE_NOT_CHROME = `:not([${AGENT_ENTRY_KEEP_ATTR}="1"])`;
 
 export const HIDE_AGENT_ENTRY_CSS = `
 [${AGENT_ENTRY_ATTR}="1"],
@@ -188,6 +189,21 @@ export function hideAgentEntryElements(root: ParentNode = document): number {
   let count = 0;
   const activeNodes = new Set<Element>();
   const activeWrappers = new Set<Element>();
+  const keepAncestors = new Set<Element>();
+
+  for (const prot of Array.from(root.querySelectorAll<HTMLElement>(PROTECTED_DESCENDANT_SEL))) {
+    let cur: Element | null = prot;
+    while (cur && cur !== (root as unknown as Element)) {
+      keepAncestors.add(cur);
+      if (cur.getAttribute?.(AGENT_ENTRY_KEEP_ATTR) !== "1") {
+        cur.setAttribute?.(AGENT_ENTRY_KEEP_ATTR, "1");
+      }
+      cur = cur.parentElement;
+    }
+  }
+  for (const oldKeep of Array.from(root.querySelectorAll<HTMLElement>(`[${AGENT_ENTRY_KEEP_ATTR}="1"]`))) {
+    if (!keepAncestors.has(oldKeep)) oldKeep.removeAttribute(AGENT_ENTRY_KEEP_ATTR);
+  }
 
   for (const el of Array.from(root.querySelectorAll<HTMLElement>(CANDIDATE_SEL))) {
     if (!isAgentEntryElement(el)) continue;
@@ -222,6 +238,9 @@ export function clearHiddenAgentEntryElements(root: ParentNode = document): void
   }
   for (const wrap of Array.from(root.querySelectorAll<HTMLElement>(`[${AGENT_ENTRY_WRAP_ATTR}]`))) {
     wrap.removeAttribute(AGENT_ENTRY_WRAP_ATTR);
+  }
+  for (const keep of Array.from(root.querySelectorAll<HTMLElement>(`[${AGENT_ENTRY_KEEP_ATTR}]`))) {
+    keep.removeAttribute(AGENT_ENTRY_KEEP_ATTR);
   }
 }
 

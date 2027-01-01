@@ -16,6 +16,11 @@ const THINKING_SCOPED_HOST_SEL = `:is(model-thoughts, thinking-overlay, spark-th
 export const CLEAN_BG_ATTR = "data-ggpp-tp-clean";
 export const CLEAN_PSEUDO_ATTR = "data-ggpp-tp-clean-pseudo";
 export const UNCLIP_ATTR = "data-ggpp-tp-unclip";
+export const THINKING_EXPANDED_ATTR = "data-ggpp-tp-expanded";
+export const THINKING_COLLAPSED_ATTR = "data-ggpp-tp-collapsed";
+
+const THINKING_STATE_HOST_SEL =
+  'spark-thinking-steps, [data-testid="spark-thinking-steps"], [data-test-id="spark-thinking-steps"], [data-testid="chat-turn-thinking"], [data-test-id="chat-turn-thinking"], model-thoughts, thinking-overlay';
 
 export function normalizeExpandedMaxHeight(value: unknown): number {
   const n = Number(value);
@@ -113,9 +118,9 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
         .thoughts-content-expanded,
         .mat-expansion-panel-body
       ),
-      [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])) > :is(div, section):not(:first-child),
-      [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])) > :is(div, section):not(:first-child),
-      spark-thinking-steps:not(:has([aria-expanded="false"])) .thinking-collapsible {
+      [data-testid="spark-thinking-steps"]:not([${THINKING_COLLAPSED_ATTR}="1"]) > :is(div, section):not(:first-child),
+      [data-testid="chat-turn-thinking"]:not([${THINKING_COLLAPSED_ATTR}="1"]) > :is(div, section):not(:first-child),
+      spark-thinking-steps:not([${THINKING_COLLAPSED_ATTR}="1"]) .thinking-collapsible {
         overflow-y: auto !important;
         overscroll-behavior: contain;
       }
@@ -129,19 +134,19 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
           .thoughts-content-expanded,
           .mat-expansion-panel-body
         ),
-        [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])) > :is(div, section):not(:first-child),
-        [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])) > :is(div, section):not(:first-child),
-        spark-thinking-steps:not(:has([aria-expanded="false"])) .thinking-collapsible {
+        [data-testid="spark-thinking-steps"]:not([${THINKING_COLLAPSED_ATTR}="1"]) > :is(div, section):not(:first-child),
+        [data-testid="chat-turn-thinking"]:not([${THINKING_COLLAPSED_ATTR}="1"]) > :is(div, section):not(:first-child),
+        spark-thinking-steps:not([${THINKING_COLLAPSED_ATTR}="1"]) .thinking-collapsible {
           scrollbar-width: thin;
           scrollbar-color: color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 24%, transparent) transparent;
         }
       }
       :is(
-        [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])),
-        [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])),
-        spark-thinking-steps:not(:has([aria-expanded="false"])),
-        model-thoughts:not(:has([aria-expanded="false"])),
-        thinking-overlay:not(:has([aria-expanded="false"]))
+        [data-testid="spark-thinking-steps"]:not([${THINKING_COLLAPSED_ATTR}="1"]),
+        [data-testid="chat-turn-thinking"]:not([${THINKING_COLLAPSED_ATTR}="1"]),
+        spark-thinking-steps:not([${THINKING_COLLAPSED_ATTR}="1"]),
+        model-thoughts:not([${THINKING_COLLAPSED_ATTR}="1"]),
+        thinking-overlay:not([${THINKING_COLLAPSED_ATTR}="1"])
       ) [${UNCLIP_ATTR}="1"] {
         overflow-y: visible !important;
         overflow-x: visible !important;
@@ -163,9 +168,9 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
         [data-expanded="true"] .thoughts-content,
         .thoughts-content:not(.collapsed)
       ),
-      [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child),
-      [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child),
-      spark-thinking-steps:has([aria-expanded="true"]) .thinking-collapsible {
+      [data-testid="spark-thinking-steps"][${THINKING_EXPANDED_ATTR}="1"] > :not(:first-child),
+      [data-testid="chat-turn-thinking"][${THINKING_EXPANDED_ATTR}="1"] > :not(:first-child),
+      spark-thinking-steps[${THINKING_EXPANDED_ATTR}="1"] .thinking-collapsible {
         max-height: ${maxHeight}px !important;
         overflow-y: auto !important;
         overscroll-behavior: contain;
@@ -173,17 +178,17 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
       /* Unlock Island UI CSS-grid / flex accordion inner wrappers ONLY while expanded (never when aria-expanded="false")
          so capping the outer body height makes it scroll cleanly without breaking collapse. */
       :is(
-        [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])),
-        [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])),
-        spark-thinking-steps:not(:has([aria-expanded="false"])),
-        model-thoughts:not(:has([aria-expanded="false"])),
-        thinking-overlay:not(:has([aria-expanded="false"]))
+        [data-testid="spark-thinking-steps"]:not([${THINKING_COLLAPSED_ATTR}="1"]),
+        [data-testid="chat-turn-thinking"]:not([${THINKING_COLLAPSED_ATTR}="1"]),
+        spark-thinking-steps:not([${THINKING_COLLAPSED_ATTR}="1"]),
+        model-thoughts:not([${THINKING_COLLAPSED_ATTR}="1"]),
+        thinking-overlay:not([${THINKING_COLLAPSED_ATTR}="1"])
       ) [${UNCLIP_ATTR}="1"],
-      [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child,
-      [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child,
-      [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child > :only-child,
-      [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child > :only-child,
-      spark-thinking-steps:has([aria-expanded="true"]) .thinking-collapsible > .v2-scroll {
+      [data-testid="spark-thinking-steps"][${THINKING_EXPANDED_ATTR}="1"] > :not(:first-child) > :only-child,
+      [data-testid="chat-turn-thinking"][${THINKING_EXPANDED_ATTR}="1"] > :not(:first-child) > :only-child,
+      [data-testid="spark-thinking-steps"][${THINKING_EXPANDED_ATTR}="1"] > :not(:first-child) > :only-child > :only-child,
+      [data-testid="chat-turn-thinking"][${THINKING_EXPANDED_ATTR}="1"] > :not(:first-child) > :only-child > :only-child,
+      spark-thinking-steps[${THINKING_EXPANDED_ATTR}="1"] .thinking-collapsible > .v2-scroll {
         overflow-y: visible !important;
         overflow-x: visible !important;
         max-height: none !important;
@@ -256,6 +261,39 @@ export function cleanThinkingGradients(
   return marked;
 }
 
+export function syncThinkingHostExpandState(host: HTMLElement): { hasExpanded: boolean; hasCollapsed: boolean } {
+  const selfExpanded = host.getAttribute?.("aria-expanded");
+  const hasExpanded =
+    selfExpanded === "true" ||
+    (typeof host.querySelector === "function" && !!host.querySelector('[aria-expanded="true"]'));
+  const hasCollapsed =
+    selfExpanded === "false" ||
+    (typeof host.querySelector === "function" && !!host.querySelector('[aria-expanded="false"]'));
+  if (hasExpanded) {
+    if (host.getAttribute?.(THINKING_EXPANDED_ATTR) !== "1") host.setAttribute?.(THINKING_EXPANDED_ATTR, "1");
+  } else if (host.getAttribute?.(THINKING_EXPANDED_ATTR) !== null) {
+    host.removeAttribute?.(THINKING_EXPANDED_ATTR);
+  }
+  if (hasCollapsed) {
+    if (host.getAttribute?.(THINKING_COLLAPSED_ATTR) !== "1") host.setAttribute?.(THINKING_COLLAPSED_ATTR, "1");
+  } else if (host.getAttribute?.(THINKING_COLLAPSED_ATTR) !== null) {
+    host.removeAttribute?.(THINKING_COLLAPSED_ATTR);
+  }
+  return { hasExpanded, hasCollapsed };
+}
+
+export function syncThinkingPanelStates(root: ParentNode): void {
+  if (!root) return;
+  if ((root as Element).matches?.(THINKING_STATE_HOST_SEL)) {
+    syncThinkingHostExpandState(root as HTMLElement);
+  }
+  if (typeof root.querySelectorAll !== "function") return;
+  const hosts = root.querySelectorAll<HTMLElement>(THINKING_STATE_HOST_SEL);
+  for (const host of hosts) {
+    syncThinkingHostExpandState(host);
+  }
+}
+
 /**
  * Mark inner clipping wrappers (overflow: hidden/clip or gradient mask-image) inside open/streaming
  * thinking panels so the outer scrollable container displays the full trace without top/bottom truncation.
@@ -267,13 +305,9 @@ export function unclipThinkingContainers(
 ): number {
   if (!root || typeof root.querySelectorAll !== "function" || typeof getStyle !== "function") return 0;
   let marked = 0;
-  const hosts = root.querySelectorAll<HTMLElement>(
-    'spark-thinking-steps, [data-testid="spark-thinking-steps"], [data-test-id="spark-thinking-steps"], [data-testid="chat-turn-thinking"], [data-test-id="chat-turn-thinking"], model-thoughts, thinking-overlay',
-  );
+  const hosts = root.querySelectorAll<HTMLElement>(THINKING_STATE_HOST_SEL);
   for (const host of hosts) {
-    const isCollapsed =
-      host.getAttribute?.("aria-expanded") === "false" ||
-      (typeof host.querySelector === "function" && !!host.querySelector('[aria-expanded="false"]'));
+    const { hasCollapsed: isCollapsed } = syncThinkingHostExpandState(host);
     if (isCollapsed) {
       if (typeof host.querySelectorAll === "function") {
         for (const prev of host.querySelectorAll<HTMLElement>(`[${UNCLIP_ATTR}]`)) {
@@ -362,8 +396,11 @@ export default definePlugin({
       document.querySelectorAll(`[${CLEAN_BG_ATTR}]`).forEach((n) => n.removeAttribute(CLEAN_BG_ATTR));
       document.querySelectorAll(`[${CLEAN_PSEUDO_ATTR}]`).forEach((n) => n.removeAttribute(CLEAN_PSEUDO_ATTR));
       document.querySelectorAll(`[${UNCLIP_ATTR}]`).forEach((n) => n.removeAttribute(UNCLIP_ATTR));
+      document.querySelectorAll(`[${THINKING_EXPANDED_ATTR}]`).forEach((n) => n.removeAttribute(THINKING_EXPANDED_ATTR));
+      document.querySelectorAll(`[${THINKING_COLLAPSED_ATTR}]`).forEach((n) => n.removeAttribute(THINKING_COLLAPSED_ATTR));
     };
     const sweep = (root: ParentNode = document) => {
+      syncThinkingPanelStates(root);
       if (ctx.settings.cleanBackground !== false) cleanThinkingGradients(root);
       if (ctx.settings.scrollableHistory !== false) unclipThinkingContainers(root);
     };
@@ -376,6 +413,30 @@ export default definePlugin({
     ctx.on("gemini:response-start", () => sweep());
     ctx.on("gemini:response-end", () => sweep());
     ctx.on("gemini:route", () => ctx.setTimeout(() => sweep(), 300));
+    ctx.cleanup(
+      gemini.watch(THINKING_STATE_HOST_SEL, (host) => {
+        syncThinkingHostExpandState(host);
+        if (typeof MutationObserver !== "function") return;
+        const mo = new MutationObserver((records) => {
+          for (let i = 0; i < records.length; i++) {
+            const rec = records[i]!;
+            if (rec.type === "attributes" && rec.attributeName?.startsWith("data-ggpp-")) continue;
+            syncThinkingHostExpandState(host);
+            if (rec.type === "attributes" && rec.attributeName === "aria-expanded") {
+              if (ctx.settings.scrollableHistory !== false) unclipThinkingContainers(host.parentElement ?? host);
+            }
+            return;
+          }
+        });
+        mo.observe(host, {
+          attributes: true,
+          attributeFilter: ["aria-expanded"],
+          childList: true,
+          subtree: true,
+        });
+        return () => mo.disconnect();
+      }),
+    );
     ctx.cleanup(gemini.watch(gemini.SEL.thoughts, (el) => sweep(el.closest(gemini.SEL.conversationTurn) ?? el.parentElement ?? el)));
     ctx.cleanup(gemini.watch(gemini.SEL.conversationTurn, (el) => sweep(el)));
     ctx.cleanup(gemini.watch(gemini.SEL.modelResponse, (el) => sweep(el)));

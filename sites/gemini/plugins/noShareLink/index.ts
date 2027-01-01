@@ -3,6 +3,7 @@ import { isStreamingOrEditorNode } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 
 export const NO_SHARE_ATTR = "data-ggpp-no-share-link";
+export const NO_SHARE_WRAP_ATTR = "data-ggpp-no-share-wrap";
 
 const SHARE_DIRECT_TARGETS = [
   "[role='menuitem'][data-test-id='share-button']",
@@ -17,10 +18,8 @@ const SHARE_DIRECT_TARGETS = [
   `[${NO_SHARE_ATTR}='1']`,
 ];
 
-const SHARE_WRAPPER_TARGETS = SHARE_DIRECT_TARGETS.join(", ");
-
 export const NO_SHARE_LINK_CSS = `${SHARE_DIRECT_TARGETS.join(",\n")},
-:is(.cdk-overlay-container, .cdk-overlay-popover, [data-base-ui-portal], [data-floating-ui-portal], [role='menu'], gem-menu, .mat-mdc-menu-panel) :is(div, span, li):not([role='menu']):not([data-chat-island-root]):not([data-sidenav-island-root]):not([data-chat-composer-dock]):has(> :is(${SHARE_WRAPPER_TARGETS}):only-child) {
+:is(.cdk-overlay-container, .cdk-overlay-popover, [data-base-ui-portal], [data-floating-ui-portal], [role='menu'], gem-menu, .mat-mdc-menu-panel) :is(div, span, li)[${NO_SHARE_WRAP_ATTR}='1']:not([role='menu']):not([data-chat-island-root]):not([data-sidenav-island-root]):not([data-chat-composer-dock]) {
   display: none !important;
 }`;
 
@@ -152,6 +151,16 @@ export function markShareMenuItems(root: ParentNode = document): number {
         if (item.getAttribute(NO_SHARE_ATTR) !== "1") {
           item.setAttribute(NO_SHARE_ATTR, "1");
         }
+        const p = item.parentElement;
+        if (p) {
+          const pTag = (p.tagName ?? "").toUpperCase();
+          const kidsCount = typeof p.childElementCount === "number" ? p.childElementCount : (p.children?.length ?? 0);
+          if ((pTag === "DIV" || pTag === "SPAN" || pTag === "LI") && kidsCount === 1 && p.getAttribute?.("role") !== "menu") {
+            if (p.getAttribute?.(NO_SHARE_WRAP_ATTR) !== "1") {
+              p.setAttribute?.(NO_SHARE_WRAP_ATTR, "1");
+            }
+          }
+        }
         count++;
       }
     }
@@ -163,6 +172,9 @@ export function clearHiddenShareMenuItems(root: ParentNode = document): void {
   if (!root || typeof root.querySelectorAll !== "function") return;
   for (const el of Array.from(root.querySelectorAll(`[${NO_SHARE_ATTR}]`))) {
     el.removeAttribute(NO_SHARE_ATTR);
+  }
+  for (const el of Array.from(root.querySelectorAll(`[${NO_SHARE_WRAP_ATTR}]`))) {
+    el.removeAttribute(NO_SHARE_WRAP_ATTR);
   }
 }
 

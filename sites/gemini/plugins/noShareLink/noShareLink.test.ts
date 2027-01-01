@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   NO_SHARE_ATTR,
   NO_SHARE_LINK_CSS,
+  NO_SHARE_WRAP_ATTR,
   clearHiddenShareMenuItems,
   isShareMenuItem,
   markShareMenuItems,
@@ -112,8 +113,8 @@ describe("noShareLink Island UI menu detection and CSS rules", () => {
     expect(NO_SHARE_LINK_CSS).toContain("gem-menu-item[data-test-id='share-button']");
     expect(NO_SHARE_LINK_CSS).toContain("[data-testid*='share' i]");
     expect(NO_SHARE_LINK_CSS).toContain(`[${NO_SHARE_ATTR}='1']`);
-    expect(NO_SHARE_LINK_CSS).toContain(":is(div, span, li):not([role='menu'])");
-    expect(NO_SHARE_LINK_CSS).toContain(":only-child)");
+    expect(NO_SHARE_LINK_CSS).toContain(`:is(div, span, li)[${NO_SHARE_WRAP_ATTR}='1']:not([role='menu'])`);
+    expect(NO_SHARE_LINK_CSS).not.toContain(":has(");
   });
 
   test("marks Island [role='menu'] share items by data-testid, multilingual labels, and Material Symbols icon", () => {
@@ -151,6 +152,7 @@ describe("noShareLink Island UI menu detection and CSS rules", () => {
 
     const count = markShareMenuItems(root as unknown as ParentNode);
     expect(count).toBe(6);
+    expect(menu.children[0].getAttribute(NO_SHARE_WRAP_ATTR)).toBe("1");
     for (const el of [byTestId, byEn, byZhTw, byZhCn, byShared, byIcon]) {
       expect(el.getAttribute(NO_SHARE_ATTR)).toBe("1");
     }
@@ -161,6 +163,7 @@ describe("noShareLink Island UI menu detection and CSS rules", () => {
 
     clearHiddenShareMenuItems(root as unknown as ParentNode);
     expect(byTestId.getAttribute(NO_SHARE_ATTR)).toBeNull();
+    expect(menu.children[0].getAttribute(NO_SHARE_WRAP_ATTR)).toBeNull();
   });
 
   test("ignores Share-like items inside Island #at-mentions-v2-panel", () => {

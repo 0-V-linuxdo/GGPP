@@ -890,7 +890,8 @@ describe("responseMenuCleaner Island UI fallback item alignment", () => {
   test("CSS guards wrapper collapsing against visible siblings and defines .ggpp-rmc-empty-panel", async () => {
     const fs = await import("node:fs");
     const src = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
-    expect(src).toContain(':not([role^="menuitem"]):not(.ggpp-native-item):not(.ggpp-rmc-moved-item):has(> .ggpp-rmc-hidden):not(:has(> :not(.ggpp-rmc-hidden)))');
+    expect(src).toContain(':is([role="menu"], .mat-mdc-menu-content, gem-menu) > .ggpp-rmc-hidden-wrap:not([role^="menuitem"]):not(.ggpp-native-item):not(.ggpp-rmc-moved-item)');
+    expect(src).toContain(".ggpp-rmc-inline-wrap-hidden");
     expect(src).toContain(".ggpp-rmc-empty-panel");
     expect(src).toContain(".ggpp-rmc-hidden.ggpp-native-sep");
   });

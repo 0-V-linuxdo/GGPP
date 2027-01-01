@@ -27,7 +27,7 @@ export default definePlugin({
     ctx.cleanup(() => cat.remove());
     ctx.css(`
       #ggpp-oneko { position: fixed; left: 0; top: 0; z-index: 2147482000; pointer-events: none; font-size: 26px; line-height: 1; width: 32px; height: 32px; text-align: center; image-rendering: pixelated; transition: transform .05s linear; }
-      body:has(#ggpp-layer .ggpp-backdrop, .ggpp-rt-overlay, :is([data-base-ui-portal], [data-floating-ui-portal]) :is([role="dialog"][aria-modal="true"], [role="alertdialog"]):not([hidden]):not([data-closed]), .cdk-overlay-container :is(mat-dialog-container, [role="dialog"], [role="alertdialog"]), dialog[open]) #ggpp-oneko { opacity: 0 !important; visibility: hidden !important; }
+      body.ggpp-overlay-open #ggpp-oneko { opacity: 0 !important; visibility: hidden !important; }
       #ggpp-oneko.ggpp-run { animation: ggpp-hop .25s steps(2) infinite; }
       #ggpp-oneko .ggpp-oneko-z { position: absolute; left: 18px; top: -14px; font-size: 14px; opacity: 0; transition: opacity .4s; }
       #ggpp-oneko.ggpp-sleep .ggpp-oneko-z { opacity: 1; }

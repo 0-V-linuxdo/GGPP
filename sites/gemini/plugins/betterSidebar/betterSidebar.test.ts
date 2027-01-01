@@ -522,7 +522,7 @@ describe("Island UI DOM helpers", () => {
     const { fileURLToPath } = await import("node:url");
     const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "index.ts"), "utf8");
     expect(src).toContain(
-      ':is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) :is(div, span):has(> .ggpp-sb-plus):not(:has(> button[aria-controls])) { opacity: 0; transition: opacity .15s; }',
+      ':is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) [${SB_PLUS_HOST_ATTR}="1"] { opacity: 0; transition: opacity .15s; pointer-events: none; }',
     );
   });
 });

@@ -45,9 +45,28 @@ export default definePlugin({
         `${CSS_ACCOUNT} .mavatar-user-name`,
         `${CSS_ACCOUNT} .mavatar-user-info:has(> .mavatar-user-name:only-child)`,
         `${ISLAND_TEXT} > span:first-child`,
-        `${ISLAND_TEXT}:has(> span:only-child)`,
+        `${ISLAND_TEXT}[data-ggpp-nsi-name-only='1']`,
         ".ggpp-custom-name",
       );
+      if (!hidePlan) {
+        const syncNameOnly = () => {
+          for (const box of document.querySelectorAll<HTMLElement>(ISLAND_TEXT)) {
+            const nameOnly = box.children.length === 1 && box.firstElementChild?.tagName === "SPAN";
+            if (nameOnly) {
+              if (box.getAttribute("data-ggpp-nsi-name-only") !== "1") box.setAttribute("data-ggpp-nsi-name-only", "1");
+            } else if (box.hasAttribute("data-ggpp-nsi-name-only")) {
+              box.removeAttribute("data-ggpp-nsi-name-only");
+            }
+          }
+        };
+        syncNameOnly();
+        ctx.setInterval(syncNameOnly, 2000);
+        ctx.cleanup(() => {
+          for (const box of document.querySelectorAll<HTMLElement>("[data-ggpp-nsi-name-only]")) {
+            box.removeAttribute("data-ggpp-nsi-name-only");
+          }
+        });
+      }
     }
     if (hidePlan) r.push(`${CSS_ACCOUNT} .mavatar-tier-enterprise-labels`, `${ISLAND_TEXT} > div`);
     if (hideName && hidePlan) r.push(`${CSS_ACCOUNT} .mavatar-user-info`, ISLAND_TEXT);

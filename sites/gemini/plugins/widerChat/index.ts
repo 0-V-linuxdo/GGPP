@@ -22,7 +22,7 @@ export function buildWiderChatCss(opts: { width?: unknown; fullUserBubble?: unkn
       }
       ${
         opts.fullUserBubble !== false
-          ? ":is(user-query, [data-test-id='user-query'], [data-testid='user-query']) :is(.user-query-container, .query-content, .user-query-bubble-with-background, [data-testid='user-prompt-bubble'], [data-ggpp-wide-bubble='1'], div:has(> [data-testid='user-prompt-bubble'])) { max-width: 100% !important; }"
+          ? ":is(user-query, [data-test-id='user-query'], [data-testid='user-query']) :is(.user-query-container, .query-content, .user-query-bubble-with-background, [data-testid='user-prompt-bubble'], [data-test-id='user-prompt-bubble'], [data-ggpp-wide-bubble='1']) { max-width: 100% !important; }"
           : ""
       }
     `;
@@ -142,6 +142,14 @@ export default definePlugin({
         }
         for (const uq of gemini.qa(gemini.SEL.userQuery)) {
           collectCandidates(uq, gemini.SEL.chatWindow, candidates);
+          if (ctx.settings.fullUserBubble !== false) {
+            for (const bubble of uq.querySelectorAll<HTMLElement>(
+              "[data-testid='user-prompt-bubble'], [data-test-id='user-prompt-bubble'], .user-query-bubble-with-background",
+            )) {
+              const p = bubble.parentElement;
+              if (p && p !== uq && !wideBubbles.has(p)) bubbleWrappers.push(p);
+            }
+          }
         }
       }
       collectCandidates(gemini.q(gemini.SEL.inputArea), gemini.SEL.composer, candidates);

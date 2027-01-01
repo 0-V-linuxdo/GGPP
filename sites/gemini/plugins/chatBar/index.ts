@@ -82,6 +82,92 @@ export default definePlugin({
       }
     `);
 
+    const MIC_ARIA_SEL = [
+      'button[aria-label*="Dictate" i]',
+      'button[aria-label*="Microphone" i]',
+      'button[aria-label*="听写"]',
+      'button[aria-label*="聽寫"]',
+      'button[aria-label*="语音"]',
+      'button[aria-label*="語音"]',
+      'button[aria-label*="麦克风"]',
+      'button[aria-label*="麥克風"]',
+    ].join(", ");
+
+    const isNativeIslandMicButton = (el: Element): boolean => {
+      if ((el.tagName ?? "").toUpperCase() !== "BUTTON") return false;
+      const cls = typeof el.className === "string" ? el.className : "";
+      if (cls.includes("ggpp-")) return false;
+      return Boolean(el.matches?.(MIC_ARIA_SEL));
+    };
+
+    function syncDockToolbarFlags(dock: Element | null | undefined, hasChatBarItems: boolean) {
+      if (!dock || typeof dock.querySelectorAll !== "function") return;
+      const oldWraps = dock.querySelectorAll("[data-ggpp-mic-wrap]");
+      for (let i = 0; i < oldWraps.length; i++) oldWraps[i]!.removeAttribute("data-ggpp-mic-wrap");
+
+      const micBtns = dock.querySelectorAll<HTMLElement>(MIC_ARIA_SEL);
+      for (let i = 0; i < micBtns.length; i++) {
+        const mic = micBtns[i]!;
+        if (!isNativeIslandMicButton(mic)) continue;
+        const p = mic.parentElement;
+        if (!p) continue;
+        const pTag = (p.tagName ?? "").toUpperCase();
+        if (pTag !== "DIV" && pTag !== "SPAN") continue;
+        if (p.querySelector(".ggpp-chatbar")) continue;
+        const buttonsInParent = p.querySelectorAll("button");
+        let hasOtherBtn = false;
+        for (let b = 0; b < buttonsInParent.length; b++) {
+          if (!isNativeIslandMicButton(buttonsInParent[b]!)) {
+            hasOtherBtn = true;
+            break;
+          }
+        }
+        if (!hasOtherBtn) {
+          p.setAttribute("data-ggpp-mic-wrap", "1");
+        }
+      }
+
+      const formRow = dock.querySelector<HTMLElement>(":scope form > div") ?? dock.querySelector<HTMLElement>("form > div");
+      if (formRow) {
+        for (let c = 0; c < formRow.children.length; c++) {
+          formRow.children[c]!.removeAttribute("data-ggpp-mic-only-col");
+        }
+        const lastCol = formRow.lastElementChild as HTMLElement | null;
+        let micOnlyTrailing = false;
+        if (lastCol && !hasChatBarItems) {
+          const colMic = Array.from(lastCol.querySelectorAll("button")).filter(isNativeIslandMicButton);
+          if (colMic.length > 0) {
+            const allBtns = lastCol.querySelectorAll("button");
+            let otherBtn = false;
+            for (let b = 0; b < allBtns.length; b++) {
+              if (!isNativeIslandMicButton(allBtns[b]!)) {
+                otherBtn = true;
+                break;
+              }
+            }
+            const nonEmptyBar = lastCol.querySelector(".ggpp-chatbar:not(:empty)");
+            if (!otherBtn && !nonEmptyBar) {
+              micOnlyTrailing = true;
+            }
+          }
+        }
+        if (micOnlyTrailing && lastCol) {
+          formRow.setAttribute("data-ggpp-mic-only-grid", "1");
+          lastCol.setAttribute("data-ggpp-mic-only-col", "1");
+        } else {
+          formRow.removeAttribute("data-ggpp-mic-only-grid");
+        }
+      }
+
+      const directPs = dock.querySelectorAll<HTMLElement>(":scope > p");
+      for (let i = 0; i < directPs.length; i++) {
+        const pEl = directPs[i]!;
+        const isLastDisclaimer = i === directPs.length - 1 && !pEl.querySelector("button, input, textarea");
+        if (isLastDisclaimer) pEl.setAttribute("data-ggpp-disclaimer-p", "1");
+        else pEl.removeAttribute("data-ggpp-disclaimer-p");
+      }
+    }
+
     function syncBarHostState(bar: HTMLElement) {
       const hasItems = (bar.childElementCount ?? bar.childNodes?.length ?? 0) > 0;
       if (hasItems) bar.setAttribute?.("data-ggpp-nonempty", "1");
@@ -91,6 +177,8 @@ export default definePlugin({
         if (hasItems) formRow.setAttribute?.("data-ggpp-has-chatbar", "1");
         else formRow.removeAttribute?.("data-ggpp-has-chatbar");
       }
+      const dock = bar.closest?.("[data-chat-composer-dock]");
+      if (dock) syncDockToolbarFlags(dock, hasItems);
     }
 
     function render(bar: HTMLElement) {
@@ -208,6 +296,14 @@ export default definePlugin({
     ctx.cleanup(() => {
       bars.forEach((b) => b.remove());
       bars.clear();
+      document
+        .querySelectorAll("[data-ggpp-mic-wrap], [data-ggpp-mic-only-grid], [data-ggpp-mic-only-col], [data-ggpp-disclaimer-p]")
+        .forEach((el) => {
+          el.removeAttribute("data-ggpp-mic-wrap");
+          el.removeAttribute("data-ggpp-mic-only-grid");
+          el.removeAttribute("data-ggpp-mic-only-col");
+          el.removeAttribute("data-ggpp-disclaimer-p");
+        });
     });
 
     ctx.provide("chatBar", {

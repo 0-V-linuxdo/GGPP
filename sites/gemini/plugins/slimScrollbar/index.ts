@@ -21,9 +21,15 @@ const BASE_UI_V_TRACK_SEL =
 const BASE_UI_H_TRACK_SEL =
   ':is([data-id$="-scrollbar"][data-orientation="horizontal"], [role="scrollbar"][data-orientation="horizontal"], .base-ui-disable-scrollbar ~ [data-orientation="horizontal"]:not([role]):not([data-activation-direction]):has(> [data-orientation="horizontal"]:not([role]):only-child:empty))';
 
-const BASE_UI_V_THUMB_SEL = ':is([data-id$="-thumb"], [data-orientation="vertical"]:not([role]):empty)';
+const BASE_UI_V_TRACK_PARENT_SEL =
+  ':is([data-id$="-scrollbar"][data-orientation="vertical"], [role="scrollbar"][data-orientation="vertical"], .base-ui-disable-scrollbar ~ [data-orientation="vertical"]:not([role]):not([data-activation-direction]))';
 
-const BASE_UI_H_THUMB_SEL = ':is([data-id$="-thumb"], [data-orientation="horizontal"]:not([role]):empty)';
+const BASE_UI_H_TRACK_PARENT_SEL =
+  ':is([data-id$="-scrollbar"][data-orientation="horizontal"], [role="scrollbar"][data-orientation="horizontal"], .base-ui-disable-scrollbar ~ [data-orientation="horizontal"]:not([role]):not([data-activation-direction]))';
+
+const BASE_UI_V_THUMB_SEL = ':is([data-id$="-thumb"], [data-orientation="vertical"]:not([role]):only-child:empty)';
+
+const BASE_UI_H_THUMB_SEL = ':is([data-id$="-thumb"], [data-orientation="horizontal"]:not([role]):only-child:empty)';
 
 const NATIVE_SCROLLBAR_EXCLUDE_SEL =
   ':not(.base-ui-disable-scrollbar):not(.gds-sidenav-list):not(.ggpp-cats):not(.ggpp-ct-stack):not(.ggpp-rt-panel):not(.uspp-tabs):not(.no-scrollbar):not(.scrollbar-none):not([style*="scrollbar-width: none"]):not([style*="scrollbar-width:none"])';
@@ -55,20 +61,20 @@ export function buildSlimScrollbarCss(opts: SlimScrollbarOptions = {}): string {
 
   const autoHideCss = autoHide
     ? `
-      ${baseUiScopePrefix}${BASE_UI_V_TRACK_SEL}:not(:hover):not(:active):not([data-hovering]):not([data-scrolling]) > ${BASE_UI_V_THUMB_SEL},
-      ${baseUiScopePrefix}${BASE_UI_H_TRACK_SEL}:not(:hover):not(:active):not([data-hovering]):not([data-scrolling]) > ${BASE_UI_H_THUMB_SEL} {
+      ${baseUiScopePrefix}${BASE_UI_V_TRACK_PARENT_SEL}:not(:hover):not(:active):not([data-hovering]):not([data-scrolling]) > ${BASE_UI_V_THUMB_SEL},
+      ${baseUiScopePrefix}${BASE_UI_H_TRACK_PARENT_SEL}:not(:hover):not(:active):not([data-hovering]):not([data-scrolling]) > ${BASE_UI_H_THUMB_SEL} {
         opacity: 0 !important;
       }
-      ${SIDENAV_ROOT_SEL}:hover ${BASE_UI_V_TRACK_SEL} > ${BASE_UI_V_THUMB_SEL},
-      ${baseUiScopePrefix}:has(> .base-ui-disable-scrollbar):hover > ${BASE_UI_V_TRACK_SEL} > ${BASE_UI_V_THUMB_SEL},
-      ${baseUiScopePrefix}:has(> .base-ui-disable-scrollbar):hover > ${BASE_UI_H_TRACK_SEL} > ${BASE_UI_H_THUMB_SEL} {
+      ${SIDENAV_ROOT_SEL}:hover ${BASE_UI_V_TRACK_PARENT_SEL} > ${BASE_UI_V_THUMB_SEL},
+      ${baseUiScopePrefix}.base-ui-disable-scrollbar:hover ~ ${BASE_UI_V_TRACK_PARENT_SEL} > ${BASE_UI_V_THUMB_SEL},
+      ${baseUiScopePrefix}.base-ui-disable-scrollbar:hover ~ ${BASE_UI_H_TRACK_PARENT_SEL} > ${BASE_UI_H_THUMB_SEL} {
         opacity: 1 !important;
       }
       ${
         scope === "all"
           ? `
-      :is([data-chat-scrollport], infinite-scroller.chat-history, #chat-history, .chat-history-scroll-container, code-block, [data-testid="code-block"], pre, [data-base-ui-portal], [data-floating-ui-portal], .cdk-overlay-container, #at-mentions-v2-panel, [role="menu"], [role="listbox"], [role="dialog"], mat-dialog-container, input-container, input-area-v2, [data-chat-composer-dock]):hover ${BASE_UI_V_TRACK_SEL} > ${BASE_UI_V_THUMB_SEL},
-      :is([data-chat-scrollport], infinite-scroller.chat-history, #chat-history, .chat-history-scroll-container, code-block, [data-testid="code-block"], pre, [data-base-ui-portal], [data-floating-ui-portal], .cdk-overlay-container, #at-mentions-v2-panel, [role="menu"], [role="listbox"], [role="dialog"], mat-dialog-container, input-container, input-area-v2, [data-chat-composer-dock]):hover ${BASE_UI_H_TRACK_SEL} > ${BASE_UI_H_THUMB_SEL} {
+      :is([data-chat-scrollport], infinite-scroller.chat-history, #chat-history, .chat-history-scroll-container, code-block, [data-testid="code-block"], pre, [data-base-ui-portal], [data-floating-ui-portal], .cdk-overlay-container, #at-mentions-v2-panel, [role="menu"], [role="listbox"], [role="dialog"], mat-dialog-container, input-container, input-area-v2, [data-chat-composer-dock]):hover ${BASE_UI_V_TRACK_PARENT_SEL} > ${BASE_UI_V_THUMB_SEL},
+      :is([data-chat-scrollport], infinite-scroller.chat-history, #chat-history, .chat-history-scroll-container, code-block, [data-testid="code-block"], pre, [data-base-ui-portal], [data-floating-ui-portal], .cdk-overlay-container, #at-mentions-v2-panel, [role="menu"], [role="listbox"], [role="dialog"], mat-dialog-container, input-container, input-area-v2, [data-chat-composer-dock]):hover ${BASE_UI_H_TRACK_PARENT_SEL} > ${BASE_UI_H_THUMB_SEL} {
         opacity: 1 !important;
       }
       `
@@ -99,7 +105,7 @@ export function buildSlimScrollbarCss(opts: SlimScrollbarOptions = {}): string {
       background: transparent !important;
       justify-content: flex-end !important;
     }
-    ${baseUiScopePrefix}${BASE_UI_V_TRACK_SEL} > ${BASE_UI_V_THUMB_SEL} {
+    ${baseUiScopePrefix}${BASE_UI_V_TRACK_PARENT_SEL} > ${BASE_UI_V_THUMB_SEL} {
       width: ${w}px !important;
       min-width: ${w}px !important;
       max-width: ${w}px !important;
@@ -110,7 +116,7 @@ export function buildSlimScrollbarCss(opts: SlimScrollbarOptions = {}): string {
       background-color: var(--ggpp-slim-sb-thumb) !important;
       transition: width 120ms ease, background-color 140ms ease, opacity 140ms ease !important;
     }
-    ${baseUiScopePrefix}${BASE_UI_V_TRACK_SEL}:is(:hover, :active, [data-hovering], [data-scrolling]) > ${BASE_UI_V_THUMB_SEL} {
+    ${baseUiScopePrefix}${BASE_UI_V_TRACK_PARENT_SEL}:is(:hover, :active, [data-hovering], [data-scrolling]) > ${BASE_UI_V_THUMB_SEL} {
       width: ${hoverW}px !important;
       min-width: ${hoverW}px !important;
       max-width: ${hoverW}px !important;
@@ -125,7 +131,7 @@ export function buildSlimScrollbarCss(opts: SlimScrollbarOptions = {}): string {
       background: transparent !important;
       align-items: flex-end !important;
     }
-    ${baseUiScopePrefix}${BASE_UI_H_TRACK_SEL} > ${BASE_UI_H_THUMB_SEL} {
+    ${baseUiScopePrefix}${BASE_UI_H_TRACK_PARENT_SEL} > ${BASE_UI_H_THUMB_SEL} {
       height: ${w}px !important;
       min-height: ${w}px !important;
       max-height: ${w}px !important;
@@ -136,7 +142,7 @@ export function buildSlimScrollbarCss(opts: SlimScrollbarOptions = {}): string {
       background-color: var(--ggpp-slim-sb-thumb) !important;
       transition: height 120ms ease, background-color 140ms ease, opacity 140ms ease !important;
     }
-    ${baseUiScopePrefix}${BASE_UI_H_TRACK_SEL}:is(:hover, :active, [data-hovering], [data-scrolling]) > ${BASE_UI_H_THUMB_SEL} {
+    ${baseUiScopePrefix}${BASE_UI_H_TRACK_PARENT_SEL}:is(:hover, :active, [data-hovering], [data-scrolling]) > ${BASE_UI_H_THUMB_SEL} {
       height: ${hoverW}px !important;
       min-height: ${hoverW}px !important;
       max-height: ${hoverW}px !important;

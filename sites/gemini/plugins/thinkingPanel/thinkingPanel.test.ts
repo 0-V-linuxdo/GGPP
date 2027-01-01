@@ -5,6 +5,9 @@ import {
   CLEAN_PSEUDO_ATTR,
   cleanThinkingGradients,
   normalizeExpandedMaxHeight,
+  syncThinkingHostExpandState,
+  THINKING_COLLAPSED_ATTR as COLLAPSED_HOST_ATTR,
+  THINKING_EXPANDED_ATTR as EXPANDED_HOST_ATTR,
   UNCLIP_ATTR,
   unclipThinkingContainers,
 } from "./index";
@@ -90,19 +93,20 @@ describe("thinkingPanel", () => {
     expect(stepList.getAttribute(CLEAN_PSEUDO_ATTR)).toBe("1");
   });
 
-  it("caps Island UI expanded thinking steps with overflow-y: auto and unlocks inner single-child accordion wrappers", () => {
+  it("caps Island UI expanded thinking steps with overflow-y: auto and unlocks inner single-child accordion wrappers without :has() subtree invalidation", () => {
     const css = buildThinkingPanelCss({
       cleanBackground: false,
       scrollableHistory: true,
       expandedMaxHeight: 420,
     });
-    expect(css).toContain('[data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child)');
-    expect(css).toContain('[data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child)');
+    expect(css).not.toContain(":has(");
+    expect(css).toContain(`[data-testid="spark-thinking-steps"][${EXPANDED_HOST_ATTR}="1"] > :not(:first-child)`);
+    expect(css).toContain(`[data-testid="chat-turn-thinking"][${EXPANDED_HOST_ATTR}="1"] > :not(:first-child)`);
     expect(css).toContain("max-height: 420px !important;");
     expect(css).toContain("overflow-y: auto !important;");
     expect(css).toContain("overscroll-behavior: contain;");
-    expect(css).toContain('[data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child');
-    expect(css).toContain('[data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child');
+    expect(css).toContain(`[data-testid="spark-thinking-steps"][${EXPANDED_HOST_ATTR}="1"] > :not(:first-child) > :only-child`);
+    expect(css).toContain(`[data-testid="chat-turn-thinking"][${EXPANDED_HOST_ATTR}="1"] > :not(:first-child) > :only-child`);
     expect(css).toContain("overflow-y: visible !important;");
     expect(css).toContain("max-height: none !important;");
   });
@@ -148,21 +152,29 @@ describe("thinkingPanel", () => {
 
   it("strips UNCLIP_ATTR and disables unclip/scroll overrides when aria-expanded=false so panels collapse cleanly", () => {
     const css = buildThinkingPanelCss({ cleanBackground: true, scrollableHistory: true, expandedMaxHeight: 420 });
-    expect(css).toContain('[data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"]))');
-    expect(css).toContain('[data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"]))');
+    expect(css).not.toContain(":has(");
+    expect(css).toContain(`[data-testid="spark-thinking-steps"]:not([${COLLAPSED_HOST_ATTR}="1"])`);
+    expect(css).toContain(`[data-testid="chat-turn-thinking"]:not([${COLLAPSED_HOST_ATTR}="1"])`);
 
     const attrs = new Map<string, string>([[UNCLIP_ATTR, "1"]]);
+    const hostAttrs = new Map<string, string>([[EXPANDED_HOST_ATTR, "1"]]);
     const inner = {
       getAttribute: (k: string) => attrs.get(k) ?? null,
       setAttribute: (k: string, v: string) => attrs.set(k, v),
       removeAttribute: (k: string) => attrs.delete(k),
     };
     const collapsedHost = {
-      getAttribute: () => null,
+      getAttribute: (k: string) => hostAttrs.get(k) ?? null,
+      setAttribute: (k: string, v: string) => hostAttrs.set(k, v),
+      removeAttribute: (k: string) => hostAttrs.delete(k),
+      hasAttribute: (k: string) => hostAttrs.has(k),
       querySelector: (sel: string) => (sel.includes('aria-expanded="false"') ? {} : null),
       querySelectorAll: () => [inner],
       children: [],
     };
+    syncThinkingHostExpandState(collapsedHost as unknown as Element);
+    expect(collapsedHost.getAttribute(COLLAPSED_HOST_ATTR)).toBe("1");
+    expect(collapsedHost.getAttribute(EXPANDED_HOST_ATTR)).toBeNull();
     const root = { querySelectorAll: () => [collapsedHost] } as unknown as ParentNode;
     expect(unclipThinkingContainers(root, (() => ({})) as unknown as typeof getComputedStyle)).toBe(0);
     expect(inner.getAttribute(UNCLIP_ATTR)).toBeNull();
@@ -176,8 +188,8 @@ describe("thinkingPanel", () => {
 
   it("covers Legacy Angular <spark-thinking-steps> custom element (.thinking-collapsible and .v2-scroll)", () => {
     const css = buildThinkingPanelCss({ cleanBackground: true, scrollableHistory: true, expandedMaxHeight: 420 });
-    expect(css).toContain('spark-thinking-steps:not(:has([aria-expanded="false"])) .thinking-collapsible');
-    expect(css).toContain('spark-thinking-steps:has([aria-expanded="true"]) .thinking-collapsible');
-    expect(css).toContain('spark-thinking-steps:has([aria-expanded="true"]) .thinking-collapsible > .v2-scroll');
+    expect(css).toContain(`spark-thinking-steps:not([${COLLAPSED_HOST_ATTR}="1"]) .thinking-collapsible`);
+    expect(css).toContain(`spark-thinking-steps[${EXPANDED_HOST_ATTR}="1"] .thinking-collapsible`);
+    expect(css).toContain(`spark-thinking-steps[${EXPANDED_HOST_ATTR}="1"] .thinking-collapsible > .v2-scroll`);
   });
 });
