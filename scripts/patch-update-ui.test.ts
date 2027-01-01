@@ -187,12 +187,12 @@ describe("update notification & changelog UI patch", () => {
     expect(js).toContain("uspp-ggpp-root { position: fixed; inset: 0; z-index: 2147483500; pointer-events: none; }");
     expect(js).toContain("--ggpp-notify-stack-offset");
     expect(js).toContain("--uspp-ggpp-fg-warning:");
-    expect(js).toContain("--uspp-ggpp-fg-success:");
+    expect(js).not.toContain("--uspp-ggpp-fg-success:");
     expect(js).toContain("--uspp-ggpp-notify-accent: var(--uspp-ggpp-fg-danger)");
     expect(js).toContain("background: var(--uspp-ggpp-notify-accent)");
   });
 
-  test("patchStylesCss maps semantic toast progress bars and hover borders across ERROR, WARNING, SUCCESS, and INFO", () => {
+  test("patchStylesCss keeps original blue accent on SUCCESS/update/INFO toasts while coloring ERROR and WARNING progress bars", () => {
     const rawCss = [
       ":root{--uspp-button-ghost-hover:rgb(0 0 0 / .06);}",
       ".dark{--uspp-button-ghost-hover:rgb(255 255 255 / .08);}",
@@ -207,14 +207,15 @@ describe("update notification & changelog UI patch", () => {
       ".uspp-changelog-notes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }",
     ].join("\n");
     const out = patchStylesCss(rawCss);
-    expect(out).toContain("--uspp-fg-warning:#e37400;--uspp-fg-success:#1e8e3e;");
-    expect(out).toContain("--uspp-fg-warning:#fdd663;--uspp-fg-success:#81c995;");
+    expect(out).toContain("--uspp-accent:#1a73e8;--uspp-fg-warning:#e37400;");
+    expect(out).toContain("--uspp-accent:#8ab4f8;--uspp-fg-warning:#fdd663;");
+    expect(out).toContain(".uspp-notify { --uspp-notify-accent: var(--uspp-accent);");
     expect(out).toContain('.uspp-notify[data-type="ERROR"] { --uspp-notify-accent: var(--uspp-fg-danger); border-color: var(--uspp-fg-danger); }');
     expect(out).toContain('.uspp-notify[data-type="ERROR"][data-clickable]:hover { border-color: var(--uspp-fg-danger); }');
     expect(out).toContain('.uspp-notify[data-type="WARNING"], .uspp-notify[data-type="WARN"] { --uspp-notify-accent: var(--uspp-fg-warning);');
-    expect(out).toContain('.uspp-notify[data-type="SUCCESS"] { --uspp-notify-accent: var(--uspp-fg-success); }');
-    expect(out).toContain(".uspp-notify-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--uspp-notify-accent);");
-    expect(out).not.toContain("background: var(--uspp-accent); opacity: .7;");
+    expect(out).not.toContain('.uspp-notify[data-type="SUCCESS"]');
+    expect(out).not.toContain("--uspp-fg-success");
+    expect(out).toContain(".uspp-notify-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--uspp-notify-accent); opacity: .7;");
   });
 
   test("patched afterStart defers update toast in hidden tabs and commits ggpp:updateToastShown only on DOM mount", () => {

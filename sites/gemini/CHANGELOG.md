@@ -1,3 +1,8 @@
+## 0.2.328
+
+- **Restore Original Accent-Blue Countdown Progress Bar on Update & `SUCCESS` Toasts (`Userscript++ UI Patch`)**:
+  - **Remove Green `--uspp-fg-success` Override on `SUCCESS` Notifications**: Remove the `.uspp-notify[data-type="SUCCESS"]` green `--uspp-notify-accent` override introduced in `v0.2.325` and restore the default `.7` progress bar opacity so `GG++ updated` and `SUCCESS`/`INFO` notifications render the original accent-blue countdown bar (`var(--uspp-accent)`, `#8ab4f8` in dark mode and `#1a73e8` in light mode, matching `View details ->`) while retaining semantic red and amber countdown bars strictly for `ERROR` and `WARNING` notifications.
+
 ## 0.2.327
 
 - **Eliminate `+20px` Model Timestamp Offset on Action/Consent Cards, `button[aria-expanded]` Anchor-Cache Collisions & `+12px` User Timestamp Drift on Narrow `@connector` Bubbles (`MessageTimestamps`, `ConnectorIcons`)**:
