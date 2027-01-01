@@ -7,7 +7,13 @@ import type { GeminiApi } from "../gemini";
 import type { MenusApi } from "../menus";
 import type { UiApi } from "../ui";
 import { placeSidenavSettingsEntry } from "./placeSidenavSettingsEntry";
-import { DAY_MS as DAY, RECENT_DAYS, sortRecentPlugins } from "./recentSort";
+import {
+  isNewlyAddedPlugin,
+  NEW_PLUGIN_DAYS as NEW_DAYS,
+  RECENT_DAYS,
+  reconcilePluginFirstSeen,
+  sortRecentPlugins,
+} from "./recentSort";
 import { createBackupTabRenderer, PLUGIN_ID_RENAMES } from "./backup";
 import { settingField } from "./fields";
 import css from "./settings.css";
@@ -41,8 +47,6 @@ export interface SettingsUiApi {
 
 type Category = "Favorites" | "Recent" | "All" | Tag;
 type Filter = "all" | "enabled" | "disabled";
-
-const NEW_DAYS = 2;
 
 const SIDENAV_LAUNCHER_CSS = `
 .ggpp-sidenav-settings {
@@ -198,13 +202,16 @@ export default definePlugin({
       } else if (key === "settings:pins") {
         pins = Array.isArray(value) ? value.map(String) : [];
         kernel.emit("kernel:changed", "settings");
+      } else if (key === "settings:firstSeen" && value && typeof value === "object") {
+        for (const k of Object.keys(firstSeen)) delete firstSeen[k];
+        for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+          if (typeof v === "number" && Number.isFinite(v) && v > 0) firstSeen[k] = v;
+        }
+        kernel.emit("kernel:changed", "settings");
       }
     });
 
-    const fresh = Object.keys(firstSeen).length === 0;
-    for (const p of kernel.plugins()) {
-      if (p.def.required || p.def.hidden || firstSeen[p.def.id]) continue;
-      firstSeen[p.def.id] = Date.now();
+    if (reconcilePluginFirstSeen(firstSeen, kernel.plugins())) {
       seenChanged = true;
     }
     if (seenChanged) void ctx.data.set("firstSeen", firstSeen);
@@ -218,8 +225,7 @@ export default definePlugin({
     let lastTab = "plugins";
 
     const visible = () => kernel.plugins().filter((p) => !p.def.hidden);
-    const isNew = (p: PluginInfo) =>
-      !fresh && !p.def.required && Date.now() - (firstSeen[p.def.id] ?? 0) < NEW_DAYS * DAY;
+    const isNew = (p: PluginInfo) => isNewlyAddedPlugin(p, firstSeen, Date.now(), NEW_DAYS);
     const hasVisibleSettings = (p: PluginInfo) => {
       if (kernel.service(`panel:${p.def.id}`)) return true;
       const values = kernel.values(p.def.id) ?? {};

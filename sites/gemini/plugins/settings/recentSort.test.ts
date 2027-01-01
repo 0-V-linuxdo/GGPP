@@ -1,7 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import type { PluginInfo } from "../../runtime";
 import { formatUpdatedStamp, parseUpdatedStamp, resolvePluginUpdated } from "../../shims/types";
-import { parseRecentStamp, sortRecentPlugins } from "./recentSort";
+import {
+  BASELINE_SEEN_SENTINEL,
+  DAY_MS,
+  isNewlyAddedPlugin,
+  parseRecentStamp,
+  reconcilePluginFirstSeen,
+  sortRecentPlugins,
+} from "./recentSort";
 
 function makePlugin(id: string, name: string, updated?: string, required = false): PluginInfo {
   return {
@@ -86,5 +93,48 @@ describe("Settings Recent tab sorting and timestamp resolution", () => {
     // Midnight UTC formats cleanly as YYYY-MM-DD; non-midnight preserves full ISO
     expect(formatUpdatedStamp(Date.parse("2026-12-16T00:00:00.000Z"))).toBe("2026-12-16");
     expect(formatUpdatedStamp(Date.parse("2026-12-17T14:03:18.000Z"))).toBe("2026-12-17T14:03:18.000Z");
+  });
+
+  test("reconcilePluginFirstSeen & isNewlyAddedPlugin avoid marking baseline catalog New on reload #2 and self-heal bulk-seeded profiles", () => {
+    const t0 = 1_798_690_974_260;
+    const catalog = Array.from({ length: 20 }, (_, i) => makePlugin(`plugin_${i}`, `Plugin ${i}`));
+    catalog.push(makePlugin("coreReq", "Core Required", undefined, true));
+
+    // 1. Fresh install: seeds baseline plugins with BASELINE_SEEN_SENTINEL (1), never Date.now()
+    const freshSeen: Record<string, number> = {};
+    expect(reconcilePluginFirstSeen(freshSeen, catalog, t0)).toBe(true);
+    expect(freshSeen.plugin_0).toBe(BASELINE_SEEN_SENTINEL);
+    expect(freshSeen.coreReq).toBeUndefined();
+
+    // Reload #2 five seconds later: still 0 "New" badges across baseline catalog
+    expect(reconcilePluginFirstSeen(freshSeen, catalog, t0 + 5_000)).toBe(false);
+    expect(catalog.filter((p) => isNewlyAddedPlugin(p, freshSeen, t0 + 5_000))).toEqual([]);
+
+    // 2. Subsequent release adds 1 brand-new plugin: ONLY that plugin gets stamped with now and shows "New" for 2 days
+    const t1 = t0 + 11.5 * 3600_000;
+    const cleanTabTitle = makePlugin("cleanTabTitle", "CleanTabTitle");
+    const expandedCatalog = [...catalog, cleanTabTitle];
+    expect(reconcilePluginFirstSeen(freshSeen, expandedCatalog, t1)).toBe(true);
+    expect(freshSeen.cleanTabTitle).toBe(t1);
+    expect(expandedCatalog.filter((p) => isNewlyAddedPlugin(p, freshSeen, t1 + 3600_000)).map((p) => p.def.id)).toEqual([
+      "cleanTabTitle",
+    ]);
+    // Expires after 2 days
+    expect(isNewlyAddedPlugin(cleanTabTitle, freshSeen, t1 + 2 * DAY_MS + 1)).toBe(false);
+
+    // 3. Legacy poisoned profile where boot #1 stamped 20 baseline plugins at t0 and cleanTabTitle arrived at t1:
+    // self-heals the 20 bulk-seeded baseline entries to BASELINE_SEEN_SENTINEL while preserving cleanTabTitle!
+    const poisonedSeen: Record<string, number> = {};
+    for (let i = 0; i < 20; i++) poisonedSeen[`plugin_${i}`] = t0;
+    poisonedSeen.cleanTabTitle = t1;
+
+    expect(reconcilePluginFirstSeen(poisonedSeen, expandedCatalog, t1 + 10 * 3600_000)).toBe(true);
+    for (let i = 0; i < 20; i++) {
+      expect(poisonedSeen[`plugin_${i}`]).toBe(BASELINE_SEEN_SENTINEL);
+    }
+    expect(poisonedSeen.cleanTabTitle).toBe(t1);
+    expect(
+      expandedCatalog.filter((p) => isNewlyAddedPlugin(p, poisonedSeen, t1 + 10 * 3600_000)).map((p) => p.def.id),
+    ).toEqual(["cleanTabTitle"]);
   });
 });
