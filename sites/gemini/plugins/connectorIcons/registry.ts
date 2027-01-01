@@ -35,6 +35,13 @@ export const UNSAFE_ANCESTOR_SELECTOR = [
   ".ql-editor",
   ".edit-rich-textarea",
   ".ggpp-ci-badge",
+  ".ggpp-ci-sr",
+  ".cdk-visually-hidden",
+  ".sr-only",
+  ".visually-hidden",
+  "[class*='screen-reader' i]",
+  "[data-testid*='screen-reader' i]",
+  "[data-test-id*='screen-reader' i]",
 ].join(", ");
 
 const SVG_OPEN =

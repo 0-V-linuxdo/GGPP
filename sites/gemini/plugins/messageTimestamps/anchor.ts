@@ -130,6 +130,40 @@ function isIgnoredTextParent(el: Element, host: Element): boolean {
 }
 
 const LEADING_ICON_MAX_GAP_PX = 64;
+const LEADING_BLOCK_CARD_MAX_GAP_PX = 96;
+
+const EXPLICIT_PADDED_BLOCK_SEL = [
+  "ul",
+  "ol",
+  "dl",
+  "blockquote",
+  "details",
+  "figure",
+  "mat-card",
+  "code-block",
+  "[data-testid='code-block']",
+  "[data-test-id='code-block']",
+  "pre",
+  "table-block",
+  ".table-block-component",
+  "table",
+  ".action-card",
+  ".attachment-container",
+  ".md-has-block-component",
+  "[data-test-id='generic-action-card']",
+  "[data-testid='vega-consent-bubble']",
+  "[data-vega-card-slot]",
+  "[data-testid='tool-consent-tombstone']",
+  "[data-testid*='consent-card' i]",
+  "[data-test-id*='consent-card' i]",
+  "[data-testid*='tool-confirmation' i]",
+  "[data-test-id*='tool-confirmation' i]",
+  "tool-confirmation",
+  "mcp-tool-confirmation",
+  "extension-confirmation",
+].join(", ");
+
+const INDENTED_BLOCK_SEL = `${EXPLICIT_PADDED_BLOCK_SEL}, :is(.markdown, .markdown-main-panel) > *, :is(.markdown, .markdown-main-panel) > response-element > *`;
 
 /**
  * When the first visible text inside a model response is a thinking header label
@@ -192,16 +226,46 @@ function snapToLeadingHeaderControl(
         }
       }
     }
-    const indentedBlock = parent.closest?.(
-      "ul, ol, blockquote, code-block, [data-testid='code-block'], [data-test-id='code-block'], pre, table-block, .table-block-component, table",
-    );
-    if (indentedBlock && indentedBlock !== hostEl && typeof indentedBlock.getBoundingClientRect === "function") {
-      const br = indentedBlock.getBoundingClientRect();
-      const gap = left - br.left;
-      if (br.width > 0 && br.height > 0 && gap > 0 && gap <= LEADING_ICON_MAX_GAP_PX) {
-        left = br.left;
-        snapped = true;
+    const hostRect =
+      typeof (hostEl as Element & { getBoundingClientRect?: () => ModelAnchorRect }).getBoundingClientRect === "function"
+        ? (hostEl as Element & { getBoundingClientRect(): ModelAnchorRect }).getBoundingClientRect()
+        : null;
+    let indentedBlock: Element | null = parent.closest?.(INDENTED_BLOCK_SEL) ?? null;
+    for (let depth = 0; depth < 6 && indentedBlock && indentedBlock !== hostEl; depth++) {
+      if (typeof indentedBlock.getBoundingClientRect === "function") {
+        const br = indentedBlock.getBoundingClientRect();
+        const isExplicitBlock =
+          typeof indentedBlock.matches === "function" ? indentedBlock.matches(EXPLICIT_PADDED_BLOCK_SEL) : true;
+        let isUnpaddedFullWidthShell = false;
+        if (
+          !isExplicitBlock &&
+          hostRect !== null &&
+          hostRect.width > 0 &&
+          br.width >= hostRect.width - 8 &&
+          br.left <= hostRect.left + 2
+        ) {
+          let padOrBorderLeft = 0;
+          if (typeof getComputedStyle === "function") {
+            try {
+              const bcs = getComputedStyle(indentedBlock);
+              padOrBorderLeft = (parseFloat(bcs.paddingLeft) || 0) + (parseFloat(bcs.borderLeftWidth) || 0);
+            } catch {
+              padOrBorderLeft = 0;
+            }
+          }
+          if (padOrBorderLeft <= 0) {
+            isUnpaddedFullWidthShell = true;
+          }
+        }
+        if (!isUnpaddedFullWidthShell) {
+          const gap = left - br.left;
+          if (br.width > 0 && br.height > 0 && gap > 0 && gap <= LEADING_BLOCK_CARD_MAX_GAP_PX) {
+            left = br.left;
+            snapped = true;
+          }
+        }
       }
+      indentedBlock = indentedBlock.parentElement?.closest?.(INDENTED_BLOCK_SEL) ?? null;
     }
   } catch {
     /* stub / detached */

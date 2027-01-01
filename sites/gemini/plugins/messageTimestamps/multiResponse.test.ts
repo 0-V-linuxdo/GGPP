@@ -2707,4 +2707,298 @@ process.exit(0);
     expect(out.u3Ts).toBe("21:23");
     expect(out.m3Ts).toBe("21:23");
   });
+
+  test("v0.2.327 eliminates +20px action-card offset, button[aria-expanded] anchorCache stateKey collision, and +12px visually-hidden .ggpp-ci-badge user timestamp drift", () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const mtTarget = resolve(here, "./index.ts");
+    const driver = `
+import messageTimestamps from ${JSON.stringify(mtTarget)};
+
+const def = messageTimestamps.ggDef ?? messageTimestamps;
+const t1 = new Date(2026, 11, 31, 20, 56, 10, 0).getTime();
+let now = t1 + 30 * 60_000;
+Date.now = () => now;
+
+globalThis.window = {
+  addEventListener() {},
+  removeEventListener() {},
+  getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1", paddingLeft: "0px", borderLeftWidth: "0px", fontFamily: "Google Sans" }),
+};
+globalThis.getComputedStyle = globalThis.window.getComputedStyle;
+globalThis.document = {
+  hidden: false,
+  documentElement: { clientWidth: 1200 },
+  addEventListener() {},
+  removeEventListener() {},
+  querySelectorAll: () => [],
+  querySelector: () => null,
+};
+
+const listeners = new Map();
+const intervals = [];
+const timeouts = [];
+
+function mkNode(tag, opts = {}) {
+  const attrs = new Map(Object.entries(opts.attrs ?? {}).map(([k, v]) => [k, String(v)]));
+  const styleMap = new Map();
+  const classes = new Set(opts.classes ?? []);
+  const children = [];
+  const el = {
+    nodeType: 1,
+    tagName: tag.toUpperCase(),
+    id: opts.id ?? "",
+    textContent: opts.text ?? "",
+    innerText: opts.text ?? "",
+    dataset: {},
+    offsetWidth: opts.width ?? 1035,
+    parentElement: null,
+    previousElementSibling: null,
+    nextElementSibling: null,
+    isConnected: true,
+    children,
+    get firstElementChild() {
+      return children[0] ?? null;
+    },
+    classList: {
+      contains: (c) => classes.has(c),
+      add: (c) => classes.add(c),
+      remove: (c) => classes.delete(c),
+    },
+    style: {
+      setProperty(k, v) { styleMap.set(k, String(v)); },
+      getPropertyValue(k) { return styleMap.get(k) ?? ""; },
+      removeProperty(k) { styleMap.delete(k); },
+    },
+    setAttribute(k, v) { attrs.set(k, String(v)); },
+    getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+    hasAttribute(k) { return attrs.has(k); },
+    removeAttribute(k) { attrs.delete(k); },
+    getBoundingClientRect: () => opts.rect ?? { left: 300, right: 1335, top: 100, bottom: 200, width: 1035, height: 100 },
+    append(...kids) {
+      for (const k of kids) {
+        k.parentElement = el;
+        if (children.length > 0) {
+          children[children.length - 1].nextElementSibling = k;
+          k.previousElementSibling = children[children.length - 1];
+        }
+        children.push(k);
+      }
+    },
+    matches(sel) {
+      if (sel.includes(".action-card") && classes.has("action-card")) return true;
+      if (sel.includes(".attachment-container") && classes.has("attachment-container")) return true;
+      if (sel.includes("spark-thinking-steps .thinking-header") && classes.has("thinking-header") && el.parentElement?.tagName === "SPARK-THINKING-STEPS") return true;
+      if (sel.includes("spark-thinking-steps") && !sel.includes(".thinking-header") && tag.toLowerCase() === "spark-thinking-steps") return true;
+      if (sel.includes(".cdk-visually-hidden") && classes.has("cdk-visually-hidden")) return true;
+      if (sel.includes(".ggpp-ci-badge") && classes.has("ggpp-ci-badge")) return true;
+      if (sel.includes(".ggpp-response-timer") && classes.has("ggpp-response-timer")) return true;
+      if (sel.includes(".user-query-bubble-with-background") && classes.has("user-query-bubble-with-background")) return true;
+      if (sel.includes(".markdown") && !sel.includes(">") && classes.has("markdown")) return true;
+      if (sel.includes("button[aria-expanded]") && !sel.includes("chat-turn-thinking") && !sel.includes("structured-thinking-card") && !sel.includes("model-thoughts") && !sel.includes("thinking-overlay") && tag.toLowerCase() === "button" && attrs.has("aria-expanded")) return true;
+      return false;
+    },
+    closest(sel) {
+      let cur = el;
+      while (cur) {
+        if (cur.matches?.(sel)) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const visit = (node) => {
+        for (const c of node.children ?? []) {
+          if (c.matches?.(sel)) out.push(c);
+          visit(c);
+        }
+      };
+      visit(el);
+      return out;
+    },
+    querySelector(sel) {
+      return el.querySelectorAll(sel)[0] ?? null;
+    },
+    compareDocumentPosition(other) {
+      const a = msgs.findIndex((m) => m.el === el);
+      const b = msgs.findIndex((m) => m.el === other);
+      return a < b ? 4 : a > b ? 2 : 0;
+    },
+  };
+  return el;
+}
+
+// 1. User query u1 ("继续") with narrow bubble (right=1164 inside host [464..1172], i.e. 8px inset -> expected --ggpp-ts-end = 12px)
+// plus a protruding .ggpp-ci-badge inside <h5 class="cdk-visually-hidden"> (right=1192, +20px past host right!)
+const u1 = mkNode("user-query", {
+  id: "r_9000e33c0b8670bd_u",
+  width: 708,
+  text: "继续",
+  rect: { left: 464, right: 1172, top: 50, bottom: 160, width: 708, height: 110 },
+});
+const bubble = mkNode("span", {
+  classes: ["user-query-bubble-with-background"],
+  rect: { left: 1046, right: 1164, top: 68, bottom: 148, width: 118, height: 80 },
+});
+const srH5 = mkNode("h5", {
+  classes: ["cdk-visually-hidden", "screen-reader-user-query-label"],
+  rect: { left: 1074, right: 1075, top: 88, bottom: 89, width: 1, height: 1 },
+});
+const srBadge = mkNode("span", {
+  classes: ["ggpp-ci-badge"],
+  rect: { left: 1166, right: 1192, top: 88, bottom: 110, width: 26, height: 22 },
+});
+srH5.append(srBadge);
+bubble.append(srH5);
+u1.append(bubble);
+
+// 2. Model response m1 (9000e33c0b8670bd): initially has .markdown > .action-card (left=463.5, inner text at 483.5)
+// AND an inner <button aria-expanded="false"> inside .action-card BEFORE <spark-thinking-steps> mounts!
+const m1 = mkNode("model-response", {
+  id: "r_9000e33c0b8670bd",
+  width: 1035,
+  text: "Webcodex Run shell",
+  rect: { left: 300, right: 1335, top: 180, bottom: 844, width: 1035, height: 664 },
+});
+const md = mkNode("div", {
+  classes: ["markdown"],
+  rect: { left: 300, right: 1335, top: 240, bottom: 778, width: 1035, height: 538 },
+});
+const card = mkNode("div", {
+  classes: ["attachment-container", "action-card", "md-has-block-component"],
+  rect: { left: 463.5, right: 1171.5, top: 240, bottom: 778, width: 708, height: 538 },
+});
+const cardToggleBtn = mkNode("button", {
+  attrs: { "aria-expanded": "false" },
+  rect: { left: 483.5, right: 560, top: 300, bottom: 328, width: 76.5, height: 28 },
+});
+const cardTextSpan = mkNode("span", {
+  rect: { left: 483.5, right: 562.5, top: 260, bottom: 282, width: 79, height: 22 },
+});
+card.append(cardTextSpan, cardToggleBtn);
+md.append(card);
+m1.append(md);
+
+let activeTextNodes = [{ nodeValue: "Webcodex", parentElement: cardTextSpan, rect: { left: 483.5, right: 498, top: 260, bottom: 282, width: 14.5, height: 22 } }];
+let currentActiveText = null;
+m1.ownerDocument = {
+  createTreeWalker: () => {
+    let i = 0;
+    return { nextNode: () => (i < activeTextNodes.length ? activeTextNodes[i++] : null) };
+  },
+  createRange: () => ({
+    setStart(n) { currentActiveText = n; },
+    setEnd() {},
+    getBoundingClientRect: () => currentActiveText?.rect ?? { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 },
+  }),
+};
+
+const msgs = [{ role: "user", el: u1 }, { role: "model", el: m1 }];
+const stampsObj = {
+  "b7fb282c66704160:u:id:r_9000e33c0b8670bd_u": t1 - 2_000,
+  "b7fb282c66704160:m:id:r_9000e33c0b8670bd": t1,
+};
+const endStampsObj = {
+  "b7fb282c66704160:m:id:r_9000e33c0b8670bd": t1 + 26 * 60_000,
+};
+
+const gemini = {
+  SEL: {
+    userQuery: "user-query",
+    userBubble: ".user-query-bubble-with-background",
+    modelResponse: "model-response",
+    modelText: ".markdown",
+    thoughts: "model-thoughts",
+    responseActions: "message-actions",
+    error: ".error-message",
+  },
+  route: () => ({ conversationId: "b7fb282c66704160", isChat: true }),
+  isGenerating: () => false,
+  isReplyStreaming: () => false,
+  messages: () => msgs,
+  qa: (sel) => (sel === "model-response" ? [m1] : sel === "user-query" ? [u1] : []),
+  scroller: () => null,
+  editor: () => null,
+  responseId: (el) => el.id,
+  messageText: (el) => el.textContent,
+  watch: () => () => {},
+};
+
+const ctx = {
+  settings: { showDate: false, hideOwnMessages: false },
+  signal: new AbortController().signal,
+  use: () => gemini,
+  tryUse: () => null,
+  css: () => () => {},
+  cleanup: () => {},
+  on: (ev, fn) => {
+    if (!listeners.has(ev)) listeners.set(ev, []);
+    listeners.get(ev).push(fn);
+    return () => {};
+  },
+  emit: (ev, p) => {
+    for (const fn of listeners.get(ev) ?? []) fn(p);
+  },
+  setTimeout: (fn) => { timeouts.push(fn); return timeouts.length; },
+  setInterval: (fn) => { intervals.push(fn); return intervals.length; },
+  data: {
+    get: async (k) => (k === "stamps" ? stampsObj : k === "endStamps" ? endStampsObj : {}),
+    set: async () => {},
+  },
+};
+
+def.start(ctx);
+await new Promise((r) => setTimeout(r, 15));
+while (timeouts.length) timeouts.shift()();
+
+const frame0ModelStart = m1.style.getPropertyValue("--ggpp-ts-start");
+const frame0UserEnd = u1.style.getPropertyValue("--ggpp-ts-end");
+
+// Now simulate a late <spark-thinking-steps> + <div class="thinking-header" aria-expanded="false"> mount
+// AFTER >6s idle even if card had previously sat at a temporary offset (e.g. 190px):
+// verify periodic interval detects stateKey change (no collision with cardToggleBtn[aria-expanded="false"]!) and heals to 164px!
+m1.style.setProperty("--ggpp-ts-start", "190px");
+const spark = mkNode("spark-thinking-steps", {
+  rect: { left: 463.5, right: 1171.5, top: 182, bottom: 226, width: 708, height: 44 },
+});
+const hdr = mkNode("div", {
+  classes: ["thinking-header", "clickable", "done"],
+  attrs: { "aria-expanded": "false" },
+  rect: { left: 463.5, right: 1171.5, top: 182, bottom: 210, width: 708, height: 28 },
+});
+const hdrSpan = mkNode("span", {
+  rect: { left: 463.5, right: 588.5, top: 184, bottom: 208, width: 125, height: 24 },
+});
+hdr.append(hdrSpan);
+spark.append(hdr);
+m1.children.unshift(spark);
+spark.parentElement = m1;
+activeTextNodes = [
+  { nodeValue: "Finished thinking", parentElement: hdrSpan, rect: { left: 463.5, right: 472, top: 184, bottom: 208, width: 8.5, height: 24 } },
+  ...activeTextNodes,
+];
+
+now += 10_000;
+for (const iv of intervals) iv();
+while (timeouts.length) timeouts.shift()();
+
+const afterSparkMountStart = m1.style.getPropertyValue("--ggpp-ts-start");
+
+console.log(JSON.stringify({ frame0ModelStart, frame0UserEnd, afterSparkMountStart }));
+process.exit(0);
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(mtTarget), "../../../.."),
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.frame0ModelStart).toBe("164px");
+    expect(out.frame0UserEnd).toBe("12px");
+    expect(out.afterSparkMountStart).toBe("164px");
+  });
 });

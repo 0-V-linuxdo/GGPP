@@ -883,6 +883,95 @@ export default definePlugin({
       if (dirtyEnd) saveEnd();
     };
 
+    const THOUGHT_TOGGLE_SEL = [
+      "spark-thinking-steps .thinking-header",
+      "model-thoughts .thoughts-header",
+      ".thoughts-header-button",
+      "[data-test-id='thoughts-header-button']",
+      "[data-testid='structured-thinking-card-toggle']",
+      "[data-test-id='structured-thinking-card-toggle']",
+      "[data-testid='spark-thinking-steps-header']",
+      "[data-test-id='spark-thinking-steps-header']",
+      "[data-testid='chat-turn-thinking'] button[aria-expanded]",
+      "[data-test-id='chat-turn-thinking'] button[aria-expanded]",
+      "[data-testid='chat-turn-thinking'] [role='button'][aria-expanded]",
+      "[data-test-id='chat-turn-thinking'] [role='button'][aria-expanded]",
+      "[data-testid='structured-thinking-card'] button[aria-expanded]",
+      "[data-test-id='structured-thinking-card'] button[aria-expanded]",
+      "model-thoughts button[aria-expanded]",
+      "thinking-overlay button[aria-expanded]",
+      "[data-testid='subagents-status-row']",
+      "[data-test-id='subagents-status-row']",
+      "[data-testid='spark-acknowledgement-row']",
+      "[data-test-id='spark-acknowledgement-row']",
+    ].join(", ");
+
+    const THINKING_CONTAINER_SEL = [
+      "spark-thinking-steps",
+      "model-thoughts",
+      "thinking-overlay",
+      "[data-testid='structured-thinking-card']",
+      "[data-test-id='structured-thinking-card']",
+      "[data-testid='spark-thinking-steps']",
+      "[data-test-id='spark-thinking-steps']",
+      "[data-testid='chat-turn-thinking']",
+      "[data-test-id='chat-turn-thinking']",
+      "[data-testid='subagents-status-row']",
+      "[data-test-id='subagents-status-row']",
+      "[data-testid='spark-acknowledgement-row']",
+      "[data-test-id='spark-acknowledgement-row']",
+    ].join(", ");
+
+    const USER_MEDIA_NODE_SEL =
+      "img, user-query-file-preview, .file-preview-container, .uploaded-file-preview, [data-testid='attachment-tile'], [data-test-id='attachment-tile'], .query-content > *, [data-testid='user-submitted-quotes'], [data-test-id='user-submitted-quotes'], [data-testid='user-submitted-quote'], [data-test-id='user-submitted-quote'], [data-ggpp-ci-row], .ggpp-ci-badge";
+
+    const VISUALLY_HIDDEN_USER_MEDIA_SEL =
+      ".cdk-visually-hidden, .sr-only, .visually-hidden, [class*='screen-reader' i], [data-testid*='screen-reader' i], [data-test-id*='screen-reader' i], [hidden], .ggpp-ci-sr";
+
+    const computeModelAnchorState = (
+      el: HTMLElement,
+      activelyGenerating: boolean,
+    ): { hasThinkingContainer: boolean; stateKey: string } => {
+      const thoughtBtn = el.querySelector?.<HTMLElement>(THOUGHT_TOGGLE_SEL) ?? null;
+      const hasThinkingContainer = Boolean(thoughtBtn || el.querySelector?.(THINKING_CONTAINER_SEL));
+      const thoughtState = thoughtBtn
+        ? `${thoughtBtn.tagName ?? ""}:${thoughtBtn.getAttribute?.("aria-expanded") ?? ""}:${thoughtBtn.previousElementSibling?.classList?.contains("ggpp-response-timer") ? "1" : "0"}:${thoughtBtn.nextElementSibling?.classList?.contains("ggpp-response-timer") ? "1" : "0"}:${thoughtBtn.querySelector?.(".ggpp-response-timer") ? "1" : "0"}`
+        : "none";
+      const hasLeadingDots = el.querySelector?.(
+        "[data-testid*='thinking-dots' i], [data-test-id*='thinking-dots' i], [data-thinking-variant], [data-snowflake-stage], thinking-overlay, lottie-animation, mat-spinner, [class*='spinner' i], .snowflake-thinking-indicator",
+      )
+        ? "1"
+        : "0";
+      const mdEl = gemini.SEL?.modelText ? (el.querySelector?.<HTMLElement>(gemini.SEL.modelText) ?? null) : null;
+      const hasModelText = mdEl
+        ? mdEl.firstElementChild
+          ? `2:${mdEl.firstElementChild.tagName ?? ""}`
+          : "1"
+        : "0";
+      const stateKey = `${activelyGenerating ? "1" : "0"}|${hasThinkingContainer ? "1" : "0"}|${hasModelText}|${thoughtState}|${hasLeadingDots}`;
+      return { hasThinkingContainer, stateKey };
+    };
+
+    const collectVisibleUserMediaState = (
+      el: HTMLElement,
+    ): { visibleMediaNodes: HTMLElement[]; stateKey: string } => {
+      const rawMediaNodes = el.querySelectorAll?.<HTMLElement>(USER_MEDIA_NODE_SEL) ?? [];
+      const visibleMediaNodes: HTMLElement[] = [];
+      let loadedImgCount = 0;
+      for (const m of rawMediaNodes) {
+        const srAncestor = m.closest?.(VISUALLY_HIDDEN_USER_MEDIA_SEL) ?? null;
+        if (srAncestor && srAncestor !== el) continue;
+        visibleMediaNodes.push(m);
+        if (m.tagName === "IMG" && ((m as HTMLImageElement).complete || (m as HTMLImageElement).naturalWidth > 0)) {
+          loadedImgCount++;
+        }
+      }
+      return {
+        visibleMediaNodes,
+        stateKey: `u|${visibleMediaNodes.length}|${loadedImgCount}`,
+      };
+    };
+
     const computeAnchorAlignment = (
       el: HTMLElement,
       isUser: boolean,
@@ -891,25 +980,7 @@ export default definePlugin({
     ): Array<{ el: HTMLElement; prop: string; val: string }> => {
       const writes: Array<{ el: HTMLElement; prop: string; val: string }> = [];
       if (!isUser) {
-        const thoughtBtn = el.querySelector?.<HTMLElement>(
-          "button[aria-expanded], [role='button'][aria-expanded], spark-thinking-steps .thinking-header, .thoughts-header-button, [data-test-id='thoughts-header-button'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='subagents-status-row'], [data-test-id='subagents-status-row'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row']",
-        ) ?? null;
-        const hasThinkingContainer = Boolean(
-          thoughtBtn ||
-            el.querySelector?.(
-              "spark-thinking-steps, model-thoughts, [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-testid='subagents-status-row'], [data-test-id='subagents-status-row']",
-            ),
-        );
-        const thoughtState = thoughtBtn
-          ? `${thoughtBtn.getAttribute?.("aria-expanded") ?? ""}:${thoughtBtn.previousElementSibling?.classList?.contains("ggpp-response-timer") ? "1" : "0"}:${thoughtBtn.nextElementSibling?.classList?.contains("ggpp-response-timer") ? "1" : "0"}`
-          : "none";
-        const hasLeadingDots = el.querySelector?.(
-          "[data-testid*='thinking-dots' i], [data-test-id*='thinking-dots' i], [data-thinking-variant], [data-snowflake-stage], thinking-overlay, lottie-animation, mat-spinner, [class*='spinner' i]",
-        )
-          ? "1"
-          : "0";
-        const hasModelText = gemini.SEL?.modelText && el.querySelector?.(gemini.SEL.modelText) ? "1" : "0";
-        const stateKey = `${activelyGenerating ? "1" : "0"}|${hasModelText}|${thoughtState}|${hasLeadingDots}`;
+        const { hasThinkingContainer, stateKey } = computeModelAnchorState(el, activelyGenerating);
         const width = el.offsetWidth ?? 0;
         const cached = width > 0 ? anchorCache.get(el) : undefined;
         const liveStart = el.style?.getPropertyValue?.("--ggpp-ts-start");
@@ -979,17 +1050,8 @@ export default definePlugin({
           }
         }
       } else if (typeof el.getBoundingClientRect === "function") {
-        const mediaNodes = el.querySelectorAll?.<HTMLElement>(
-          "img, user-query-file-preview, .file-preview-container, .uploaded-file-preview, [data-testid='attachment-tile'], [data-test-id='attachment-tile'], .query-content > *, [data-testid='user-submitted-quotes'], [data-test-id='user-submitted-quotes'], [data-testid='user-submitted-quote'], [data-test-id='user-submitted-quote'], [data-ggpp-ci-row], .ggpp-ci-badge",
-        ) ?? [];
-        let loadedImgCount = 0;
-        for (const m of mediaNodes) {
-          if (m.tagName === "IMG" && ((m as HTMLImageElement).complete || (m as HTMLImageElement).naturalWidth > 0)) {
-            loadedImgCount++;
-          }
-        }
+        const { visibleMediaNodes, stateKey } = collectVisibleUserMediaState(el);
         const width = el.offsetWidth ?? 0;
-        const stateKey = `u|${mediaNodes.length}|${loadedImgCount}`;
         const cached = width > 0 ? anchorCache.get(el) : undefined;
         const missingLiveUser =
           el.style?.getPropertyValue?.("--ggpp-ts-end") === "" ||
@@ -1019,9 +1081,10 @@ export default definePlugin({
               rightMost = b.right;
             }
           }
-          for (const media of mediaNodes) {
+          for (const media of visibleMediaNodes) {
             if (typeof media.getBoundingClientRect !== "function") continue;
             const r = media.getBoundingClientRect();
+            if (r.width <= 2 && r.height <= 2) continue;
             if (r.width <= 0 || r.height <= 0) continue;
             if (r.top < topMost) topMost = r.top;
             if (r.right > rightMost) rightMost = r.right;
@@ -2511,7 +2574,14 @@ export default definePlugin({
         isHistorical?: boolean;
       }) => {
         const targetEl = payload?.el;
-        if (!targetEl || targetEl.hasAttribute?.("data-ggpp-ts")) return;
+        if (!targetEl) return;
+        if (targetEl.hasAttribute?.("data-ggpp-ts")) {
+          const cached = anchorCache.get(targetEl);
+          if (cached && cached.stateKey !== computeModelAnchorState(targetEl, false).stateKey) {
+            scheduleImmediateRelabel();
+          }
+          return;
+        }
         const nowSync = Date.now();
         const isLiveSource = payload?.source === "live-running" || payload?.source === "live-completed";
         const dur =
@@ -2884,7 +2954,7 @@ export default definePlugin({
       }
       ctx.cleanup(
         gemini.watch(
-          "spark-thinking-steps, model-thoughts, [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-testid='subagents-status-row'], [data-test-id='subagents-status-row'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row']",
+          `${THINKING_CONTAINER_SEL}, spark-thinking-steps .thinking-header, model-thoughts .thoughts-header`,
           () => {
             scheduleImmediateRelabel();
           },
@@ -2916,28 +2986,25 @@ export default definePlugin({
           ) {
             return true;
           }
+          const uw = el.offsetWidth ?? 0;
+          if (uw > 0 && cached.width !== uw) return true;
+          if (cached.stateKey !== collectVisibleUserMediaState(el).stateKey) return true;
           return false;
         });
-        const layoutDrifted = userDrifted || modelEls.some((el) => {
-          if (!el.hasAttribute?.("data-ggpp-ts")) return false;
-          const cached = anchorCache.get(el);
-          if (!cached || cached.start === null || cached.start === undefined) return true;
-          if (el.style?.getPropertyValue?.("--ggpp-ts-start") === "") return true;
-          if (
-            cached.start === 0 &&
-            el.querySelector?.(
-              "spark-thinking-steps, model-thoughts, [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-testid='subagents-status-row'], [data-test-id='subagents-status-row']",
-            )
-          ) {
-            return true;
-          }
-          return false;
-        }) || (modelEls.length > 0 && (() => {
-          const sample = modelEls[modelEls.length - 1];
-          const cached = anchorCache.get(sample);
-          const w = sample?.offsetWidth ?? 0;
-          return Boolean(cached && w > 0 && cached.width !== w);
-        })());
+        const layoutDrifted =
+          userDrifted ||
+          modelEls.some((el) => {
+            if (!el.hasAttribute?.("data-ggpp-ts")) return false;
+            const cached = anchorCache.get(el);
+            if (!cached || cached.start === null || cached.start === undefined) return true;
+            if (el.style?.getPropertyValue?.("--ggpp-ts-start") === "") return true;
+            const mw = el.offsetWidth ?? 0;
+            if (mw > 0 && cached.width !== mw) return true;
+            const { hasThinkingContainer, stateKey } = computeModelAnchorState(el, false);
+            if (cached.start === 0 && hasThinkingContainer) return true;
+            if (cached.stateKey !== stateKey) return true;
+            return false;
+          });
         if (
           !layoutDrifted &&
           lastSettledSnap === curSnap &&

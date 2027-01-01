@@ -190,6 +190,14 @@ describe("isInsideUnsafeAncestor", () => {
     expect(isInsideUnsafeAncestor(makeNode(false))).toBe(false);
     expect(isInsideUnsafeAncestor(null)).toBe(false);
   });
+
+  test("UNSAFE_ANCESTOR_SELECTOR excludes visually-hidden screen-reader labels (.cdk-visually-hidden, .sr-only, screen-reader)", () => {
+    expect(UNSAFE_ANCESTOR_SELECTOR).toContain(".cdk-visually-hidden");
+    expect(UNSAFE_ANCESTOR_SELECTOR).toContain(".sr-only");
+    expect(UNSAFE_ANCESTOR_SELECTOR).toContain(".visually-hidden");
+    expect(UNSAFE_ANCESTOR_SELECTOR).toContain("[class*='screen-reader' i]");
+    expect(UNSAFE_ANCESTOR_SELECTOR).toContain(".ggpp-ci-sr");
+  });
 });
 
 

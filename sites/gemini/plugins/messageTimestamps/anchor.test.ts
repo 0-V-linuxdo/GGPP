@@ -1152,4 +1152,123 @@ describe("buildUserFallbackKey & chronological guard", () => {
     };
     expect(resolveModelTimestampStart(codeHost, 0, { modelText: ".markdown", thoughts: "model-thoughts" })).toBe(333);
   });
+
+  test("snaps padded .attachment-container.action-card, nested <pre> inside card, and Neon Island vega-consent-bubble back to outer column edge while skipping unpadded full-width shells", () => {
+    // 1. Exact Angular turn 9000e33c0b8670bd geometry before <spark-thinking-steps> mounts:
+    // host boxLeft=300, width=1035; .action-card left=463.5 (relLeft=163.5), width=708; inner padded text "Webcodex" at left=483.5 (+20px)
+    const actionCard: any = {
+      parentElement: null,
+      matches: (sel: string) => sel.includes(".action-card") || sel.includes(".attachment-container"),
+      getBoundingClientRect: () => ({ left: 463.5, top: 90, bottom: 628, width: 708, height: 538 }),
+    };
+    const cardTitleSpan: any = {
+      parentElement: actionCard,
+      closest: (sel: string) =>
+        sel.includes(".action-card") || sel.includes(".attachment-container") ? actionCard : null,
+      getBoundingClientRect: () => ({ left: 483.5, top: 110, bottom: 132, width: 88, height: 22 }),
+    };
+    let idx1 = 0;
+    const cardNodes = [{ nodeValue: "Webcodex", parentElement: cardTitleSpan }];
+    const angularCardHost: any = {
+      getBoundingClientRect: () => ({ left: 300, width: 1035, height: 664 }),
+      querySelectorAll: () => [],
+      ownerDocument: {
+        createTreeWalker: () => ({ nextNode: () => (idx1 < cardNodes.length ? cardNodes[idx1++] : null) }),
+        createRange: () => ({
+          setStart() {},
+          setEnd() {},
+          getBoundingClientRect: () => ({ left: 483.5, right: 498, top: 110, bottom: 132, width: 14.5, height: 22 }),
+        }),
+      },
+    };
+    expect(resolveModelTimestampStart(angularCardHost, 300, { modelText: ".markdown", thoughts: "model-thoughts" })).toBe(164);
+
+    // 2. Nested <pre> (left=483.5) inside .action-card (left=463.5) walks up both blocks to 164px (never stopping at 184px)
+    const nestedPre: any = {
+      parentElement: {
+        closest: (sel: string) => (sel.includes(".action-card") ? actionCard : null),
+      },
+      matches: (sel: string) => sel.includes("pre"),
+      getBoundingClientRect: () => ({ left: 483.5, top: 140, bottom: 220, width: 668, height: 80 }),
+    };
+    const nestedCodeTextParent: any = {
+      parentElement: nestedPre,
+      closest: (sel: string) => (sel.includes("pre") ? nestedPre : null),
+      getBoundingClientRect: () => ({ left: 503.5, top: 152, bottom: 172, width: 160, height: 20 }),
+    };
+    let idx2 = 0;
+    const nestedNodes = [{ nodeValue: "bun test", parentElement: nestedCodeTextParent }];
+    const nestedHost: any = {
+      ...angularCardHost,
+      ownerDocument: {
+        createTreeWalker: () => ({ nextNode: () => (idx2 < nestedNodes.length ? nestedNodes[idx2++] : null) }),
+        createRange: () => ({
+          setStart() {},
+          setEnd() {},
+          getBoundingClientRect: () => ({ left: 503.5, right: 512, top: 152, bottom: 172, width: 8.5, height: 20 }),
+        }),
+      },
+    };
+    expect(resolveModelTimestampStart(nestedHost, 300, { modelText: ".markdown", thoughts: "model-thoughts" })).toBe(164);
+
+    // 3. Neon Island [data-testid="vega-consent-bubble"] flush with 708px host (boxLeft=464, text at 484) snaps to 0px (not 20px)
+    const islandCard: any = {
+      parentElement: null,
+      matches: (sel: string) => sel.includes("vega-consent-bubble"),
+      getBoundingClientRect: () => ({ left: 464, top: 40, bottom: 240, width: 708, height: 200 }),
+    };
+    const islandTextParent: any = {
+      parentElement: islandCard,
+      closest: (sel: string) => (sel.includes("vega-consent-bubble") ? islandCard : null),
+      getBoundingClientRect: () => ({ left: 484, top: 60, bottom: 82, width: 200, height: 22 }),
+    };
+    let idx3 = 0;
+    const islandNodes = [{ nodeValue: "Allow Webcodex?", parentElement: islandTextParent }];
+    const islandHost: any = {
+      getBoundingClientRect: () => ({ left: 464, width: 708, height: 240 }),
+      querySelectorAll: () => [],
+      ownerDocument: {
+        createTreeWalker: () => ({ nextNode: () => (idx3 < islandNodes.length ? islandNodes[idx3++] : null) }),
+        createRange: () => ({
+          setStart() {},
+          setEnd() {},
+          getBoundingClientRect: () => ({ left: 484, right: 494, top: 60, bottom: 82, width: 10, height: 22 }),
+        }),
+      },
+    };
+    expect(resolveModelTimestampStart(islandHost, 464, { modelText: ".markdown", thoughts: "model-thoughts" })).toBe(0);
+
+    // 4. Unpadded full-width centering shell <response-element> (left=0, width=760, paddingLeft=0) on narrow window never over-snaps 26px centered prose to 0px
+    const fullWidthShell: any = {
+      parentElement: null,
+      matches: () => false, // matched only via `:is(.markdown) > *`, not an explicit padded card
+      getBoundingClientRect: () => ({ left: 0, top: 40, bottom: 100, width: 760, height: 60 }),
+    };
+    const narrowParagraph: any = {
+      parentElement: fullWidthShell,
+      closest: (sel: string) => (sel.includes(".markdown") ? fullWidthShell : null),
+      getBoundingClientRect: () => ({ left: 26, top: 40, bottom: 64, width: 708, height: 24 }),
+    };
+    let idx4 = 0;
+    const narrowNodes = [{ nodeValue: "Centered prose", parentElement: narrowParagraph }];
+    const narrowHost: any = {
+      getBoundingClientRect: () => ({ left: 0, width: 760, height: 100 }),
+      querySelectorAll: () => [],
+      ownerDocument: {
+        createTreeWalker: () => ({ nextNode: () => (idx4 < narrowNodes.length ? narrowNodes[idx4++] : null) }),
+        createRange: () => ({
+          setStart() {},
+          setEnd() {},
+          getBoundingClientRect: () => ({ left: 26, right: 36, top: 40, bottom: 64, width: 10, height: 24 }),
+        }),
+      },
+    };
+    const origGetCS = globalThis.getComputedStyle;
+    (globalThis as any).getComputedStyle = () => ({ paddingLeft: "0px", borderLeftWidth: "0px", fontFamily: "Google Sans" });
+    try {
+      expect(resolveModelTimestampStart(narrowHost, 0, { modelText: ".markdown", thoughts: "model-thoughts" })).toBe(26);
+    } finally {
+      (globalThis as any).getComputedStyle = origGetCS;
+    }
+  });
 });
