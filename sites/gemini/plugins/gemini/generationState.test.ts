@@ -1760,4 +1760,110 @@ describe("v0.2.247: Neon Island Relay conversation state & premature CompleteToa
       (globalThis as any).document = prevDoc;
     }
   });
+
+  it("ignores historical .step-row.is-history / .thinking-collapsible.collapsed / .thinking-header.done steps in Legacy Angular spark-thinking-steps while preserving active steps", () => {
+    const makeStep = (opts: { doneHeader: boolean; collapsedDrawer: boolean; isHistoryStep: boolean; text: string }) => {
+      const doneHeaderEl: any = {
+        tagName: "DIV",
+        className: opts.doneHeader ? "thinking-header clickable done" : "thinking-header clickable",
+        classList: {
+          contains: (c: string) => (c === "done" ? opts.doneHeader : c === "thinking-header"),
+        },
+        textContent: opts.doneHeader ? "查找并修复系统潜在问题" : "Thinking it through...",
+      };
+      const sparkStepsEl: any = {
+        tagName: "SPARK-THINKING-STEPS",
+        querySelector: (sel: string) => {
+          if (sel === ".thinking-header.done") return opts.doneHeader ? doneHeaderEl : null;
+          if (sel === ".thinking-header:not(.done)") return !opts.doneHeader ? doneHeaderEl : null;
+          return null;
+        },
+      };
+      const stepEl: any = {
+        tagName: "DIV",
+        childElementCount: 0,
+        textContent: opts.text,
+        classList: {
+          contains: (c: string) => (c === "is-history" ? opts.isHistoryStep : c === "step-row"),
+        },
+        getAttribute: () => null,
+        hasAttribute: () => false,
+        getBoundingClientRect: () => ({ width: 708, height: 22 }),
+        closest: (sel: string) => {
+          if (opts.collapsedDrawer && (sel.includes(".thinking-collapsible.collapsed") || sel.includes("[inert]"))) {
+            return {};
+          }
+          if (opts.isHistoryStep && sel.includes(".step-row.is-history")) return stepEl;
+          if (sel.includes("spark-thinking-steps")) return sparkStepsEl;
+          return null;
+        },
+      };
+      return { stepEl, doneHeaderEl, sparkStepsEl };
+    };
+
+    // Case 1: Completed Turn N-1 (collapsed + .is-history + .thinking-header.done) + finalized Turn N -> false
+    const hist = makeStep({
+      doneHeader: true,
+      collapsedDrawer: true,
+      isHistoryStep: true,
+      text: "Running tasks in parallel",
+    });
+    const turnNMinus1: any = {
+      getAttribute: () => null,
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [hist.stepEl],
+    };
+    const turnN: any = {
+      getAttribute: () => null,
+      closest: () => null,
+      querySelector: (sel: string) => (sel === "message-actions" ? {} : null),
+      querySelectorAll: () => [],
+    };
+    const settledRoot: any = {
+      querySelectorAll: (sel: string) => (sel === "model-response" ? [turnNMinus1, turnN] : []),
+    };
+    expect(hasRunningSubagents(settledRoot, "model-response")).toBe(false);
+
+    // Case 2: User manually expands Turn N-1's thinking drawer (collapsedDrawer: false), still .is-history + .thinking-header.done -> false
+    const expandedHist = makeStep({
+      doneHeader: true,
+      collapsedDrawer: false,
+      isHistoryStep: true,
+      text: "Running tasks in parallel",
+    });
+    const expandedTurnNMinus1: any = {
+      getAttribute: () => null,
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [expandedHist.stepEl],
+    };
+    const expandedRoot: any = {
+      querySelectorAll: (sel: string) => (sel === "model-response" ? [expandedTurnNMinus1, turnN] : []),
+    };
+    expect(hasRunningSubagents(expandedRoot, "model-response")).toBe(false);
+
+    // Case 3: Live active Turn (doneHeader: false, collapsedDrawer: false, isHistoryStep: false) -> true
+    const liveStep = makeStep({
+      doneHeader: false,
+      collapsedDrawer: false,
+      isHistoryStep: false,
+      text: "Running tasks in parallel",
+    });
+    const liveTurn: any = {
+      getAttribute: () => null,
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [liveStep.stepEl],
+    };
+    const liveRoot: any = {
+      querySelectorAll: (sel: string) => (sel === "model-response" ? [liveTurn] : []),
+    };
+    expect(hasRunningSubagents(liveRoot, "model-response")).toBe(true);
+
+    // Static check: gemini/index.ts gates rawActive activeRowSpinner on !tailRespFinalized and purges stale active-starts
+    const indexSrc = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    expect(indexSrc).toContain("(activeRowSpinner && !tailRespFinalized)");
+    expect(indexSrc).toContain("startedAtByConv.delete(route.conversationId)");
+  });
 });

@@ -226,7 +226,7 @@ function isIgnoredOrHiddenNode(el: Element): boolean {
     return true;
   }
   try {
-    if (el.closest?.("[data-ggpp-own], .ggpp-subagent-pill-wrap, .ggpp-subagent-pill, .ggpp-response-timer, #ggpp-layer, .ggpp-cls, .ggpp-queue, .ggpp-queue-tray, user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-test-id='user-prompt-content'], [data-testid='user-prompt-bubble'], [data-test-id='user-prompt-bubble'], message-content, [data-model-response-turn-id], .markdown, .model-response-text, .thoughts-content, .thought-content, .thinking-content, .model-thoughts-content, message-actions, [data-testid='chat-response-action-bar'], [data-test-id='chat-response-action-bar'], [data-testid='user-turn-actions'], [data-test-id='user-turn-actions'], pre, code, blockquote, input-container, input-area-v2, [data-chat-composer-dock], [data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input'], rich-textarea, textarea, side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], [data-test-id='conversation'], [data-testid='conversation'], nav, [role='navigation'], [role='menu'], [role='dialog'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]")) return true;
+    if (el.closest?.("[inert], [hidden], .thinking-collapsible.collapsed, .step-row.is-history, [data-ggpp-own], .ggpp-subagent-pill-wrap, .ggpp-subagent-pill, .ggpp-response-timer, #ggpp-layer, .ggpp-cls, .ggpp-queue, .ggpp-queue-tray, user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-test-id='user-prompt-content'], [data-testid='user-prompt-bubble'], [data-test-id='user-prompt-bubble'], message-content, [data-model-response-turn-id], .markdown, .model-response-text, .thoughts-content, .thought-content, .thinking-content, .model-thoughts-content, message-actions, [data-testid='chat-response-action-bar'], [data-test-id='chat-response-action-bar'], [data-testid='user-turn-actions'], [data-test-id='user-turn-actions'], pre, code, blockquote, input-container, input-area-v2, [data-chat-composer-dock], [data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input'], rich-textarea, textarea, side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], [data-test-id='conversation'], [data-testid='conversation'], nav, [role='navigation'], [role='menu'], [role='dialog'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]")) return true;
   } catch {
     /* ignore stub */
   }
@@ -238,6 +238,29 @@ function isIgnoredOrHiddenNode(el: Element): boolean {
     } catch {
       /* detached / stub */
     }
+  }
+  return false;
+}
+
+function isInsideCompletedThinkingSteps(el: Element): boolean {
+  try {
+    if (el.classList?.contains?.("done") || el.classList?.contains?.("is-history")) return true;
+    if (el.closest?.(".thinking-header.done, .thinking-collapsible.collapsed, .step-row.is-history")) {
+      return true;
+    }
+    const stepsHost = el.closest?.(
+      "spark-thinking-steps, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps']",
+    );
+    if (
+      stepsHost &&
+      typeof stepsHost.querySelector === "function" &&
+      stepsHost.querySelector(".thinking-header.done") &&
+      !stepsHost.querySelector(".thinking-header:not(.done)")
+    ) {
+      return true;
+    }
+  } catch {
+    /* ignore stub */
   }
   return false;
 }
@@ -415,7 +438,7 @@ export function hasActiveThinkingOrToolCall(
       for (const liveNode of turnScope.querySelectorAll(
         "thinking-dots-animation, spark-thinking-steps[data-progressive-mode]:not([data-progressive-mode='false']):not([data-progressive-mode='off']), [data-testid='optimistic-steering-thinking'], [data-test-id='optimistic-steering-thinking'], [data-testid='steering-waiting-status'], [data-test-id='steering-waiting-status'], [data-testid='vega-typing-bubble'], [data-test-id='vega-typing-bubble'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [data-testid='spark-acknowledgement'], [data-test-id='spark-acknowledgement'], [data-testid='subagents-status-row-thinking-indicator'], [data-test-id='subagents-status-row-thinking-indicator'], [data-testid='thinking-dots-animation'], [data-test-id='thinking-dots-animation'], [data-testid='image-generation-shimmer'], [data-test-id='image-generation-shimmer'], [data-testid='spark-thinking-steps'][data-progressive-mode]:not([data-progressive-mode='false']):not([data-progressive-mode='off']), [data-test-id='spark-thinking-steps'][data-progressive-mode]:not([data-progressive-mode='false']):not([data-progressive-mode='off'])",
       )) {
-        if (isIgnoredOrHiddenNode(liveNode)) continue;
+        if (isIgnoredOrHiddenNode(liveNode) || isInsideCompletedThinkingSteps(liveNode)) continue;
         const tid = liveNode.getAttribute?.("data-testid") ?? liveNode.getAttribute?.("data-test-id") ?? "";
         const isDotsNode =
           tid === "thinking-dots-animation" ||
@@ -424,6 +447,7 @@ export function hasActiveThinkingOrToolCall(
           const hdr = (liveNode as HTMLElement).closest(
             "[data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], spark-thinking-steps .thinking-header, .thinking-header",
           );
+          if (hdr?.classList?.contains?.("done")) continue;
           const hdrLabel = (hdr?.textContent ?? "").replace(/\s+/g, " ").trim();
           if (hdrLabel && FINISHED_THINKING_LABEL_RE.test(hdrLabel)) continue;
         }
@@ -432,7 +456,7 @@ export function hasActiveThinkingOrToolCall(
       for (const liveThink of turnScope.querySelectorAll(
         "[data-testid='chat-turn-thinking'][role='status'], [data-test-id='chat-turn-thinking'][role='status']",
       )) {
-        if (isIgnoredOrHiddenNode(liveThink)) continue;
+        if (isIgnoredOrHiddenNode(liveThink) || isInsideCompletedThinkingSteps(liveThink)) continue;
         const label = (liveThink.textContent ?? "").replace(/\s+/g, " ").trim();
         if (label && FINISHED_THINKING_LABEL_RE.test(label)) continue;
         return true;
@@ -447,7 +471,7 @@ export function hasActiveThinkingOrToolCall(
         "[data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='chat-turn-thinking'] button, [data-test-id='chat-turn-thinking'] button, model-thoughts button, thinking-overlay button, thought-header, [class*='thoughts-header' i], [class*='thought-header' i], [class*='thinking-header' i], button, [role='button'], span, div",
       )) {
         if (el.childElementCount > 6) continue;
-        if (isInsideMarkdownBody(el)) continue;
+        if (isInsideMarkdownBody(el) || isInsideCompletedThinkingSteps(el)) continue;
         if (!textIndicatesActiveThinking(el.textContent)) continue;
         if (isIgnoredOrHiddenNode(el)) continue;
         return true;
@@ -642,7 +666,7 @@ export function hasRunningSubagents(
           continue;
         }
         if (!isProgressElement(sp)) continue;
-        if (isIgnoredOrHiddenNode(sp)) continue;
+        if (isInsideCompletedThinkingSteps(sp) || isIgnoredOrHiddenNode(sp)) continue;
         return true;
       }
     } catch {
@@ -658,7 +682,7 @@ export function hasRunningSubagents(
 
     for (const el of candidates) {
       if (el.childElementCount > 4) continue;
-      if (isInsideMarkdownBody(el)) continue;
+      if (isInsideMarkdownBody(el) || isInsideCompletedThinkingSteps(el)) continue;
       const text = el.textContent;
       if (!text || text.length > 200 || !SUBAGENT_TEXT_HINT_RE.test(text)) continue;
       if (!textIndicatesSubagentsRunning(text)) continue;

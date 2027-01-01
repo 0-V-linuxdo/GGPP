@@ -5403,4 +5403,41 @@ process.exit(0);
     expect(src).toContain("detectInlineEditSubmitClick");
     expect(src).toContain("detectModelRedoClick");
   });
+
+  test("never spawns a runaway running timer (1h 6m 34s) on a settled historical Legacy Angular turn (.thinking-header.done + message-actions + 20h-old start)", async () => {
+    const { findThinkingAnchor } = await import("./helpers");
+    const doneHdr: any = {
+      tagName: "DIV",
+      className: "thinking-header clickable done ng-star-inserted",
+      classList: { contains: (c: string) => c === "done" || c === "thinking-header" },
+      textContent: "Identified and resolved hidden system vulnerabilities across management processes.",
+      getAttribute: (k: string) =>
+        k === "aria-label"
+          ? "Identified and resolved hidden system vulnerabilities across management processes."
+          : null,
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    };
+    const activeHdr: any = {
+      ...doneHdr,
+      className: "thinking-header clickable ng-star-inserted",
+      classList: { contains: (c: string) => c === "thinking-header" },
+      textContent: "Thinking it through...",
+    };
+    const doneRoot: any = {
+      querySelector: (sel: string) => (sel.includes("thinking-header") && !sel.includes("button") ? doneHdr : null),
+      querySelectorAll: () => [],
+    };
+    const activeRoot: any = {
+      querySelector: (sel: string) => (sel.includes("thinking-header") && !sel.includes("button") ? activeHdr : null),
+      querySelectorAll: () => [],
+    };
+    expect(findThinkingAnchor(doneRoot)).toEqual({ el: doneHdr, mode: "inside", isThinking: false });
+    expect(findThinkingAnchor(activeRoot)).toEqual({ el: activeHdr, mode: "inside", isThinking: true });
+
+    const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "./index.ts"), "utf8");
+    expect(src).toContain("isSettledHistoricalResponse");
+    expect(src).toContain("isAncientStampedTurn");
+  });
 });

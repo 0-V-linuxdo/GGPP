@@ -6,6 +6,7 @@ import {
   findSidebarRowForConversation,
   normalizeConversationId,
   readRelayConversationState,
+  responseIsTrulyFinalized,
   rowShowsNativeSpinner,
   sameConversationId,
 } from "../gemini/generationState";
@@ -2062,10 +2063,31 @@ export default definePlugin({
       if (activeKey && k === activeKey) {
         if (hasForegroundPendingConsent()) return "flag";
         const turnModeWithStreamHook = getWaitMode() === "turn" && typeof gemini.isReplyStreaming === "function";
+        const activeTail = gemini.qa(gemini.SEL.modelResponse).pop() ?? null;
+        const activeUsers = gemini.qa(gemini.SEL.userQuery);
+        const activeLastUser = activeUsers[activeUsers.length - 1] ?? null;
+        const activeTailBeforeUser = Boolean(
+          activeTail &&
+            activeLastUser &&
+            (activeLastUser.textContent ?? "").trim().length > 0 &&
+            typeof activeTail.compareDocumentPosition === "function" &&
+            (activeTail.compareDocumentPosition(activeLastUser) & 4) !== 0,
+        );
+        const activeTailFinalized =
+          !!activeTail &&
+          !activeTailBeforeUser &&
+          responseIsTrulyFinalized(
+            activeTail,
+            gemini.SEL.responseActions,
+            gemini.SEL.error,
+            gemini.SEL.conversationTurn,
+          );
         if (
           isActiveBusy() ||
           isConvHoldingSynthesis(k) ||
-          (!turnModeWithStreamHook && (relayState === "running" || (row && rowHasNativeGeneratingSpinner(row))))
+          (!turnModeWithStreamHook &&
+            !activeTailFinalized &&
+            (relayState === "running" || (row && rowHasNativeGeneratingSpinner(row))))
         ) {
           return "live";
         }

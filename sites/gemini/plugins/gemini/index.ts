@@ -2962,6 +2962,23 @@ export default definePlugin({
       }
       const activeRowSpinner =
         !!route.conversationId && rowShowsGeneratingActivity(findConversationRow(route.conversationId), route.conversationId);
+      const contentUsersForGen = qa(SEL.userQuery).filter(hasUserPromptContent);
+      const latestUserForGen = contentUsersForGen[contentUsersForGen.length - 1] ?? null;
+      const tailIsBeforeLatestUserForGen = Boolean(
+        curTailResp &&
+          latestUserForGen &&
+          typeof curTailResp.compareDocumentPosition === "function" &&
+          (curTailResp.compareDocumentPosition(latestUserForGen) & 4) !== 0,
+      );
+      const hasRecentImmediateSendForGen =
+        (sentAt > 0 && nowMs - sentAt <= 8_000) || (turnRestartedAt > 0 && nowMs - turnRestartedAt <= 8_000);
+      const tailRespFinalized =
+        !!curTailResp &&
+        !tailIsBeforeLatestUserForGen &&
+        !hasRecentImmediateSendForGen &&
+        responseIsTrulyFinalized(curTailResp, SEL.responseActions, SEL.error, SEL.conversationTurn);
+      const effectiveRowSpinnerForSubagents =
+        activeRowSpinner && (!tailRespFinalized || (!!subagentLaunchResp && curTailResp === subagentLaunchResp));
       const recentSubagentTransition =
         sawSubagentsInTurn || (lastSubagentsRunningAt > 0 && nowMs - lastSubagentsRunningAt <= 20_000);
       const completedAwaiting =
@@ -2973,7 +2990,7 @@ export default definePlugin({
           errorSel: SEL.error,
           subagentLaunchResp,
           recentTransition: recentSubagentTransition,
-          rowHasNativeSpinner: activeRowSpinner,
+          rowHasNativeSpinner: effectiveRowSpinnerForSubagents,
           completedSeenAt: subagentCompletedSeenAt || undefined,
           now: nowMs,
         });
@@ -3005,9 +3022,6 @@ export default definePlugin({
         errorSel: SEL.error,
         hasPromptContent: hasUserPromptContent,
       });
-      const tailRespFinalized =
-        !!curTailResp &&
-        responseIsTrulyFinalized(curTailResp, SEL.responseActions, SEL.error, SEL.conversationTurn);
       const replyStreaming =
         hasStop ||
         hasActiveThinking ||
@@ -3017,10 +3031,18 @@ export default definePlugin({
         hasStop ||
         subagentsRunning ||
         hasActiveThinking ||
-        activeRowSpinner ||
+        (activeRowSpinner && !tailRespFinalized) ||
         hasLiveSteer;
-      syncSubagentWorkflowState(nowMs, subagentsRunning, rawActive, activeRowSpinner);
+      syncSubagentWorkflowState(nowMs, subagentsRunning, rawActive, activeRowSpinner && !tailRespFinalized);
       const active = rawActive || completedAwaiting;
+      if (
+        !active &&
+        tailRespFinalized &&
+        route.conversationId &&
+        startedAtByConv.has(route.conversationId)
+      ) {
+        startedAtByConv.delete(route.conversationId);
+      }
       return {
         active,
         rawActive,
@@ -3064,8 +3086,15 @@ export default definePlugin({
       }
       const nowMs = Date.now();
       const anchor = entry.completedSeenAt > 0 ? entry.completedSeenAt : entry.lastRunningAt;
+      const curTailForSynth = qa(SEL.modelResponse).pop() ?? null;
+      const curTailFinalizedForSynth =
+        !!curTailForSynth &&
+        (!entry.launchRespEl?.isConnected || curTailForSynth !== entry.launchRespEl) &&
+        responseIsTrulyFinalized(curTailForSynth, SEL.responseActions, SEL.error, SEL.conversationTurn);
       const activeRowSpinner =
-        !!route.conversationId && rowShowsGeneratingActivity(findConversationRow(route.conversationId), route.conversationId);
+        !curTailFinalizedForSynth &&
+        !!route.conversationId &&
+        rowShowsGeneratingActivity(findConversationRow(route.conversationId), route.conversationId);
       const relayRunning =
         activeRowSpinner ||
         (!!route.conversationId &&
@@ -3666,8 +3695,32 @@ export default definePlugin({
       }
       if (now) recordSubagentState(subagentsRunning);
       if (now === generating) {
-        if (now) sampleActiveTurnProgress();
-        if (now && route.conversationId !== generatingIn && generatingIn !== null) leave();
+        if (now) {
+          sampleActiveTurnProgress();
+          if (route.conversationId !== generatingIn && generatingIn !== null) leave();
+        } else if (
+          route.conversationId &&
+          startedAtByConv.has(route.conversationId) &&
+          !(sentAt > 0 && Date.now() - sentAt <= 15_000) &&
+          !(turnRestartedAt > 0 && Date.now() - turnRestartedAt <= 15_000)
+        ) {
+          const idleTail = qa(SEL.modelResponse).pop() ?? null;
+          const idleUsers = qa(SEL.userQuery).filter(hasUserPromptContent);
+          const idleLastUser = idleUsers[idleUsers.length - 1] ?? null;
+          const idleTailBeforeUser = Boolean(
+            idleTail &&
+              idleLastUser &&
+              typeof idleTail.compareDocumentPosition === "function" &&
+              (idleTail.compareDocumentPosition(idleLastUser) & 4) !== 0,
+          );
+          if (
+            idleTail &&
+            !idleTailBeforeUser &&
+            responseIsTrulyFinalized(idleTail, SEL.responseActions, SEL.error, SEL.conversationTurn)
+          ) {
+            startedAtByConv.delete(route.conversationId);
+          }
+        }
         return;
       }
       generating = now;
@@ -3907,8 +3960,7 @@ export default definePlugin({
         !!armedLast &&
         responseIsTrulyFinalized(armedLast, SEL.responseActions, SEL.error, SEL.conversationTurn) &&
         (!sawSubagentsInTurn || armedLast !== subagentLaunchResp) &&
-        !armedCompletedAwaiting &&
-        !armedRowSpinner;
+        !armedCompletedAwaiting;
       const armedSnapshot = armedAlreadyFinalized
         ? (() => {
             const lastText = messageText(armedLast, "model");

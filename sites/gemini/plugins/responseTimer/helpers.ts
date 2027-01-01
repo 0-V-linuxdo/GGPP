@@ -344,17 +344,21 @@ export function formatElapsed(ms: number, showTenths = true): string {
 
 export function findThinkingAnchor(root: ParentNode | null | undefined): ThinkingAnchor | null {
   if (!root || typeof root.querySelector !== "function") return null;
+  const isCompletedThinkingNode = (el: HTMLElement): boolean =>
+    Boolean(el.classList?.contains?.("done") || el.closest?.(".thinking-header.done"));
 
   for (const sel of THINKING_BUTTON_SELECTORS) {
     const el = root.querySelector<HTMLElement>(sel);
     if (!el) continue;
-    if (!hasOfficialThinkingDuration(el)) return { el, mode: "after", isThinking: true };
+    if (!hasOfficialThinkingDuration(el)) {
+      return { el, mode: "after", isThinking: !isCompletedThinkingNode(el) };
+    }
     if (typeof root.querySelectorAll === "function") {
       try {
         const matches = root.querySelectorAll<HTMLElement>(sel);
         for (let i = 0; i < matches.length; i++) {
           if (matches[i] !== el && !hasOfficialThinkingDuration(matches[i])) {
-            return { el: matches[i], mode: "after", isThinking: true };
+            return { el: matches[i], mode: "after", isThinking: !isCompletedThinkingNode(matches[i]) };
           }
         }
       } catch {
@@ -366,14 +370,14 @@ export function findThinkingAnchor(root: ParentNode | null | undefined): Thinkin
     const el = root.querySelector<HTMLElement>(sel);
     if (!el) continue;
     if (!containerHasOfficialThinkingDurationButton(el)) {
-      return { el, mode: "inside", isThinking: true };
+      return { el, mode: "inside", isThinking: !isCompletedThinkingNode(el) };
     }
     if (typeof root.querySelectorAll === "function") {
       try {
         const matches = root.querySelectorAll<HTMLElement>(sel);
         for (let i = 0; i < matches.length; i++) {
           if (matches[i] !== el && !containerHasOfficialThinkingDurationButton(matches[i])) {
-            return { el: matches[i], mode: "inside", isThinking: true };
+            return { el: matches[i], mode: "inside", isThinking: !isCompletedThinkingNode(matches[i]) };
           }
         }
       } catch {

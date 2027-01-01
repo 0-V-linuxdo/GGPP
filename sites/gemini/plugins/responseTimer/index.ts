@@ -1670,8 +1670,52 @@ export default definePlugin({
       return kids.some((c) => typeof c?.className === "string" && c.className.includes(TIMER_BADGE_CLASS) && (c.dataset?.state === "done" || c.getAttribute?.("data-state") === "done"));
     };
 
+    const isAncientStampedTurn = (el: HTMLElement | null | undefined, now: number): boolean => {
+      if (!el) return false;
+      const rawDs = Number(el.dataset?.ggppStartMs);
+      return (
+        Number.isFinite(rawDs) &&
+        rawDs > 100_000_000_000 &&
+        rawDs <= now + 5_000 &&
+        now - rawDs > MAX_RUNNING_AGE_MS
+      );
+    };
+
+    const isSettledHistoricalResponse = (
+      el: HTMLElement | null | undefined,
+      convSendAt: number,
+      now: number,
+      cKey: string,
+    ): boolean => {
+      if (!el || isStaleBeforeLatestUser(el)) return false;
+      const snap = readIslandElementTurnSnapshot(el);
+      if (snap?.isActivelyStreaming) return false;
+      const rFloor = restartFloorFor(cKey);
+      if (
+        (convSendAt > 0 && now - convSendAt <= 15_000) ||
+        (rFloor > 0 && now - rFloor <= 15_000)
+      ) {
+        return false;
+      }
+      if (isAncientStampedTurn(el, now)) return true;
+      if (snap?.isTerminal === false) return false;
+      const hasFinal = responseHasFinalChrome(
+        el,
+        gemini.SEL?.responseActions ?? "message-actions",
+        gemini.SEL?.error ?? ".error-message",
+        gemini.SEL?.conversationTurn,
+      );
+      if (!hasFinal) return false;
+      const searchRoot = findAnchorSearchRoot(el);
+      const anchor =
+        findThinkingAnchor(el) ?? (searchRoot !== el ? findThinkingAnchor(searchRoot) : null);
+      return !anchor?.isThinking;
+    };
+
     const pickLiveTargetResponse = (responses: HTMLElement[], allowCompletedResume = false): HTMLElement | null => {
       const cid = gemini.route().conversationId;
+      const cKey = bucketOf(cid);
+      const now = Date.now();
       for (let i = responses.length - 1; i >= 0; i--) {
         if (isStaleBeforeLatestUser(responses[i])) continue;
         const snap = readIslandElementTurnSnapshot(responses[i]);
@@ -1684,7 +1728,8 @@ export default definePlugin({
       if (cid && tailSnap?.conversationId && !sameConversationId(tailSnap.conversationId, cid)) return null;
       if (isStaleBeforeLatestUser(tail)) return null;
       if (!allowCompletedResume && tailSnap?.isTerminal === true && !tailSnap?.isActivelyStreaming) return null;
-      if (!allowCompletedResume && sendAtFor(bucketOf(cid)) > 0 && hasDoneBadgeOnResponse(tail)) return null;
+      if (!allowCompletedResume && isSettledHistoricalResponse(tail, sendAtFor(cKey), now, cKey)) return null;
+      if (!allowCompletedResume && sendAtFor(cKey) > 0 && hasDoneBadgeOnResponse(tail)) return null;
       return tail;
     };
 
@@ -1877,6 +1922,20 @@ export default definePlugin({
       // Re-anchor / mount badge onto the active response's thinking header (or post-thinking subsequent slot once official duration appears)
       const hostResp = active.targetEl;
       if (hostResp) {
+        if (
+          !active.postThinking &&
+          isSettledHistoricalResponse(hostResp, sendAtFor(active.convKey), now, active.convKey) &&
+          (isAncientStampedTurn(hostResp, now) || !gemini.isGenerating())
+        ) {
+          clearTimerInterval(active);
+          active.badge.remove();
+          cleanupEmptyFallbackSlot(hostResp);
+          runningByConv.delete(active.convKey);
+          writeSessionConvStateCache();
+          active = null;
+          restoreCompletedBadges();
+          return;
+        }
         const searchRoot = findAnchorSearchRoot(hostResp);
         const officialOnHost = findOfficialThinkingDurationAnchor(searchRoot);
         const unfinishedThinkingOnHost =
@@ -2051,7 +2110,8 @@ export default definePlugin({
       const connectedOptTarget =
         opts?.targetEl &&
         opts.targetEl.isConnected !== false &&
-        !isStaleBeforeLatestUser(opts.targetEl)
+        !isStaleBeforeLatestUser(opts.targetEl) &&
+        (allowResumePre || !isSettledHistoricalResponse(opts.targetEl, convSendAt, now, cKey))
           ? opts.targetEl
           : null;
       const targetEl = connectedOptTarget ?? pickLiveTargetResponse(responses, allowResumePre);
@@ -2064,10 +2124,15 @@ export default definePlugin({
       ) {
         const rawTailSnap = readIslandElementTurnSnapshot(rawTail);
         if (
-          rawTailSnap?.isTerminal === true &&
-          !rawTailSnap?.isActivelyStreaming &&
-          !(convSendAt > 0 && now - convSendAt <= 15_000)
+          (rawTailSnap?.isTerminal === true &&
+            !rawTailSnap?.isActivelyStreaming &&
+            !(convSendAt > 0 && now - convSendAt <= 15_000)) ||
+          isSettledHistoricalResponse(rawTail, convSendAt, now, cKey)
         ) {
+          if (runningByConv.has(cKey)) {
+            runningByConv.delete(cKey);
+            writeSessionConvStateCache();
+          }
           return;
         }
       }
