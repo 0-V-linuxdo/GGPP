@@ -1,30 +1,25 @@
-## 0.2.333
+## 0.2.334
 
 ### Improved
 
-- **Borderless Editorial Changelog Typography & Slim Shadow-DOM Scrollbar (`Updates`, `Update UI`)**: Redesign the What's New modal with an open, zero-divider editorial layout and a custom slim pill scrollbar inside the Shadow DOM host.
-  - **Zero Nested Borders or Divider Lines**: Separate outcome headlines, inline tonal scope chips, body descriptions, and sub-points purely through whitespace and typographic contrast without card frames or horizontal rules.
-  - **Theme-Matched Slim Modal Scrollbar**: Inherit active light/dark `color-scheme` on `uspp-root` and style `.uspp-modal-body` with a `3px` inset rounded scrollbar thumb over a transparent track.
+- **Structured Release Notes & Single-Level Hairline Dividers (`Updates`, `Update UI`)**: Organize changelog entries into clean editorial rows separated by single-level hairline dividers, pairing a sticky underline category tab bar with eyebrow metadata, full-width headlines, and accent-bordered detail lists.
+  - **Underline Category Tab Bar & Single-Plane Item Dividers**: Replace nested card boxes and stacked section borders with an underline tab bar anchored by one header hairline and subtle row dividers between items.
+  - **Three-Tier Item Anatomy**: Separate each note into an eyebrow row (semantic badge + module scopes), a full-width outcome headline, and calm summary prose with left-accented sub-points.
 
 ### Fixed
 
-- **Replace Neon-Green Toast Dot with Official GG++ Brand Mark & First-Frame Catch-Up (`Notify`, `Update UI`)**: Render GG++'s official gradient sparkle vector icon in the update toast header with two-tier headline + summary rows, and re-emit unmounted first-frame notifications across post-paint frames.
-
-## 0.2.332
-
-### Improved
-
-- **Structured Changelog Item Decomposition (`Updates`, `Update UI`)**: Decompose release notes into outcome headlines, module scope tags, and structured detail points.
+- **Aligned Two-Column Update Toast & Official Brand Sparkle Mark (`Notify`, `Update UI`)**: Replace the neon-green status dot with GG++'s gradient sparkle icon, align toast preview rows on a uniform two-column badge-and-headline grid above a crisp footer divider, and re-emit unmounted first-frame notifications across post-paint frames.
+- **Slim Theme-Matched Scrollbar Inside Shadow-DOM Modals (`Modal`, `Styles`)**: Propagate the active light/dark `color-scheme` into `<uspp-ggpp-root>` and render a `3px` translucent pill scrollbar thumb over a transparent track so dark modals never fall back to a thick light-grey native scrollbar.
 
 ## 0.2.331
 
 ### Added
 
-- **Categorized In-App Changelog & Interactive Category Filter (`Updates`, `Settings`)**: Group release notes into semantic categories (`New`, `Improved`, `Perf`, `Fixed`, `Removed`) with an interactive category filter bar and a clickable `GG++ <version>` changelog trigger in the GG++ Settings sidebar.
+- **Categorized In-App Changelog & Interactive Category Filter (`Updates`, `Settings`)**: Group release notes into industry-standard semantic categories (`New`, `Improved`, `Perf`, `Fixed`, `Removed`, aligned with Keep a Changelog and modern in-app What's New UIs) with high-contrast WCAG-compliant color badges, an interactive category filter bar (`All` / `New` / `Improved` / `Perf` / `Fixed`), and a clickable `GG++ <version>` footer button in the GG++ Settings sidebar to open the changelog anytime.
 
 ### Improved
 
-- **Keep-a-Changelog Build Parser & Tri-Locale Labels (`Update UI`, `Build`)**: Support `### Added` / `### Improved` / `### Performance` / `### Fixed` / `### Removed` Markdown sections alongside nested sub-bullets, and localize all changelog labels across English, Simplified Chinese, and Traditional Chinese.
+- **Semantic Category Pills in Post-Update Toasts & Structured Sub-Bullet Hierarchy (`Update UI`, `Build`)**: Lead every post-update notification bullet with its localized semantic category pill (`New` / `Improved` / `Perf` / `Fixed`), upgrade the `CHANGELOG.md` build parser to support Keep a Changelog `### Added` / `### Improved` / `### Performance` / `### Fixed` / `### Removed` sections alongside nested sub-bullets (eliminating flattened bodyless headings with trailing colons), and localize all changelog labels across English, Simplified Chinese, and Traditional Chinese.
 
 ## 0.2.330
 
