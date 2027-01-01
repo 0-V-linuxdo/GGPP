@@ -1313,7 +1313,7 @@ export default definePlugin({
             const chipsSatisfied =
               bindRes.usedChips &&
               bindRes.boundCount >= acMissingForQueue.length &&
-              (!expectedBodyText || normalizeText(gemini.editorText()).includes(expectedBodyText));
+              (!expectedBodyText || normEditorText(gemini.editorText()).includes(expectedBodyText));
             if (editorHasExpectedText() || chipsSatisfied) {
               if (isRichComposerEditor()) await sleep(60);
               return;

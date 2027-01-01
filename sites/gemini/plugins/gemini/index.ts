@@ -2323,6 +2323,22 @@ export default definePlugin({
     /** Conversation the in-flight reply belongs to. */
     let generatingIn: string | null = null;
     let generatingTitle = "";
+    let sentAt = 0;
+    let lastSentConvId: string | null = null;
+    let lastInteractedModelEl: HTMLElement | null = null;
+    let pendingInlineEditCandidate: {
+      userEl: HTMLElement;
+      inputEl: HTMLElement;
+      touchedAt: number;
+    } | null = null;
+    let lastTurnRestartAt = 0;
+    let emitTurnRestartHook:
+      | ((
+          reason: TurnRestartReason,
+          opts?: { userEl?: HTMLElement | null; modelEl?: HTMLElement | null; startedAt?: number },
+        ) => void)
+      | null = null;
+    const away = new Map<string, AwayEntry>();
     /** Per-conversation generation start times preserved across chat switches and mid-turn page reloads. */
     const SESSION_ACTIVE_STARTS_KEY = "ggpp:gemini:active-starts:v1";
     const MAX_PERSISTED_ACTIVE_START_AGE_MS = 6 * 60 * 60_000;
@@ -2971,7 +2987,7 @@ export default definePlugin({
           (curTailResp.compareDocumentPosition(latestUserForGen) & 4) !== 0,
       );
       const hasRecentImmediateSendForGen =
-        (sentAt > 0 && nowMs - sentAt <= 8_000) || (turnRestartedAt > 0 && nowMs - turnRestartedAt <= 8_000);
+        (sentAt > 0 && nowMs - sentAt <= 8_000) || (lastTurnRestartAt > 0 && nowMs - lastTurnRestartAt <= 8_000);
       const tailRespFinalized =
         !!curTailResp &&
         !tailIsBeforeLatestUserForGen &&
@@ -3138,10 +3154,11 @@ export default definePlugin({
       if (!genStateDirty && curHref === cachedGenHref && nowMs - cachedGenAt <= ttlMs) {
         return cachedGenState;
       }
+      const nextGenState = computeGeneratingState();
       genStateDirty = false;
       cachedGenAt = nowMs;
       cachedGenHref = curHref;
-      cachedGenState = computeGeneratingState();
+      cachedGenState = nextGenState;
       return cachedGenState;
     }
 
@@ -3503,20 +3520,6 @@ export default definePlugin({
       } satisfies ResponseEvent);
     };
 
-    let lastInteractedModelEl: HTMLElement | null = null;
-    let pendingInlineEditCandidate: {
-      userEl: HTMLElement;
-      inputEl: HTMLElement;
-      touchedAt: number;
-    } | null = null;
-    let lastTurnRestartAt = 0;
-    let emitTurnRestartHook:
-      | ((
-          reason: TurnRestartReason,
-          opts?: { userEl?: HTMLElement | null; modelEl?: HTMLElement | null; startedAt?: number },
-        ) => void)
-      | null = null;
-
     function checkGenerating() {
       checkRoute();
       const { active: now, rawActive, replyStreaming, subagentsRunning } = isGeneratingState();
@@ -3702,7 +3705,7 @@ export default definePlugin({
           route.conversationId &&
           startedAtByConv.has(route.conversationId) &&
           !(sentAt > 0 && Date.now() - sentAt <= 15_000) &&
-          !(turnRestartedAt > 0 && Date.now() - turnRestartedAt <= 15_000)
+          !(lastTurnRestartAt > 0 && Date.now() - lastTurnRestartAt <= 15_000)
         ) {
           const idleTail = qa(SEL.modelResponse).pop() ?? null;
           const idleUsers = qa(SEL.userQuery).filter(hasUserPromptContent);
@@ -4599,7 +4602,7 @@ export default definePlugin({
       watchers.clear();
     });
 
-    const responseId = (el: HTMLElement) => {
+    function responseId(el: HTMLElement) {
       const snap = readIslandElementTurnSnapshot(el);
       const raw =
         el.getAttribute("data-response-id") ||
@@ -4624,7 +4627,7 @@ export default definePlugin({
         "";
       const cleaned = raw.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "").trim();
       return cleaned || null;
-    };
+    }
 
     function messageEls(): HTMLElement[] {
       // Named Chat/Task hosts only. Extra custom children of .conversation-container
@@ -4714,7 +4717,6 @@ export default definePlugin({
      * connection, so a left chat's reply is done once that stream goes quiet: no data mentioning the
      * chat (or, if ids can't be seen, no data at all) for QUIET_MS.
      */
-    const away = new Map<string, AwayEntry>();
     const QUIET_MS = 2000;
     /** After the reply request ends, wait this long for Gemini to retry before calling the reply done. */
     const CONFIRM_MS = 1000;
@@ -4742,8 +4744,9 @@ export default definePlugin({
     const hasInFlightFor = (id: string) =>
       [...requests.values()].some((rid) => sameConversationId(rid, id)) ||
       [...streams.keys()].some((sid) => sameConversationId(sid, id));
-    const findConversationRow = (id: string) =>
-      (findSidebarRowForConversation(qa(SEL.conversationRow), id, SEL.conversationLink) as HTMLElement | null) ?? null;
+    function findConversationRow(id: string) {
+      return (findSidebarRowForConversation(qa(SEL.conversationRow), id, SEL.conversationLink) as HTMLElement | null) ?? null;
+    }
     const checkAway = () => {
       if (away.size === 0) return;
       checkRoute();
@@ -4824,8 +4827,6 @@ export default definePlugin({
       findConversationRow(id)?.querySelector(SEL.conversationTitle)?.textContent?.trim();
     // Gemini also opens short processSession requests that are not replies (e.g. on page load). Only a
     // request that starts right after you send, or while a reply is on screen, is treated as a reply.
-    let sentAt = 0;
-    let lastSentConvId: string | null = null;
     const snapshotAndRecordSendBreadcrumb = (promptOverride?: string) => {
       try {
         const activeCid = parseRoute().conversationId;
@@ -5243,6 +5244,27 @@ export default definePlugin({
       { capture: true, signal: ctx.signal },
     );
 
+    const isPreSendRewritePending = (edTarget: HTMLElement | null): boolean => {
+      const cidNow = parseRoute().conversationId;
+      const convKeyNow = normalizeConversationId(cidNow) ?? cidNow ?? "new";
+      const curDraft = extractEditorText(edTarget ?? editor());
+      const curTrim = curDraft.trim();
+      const ciApiNow = ctx.tryUse?.<{ apply?: (raw: string, k?: string) => string }>("customInstructions");
+      const ciExpanded = ciApiNow?.apply ? ciApiNow.apply(curTrim, convKeyNow) : curTrim;
+      if (ciExpanded !== curTrim) return true;
+      const acApiNow = ctx.tryUse?.<{
+        getForConversation?: (k?: string) => string[];
+        apply?: (raw: string, k?: string) => string;
+      }>("autoConnectors");
+      const acList = acApiNow?.getForConversation?.(convKeyNow) ?? [];
+      if (acList.length > 0 && acApiNow?.apply) {
+        const compCheck = (edTarget ?? editor())?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
+        if (!curTrim && !composerHasStagedAttachments(compCheck)) return false;
+        return acApiNow.apply(ciExpanded, convKeyNow) !== ciExpanded;
+      }
+      return false;
+    };
+
     document.addEventListener(
       "keydown",
       (e) => {
@@ -5350,24 +5372,7 @@ export default definePlugin({
               }>("betterQueue")
               ?.shouldInterceptSubmit?.({ altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey }),
           );
-          const preSendRewriteNeeded = (() => {
-            const cidNow = parseRoute().conversationId;
-            const convKeyNow = normalizeConversationId(cidNow) ?? cidNow ?? "new";
-            const curDraft = extractEditorText(edNow ?? editor());
-            const curTrim = curDraft.trim();
-            const ciApiNow = ctx.tryUse?.<{ apply?: (raw: string, k?: string) => string }>("customInstructions");
-            const ciExpanded = ciApiNow?.apply ? ciApiNow.apply(curTrim, convKeyNow) : curTrim;
-            if (ciExpanded !== curTrim) return true;
-            const acApiNow = ctx.tryUse?.<{
-              getForConversation?: (k?: string) => string[];
-              apply?: (raw: string, k?: string) => string;
-            }>("autoConnectors");
-            const acList = acApiNow?.getForConversation?.(convKeyNow) ?? [];
-            if (acList.length > 0 && acApiNow?.apply) {
-              return acApiNow.apply(ciExpanded, convKeyNow) !== ciExpanded;
-            }
-            return false;
-          })();
+          const preSendRewriteNeeded = isPreSendRewritePending(edNow);
           if (
             e.isTrusted &&
             isCmdOrCtrlEnter &&
@@ -5386,7 +5391,11 @@ export default definePlugin({
             e.preventDefault();
             e.stopPropagation();
             e.stopImmediatePropagation();
-            if (steerBtn && !preSendRewriteNeeded && (hasComposerEditorContent(edNow) || composerHasStagedAttachments(compNow))) {
+            // `document` capture `keydown` runs strictly after `window` capture `keydown` (`BetterQueue`,
+            // `CustomInstructions`, `AutoConnectors`). Reaching here with `!e.defaultPrevented` means no
+            // `window` capture rewrite plugin intercepted the key, so click `steerBtn` directly instead
+            // of dropping `Cmd+Enter` / `Ctrl+Enter` into a no-op dead zone.
+            if (steerBtn && (hasComposerEditorContent(edNow) || composerHasStagedAttachments(compNow))) {
               snapshotAndRecordSendBreadcrumb();
               ctx.emit("gemini:send");
               steerBtn.click();
@@ -5400,9 +5409,9 @@ export default definePlugin({
             !isAwaitingSubagentSynthesis() &&
             !e.altKey &&
             !betterQueueShouldIntercept &&
-            !preSendRewriteNeeded &&
             !isMentionMenuOpenNow() &&
-            ((composerHasStagedAttachments(compNow) &&
+            ((!preSendRewriteNeeded &&
+              composerHasStagedAttachments(compNow) &&
               (!hasComposerEditorContent(edNow) || composerHasPendingAttachmentUpload(compNow))) ||
               (isCmdOrCtrlEnter && (hasComposerEditorContent(edNow) || composerHasStagedAttachments(compNow))))
           ) {
@@ -5465,6 +5474,7 @@ export default definePlugin({
           if (
             !e.defaultPrevented &&
             !betterQueueShouldIntercept &&
+            !preSendRewriteNeeded &&
             !isMentionMenuOpenNow() &&
             !isRewritingBeforeSend() &&
             (hasComposerEditorContent(edNow) || composerHasStagedAttachments(compNow) || composerHasQuoteBanner(compNow))
@@ -5473,6 +5483,8 @@ export default definePlugin({
           }
           if (
             !generating &&
+            !betterQueueShouldIntercept &&
+            !preSendRewriteNeeded &&
             !isMentionMenuOpenNow() &&
             (hasComposerEditorContent(edNow) || composerHasStagedAttachments(compNow) || composerHasQuoteBanner(compNow))
           ) {
@@ -5514,13 +5526,17 @@ export default definePlugin({
         const btn = targetEl?.closest?.<HTMLElement>(SEL.sendButton);
         const betterQueueInterceptClick = Boolean(
           ctx
-            .tryUse?.<{ shouldInterceptSubmit?: (opts?: { altKey?: boolean }) => boolean }>("betterQueue")
-            ?.shouldInterceptSubmit?.({ altKey: e.altKey }),
+            .tryUse?.<{
+              shouldInterceptSubmit?: (opts?: { altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }) => boolean;
+            }>("betterQueue")
+            ?.shouldInterceptSubmit?.({ altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey }),
         );
+        const preSendClickRewriteNeeded = btn ? isPreSendRewritePending(editor()) : false;
         if (
           btn &&
           !e.defaultPrevented &&
           !betterQueueInterceptClick &&
+          !preSendClickRewriteNeeded &&
           !isRewritingBeforeSend() &&
           !(btn as HTMLButtonElement).disabled &&
           btn.getAttribute("aria-disabled") !== "true" &&
@@ -5531,6 +5547,9 @@ export default definePlugin({
         if (generating) return;
         if (
           btn &&
+          !e.defaultPrevented &&
+          !betterQueueInterceptClick &&
+          !preSendClickRewriteNeeded &&
           !(btn as HTMLButtonElement).disabled &&
           btn.getAttribute("aria-disabled") !== "true" &&
           !/\bsteer\b|引导|引導/i.test(

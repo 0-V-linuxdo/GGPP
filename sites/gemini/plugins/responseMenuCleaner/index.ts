@@ -779,7 +779,7 @@ export default definePlugin({
       }
       if (!isFallbackBar) {
         syncMoreTriggerVisibility(bar, owner);
-        syncInlineWrapperForBtn(findMoreButton(bar));
+        syncInlineWrapperForBtn(findBarMoreTrigger(bar));
       }
     }
 
@@ -819,7 +819,7 @@ export default definePlugin({
         }
         if (!isFallbackBar) {
           syncMoreTriggerVisibility(bar, owner);
-          syncInlineWrapperForBtn(findMoreButton(bar));
+          syncInlineWrapperForBtn(findBarMoreTrigger(bar));
         }
       }
 

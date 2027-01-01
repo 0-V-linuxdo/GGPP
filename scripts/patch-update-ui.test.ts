@@ -186,6 +186,35 @@ describe("update notification & changelog UI patch", () => {
     expect(js).toContain("runForegroundUpdateToast");
     expect(js).toContain("uspp-ggpp-root { position: fixed; inset: 0; z-index: 2147483500; pointer-events: none; }");
     expect(js).toContain("--ggpp-notify-stack-offset");
+    expect(js).toContain("--uspp-ggpp-fg-warning:");
+    expect(js).toContain("--uspp-ggpp-fg-success:");
+    expect(js).toContain("--uspp-ggpp-notify-accent: var(--uspp-ggpp-fg-danger)");
+    expect(js).toContain("background: var(--uspp-ggpp-notify-accent)");
+  });
+
+  test("patchStylesCss maps semantic toast progress bars and hover borders across ERROR, WARNING, SUCCESS, and INFO", () => {
+    const rawCss = [
+      ":root{--uspp-button-ghost-hover:rgb(0 0 0 / .06);}",
+      ".dark{--uspp-button-ghost-hover:rgb(255 255 255 / .08);}",
+      "uspp-root { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; }",
+      ".uspp-notify-stack { position: fixed; right: 16px; bottom: 16px; z-index: 2147483600; display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100vw - 32px)); pointer-events: none; }",
+      ".uspp-notify { display: flex; align-items: flex-start; gap: 10px; padding: 10px 8px 10px 14px; border-radius: 14px; background: var(--uspp-surface-l2); color: var(--uspp-fg-primary); border: 1px solid var(--uspp-border-l2); box-shadow: 0 8px 32px rgb(0 0 0 / .3); font-size: 14px; pointer-events: auto; animation: uspp-fade .12s ease-out; }",
+      ".uspp-notify[data-clickable] { cursor: pointer; }",
+      '.uspp-notify[data-type="ERROR"] { border-color: var(--uspp-fg-danger); }',
+      ".uspp-notify-text { flex: 1; min-width: 0; }",
+      ".uspp-notify-title { font-weight: 600; }",
+      ".uspp-notify-body { color: var(--uspp-fg-secondary); font-size: 13px; margin-top: 2px; word-break: break-word; }",
+      ".uspp-changelog-notes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }",
+    ].join("\n");
+    const out = patchStylesCss(rawCss);
+    expect(out).toContain("--uspp-fg-warning:#e37400;--uspp-fg-success:#1e8e3e;");
+    expect(out).toContain("--uspp-fg-warning:#fdd663;--uspp-fg-success:#81c995;");
+    expect(out).toContain('.uspp-notify[data-type="ERROR"] { --uspp-notify-accent: var(--uspp-fg-danger); border-color: var(--uspp-fg-danger); }');
+    expect(out).toContain('.uspp-notify[data-type="ERROR"][data-clickable]:hover { border-color: var(--uspp-fg-danger); }');
+    expect(out).toContain('.uspp-notify[data-type="WARNING"], .uspp-notify[data-type="WARN"] { --uspp-notify-accent: var(--uspp-fg-warning);');
+    expect(out).toContain('.uspp-notify[data-type="SUCCESS"] { --uspp-notify-accent: var(--uspp-fg-success); }');
+    expect(out).toContain(".uspp-notify-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--uspp-notify-accent);");
+    expect(out).not.toContain("background: var(--uspp-accent); opacity: .7;");
   });
 
   test("patched afterStart defers update toast in hidden tabs and commits ggpp:updateToastShown only on DOM mount", () => {

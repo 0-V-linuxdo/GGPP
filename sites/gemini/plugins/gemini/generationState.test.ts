@@ -1866,4 +1866,139 @@ describe("v0.2.247: Neon Island Relay conversation state & premature CompleteToa
     expect(indexSrc).toContain("(activeRowSpinner && !tailRespFinalized)");
     expect(indexSrc).toContain("startedAtByConv.delete(route.conversationId)");
   });
+
+  it("enforces zero undeclared identifiers (TS2304/TS2552) and zero TDZ before-declaration accesses (TS2448/TS2454) across all runtime source files, and executes gemini plugin start() + generation probes without ReferenceError", async () => {
+    const ts = await import("typescript");
+    const repoRoot = resolve(HERE, "../../../..");
+    const configPath = resolve(repoRoot, "tsconfig.json");
+    const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
+    const parsed = ts.parseJsonConfigFileContent(configFile.config, ts.sys, repoRoot);
+    const runtimeFiles = parsed.fileNames.filter(
+      (f) => !f.endsWith(".test.ts") && !f.endsWith(".test.tsx") && !f.includes("/scripts/"),
+    );
+    const program = ts.createProgram(runtimeFiles, { ...parsed.options, noEmit: true });
+    const allowedUserscriptGlobals = new Set([
+      "GM",
+      "GM_mcp",
+      "GM_log",
+      "GM_info",
+      "unsafeWindow",
+      "exportFunction",
+      "cloneInto",
+    ]);
+    const fatalCodes = new Set([2304, 2552, 2448, 2454]);
+    const violations: string[] = [];
+    for (const sf of program.getSourceFiles()) {
+      if (sf.isDeclarationFile || sf.fileName.endsWith(".test.ts") || sf.fileName.endsWith(".test.tsx")) continue;
+      const diags = ts.getPreEmitDiagnostics(program, sf);
+      for (const d of diags) {
+        if (!fatalCodes.has(d.code)) continue;
+        const msg = ts.flattenDiagnosticMessageText(d.messageText, "\n");
+        const m = msg.match(/Cannot find name '([^']+)'/);
+        if (m && allowedUserscriptGlobals.has(m[1])) continue;
+        const pos = d.file && typeof d.start === "number" ? d.file.getLineAndCharacterOfPosition(d.start) : null;
+        const loc = pos ? `${sf.fileName}:${pos.line + 1}:${pos.character + 1}` : sf.fileName;
+        violations.push(`${loc} [TS${d.code}] ${msg}`);
+      }
+    }
+    expect(violations).toEqual([]);
+
+    // Runtime execution check of gemini/index.ts start(ctx) + isGenerating / isReplyStreaming / isAwaitingSubagentSynthesis
+    // in an isolated subprocess so globalThis.window/document mocks never race parallel test files.
+    const runtimeDriver = `
+      const mockLoc = { pathname: "/app/0f371bf16d2d0898", href: "https://gemini.google.com/app/0f371bf16d2d0898?hl=en", search: "?hl=en" };
+      const mockBody = {
+        classList: { contains: () => false, toggle: () => {} },
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      };
+      const mockDoc = {
+        readyState: "complete",
+        hidden: false,
+        visibilityState: "visible",
+        title: "test",
+        body: mockBody,
+        documentElement: {
+          dataset: {},
+          getAttribute: () => "dark",
+          classList: { contains: () => true, toggle: () => {} },
+          querySelector: () => null,
+          querySelectorAll: () => [],
+        },
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        createElement: () => ({
+          style: {},
+          classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false },
+          setAttribute: () => {},
+          getAttribute: () => null,
+          hasAttribute: () => false,
+          appendChild: () => {},
+          remove: () => {},
+          querySelector: () => null,
+          querySelectorAll: () => [],
+        }),
+      };
+      globalThis.location = mockLoc;
+      globalThis.document = mockDoc;
+      globalThis.window = {
+        location: mockLoc,
+        document: mockDoc,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        getComputedStyle: () => ({ display: "block", visibility: "visible", opacity: "1" }),
+      };
+      globalThis.MutationObserver = class { observe() {} disconnect() {} takeRecords() { return []; } };
+      globalThis.requestAnimationFrame = () => 1;
+      globalThis.cancelAnimationFrame = () => {};
+      const geminiMod = await import("./sites/gemini/plugins/gemini/index.ts");
+      const plugin = geminiMod.default;
+      let providedApi = null;
+      const ac = new AbortController();
+      plugin.ggDef.start({
+        signal: ac.signal,
+        settings: {},
+        on: () => () => {},
+        emit: () => {},
+        cleanup: () => {},
+        css: () => () => {},
+        provide: (_name, api) => { providedApi = api; },
+        setInterval: () => 1,
+        setTimeout: () => 1,
+        clearTimeout: () => {},
+        clearInterval: () => {},
+      });
+      const out = {
+        ok: Boolean(providedApi),
+        gen: providedApi.isGenerating(),
+        curGen: providedApi.isCurrentTurnGenerating(),
+        stream: providedApi.isReplyStreaming(),
+        awaitSynth: providedApi.isAwaitingSubagentSynthesis(),
+      };
+      ac.abort();
+      console.log(JSON.stringify(out));
+      process.exit(0);
+    `;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", runtimeDriver],
+      cwd: repoRoot,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const runtimeOut = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(runtimeOut).toEqual({
+      ok: true,
+      gen: false,
+      curGen: false,
+      stream: false,
+      awaitSynth: false,
+    });
+  });
 });

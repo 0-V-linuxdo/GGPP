@@ -1269,5 +1269,17 @@ describe("autoConnectors Island UI mention chip extraction", () => {
     expect(geminiSrc).toContain("!preSendRewriteNeeded &&");
     expect(geminiSrc).toContain("isCmdOrCtrlEnter");
     expect(geminiSrc).toContain("input-area-v2) button[aria-label*='Steer' i]");
+    // v0.2.325 regressions:
+    // 1) `isGeneratingState()` must compute `nextGenState` BEFORE clearing `genStateDirty`
+    expect(geminiSrc).toContain("const nextGenState = computeGeneratingState();\n      genStateDirty = false;");
+    // 2) `document`-capture `Cmd+Enter` live-steer branch must NOT block `steerBtn.click()` on `!preSendRewriteNeeded`
+    expect(geminiSrc).toContain("if (steerBtn && (hasComposerEditorContent(edNow) || composerHasStagedAttachments(compNow)))");
+    // 3) `document`-capture Send-button `click` in Gemini Core must yield `onSend()` & `scheduleBlurWhenComposerClears()` when `preSendClickRewriteNeeded`
+    expect(geminiSrc).toContain("const preSendClickRewriteNeeded = btn ? isPreSendRewritePending(editor()) : false;");
+    expect(geminiSrc).toContain("!preSendClickRewriteNeeded &&");
+    // 4) `suppressSpeculativeSendPointer` forwards `{ altKey, ctrlKey, metaKey }` and `inFlight` unlocks early after send settles
+    expect(acSrc).toContain("if (!inFlight && document.documentElement.dataset.ggppAcSending !== \"1\" && !computePendingRewrite(modOpts)) return;");
+    expect(ciSrc).toContain("if (!inFlight && document.documentElement.dataset.ggppCiSending !== \"1\" && !canInterceptNow(e.isTrusted, modOpts)) return;");
+    expect(acSrc).toContain("userInputSeq === myInputSeq &&\n              ((Date.now() < acceptEnd");
   });
 });

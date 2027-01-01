@@ -1,5 +1,5 @@
 import { definePlugin } from "../../shims/types";
-import {eventElement, h, icon, uid, sleep} from "../../../../src/lib/dom";
+import { eventElement, h, icon, isVisible, uid, sleep } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { extractConnectorsFromDom } from "../autoConnectConnector";
 import {
@@ -457,8 +457,9 @@ export default definePlugin({
             const acceptEnd = Date.now() + (hadAttachmentsBefore ? 2400 : 950);
             const hardUploadEnd = Date.now() + 4500;
             while (
-              (Date.now() < acceptEnd && (hasEditorText() || hasResidualAttachments())) ||
-              (hadAttachmentsBefore && Date.now() < hardUploadEnd && composerHasPendingAttachmentUpload(gemini.composer()))
+              userInputSeq === myInputSeq &&
+              ((Date.now() < acceptEnd && (hasEditorText() || hasResidualAttachments())) ||
+                (hadAttachmentsBefore && Date.now() < hardUploadEnd && composerHasPendingAttachmentUpload(gemini.composer())))
             ) {
               await sleep(25);
             }
@@ -491,10 +492,13 @@ export default definePlugin({
               ) {
                 gemini.setEditorText("");
                 const wipeEnd = Date.now() + 200;
-                while (Date.now() < wipeEnd && hasEditorText()) {
+                while (Date.now() < wipeEnd && userInputSeq === myInputSeq && hasEditorText()) {
                   await sleep(25);
                 }
               }
+            }
+            if (sendSeq === mySeq) {
+              inFlight = false;
             }
             let quotesClearedOnce = !hadNativeQuote;
             const dismissResidualQuote = () => {
@@ -582,10 +586,12 @@ export default definePlugin({
         } finally {
           rewriteGuard.release();
           endSilent?.();
-          delete document.documentElement.dataset.ggppRewriting;
-          delete document.documentElement.dataset.ggppCiSending;
-          bypass = false;
-          inFlight = false;
+          if (sendSeq === mySeq) {
+            delete document.documentElement.dataset.ggppRewriting;
+            delete document.documentElement.dataset.ggppCiSending;
+            bypass = false;
+            inFlight = false;
+          }
         }
       })();
       return true;
@@ -636,10 +642,23 @@ export default definePlugin({
           e.key !== "Enter" ||
           e.shiftKey ||
           e.altKey ||
+          e.repeat ||
           e.isComposing ||
           e.keyCode === 229 ||
           !isEligibleEnterTarget ||
-          isAnyMentionPopupVisible(document)
+          (() => {
+            const explicitHostSel =
+              "#at-mentions-v2-panel, .at-mentions-menu-redesign-panel, [data-test-id*='at-mention' i], [data-testid*='at-mention' i], [aria-label='Mentions' i], [aria-label='提及']";
+            const popups = Array.from(document.querySelectorAll<HTMLElement>("#at-mentions-v2-panel, .at-mentions-v2-panel, [id^='at-mentions-'], at-mentions-menu, at-mention-menu, mention-menu, .at-mentions-menu-redesign-panel, [role='listbox'], [role='menu']"));
+            const editorHasAt = /(?:^|\s)@[^\s@]*$/.test(gemini.editorText());
+            return popups.some(
+              (p) =>
+                isVisible(p) &&
+                (p.matches?.(explicitHostSel) || Boolean(p.closest?.(explicitHostSel))
+                  ? true
+                  : editorHasAt && isAnyMentionPopupVisible(p)),
+            );
+          })()
         ) {
           return;
         }
@@ -668,10 +687,15 @@ export default definePlugin({
     const suppressSpeculativeSendPointer = (e: Event) => {
       if (!e.isTrusted || e.defaultPrevented) return;
       if ("button" in e && typeof (e as MouseEvent).button === "number" && (e as MouseEvent).button !== 0) return;
-      if (shouldYieldToBetterQueue(Boolean((e as MouseEvent).altKey))) return;
+      const modOpts: SubmitModOpts = {
+        altKey: "altKey" in e && Boolean((e as MouseEvent).altKey),
+        ctrlKey: "ctrlKey" in e && Boolean((e as MouseEvent).ctrlKey),
+        metaKey: "metaKey" in e && Boolean((e as MouseEvent).metaKey),
+      };
+      if (shouldYieldToBetterQueue(modOpts)) return;
       const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
       if (!btn || !isMainComposerSendButton(btn)) return;
-      if (!inFlight && document.documentElement.dataset.ggppCiSending !== "1" && !canInterceptNow(e.isTrusted, Boolean((e as MouseEvent).altKey))) return;
+      if (!inFlight && document.documentElement.dataset.ggppCiSending !== "1" && !canInterceptNow(e.isTrusted, modOpts)) return;
       e.stopPropagation();
       e.stopImmediatePropagation();
     };

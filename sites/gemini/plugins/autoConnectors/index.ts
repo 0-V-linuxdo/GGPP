@@ -1818,8 +1818,9 @@ export default definePlugin({
             const acceptEnd = Date.now() + (hadAttachmentsBefore ? 2400 : 950);
             const hardUploadEnd = Date.now() + 4500;
             while (
-              (Date.now() < acceptEnd && (hasEditorText() || hasResidualAttachments())) ||
-              (hadAttachmentsBefore && Date.now() < hardUploadEnd && composerHasPendingAttachmentUpload(gemini.composer()))
+              userInputSeq === myInputSeq &&
+              ((Date.now() < acceptEnd && (hasEditorText() || hasResidualAttachments())) ||
+                (hadAttachmentsBefore && Date.now() < hardUploadEnd && composerHasPendingAttachmentUpload(gemini.composer())))
             ) {
               await sleep(25);
             }
@@ -1863,10 +1864,15 @@ export default definePlugin({
               ) {
                 gemini.setEditorText("");
                 const wipeEnd = Date.now() + 200;
-                while (Date.now() < wipeEnd && hasEditorText()) {
+                while (Date.now() < wipeEnd && userInputSeq === myInputSeq && hasEditorText()) {
                   await sleep(25);
                 }
               }
+            }
+            // Unlock `inFlight` immediately once the dispatched prompt has settled so rapid back-to-back
+            // `Cmd+Enter` / Send-button submissions are never ignored during cosmetic pill/quote cleanup.
+            if (sendSeq === mySeq) {
+              inFlight = false;
             }
             let quotesClearedOnce = !hadNativeQuote;
             const dismissResidualQuote = () => {
@@ -1955,10 +1961,12 @@ export default definePlugin({
         } finally {
           rewriteGuard.release();
           endSilent?.();
-          delete document.documentElement.dataset.ggppRewriting;
-          delete document.documentElement.dataset.ggppAcSending;
-          bypass = false;
-          inFlight = false;
+          if (sendSeq === mySeq) {
+            delete document.documentElement.dataset.ggppRewriting;
+            delete document.documentElement.dataset.ggppAcSending;
+            bypass = false;
+            inFlight = false;
+          }
         }
       })();
       return true;
@@ -2059,11 +2067,15 @@ export default definePlugin({
     const suppressSpeculativeSendPointer = (e: Event) => {
       if (!e.isTrusted || e.defaultPrevented) return;
       if ("button" in e && typeof (e as MouseEvent).button === "number" && (e as MouseEvent).button !== 0) return;
-      const altKey = Boolean((e as MouseEvent).altKey);
-      if (shouldYieldToBetterQueue(altKey)) return;
+      const modOpts: SubmitModOpts = {
+        altKey: "altKey" in e && Boolean((e as MouseEvent).altKey),
+        ctrlKey: "ctrlKey" in e && Boolean((e as MouseEvent).ctrlKey),
+        metaKey: "metaKey" in e && Boolean((e as MouseEvent).metaKey),
+      };
+      if (shouldYieldToBetterQueue(modOpts)) return;
       const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
       if (!btn || !isMainComposerSendButton(btn)) return;
-      if (!inFlight && document.documentElement.dataset.ggppAcSending !== "1" && !computePendingRewrite(altKey)) return;
+      if (!inFlight && document.documentElement.dataset.ggppAcSending !== "1" && !computePendingRewrite(modOpts)) return;
       e.stopPropagation();
       e.stopImmediatePropagation();
     };

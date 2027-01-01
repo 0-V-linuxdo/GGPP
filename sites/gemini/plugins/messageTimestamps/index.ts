@@ -112,6 +112,7 @@ export default definePlugin({
       HTMLElement,
       { width: number; layoutEpoch: number; stateKey: string; start?: number | null; endPx?: number; topPx?: number }
     >();
+    let lastAlignedColumn: { layoutEpoch: number; width: number; start: number } | null = null;
 
     const cleanUserText = (el: HTMLElement): string => {
       if (typeof el.cloneNode === "function") {
@@ -885,12 +886,19 @@ export default definePlugin({
       el: HTMLElement,
       isUser: boolean,
       activelyGenerating: boolean,
-    ): Array<{ el: HTMLElement; prop: string; val: string }> => {
+    ): { writes: Array<{ el: HTMLElement; prop: string; val: string }>; ready: boolean } => {
       const writes: Array<{ el: HTMLElement; prop: string; val: string }> = [];
+      let ready = true;
       if (!isUser) {
         const thoughtBtn = el.querySelector?.<HTMLElement>(
           "button[aria-expanded], [role='button'][aria-expanded], spark-thinking-steps .thinking-header, .thoughts-header-button, [data-test-id='thoughts-header-button'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='subagents-status-row'], [data-test-id='subagents-status-row'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row']",
         ) ?? null;
+        const hasThinkingContainer = Boolean(
+          thoughtBtn ||
+            el.querySelector?.(
+              "spark-thinking-steps, model-thoughts, [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-testid='subagents-status-row'], [data-test-id='subagents-status-row']",
+            ),
+        );
         const thoughtState = thoughtBtn
           ? `${thoughtBtn.getAttribute?.("aria-expanded") ?? ""}:${thoughtBtn.previousElementSibling?.classList?.contains("ggpp-response-timer") ? "1" : "0"}:${thoughtBtn.nextElementSibling?.classList?.contains("ggpp-response-timer") ? "1" : "0"}`
           : "none";
@@ -904,14 +912,7 @@ export default definePlugin({
         const width = el.offsetWidth ?? 0;
         const cached = width > 0 ? anchorCache.get(el) : undefined;
         const liveStart = el.style?.getPropertyValue?.("--ggpp-ts-start");
-        const staleZeroWithThinking =
-          cached?.start === 0 &&
-          Boolean(
-            thoughtBtn ||
-              el.querySelector?.(
-                "spark-thinking-steps, model-thoughts, [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-testid='subagents-status-row'], [data-test-id='subagents-status-row']",
-              ),
-          );
+        const staleZeroWithThinking = cached?.start === 0 && hasThinkingContainer;
         const missingLiveStart = cached?.start !== undefined && cached.start !== null && liveStart === "";
         if (
           cached &&
@@ -924,17 +925,44 @@ export default definePlugin({
           cached.start !== undefined &&
           !activelyGenerating
         ) {
+          if (cached.start > 0 && width > 0) {
+            lastAlignedColumn = { layoutEpoch, width, start: cached.start };
+          }
           writes.push({ el, prop: "--ggpp-ts-start", val: `${cached.start}px` });
+          ready = true;
         } else if (typeof el.getBoundingClientRect === "function") {
           const box = el.getBoundingClientRect();
           const start = resolveModelTimestampStart(el, box.left, {
             modelText: gemini.SEL?.modelText ?? ".markdown",
             thoughts: gemini.SEL?.thoughts ?? "model-thoughts",
           });
-          if (start !== null) {
+          const siblingFallback =
+            width > 0 &&
+            lastAlignedColumn &&
+            lastAlignedColumn.layoutEpoch === layoutEpoch &&
+            Math.abs(lastAlignedColumn.width - width) <= 4 &&
+            lastAlignedColumn.start > 0
+              ? lastAlignedColumn.start
+              : null;
+          if (start !== null && start > 0) {
+            if (width > 0) {
+              lastAlignedColumn = { layoutEpoch, width, start };
+              anchorCache.set(el, { width, layoutEpoch, stateKey, start });
+            }
             writes.push({ el, prop: "--ggpp-ts-start", val: `${start}px` });
+            ready = true;
+          } else if (siblingFallback !== null && (start === null || hasThinkingContainer)) {
+            writes.push({ el, prop: "--ggpp-ts-start", val: `${siblingFallback}px` });
+            if (width > 0) anchorCache.delete(el);
+            ready = true;
+          } else if (start === 0) {
+            writes.push({ el, prop: "--ggpp-ts-start", val: "0px" });
+            if (width > 0) anchorCache.set(el, { width, layoutEpoch, stateKey, start: 0 });
+            ready = true;
+          } else {
+            if (width > 0) anchorCache.set(el, { width, layoutEpoch, stateKey, start: null });
+            ready = false;
           }
-          if (width > 0) anchorCache.set(el, { width, layoutEpoch, stateKey, start });
         }
       } else if (typeof el.getBoundingClientRect === "function") {
         const mediaNodes = el.querySelectorAll?.<HTMLElement>(
@@ -994,7 +1022,7 @@ export default definePlugin({
           }
         }
       }
-      return writes;
+      return { writes, ready };
     };
 
     const neighborVerifiedTimestamps = (
@@ -1559,7 +1587,9 @@ export default definePlugin({
 
             if ((isUser && (!userHasContent[i] || hideOwn)) || starts[i] === undefined) {
               if (el.hasAttribute?.("data-ggpp-ts")) el.removeAttribute("data-ggpp-ts");
+              if (el.hasAttribute?.("data-ggpp-ts-ready")) el.removeAttribute("data-ggpp-ts-ready");
               if (el.dataset?.ggppTs) delete el.dataset.ggppTs;
+              if (el.dataset?.ggppTsReady) delete el.dataset.ggppTsReady;
               if (el.dataset?.ggppStartMs) delete el.dataset.ggppStartMs;
               if (el.dataset?.ggppDurationMs) delete el.dataset.ggppDurationMs;
               if (isUser) {
@@ -1854,20 +1884,37 @@ export default definePlugin({
           }
 
           // Pure layout-read phase before DOM attribute/style writes to prevent read-after-write reflows.
+          // Write order: 1) `--ggpp-ts-start` / `--ggpp-ts-end` / `--ggpp-ts-top` CSS vars FIRST,
+          // 2) `data-ggpp-ts-ready` visibility gate SECOND, 3) `data-ggpp-ts` text LAST so a model
+          // timestamp NEVER paints at an unaligned `0px` left edge on Frame 0.
           const styleWrites: Array<{ el: HTMLElement; prop: string; val: string }> = [];
+          const readyStates = new Array<boolean>(pendingAlignments.length);
           for (let i = 0; i < pendingAlignments.length; i++) {
             const item = pendingAlignments[i];
-            styleWrites.push(...computeAnchorAlignment(item.el, item.isUser, item.activelyGenerating));
+            const res = computeAnchorAlignment(item.el, item.isUser, item.activelyGenerating);
+            styleWrites.push(...res.writes);
+            readyStates[i] = res.ready;
+          }
+          for (let i = 0; i < styleWrites.length; i++) {
+            setStyleVar(styleWrites[i].el, styleWrites[i].prop, styleWrites[i].val);
           }
           for (let i = 0; i < pendingAlignments.length; i++) {
-            const { el, text } = pendingAlignments[i];
+            const { el, isUser, text } = pendingAlignments[i];
+            if (!isUser) {
+              if (readyStates[i]) {
+                if (el.dataset.ggppTsReady !== "1") {
+                  el.dataset.ggppTsReady = "1";
+                  el.setAttribute?.("data-ggpp-ts-ready", "1");
+                }
+              } else if (el.dataset?.ggppTsReady || el.hasAttribute?.("data-ggpp-ts-ready")) {
+                if (el.dataset?.ggppTsReady) delete el.dataset.ggppTsReady;
+                el.removeAttribute?.("data-ggpp-ts-ready");
+              }
+            }
             if (el.dataset.ggppTs !== text) {
               el.dataset.ggppTs = text;
               el.setAttribute?.("data-ggpp-ts", text);
             }
-          }
-          for (let i = 0; i < styleWrites.length; i++) {
-            setStyleVar(styleWrites[i].el, styleWrites[i].prop, styleWrites[i].val);
           }
 
           lastSettledSnap = `${cid ?? ""}|${layoutEpoch}|${showDate ? 1 : 0}|${hideOwn ? 1 : 0}`;
@@ -2845,6 +2892,7 @@ export default definePlugin({
         });
         const layoutDrifted = userDrifted || modelEls.some((el) => {
           if (!el.hasAttribute?.("data-ggpp-ts")) return false;
+          if (el.getAttribute?.("data-ggpp-ts-ready") !== "1") return true;
           const cached = anchorCache.get(el);
           if (!cached || cached.start === null || cached.start === undefined) return true;
           if (el.style?.getPropertyValue?.("--ggpp-ts-start") === "") return true;
@@ -2921,8 +2969,9 @@ export default definePlugin({
       cancelPendingEnd();
       clearTimeout(saveTimer);
       if (resizeRaf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(resizeRaf);
-      document.querySelectorAll?.("[data-ggpp-ts]").forEach((n) => {
+      document.querySelectorAll?.("[data-ggpp-ts], [data-ggpp-ts-ready]").forEach((n) => {
         n.removeAttribute("data-ggpp-ts");
+        n.removeAttribute("data-ggpp-ts-ready");
         (n as HTMLElement).style?.removeProperty?.("--ggpp-ts-start");
         (n as HTMLElement).style?.removeProperty?.("--ggpp-ts-end");
         (n as HTMLElement).style?.removeProperty?.("--ggpp-ts-top");
