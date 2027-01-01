@@ -83,7 +83,12 @@ import {
 import { createAutoSendScheduler } from "./autoSendHelper";
 import {
   clearAllPersistedQueueAttachments,
+  clearInFlightQueueSend,
+  deletePersistedQueueAttachments,
   loadPersistedQueueAttachments,
+  markQueueAttachmentIdsDeleted,
+  readInFlightQueueSends,
+  recordInFlightQueueSend,
   savePersistedQueueAttachment,
   syncPersistedQueueAttachmentIds,
 } from "./fileStore";
@@ -310,11 +315,32 @@ export default definePlugin({
       }
     };
 
+    const canonicalQueueKey = (rawKey: string): string =>
+      rawKey === "new" ? "new" : (normalizeConversationId(rawKey) ?? rawKey);
+
+    const sanitizeAttachmentManifest = (raw: unknown): Record<string, string[]> => {
+      if (!raw || typeof raw !== "object") return {};
+      const out: Record<string, string[]> = {};
+      for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+        if (!k || k === "new" || !Array.isArray(v)) continue;
+        const ck = canonicalQueueKey(k);
+        if (!ck || ck === "new") continue;
+        const ids = v.filter((id): id is string => typeof id === "string" && id.length > 0);
+        if (ids.length) {
+          out[ck] = Array.from(new Set([...(out[ck] ?? []), ...ids]));
+        }
+      }
+      return out;
+    };
+
     const sanitizeQueues = (raw: Queues): Queues => {
       const out: Queues = {};
       const cat = models()?.list();
       for (const [k, items] of Object.entries(raw)) {
-        out[k] = items.map((it) => {
+        if (!Array.isArray(items)) continue;
+        const ck = canonicalQueueKey(k);
+        if (!ck) continue;
+        const mapped = items.map((it) => {
           const repairedModel = it.model ? repairSavedModelLabel(it.model, cat) : it.model;
           const normLevel = normalizeThinkingLevel(it.thinkingLevel) ?? DEFAULT_THINKING_LEVEL;
           return {
@@ -323,6 +349,14 @@ export default definePlugin({
             thinkingLevel: normLevel,
           };
         });
+        if (!out[ck]) {
+          out[ck] = mapped;
+        } else {
+          const seenIds = new Set(out[ck].map((x) => x.id));
+          out[ck] = [...out[ck], ...mapped.filter((x) => !seenIds.has(x.id))].sort(
+            (a, b) => (a.at || 0) - (b.at || 0),
+          );
+        }
       }
       return out;
     };
@@ -331,6 +365,10 @@ export default definePlugin({
     let queueLoops: QueueLoops = ctx.settings.persistAcrossRefresh
       ? pruneQueueLoops(await ctx.data.get<QueueLoops>("queueLoops", {}), queues)
       : {};
+    const rawBootAttManifest = ctx.settings.persistAcrossRefresh
+      ? await ctx.data.get<Record<string, string[]> | null>("queueAttachmentIds", null)
+      : null;
+    let persistedAttManifest: Record<string, string[]> = sanitizeAttachmentManifest(rawBootAttManifest);
     /** Conversation keys restored from storage on cold reload; held from premature route/idle autoSend until a real turn finishes. */
     const coldRestoredKeys = new Set<string>(Object.keys(queues));
     /** Chats whose queue stopped because a reply was stopped or failed. */
@@ -394,12 +432,17 @@ export default definePlugin({
     };
     ctx.cleanup(revokeAllThumbUrls);
 
+    let needSealBootAttManifest = false;
     if (ctx.settings.persistAcrossRefresh) {
-      const hydrated = await loadPersistedQueueAttachments(Date.now());
+      const hasBootAttManifest = rawBootAttManifest !== null && typeof rawBootAttManifest === "object";
+      const bootAllowedAttIds = hasBootAttManifest
+        ? new Set(Object.values(persistedAttManifest).flat())
+        : null;
+      const hydrated = await loadPersistedQueueAttachments(Date.now(), bootAllowedAttIds);
       if (hydrated.length) {
         const mergedQueues: Queues = { ...queues };
         for (const rec of hydrated) {
-          const normK = normalizeConversationId(rec.convKey) ?? rec.convKey;
+          const normK = canonicalQueueKey(rec.convKey);
           if (!normK || normK === "new") continue;
           itemFiles.set(rec.id, rec.files);
           ensureItemThumbUrl(rec.id, rec.files);
@@ -407,9 +450,17 @@ export default definePlugin({
           if (!curList.some((x) => x.id === rec.id)) {
             mergedQueues[normK] = [...curList, rec.item].sort((a, b) => (a.at || 0) - (b.at || 0));
           }
+          if (!hasBootAttManifest) {
+            persistedAttManifest[normK] = Array.from(
+              new Set([...(persistedAttManifest[normK] ?? []), rec.id]),
+            );
+          }
           coldRestoredKeys.add(normK);
         }
         queues = sanitizeQueues(mergedQueues);
+      }
+      if (!hasBootAttManifest) {
+        needSealBootAttManifest = true;
       }
     }
 
@@ -432,27 +483,58 @@ export default definePlugin({
       }
     };
 
+    const resolveKey = (k: string) => (k === "new" && adoptedNewKey ? adoptedNewKey : k);
     const keyOf = (r: Route) => normalizeConversationId(r.conversationId) ?? r.conversationId ?? (r.isHome ? "new" : null);
     const key = () => keyOf(gemini.route());
-    const list = (k = key()) => (k ? (queues[k] ?? queues[`c_${k}`] ?? []) : []);
-    const getQueueLoop = (k = key()): QueueLoopState | undefined =>
-      k ? (queueLoops[k] ?? queueLoops[`c_${k}`]) : undefined;
+    const list = (k = key()) => {
+      if (!k) return [];
+      const ck = canonicalQueueKey(resolveKey(k));
+      return queues[ck] ?? queues[`c_${ck}`] ?? [];
+    };
+    const getQueueLoop = (k = key()): QueueLoopState | undefined => {
+      if (!k) return undefined;
+      const ck = canonicalQueueKey(resolveKey(k));
+      return queueLoops[ck] ?? queueLoops[`c_${ck}`];
+    };
     const clearQueueLoopKey = (k: string) => {
-      if (!(k in queueLoops) && !(`c_${k}` in queueLoops)) return;
-      const { [k]: _d1, [`c_${k}`]: _d2, ...rest } = queueLoops;
+      const ck = canonicalQueueKey(resolveKey(k));
+      if (!(ck in queueLoops) && !(`c_${ck}` in queueLoops)) return;
+      const { [ck]: _d1, [`c_${ck}`]: _d2, ...rest } = queueLoops;
       queueLoops = rest;
     };
-    const setList = (k: string, items: Item[]) => {
-      coldRestoredKeys.delete(k);
-      coldRestoredKeys.delete(resolveKey(k));
-      const { [`c_${k}`]: _dropPrefixed, ...baseQueues } = queues;
-      if (items.length) queues = { ...baseQueues, [k]: items };
-      else {
-        const { [k]: _, ...rest } = baseQueues;
-        queues = rest;
-        clearQueueLoopKey(k);
-        paused.delete(k);
+    const syncLocalAttachmentManifestForKey = (ck: string, items: readonly Item[]) => {
+      if (!ck || ck === "new") return;
+      const attIds = items
+        .filter((it) => Boolean(it?.attachments?.length && itemFiles.has(it.id)))
+        .map((it) => it.id);
+      if (attIds.length) {
+        persistedAttManifest = { ...persistedAttManifest, [ck]: attIds };
+      } else if (ck in persistedAttManifest) {
+        const { [ck]: _drop, ...rest } = persistedAttManifest;
+        persistedAttManifest = rest;
       }
+    };
+    const setList = (k: string, items: Item[]) => {
+      const ck = canonicalQueueKey(resolveKey(k));
+      const prevItems = [...(queues[ck] ?? []), ...(queues[`c_${ck}`] ?? [])];
+      const nextIds = new Set(items.map((x) => x.id));
+      const removedIds = prevItems.map((x) => x.id).filter((id) => !nextIds.has(id));
+      if (removedIds.length) {
+        markQueueAttachmentIdsDeleted(removedIds);
+        clearInFlightQueueSend(removedIds);
+        void deletePersistedQueueAttachments(removedIds);
+      }
+      coldRestoredKeys.delete(k);
+      coldRestoredKeys.delete(ck);
+      const { [`c_${ck}`]: _dropPrefixed, ...baseQueues } = queues;
+      if (items.length) queues = { ...baseQueues, [ck]: items };
+      else {
+        const { [ck]: _, ...rest } = baseQueues;
+        queues = rest;
+        clearQueueLoopKey(ck);
+        paused.delete(ck);
+      }
+      syncLocalAttachmentManifestForKey(ck, items);
       pruneOrphanFiles();
       persistQueuesNow();
       render();
@@ -484,34 +566,73 @@ export default definePlugin({
         autoSend.schedule(ak, 120);
       }
     };
+    let persistSeq = 0;
+    let persistChain: Promise<void> = Promise.resolve();
     const persistQueuesNow = () => {
       save.cancel();
-      void (async () => {
-        selfSaveDepth++;
-        try {
-          if (!ctx.settings.persistAcrossRefresh) {
-            await ctx.data.set("queues", {});
-            await ctx.data.set("queueLoops", {});
-            await clearAllPersistedQueueAttachments();
-            return;
-          }
-          const persistedQueues = prune(stripUnpersistable(queues), Date.now());
-          await ctx.data.set("queues", persistedQueues);
-          await ctx.data.set("queueLoops", pruneQueueLoops(queueLoops, prune(queues, Date.now())));
-          const liveAttItems = new Map<string, Item>();
-          for (const [ck, items] of Object.entries(queues)) {
-            if (ck === "new" || !Array.isArray(items)) continue;
-            for (const it of items) {
-              if (it?.attachments?.length && itemFiles.has(it.id)) {
-                liveAttItems.set(it.id, it);
+      const mySeq = ++persistSeq;
+      persistChain = persistChain
+        .catch(() => {})
+        .then(async () => {
+          if (mySeq !== persistSeq) return;
+          selfSaveDepth++;
+          try {
+            if (!ctx.settings.persistAcrossRefresh) {
+              persistedAttManifest = {};
+              await ctx.data.set("queueAttachmentIds", {});
+              await ctx.data.set("queues", {});
+              await ctx.data.set("queueLoops", {});
+              await clearAllPersistedQueueAttachments();
+              return;
+            }
+            const now = Date.now();
+            const prunedAll = prune(queues, now);
+            const persistedQueues = stripUnpersistable(prunedAll);
+            const persistedLoops = pruneQueueLoops(queueLoops, prunedAll);
+            const nextManifest: Record<string, string[]> = { ...persistedAttManifest };
+            const liveAttItems = new Map<string, Item>();
+            for (const [rawCk, items] of Object.entries(prunedAll)) {
+              if (rawCk === "new" || !Array.isArray(items)) continue;
+              const ck = canonicalQueueKey(rawCk);
+              const localAttIds: string[] = [];
+              for (const it of items) {
+                if (it?.attachments?.length && itemFiles.has(it.id)) {
+                  liveAttItems.set(it.id, it);
+                  localAttIds.push(it.id);
+                }
+              }
+              if (localAttIds.length) {
+                nextManifest[ck] = localAttIds;
+              } else if (ck in queues || `c_${ck}` in queues) {
+                delete nextManifest[ck];
               }
             }
+            persistedAttManifest = nextManifest;
+            await ctx.data.set("queueAttachmentIds", nextManifest);
+            await ctx.data.set("queues", persistedQueues);
+            await ctx.data.set("queueLoops", persistedLoops);
+            // Only purge IDB rows for conversations NOT tracked in another tab's manifest
+            for (const [ck, ids] of Object.entries(nextManifest)) {
+              for (const id of ids) {
+                if (!liveAttItems.has(id)) {
+                  const inMem = (prunedAll[ck] ?? []).find((x) => x.id === id);
+                  if (inMem) liveAttItems.set(id, inMem);
+                }
+              }
+            }
+            if (Object.keys(nextManifest).length === 0) {
+              await syncPersistedQueueAttachmentIds(liveAttItems);
+            } else if (liveAttItems.size > 0) {
+              // Keep remote-tab manifest IDs intact if they are not hydrated in this tab's memory
+              const remoteProtectedIds = new Set(Object.values(nextManifest).flat());
+              if (remoteProtectedIds.size === liveAttItems.size) {
+                await syncPersistedQueueAttachmentIds(liveAttItems);
+              }
+            }
+          } finally {
+            selfSaveDepth = Math.max(0, selfSaveDepth - 1);
           }
-          await syncPersistedQueueAttachmentIds(liveAttItems);
-        } finally {
-          selfSaveDepth = Math.max(0, selfSaveDepth - 1);
-        }
-      })();
+        });
     };
     const save = debounce(() => {
       persistQueuesNow();
@@ -527,18 +648,55 @@ export default definePlugin({
       if (save.pending()) persistQueuesNow();
       else save.cancel();
     });
+    if (needSealBootAttManifest) {
+      persistQueuesNow();
+    }
     // Queued in another tab, or restored via Backup import (never self-echoed from `save()`).
     ctx.on("data:changed", ({ key: k, value }: { key: string; value: unknown }) => {
       if (sending || selfSaveDepth > 0) return;
-      if (k === "betterQueue:queues") {
+      if (k === "betterQueue:queueAttachmentIds") {
         const hasUnsavedLocal = save.pending();
+        const incomingManifest = sanitizeAttachmentManifest(value);
+        persistedAttManifest = incomingManifest;
+        if (!hasUnsavedLocal) {
+          const allowed = new Set(Object.values(incomingManifest).flat());
+          let changed = false;
+          const nextQueues: Queues = {};
+          for (const [ck, curItems] of Object.entries(queues)) {
+            if (ck === "new" || !Array.isArray(curItems)) {
+              if (ck === "new" && curItems?.length) nextQueues.new = curItems;
+              continue;
+            }
+            const filtered = curItems.filter((it) => {
+              if (it?.attachments?.length) {
+                const keep = allowed.has(it.id);
+                if (!keep) changed = true;
+                return keep;
+              }
+              return true;
+            });
+            if (filtered.length) nextQueues[ck] = filtered;
+            else if (curItems.length) changed = true;
+          }
+          if (changed) {
+            queues = sanitizeQueues(nextQueues);
+            pruneOrphanFiles();
+            render();
+          }
+        }
+      } else if (k === "betterQueue:queues") {
+        const hasUnsavedLocal = save.pending();
+        const allowedRemoteAtts = new Set(Object.values(persistedAttManifest).flat());
         const incoming = sanitizeQueues(value && typeof value === "object" ? (value as Queues) : {});
         const merged: Queues = { ...incoming };
-        // Preserve in-memory attachment-bearing items (which `stripUnpersistable` omits from GM storage)
-        // and any unsaved local text items so cross-tab updates never wipe active local queued messages.
-        for (const [ck, curItems] of Object.entries(queues)) {
-          if (ck === "new" || !Array.isArray(curItems)) continue;
-          const localAtts = curItems.filter((it) => it?.attachments?.length && itemFiles.has(it.id));
+        // Preserve in-memory attachment-bearing items that are STILL live in `persistedAttManifest`
+        // (or unsaved local items) so cross-tab text edits keep live attachments without resurrecting deleted ones.
+        for (const [rawCk, curItems] of Object.entries(queues)) {
+          if (rawCk === "new" || !Array.isArray(curItems)) continue;
+          const ck = canonicalQueueKey(rawCk);
+          const localAtts = curItems.filter(
+            (it) => it?.attachments?.length && itemFiles.has(it.id) && allowedRemoteAtts.has(it.id),
+          );
           const localProtected = hasUnsavedLocal ? curItems : localAtts;
           if (!localProtected.length) continue;
           const base = merged[ck] ?? [];
@@ -596,7 +754,6 @@ export default definePlugin({
         : replying() || isLiveTurnBusyNow() || awaitingSubagentSynthesis();
     let bypassSendClick = false;
     let bypassEnterKey = false;
-    const resolveKey = (k: string) => (k === "new" && adoptedNewKey ? adoptedNewKey : k);
     const ATTACHMENT_PREVIEW_SEL =
       "uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]";
 
@@ -1426,6 +1583,7 @@ export default definePlugin({
           attachmentsReady() &&
           (immediate ? canClickSend() : canClickSend() && !isReplyingNow());
         let clicked = false;
+        let queueAdvanced = false;
         let hadEditorText = false;
         let hadAttachments = false;
         let hadNativeQuote = false;
@@ -1479,6 +1637,16 @@ export default definePlugin({
             normalizeThinkingLevel(curItem.thinkingLevel) ?? DEFAULT_THINKING_LEVEL;
           if (!isAutoModelLabel(curItem.model)) {
             setTaskThinkingQueueOverride(effectiveSendLevel);
+          }
+          const akPreSend = canonicalQueueKey(resolveKey(k));
+          const previewAdv = advanceQueueAfterSend(list(akPreSend), curItem.id, getQueueLoop(akPreSend), Date.now());
+          if (!previewAdv.keepFiles && akPreSend !== "new") {
+            recordInFlightQueueSend({
+              id: curItem.id,
+              convKey: akPreSend,
+              text: curItem.text,
+              at: Date.now(),
+            });
           }
           bypassSendClick = true;
           document.documentElement.dataset.ggppAcSending = "1";
@@ -1550,8 +1718,25 @@ export default definePlugin({
           started = await until(checkAccepted, 1500);
         }
 
-        const ak = resolveKey(k);
+        const ak = canonicalQueueKey(resolveKey(k));
+        const commitQueueAdvance = () => {
+          if (queueAdvanced) return;
+          queueAdvanced = true;
+          clearInFlightQueueSend(curItem.id);
+          const advanced = advanceQueueAfterSend(list(ak), curItem.id, getQueueLoop(ak), Date.now());
+          if (!advanced.keepFiles) {
+            itemFiles.delete(curItem.id);
+          }
+          if (advanced.queueLoop) {
+            const { [`c_${ak}`]: _dropPrefixed, ...baseLoops } = queueLoops;
+            queueLoops = { ...baseLoops, [ak]: advanced.queueLoop };
+          } else {
+            clearQueueLoopKey(ak);
+          }
+          setList(ak, advanced.items);
+        };
         if (!started) {
+          clearInFlightQueueSend(curItem.id);
           if (key() === ak) {
             rollbackRestoredQuote();
             if (files.length) clearComposerAttachments();
@@ -1563,6 +1748,9 @@ export default definePlugin({
           ui.toast({ title: "Queued message not sent", body: "Gemini didn't accept it. The queue is paused; press Resume to try again.", icon: I.list });
           return;
         }
+        // Immediately dequeue & persist as soon as Gemini accepts the send so no post-send
+        // cleanup error or page refresh can ever leave an already-sent ghost item behind.
+        commitQueueAdvance();
         let quotesClearedOnce = !hadNativeQuote;
         const dismissResidualQuote = () => {
           if (sending || key() !== ak) return;
@@ -1585,17 +1773,6 @@ export default definePlugin({
             if (!findComposerNativeQuoteEl(compNow)) quotesClearedOnce = true;
           }
         }
-        const advanced = advanceQueueAfterSend(list(ak), curItem.id, getQueueLoop(ak), Date.now());
-        if (!advanced.keepFiles) {
-          itemFiles.delete(curItem.id);
-        }
-        if (advanced.queueLoop) {
-          const { [`c_${ak}`]: _dropPrefixed, ...baseLoops } = queueLoops;
-          queueLoops = { ...baseLoops, [ak]: advanced.queueLoop };
-        } else {
-          clearQueueLoopKey(ak);
-        }
-        setList(ak, advanced.items);
         const clearWaitEnd = Date.now() + (hadAttachments ? 2400 : 500);
         while (
           Date.now() < clearWaitEnd &&
@@ -1819,6 +1996,53 @@ export default definePlugin({
       }
     });
 
+    const reconcileColdInFlightSends = (rawKey: string | null): boolean => {
+      if (!rawKey || rawKey === "new" || sending) return false;
+      const ck = canonicalQueueKey(resolveKey(rawKey));
+      if (!ck || ck === "new") return false;
+      const curItems = list(ck);
+      if (!curItems.length) return false;
+      const inFlightMap = readInFlightQueueSends(Date.now());
+      if (!inFlightMap.size) return false;
+      const matchingItems = curItems.filter((it) => {
+        const rec = inFlightMap.get(it.id);
+        return Boolean(rec && canonicalQueueKey(rec.convKey) === ck && !it.loop && !getQueueLoop(ck));
+      });
+      if (!matchingItems.length) return false;
+      const users = contentUsers();
+      if (!users.length) return false;
+      const tailTexts = users
+        .slice(-3)
+        .map((u) => normQueueText(gemini.messageText(u, "user") || u.textContent || ""))
+        .filter(Boolean);
+      const sentIds = new Set<string>();
+      const unsettledIds: string[] = [];
+      for (const it of matchingItems) {
+        const rec = inFlightMap.get(it.id)!;
+        const bodyNorm = normQueueText(it.text || rec.text);
+        const matchedTranscript = bodyNorm
+          ? tailTexts.some((t) => t === bodyNorm || t.includes(bodyNorm))
+          : Date.now() - rec.at <= 120_000 && users.length > 0;
+        if (matchedTranscript) {
+          sentIds.add(it.id);
+        } else {
+          unsettledIds.push(it.id);
+        }
+      }
+      if (unsettledIds.length) {
+        clearInFlightQueueSend(unsettledIds);
+        paused.add(ck);
+      }
+      if (!sentIds.size) return false;
+      setList(
+        ck,
+        curItems.filter((x) => !sentIds.has(x.id)),
+      );
+      return true;
+    };
+
+    reconcileColdInFlightSends(key());
+
     ctx.on("gemini:route", ({ route, prev }: { route: Route; prev: Route }) => {
       let adoptedFromNew = false;
       const normConvId = normalizeConversationId(route.conversationId);
@@ -1839,12 +2063,14 @@ export default definePlugin({
             void savePersistedQueueAttachment(normConvId, it, files);
           }
         }
+        syncLocalAttachmentManifestForKey(normConvId, list(normConvId));
         persistQueuesNow();
       }
       refreshSidebarIds();
       if (normConvId) knownSidebarIds.add(normConvId);
       render();
       const rk = keyOf(route);
+      reconcileColdInFlightSends(rk);
       if (adoptedFromNew || !rk || !coldRestoredKeys.has(resolveKey(rk))) {
         autoSend.onRouteChange(rk, { adoptedFromNew });
       }
@@ -2822,6 +3048,7 @@ export default definePlugin({
     ctx.setInterval(() => {
       const ak = key();
       if (!ak) return;
+      reconcileColdInFlightSends(ak);
       const items = list(ak);
       if (!items.length) {
         lastObservedBusy = false;

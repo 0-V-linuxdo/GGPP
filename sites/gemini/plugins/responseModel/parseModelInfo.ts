@@ -13,6 +13,8 @@ export interface ReplyModelInfo {
   modelId?: string;
   thinkingLevel?: string;
   thinkingLevelLabel?: string;
+  /** Authoritative server turn timestamp in epoch milliseconds (`hNvQHb` `turn[4]` `[seconds, nanos]`). */
+  timestampMs?: number;
   /** True when inferred from the active picker rather than confirmed by server RPC. */
   inferred?: boolean;
 }
@@ -307,8 +309,31 @@ export function parseConversationModelsPayload(payload: unknown): ReplyModelInfo
     const modelSlug = cleanShortString(resp?.[31]);
     const rawId = [resp?.[14], resp?.[17], req?.[4]].find((v) => typeof v === "string" && HEX_ID.test(v)) as string | undefined;
     const modelId = rawId?.toLowerCase();
-    if (modelName || modelSlug || modelId) {
-      out.push({ responseId, modelName, modelSlug, modelId });
+    const tsTuple = Array.isArray(turn[4]) ? turn[4] : null;
+    const rawSec = typeof tsTuple?.[0] === "number" && Number.isFinite(tsTuple[0]) ? tsTuple[0] : undefined;
+    const rawNanos = typeof tsTuple?.[1] === "number" && Number.isFinite(tsTuple[1]) ? tsTuple[1] : 0;
+    const timestampMs =
+      rawSec !== undefined && rawSec >= 100_000_000 && rawSec < 10_000_000_000
+        ? Math.round(rawSec * 1000 + Math.max(0, Math.min(999_999_999, rawNanos)) / 1e6)
+        : undefined;
+    if (modelName || modelSlug || modelId || timestampMs !== undefined) {
+      const entry: ReplyModelInfo = {
+        responseId,
+        ...(modelName !== undefined || modelSlug !== undefined || modelId !== undefined
+          ? { modelName, modelSlug, modelId }
+          : {}),
+        ...(timestampMs !== undefined ? { timestampMs } : {}),
+      };
+      out.push(entry);
+      const candidateId = normalizeResponseId(
+        Array.isArray(resp?.[0]?.[0]) ? resp[0][0][0] : undefined,
+      );
+      if (candidateId && candidateId !== responseId && timestampMs !== undefined) {
+        out.push({
+          ...entry,
+          responseId: candidateId,
+        });
+      }
     }
   }
   return out;
@@ -674,6 +699,12 @@ function hydrateModelStoreOnce(): void {
           if (rawModelName && healedName !== rawModelName) {
             dirty = true;
           }
+          const validTimestampMs =
+            typeof item.timestampMs === "number" &&
+            Number.isFinite(item.timestampMs) &&
+            item.timestampMs >= 100_000_000_000
+              ? Math.round(item.timestampMs)
+              : undefined;
           replyMap.set(rid, {
             responseId: rid,
             modelName: healedName,
@@ -681,6 +712,7 @@ function hydrateModelStoreOnce(): void {
             modelId: typeof item.modelId === "string" ? item.modelId.toLowerCase() : undefined,
             thinkingLevel: normLevel,
             thinkingLevelLabel: cleanLabel,
+            ...(validTimestampMs !== undefined ? { timestampMs: validTimestampMs } : {}),
             inferred: false,
           });
         }
@@ -702,7 +734,7 @@ function schedulePersistModelStore(): void {
     try {
       const confirmedReplies: ReplyModelInfo[] = [];
       for (const info of replyMap.values()) {
-        if (!info.inferred && (info.modelName || info.modelId || info.modelSlug)) {
+        if (!info.inferred && (info.modelName || info.modelId || info.modelSlug || info.timestampMs !== undefined)) {
           confirmedReplies.push(info);
         }
       }
@@ -773,6 +805,13 @@ export function recordModelCapture(capture: ModelCaptureResult): boolean {
       thinkingLevel: nextThinkingLevel,
     });
 
+    const resolvedTimestampMs =
+      typeof item.timestampMs === "number" &&
+      Number.isFinite(item.timestampMs) &&
+      item.timestampMs >= 100_000_000_000
+        ? Math.round(item.timestampMs)
+        : prev?.timestampMs;
+
     const merged: ReplyModelInfo = {
       responseId: rid,
       modelName: resolvedName,
@@ -780,6 +819,7 @@ export function recordModelCapture(capture: ModelCaptureResult): boolean {
       modelId: item.modelId?.toLowerCase() ?? prev?.modelId,
       thinkingLevel: suppressMergedStandard ? undefined : nextThinkingLevel,
       thinkingLevelLabel: suppressMergedStandard ? undefined : nextThinkingLabel,
+      ...(resolvedTimestampMs !== undefined ? { timestampMs: resolvedTimestampMs } : {}),
       inferred: item.inferred ? (prev ? prev.inferred : true) : false,
     };
     if (
@@ -789,6 +829,7 @@ export function recordModelCapture(capture: ModelCaptureResult): boolean {
       prev.modelId !== merged.modelId ||
       prev.thinkingLevel !== merged.thinkingLevel ||
       prev.thinkingLevelLabel !== merged.thinkingLevelLabel ||
+      prev.timestampMs !== merged.timestampMs ||
       prev.inferred !== merged.inferred
     ) {
       if (prev) replyMap.delete(rid);

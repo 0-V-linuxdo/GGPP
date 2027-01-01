@@ -7,9 +7,13 @@ import { adopt, adoptQueueLoops, advanceQueueAfterSend, DEFAULT_THINKING_LEVEL, 
 import { computeTrayTop, hasQueueSendBeenAccepted, readComposerNativeQuote, resolveQueueMount } from "./index";
 import {
   clearAllPersistedQueueAttachments,
+  clearInFlightQueueSend,
   deletePersistedQueueAttachments,
   isQueueFileStoreSupported,
   loadPersistedQueueAttachments,
+  markQueueAttachmentIdsDeleted,
+  readInFlightQueueSends,
+  recordInFlightQueueSend,
   savePersistedQueueAttachment,
   syncPersistedQueueAttachmentIds,
 } from "./fileStore";
@@ -796,7 +800,7 @@ test("v0.2.277 image-attached queue persistence, 300ms self-echo immunity, and w
   // 1. 300ms save() -> ctx.data.set -> data:changed self-echo must never wipe queued attachment items
   expect(bqSrc).toContain("selfSaveDepth++;");
   expect(bqSrc).toContain("if (sending || selfSaveDepth > 0) return;");
-  expect(bqSrc).toContain("curItems.filter((it) => it?.attachments?.length && itemFiles.has(it.id))");
+  expect(bqSrc).toContain("(it) => it?.attachments?.length && itemFiles.has(it.id) && allowedRemoteAtts.has(it.id)");
 
   // 2. BetterQueueApi.shouldInterceptSubmit yields AutoConnectors, CustomInstructions, and Gemini Core image bridge
   expect(bqSrc).toContain("shouldInterceptSubmit:");
@@ -918,11 +922,32 @@ test("v0.2.277 image-attached queue persistence, 300ms self-echo immunity, and w
     const reloaded = await loadPersistedQueueAttachments(100_600);
     expect(reloaded[0].item.text).toBe("edited prompt");
 
-    // Expired beyond MAX_AGE is skipped and purged
+    // Authoritative `allowedIds` manifest purges orphan IndexedDB records on cold load
+    const manifestFiltered = await loadPersistedQueueAttachments(100_700, new Set(["q_other_live"]));
+    expect(manifestFiltered).toHaveLength(0);
+    expect(records.size).toBe(0);
+
+    // Tombstone race guard: deleting an attachment item while `savePersistedQueueAttachment` is in-flight prevents ghost IDB resurrection
+    const raceItem: Item = { ...dummyItem, id: "q_att_race_ghost", text: "should never resurrect" };
+    const savePromise = savePersistedQueueAttachment("conv123", raceItem, [dummyFile]);
+    markQueueAttachmentIdsDeleted(["q_att_race_ghost"]);
+    expect(await savePromise).toBe(false);
+    expect(await loadPersistedQueueAttachments(100_800)).toHaveLength(0);
+    expect(records.size).toBe(0);
+
+    // In-flight send journal round-trip & cleanup for mid-send reload reconciliation
+    recordInFlightQueueSend({ id: "q_send_1", convKey: "conv123", text: "run audit", at: 100_900 });
+    expect(readInFlightQueueSends(101_000).get("q_send_1")?.text).toBe("run audit");
+    clearInFlightQueueSend("q_send_1");
+    expect(readInFlightQueueSends(101_000).has("q_send_1")).toBe(false);
+
+    // Re-save and verify expired beyond MAX_AGE is skipped and purged
+    const freshItem: Item = { ...dummyItem, id: "q_att_ttl" };
+    expect(await savePersistedQueueAttachment("conv123", freshItem, [dummyFile])).toBe(true);
     const expired = await loadPersistedQueueAttachments(100_000 + MAX_AGE + 10);
     expect(expired).toHaveLength(0);
 
-    await deletePersistedQueueAttachments(["q_att_1"]);
+    await deletePersistedQueueAttachments(["q_att_ttl"]);
     await clearAllPersistedQueueAttachments();
     expect(records.size).toBe(0);
   } finally {

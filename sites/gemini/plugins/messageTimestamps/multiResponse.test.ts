@@ -2486,146 +2486,204 @@ process.exit(0);
     expect(rtSrc).toContain("Math.abs(active.startAt - payload.startMs) > 2_000");
   });
 
-  test("v0.2.325: stamps --ggpp-ts-start before data-ggpp-ts, gates unresolved pre-layout turns, and inherits same-width sibling column on Frame 0", () => {
-    const mtTarget = resolve(here, "./index.ts");
-    const stylesSrc = readFileSync(resolve(here, "./styles.ts"), "utf8");
-    expect(stylesSrc).toContain("visibility: hidden; pointer-events: none;");
-    expect(stylesSrc).toContain('[data-ggpp-ts][data-ggpp-ts-ready="1"]::before { visibility: visible; }');
+  test("Angular hNvQHb turn[4] server timestamps recover non-last historical turns, heal poisoned outliers, and Frame-0 model alignment inherits paired user column without visibility:hidden", () => {
+    const mtTarget = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const stylesTarget = fileURLToPath(new URL("./styles.ts", import.meta.url));
+    const stylesSrc = readFileSync(stylesTarget, "utf8");
+    expect(stylesSrc).not.toContain("visibility: hidden");
 
     const driver = `
-import plugin from ${JSON.stringify(mtTarget)};
-const def = (plugin as any).ggDef ?? plugin;
+import mtPlugin from ${JSON.stringify(mtTarget)};
+import { parseModelsFromResponse } from ${JSON.stringify(fileURLToPath(new URL("../responseModel/parseModelInfo.ts", import.meta.url)))};
 
-let now = new Date(2027, 0, 1, 20, 38, 0, 0).getTime();
-Date.now = () => now;
-
+const def = mtPlugin.ggDef ?? mtPlugin;
 const ops = [];
-function mkEl(tag, width, leftOffset, textChildOffset) {
+const listeners = new Map();
+
+function mkTurnEl(tag, turnHex, left, width, innerLeft = null, doneElapsedMs = null) {
   const attrs = new Map();
   const styles = new Map();
-  const dataset = {};
+  const ds = {};
+  const turnWrap = {
+    tagName: "DIV",
+    id: turnHex,
+    getAttribute: (k) => k === "id" ? turnHex : null,
+  };
   const el = {
     tagName: tag.toUpperCase(),
+    id: "",
     isConnected: true,
     offsetWidth: width,
-    dataset,
-    classList: { contains: () => false },
+    dataset: ds,
+    parentElement: turnWrap,
     style: {
-      setProperty(k, v) { styles.set(k, v); ops.push(tag + ":style:" + k + "=" + v); },
-      getPropertyValue(k) { return styles.get(k) || ""; },
-      removeProperty(k) { styles.delete(k); },
+      setProperty: (k, v) => { styles.set(k, String(v)); ops.push(tag + ":style:" + k + "=" + v); },
+      getPropertyValue: (k) => styles.get(k) ?? "",
+      removeProperty: (k) => { styles.delete(k); },
     },
-    setAttribute(k, v) { attrs.set(k, String(v)); ops.push(tag + ":attr:" + k + "=" + v); },
-    getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
-    hasAttribute(k) { return attrs.has(k); },
-    removeAttribute(k) { attrs.delete(k); ops.push(tag + ":rm:" + k); },
-    getBoundingClientRect: () => ({ left: leftOffset, top: 0, right: leftOffset + width, bottom: 40, width, height: 40 }),
-    querySelector(sel) {
-      if (textChildOffset !== null && sel.includes("spark-thinking-steps")) return { getAttribute: () => "false", getBoundingClientRect: () => ({ left: leftOffset + textChildOffset, top: 0, width: 200, height: 24 }) };
+    getAttribute: (k) => attrs.get(k) ?? null,
+    hasAttribute: (k) => attrs.has(k),
+    setAttribute: (k, v) => {
+      attrs.set(k, String(v));
+      if (k.startsWith("data-")) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        ds[camel] = String(v);
+      }
+      ops.push(tag + ":attr:" + k + "=" + v);
+    },
+    removeAttribute: (k) => {
+      attrs.delete(k);
+      if (k.startsWith("data-")) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        delete ds[camel];
+      }
+    },
+    matches: (sel) => sel.includes(tag),
+    closest: (sel) => sel.includes("conversation-container") ? turnWrap : null,
+    getBoundingClientRect: () => ({ left, top: 20, right: left + width, bottom: 80, width, height: 60 }),
+    querySelector: (sel) => {
+      if (tag === "user-query" && sel.includes("bubble")) {
+        return { getBoundingClientRect: () => ({ left: left + 300, top: 20, right: left + width, bottom: 60, width: width - 300, height: 40 }) };
+      }
+      if (tag === "model-response" && sel.includes("ggpp-response-timer") && doneElapsedMs !== null) {
+        return { dataset: { state: "done", elapsedMs: String(doneElapsedMs), timerSource: "thinking" }, getAttribute: (k) => k === "data-elapsed-ms" ? String(doneElapsedMs) : null };
+      }
+      if (tag === "model-response" && innerLeft !== null && sel.includes(".markdown")) {
+        return { getBoundingClientRect: () => ({ left: left + innerLeft, top: 20, right: left + innerLeft + 708, bottom: 60, width: 708, height: 40 }) };
+      }
+      if (tag === "model-response" && sel.includes("message-actions")) {
+        return { isConnected: true };
+      }
       return null;
     },
-    querySelectorAll(sel) {
-      if (textChildOffset !== null && (sel.includes("spark-thinking-steps") || sel.includes(".markdown"))) {
-        return [{ getBoundingClientRect: () => ({ left: leftOffset + textChildOffset, top: 0, right: leftOffset + textChildOffset + 200, bottom: 24, width: 200, height: 24 }) }];
+    querySelectorAll: (sel) => {
+      if (tag === "model-response" && innerLeft !== null && sel.includes(".markdown")) {
+        return [{ getBoundingClientRect: () => ({ left: left + innerLeft, top: 20, right: left + innerLeft + 708, bottom: 60, width: 708, height: 40 }) }];
       }
       return [];
     },
-    closest: () => null,
-    cloneNode() { return this; },
-    textContent: tag === "user-query" ? "hello" : "reply",
   };
   return el;
 }
 
-(globalThis as any).window = { addEventListener: () => {}, removeEventListener: () => {}, getComputedStyle: () => ({ paddingLeft: "0px", display: "block", visibility: "visible", opacity: "1" }) };
-(globalThis as any).getComputedStyle = (globalThis as any).window.getComputedStyle;
-(globalThis as any).document = {
-  hidden: false,
-  documentElement: { dataset: {} },
-  addEventListener: () => {},
-  removeEventListener: () => {},
-  querySelector: () => null,
-  querySelectorAll: () => [],
-  createTreeWalker: () => ({ nextNode: () => null }),
-  createRange: () => ({ setStart: () => {}, setEnd: () => {}, getBoundingClientRect: () => ({ width: 0, height: 0, left: 0 }) }),
-};
-(globalThis as any).localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
-(globalThis as any).sessionStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+const baseDay = new Date();
+baseDay.setHours(20, 55, 0, 0);
+const tTurn1 = baseDay.getTime();           // 20:55
+const tTurn2 = tTurn1 + 60_000;             // 20:56 (runs for 26m 44s -> 21:22)
+const tTurn3 = tTurn2 + 27 * 60_000;        // 21:23
+const tPoisonedYesterday = tTurn1 - 24 * 3600_000;
 
-const u0 = mkEl("user-query", 900, 100, null);
-// Phase 1: Start on empty DOM, then mount a single unlaid-out model response (null anchor, no prior sibling column)
-const mUnready = mkEl("model-response", 900, 100, null);
-let currentMsgs = [];
-const listeners = new Map();
+// Angular DOM turns with NO React Fiber metadata and NO pre-saved stamps on Turn 1 & Turn 2,
+// plus a poisoned cross-day timestamp on Turn 2!
+const u1 = mkTurnEl("user-query", "31184366afd687d0", 204, 708);
+const m1 = mkTurnEl("model-response", "31184366afd687d0", 40, 1035, null, 17_700); // innerLeft=null on Frame 0!
+const u2 = mkTurnEl("user-query", "9000e33c0b8670bd", 204, 708);
+const m2 = mkTurnEl("model-response", "9000e33c0b8670bd", 40, 1035, 164, 1_604_000); // 26m 44s
+const u3 = mkTurnEl("user-query", "abc9d07567c2e119", 204, 708);
+const m3 = mkTurnEl("model-response", "abc9d07567c2e119", 40, 1035, 164, null);
+
+const msgs = [
+  { role: "user", el: u1, text: "观察结果: cmd+enter" },
+  { role: "model", el: m1, text: "排查快捷键" },
+  { role: "user", el: u2, text: "仔细检查,是否存在类似的问题?" },
+  { role: "model", el: m2, text: "Reading configuration" },
+  { role: "user", el: u3, text: "允许" },
+  { role: "model", el: m3, text: "Deployed" },
+];
+
+globalThis.window = {
+  addEventListener() {},
+  removeEventListener() {},
+  getComputedStyle: () => ({ display: "block", visibility: "visible", paddingLeft: "0px", paddingRight: "0px" }),
+};
+globalThis.document = {
+  hidden: false,
+  documentElement: { clientWidth: 1200 },
+  addEventListener() {},
+  removeEventListener() {},
+  querySelectorAll: () => [],
+  querySelector: () => null,
+};
+
 const geminiApi = {
-  SEL: { userQuery: "user-query", modelResponse: "model-response", modelText: ".markdown", thoughts: "model-thoughts", userBubble: ".user-query-bubble-with-background" },
-  route: () => ({ conversationId: "conv325", href: "https://gemini.google.com/app/conv325" }),
-  messages: () => currentMsgs,
-  messageText: (el) => el.textContent,
-  hasUserPromptContent: () => true,
-  responseId: (_el) => null,
-  isGenerating: () => true,
-  isCurrentTurnGenerating: () => true,
-  isReplyStreaming: () => true,
+  SEL: {
+    userQuery: "user-query",
+    userBubble: ".user-bubble",
+    modelResponse: "model-response",
+    modelText: ".markdown",
+    thoughts: "model-thoughts",
+    responseActions: "message-actions",
+    error: ".error-message",
+    conversationTurn: ".conversation-container",
+  },
+  route: () => ({ conversationId: "b7fb282c66704160", isApp: true, isHome: false, accountIndex: 0 }),
+  messages: () => msgs,
+  messageText: (el) => msgs.find((m) => m.el === el)?.text ?? "",
+  responseId: (el) => el.closest(".conversation-container")?.id ? "r_" + el.closest(".conversation-container").id : null,
+  isGenerating: () => false,
+  isReplyStreaming: () => false,
   scroller: () => null,
   watch: () => () => {},
   q: () => null,
-  qa: (sel) => sel === "model-response" ? currentMsgs.filter((m) => m.role === "model").map((m) => m.el) : sel === "user-query" ? currentMsgs.filter((m) => m.role === "user").map((m) => m.el) : [],
+  qa: () => [],
 };
 
 const ac = new AbortController();
 def.start({
   signal: ac.signal,
-  settings: { showDate: false, twentyFourHour: true, showSeconds: false, hideOwn: false },
+  settings: { showDate: true, hideOwnMessages: false },
   use: () => geminiApi,
   tryUse: () => null,
   css: () => () => {},
   on: (ev, fn) => { listeners.set(ev, [...(listeners.get(ev) || []), fn]); return () => {}; },
   emit: () => {},
   cleanup: () => {},
-  setTimeout: (fn, ms) => setTimeout(fn, ms),
+  setTimeout: (fn) => { fn(); return 1; },
   setInterval: () => 1,
-  data: { get: async () => ({}), set: async () => {} },
+  data: {
+    get: async (k) => k === "stamps" ? {
+      "b7fb282c66704160:m:id:9000e33c0b8670bd": tPoisonedYesterday,
+      "b7fb282c66704160:u:id:abc9d07567c2e119": tTurn3,
+      "b7fb282c66704160:m:id:abc9d07567c2e119": tTurn3 + 1000,
+    } : {},
+    set: async () => {},
+  },
 });
-await new Promise((r) => setTimeout(r, 15));
-currentMsgs = [{ role: "user", el: u0, text: "hello" }, { role: "model", el: mUnready, text: "reply 1" }];
-for (const fn of listeners.get("gemini:response-start") || []) {
-  fn({ conversationId: "conv325", responseEl: mUnready, startedAt: now });
-}
-await new Promise((r) => setTimeout(r, 15));
-const phase1Ready = mUnready.getAttribute("data-ggpp-ts-ready");
-const phase1Start = mUnready.style.getPropertyValue("--ggpp-ts-start");
-const phase1Ts = mUnready.getAttribute("data-ggpp-ts");
+await new Promise((r) => setTimeout(r, 10));
 
-// Phase 2: First turn resolves to centered column 164px, AND a brand-new turn 2 mounts unlaid-out (null) at same 900px width!
-ops.length = 0;
-const mAligned = mkEl("model-response", 900, 100, 164);
-const u1 = mkEl("user-query", 900, 100, null);
-const mFreshPreLayout = mkEl("model-response", 900, 100, null);
-currentMsgs = [
-  { role: "user", el: u0, text: "hello" },
-  { role: "model", el: mAligned, text: "reply 1" },
-  { role: "user", el: u1, text: "next" },
-  { role: "model", el: mFreshPreLayout, text: "reply 2" },
+// Simulate Angular batchexecute rpcids=hNvQHb arriving with authoritative turn[4] [sec, nanos]!
+const mkTurnTuple = (hex, prompt, tsMs) => [
+  ["c_b7fb282c66704160", "r_" + hex],
+  null,
+  [[prompt]],
+  [[["rc_" + hex]]],
+  [Math.floor(tsMs / 1000), (tsMs % 1000) * 1_000_000],
 ];
-for (const fn of listeners.get("gemini:response-start") || []) {
-  fn({ conversationId: "conv325", responseEl: mAligned, startedAt: now });
-  fn({ conversationId: "conv325", responseEl: mFreshPreLayout, startedAt: now });
+const inner = JSON.stringify([[
+  mkTurnTuple("abc9d07567c2e119", "允许", tTurn3),
+  mkTurnTuple("9000e33c0b8670bd", "仔细检查,是否存在类似的问题?", tTurn2),
+  mkTurnTuple("31184366afd687d0", "观察结果: cmd+enter", tTurn1),
+]]);
+const rawBatch = ")]}'\\n\\n999\\n" + JSON.stringify([["wrb.fr", "hNvQHb", inner, null, null, null, "generic"]]) + "\\n";
+const captured = parseModelsFromResponse("https://gemini.google.com/_/BardChatUi/data/batchexecute?rpcids=hNvQHb", rawBatch);
+
+ops.length = 0;
+for (const fn of listeners.get("net:models") || []) {
+  fn(captured);
 }
-await new Promise((r) => setTimeout(r, 15));
-const styleIdx = ops.findIndex((x) => x === "model-response:style:--ggpp-ts-start=164px");
-const readyIdx = ops.findIndex((x) => x === "model-response:attr:data-ggpp-ts-ready=1");
-const tsIdx = ops.findIndex((x) => x.startsWith("model-response:attr:data-ggpp-ts="));
+
+const m1StyleIdx = ops.findIndex((x) => x === "model-response:style:--ggpp-ts-start=164px");
+const m1AttrIdx = ops.findIndex((x) => x === "model-response:attr:data-ggpp-ts=20:55 - 20:55");
 
 console.log(JSON.stringify({
-  phase1Ready,
-  phase1Start,
-  phase1Ts,
-  alignedStart: mAligned.style.getPropertyValue("--ggpp-ts-start"),
-  alignedReady: mAligned.getAttribute("data-ggpp-ts-ready"),
-  freshInheritedStart: mFreshPreLayout.style.getPropertyValue("--ggpp-ts-start"),
-  freshInheritedReady: mFreshPreLayout.getAttribute("data-ggpp-ts-ready"),
-  writeOrderValid: styleIdx >= 0 && readyIdx > styleIdx && tsIdx > readyIdx,
+  u1Ts: u1.getAttribute("data-ggpp-ts"),
+  m1Ts: m1.getAttribute("data-ggpp-ts"),
+  m1StartVar: m1.style.getPropertyValue("--ggpp-ts-start"),
+  u2Ts: u2.getAttribute("data-ggpp-ts"),
+  m2Ts: m2.getAttribute("data-ggpp-ts"),
+  u3Ts: u3.getAttribute("data-ggpp-ts"),
+  m3Ts: m3.getAttribute("data-ggpp-ts"),
+  styleBeforeAttr: m1StyleIdx >= 0 && m1AttrIdx > m1StyleIdx,
 }));
 process.exit(0);
 `;
@@ -2639,13 +2697,14 @@ process.exit(0);
       throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
     }
     const out = JSON.parse(new TextDecoder().decode(proc.stdout));
-    expect(out.phase1Ts).toBe("20:38");
-    expect(out.phase1Ready).toBeNull();
-    expect(out.phase1Start).toBe("");
-    expect(out.alignedStart).toBe("164px");
-    expect(out.alignedReady).toBe("1");
-    expect(out.freshInheritedStart).toBe("164px");
-    expect(out.freshInheritedReady).toBe("1");
-    expect(out.writeOrderValid).toBe(true);
+    expect(out.u1Ts).toBe("20:55");
+    expect(out.m1Ts).toBe("20:55 - 20:55");
+    // Even with m1 innerLeft === null on Frame 0, paired u1 (left=204 vs m1 left=40 -> 164px) pre-seeded 164px BEFORE data-ggpp-ts!
+    expect(out.m1StartVar).toBe("164px");
+    expect(out.styleBeforeAttr).toBe(true);
+    expect(out.u2Ts).toBe("20:56");
+    expect(out.m2Ts).toBe("20:56 - 21:22");
+    expect(out.u3Ts).toBe("21:23");
+    expect(out.m3Ts).toBe("21:23");
   });
 });
