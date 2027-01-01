@@ -1,12 +1,25 @@
+## 0.2.332
+
+### Improved
+
+- **Editorial Release-Note Card Hierarchy & Module Scope Tags (`Updates`, `Update UI`)**: Separate every changelog item into a clear outcome headline, extracted module scope chips, and structured detail bullets instead of a single inline paragraph.
+  - **Three-Layer Item Anatomy**: Render a dedicated headline row with right-aligned plugin/module tags, a calm body summary layer, and category-accented sub-points (including automatic top-level `; ` clause decomposition for long historical notes).
+  - **Two-Tier Toast Micro-Typography & Tonal Code Chips**: Display a dotless semantic category tag + bold headline on line 1 with a concise 1-line summary underneath in update toasts, and soften inline code token borders inside body prose.
+
+### Fixed
+
+- **Replace Neon-Green Toast Status Dot with Official GG++ Sparkle Brand Mark (`Update UI`)**: Remove the clashing `#22c55e` green status circle from the update toast header and badge pills, rendering GG++'s official blue-violet gradient sparkle vector icon instead.
+- **Eliminate Preact `useSubscription` First-Frame Notification Drop (`Notify`)**: Re-emit pending unmounted notifications across post-paint frames (`32ms` / `180ms` / `450ms`) so notifications queued before `NotifyHost`'s `useEffect` subscription attaches never get stranded off-DOM.
+
 ## 0.2.331
 
 ### Added
 
-- **Categorized In-App Changelog & Interactive Category Filter (`Updates`, `Settings`)**: Group release notes into industry-standard semantic categories (`New`, `Improved`, `Perf`, `Fixed`, `Removed`, aligned with Keep a Changelog and modern in-app What's New UIs) with high-contrast WCAG-compliant color badges, an interactive category filter bar (`All` / `New` / `Improved` / `Perf` / `Fixed`), and a clickable `GG++ <version>` footer button in the GG++ Settings sidebar to open the changelog anytime.
+- **Categorized In-App Changelog & Interactive Category Filter (`Updates`, `Settings`)**: Group release notes into semantic categories (`New`, `Improved`, `Perf`, `Fixed`, `Removed`) with an interactive category filter bar and a clickable `GG++ <version>` changelog trigger in the GG++ Settings sidebar.
 
 ### Improved
 
-- **Semantic Category Pills in Post-Update Toasts & Structured Sub-Bullet Hierarchy (`Update UI`, `Build`)**: Lead every post-update notification bullet with its localized semantic category pill (`New` / `Improved` / `Perf` / `Fixed`), upgrade the `CHANGELOG.md` build parser to support Keep a Changelog `### Added` / `### Improved` / `### Performance` / `### Fixed` / `### Removed` sections alongside nested sub-bullets (eliminating flattened bodyless headings with trailing colons), and localize all changelog labels across English, Simplified Chinese, and Traditional Chinese.
+- **Keep-a-Changelog Build Parser & Tri-Locale Labels (`Update UI`, `Build`)**: Support `### Added` / `### Improved` / `### Performance` / `### Fixed` / `### Removed` Markdown sections alongside nested sub-bullets, and localize all changelog labels across English, Simplified Chinese, and Traditional Chinese.
 
 ## 0.2.330
 

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import {
   CHANGELOG_CATEGORIES,
   classifyChangelogNote,
+  decomposeChangelogItem,
   flattenChangelogToastItems,
   getUpdateUiStrings,
   groupChangelogNotes,
@@ -193,9 +194,13 @@ describe("update notification & changelog UI patch", () => {
     expect(js).toContain("uspp-ggpp-notify-close");
     expect(js).toContain("uspp-ggpp-notify-progress");
     expect(js).toContain("uspp-ggpp-update-head");
+    expect(js).toContain("uspp-ggpp-update-brand");
+    expect(js).not.toContain("uspp-ggpp-update-dot");
     expect(js).toContain("uspp-ggpp-update-ver");
-    expect(js).toContain("uspp-ggpp-update-summary");
-    expect(js).toContain("uspp-ggpp-update-notes");
+    expect(js).toContain("uspp-ggpp-update-item-title");
+    expect(js).toContain("uspp-ggpp-update-item-desc");
+    expect(js).toContain("uspp-ggpp-changelog-item-head");
+    expect(js).toContain("uspp-ggpp-changelog-scopes");
     expect(js).toContain("uspp-ggpp-update-cta");
     expect(js).toContain("uspp-ggpp-inline-code-nowrap");
     expect(js).toContain("box-decoration-break: clone");
@@ -242,8 +247,37 @@ describe("update notification & changelog UI patch", () => {
     expect(out).toContain("--uspp-cat-new-fg:#15803d;");
     expect(out).toContain("--uspp-cat-new-fg:#4ade80;");
     expect(out).toContain('.uspp-changelog-badge[data-cat="fixed"]');
+    expect(out).not.toContain(".uspp-changelog-badge::before");
+    expect(out).not.toContain(".uspp-update-dot");
+    expect(out).toContain(".uspp-update-brand");
     expect(out).toContain(".uspp-changelog-filters");
-    expect(out).toContain(".uspp-changelog-subnotes");
+    expect(out).toContain(".uspp-changelog-item-head");
+    expect(out).toContain(".uspp-changelog-subitems");
+  });
+
+  test("decomposeChangelogItem extracts clean outcome headlines, module scope chips, and body descriptions without mangling grammar parentheticals", () => {
+    const d1 = decomposeChangelogItem(
+      "**Categorized In-App Changelog & Interactive Category Filter (`Updates`, `Settings`)**: Group release notes into semantic categories.",
+    );
+    expect(d1).toEqual({
+      title: "Categorized In-App Changelog & Interactive Category Filter",
+      scopes: ["Updates", "Settings"],
+      body: "Group release notes into semantic categories.",
+    });
+
+    const d2 = decomposeChangelogItem(
+      '**Fix `BetterQueue` Premature Loop Auto-Send (`waitMode`: `"full"` vs `"turn"`)**: Parse modes cleanly.',
+    );
+    expect(d2.scopes).toEqual([]);
+    expect(d2.title).toBe('Fix `BetterQueue` Premature Loop Auto-Send (`waitMode`: `"full"` vs `"turn"`)');
+    expect(d2.body).toBe("Parse modes cleanly.");
+
+    const d3 = decomposeChangelogItem("Plain historical release note without bold headline.");
+    expect(d3).toEqual({
+      title: null,
+      scopes: [],
+      body: "Plain historical release note without bold headline.",
+    });
   });
 
   test("parseChangelogMarkdown, classifyChangelogNote, groupChangelogNotes, and flattenChangelogToastItems categorize Keep-a-Changelog sections, historical bullets, and nested sub-items cleanly", () => {
@@ -280,7 +314,11 @@ describe("update notification & changelog UI patch", () => {
     expect(fixedGroup?.items.length).toBe(1);
     // Dangling trailing colon stripped on umbrella item, with 2 nested children preserved!
     expect(fixedGroup?.items[0]?.text).toBe("**Umbrella Bug Fix (`Core`)**");
+    expect(fixedGroup?.items[0]?.title).toBe("Umbrella Bug Fix");
+    expect(fixedGroup?.items[0]?.scopes).toEqual(["Core"]);
     expect(fixedGroup?.items[0]?.children.length).toBe(2);
+    expect(fixedGroup?.items[0]?.children[0]?.title).toBe("Sub-fix One");
+    expect(fixedGroup?.items[0]?.children[0]?.body).toBe("Resolve storage race.");
 
     // Toast flattener expands bodyless umbrella items into concrete actionable bullets without dangling colons:
     const toastItems = flattenChangelogToastItems([entries[0]!]);
@@ -337,7 +375,8 @@ describe("update notification & changelog UI patch", () => {
     expect(patchedUpdatesTab).toContain("useState");
     expect(patchedUpdatesTab).toContain("uspp-changelog-filters");
     expect(patchedUpdatesTab).toContain("uspp-changelog-badge");
-    expect(patchedUpdatesTab).toContain("uspp-changelog-subnotes");
+    expect(patchedUpdatesTab).toContain("uspp-changelog-item-head");
+    expect(patchedUpdatesTab).toContain("uspp-changelog-subitems");
   });
 
   test("patched afterStart defers update toast in hidden tabs and commits ggpp:updateToastShown only on DOM mount", () => {

@@ -412,6 +412,95 @@ export function classifyChangelogNote(rawNote) {
   return { category: "improved", text: s };
 }
 
+export function decomposeChangelogItem(rawText) {
+  const s = String(rawText ?? "").trim();
+  if (!s) return { title: null, scopes: [], body: "" };
+
+  const leadRe =
+    /^\*\*((?:``(?:(?!``)[^\n])+``|`(?:\\`|[^`\n])+`|\*(?!\*)|[^*\n])+)\*\*\s*(?::\s*([\s\S]*))?$/;
+  const m = leadRe.exec(s);
+  if (!m) {
+    return { title: null, scopes: [], body: s };
+  }
+
+  let title = m[1].trim();
+  const body = (m[2] ?? "").trim();
+  let scopes = [];
+
+  const scopeMatch = /\s*\(([^()]+)\)\s*$/.exec(title);
+  if (scopeMatch) {
+    const inner = scopeMatch[1].trim();
+    const hasDisqualifier = /[:="'<>]|->|→|↔|\bvs\.?\b/i.test(inner);
+    if (!hasDisqualifier) {
+      const parts = inner
+        .split(/\s*(?:,|&|\band\b)\s*/i)
+        .map((p) => p.trim())
+        .filter(Boolean);
+      const parsedScopes = [];
+      let allValid = parts.length > 0;
+      for (const part of parts) {
+        const wasCode = part.startsWith("`") && part.endsWith("`") && part.length >= 3;
+        const clean = wasCode ? part.slice(1, -1).trim() : part;
+        const isNumericUnit = /^\d+(?:\.\d+)?(?:ms|s|px|%|x|kb|mb|h|m|d)?$/i.test(clean);
+        const isIssueRef = /^#\d+$/.test(clean);
+        const validToken =
+          clean.length > 0 &&
+          clean.length <= 36 &&
+          !isNumericUnit &&
+          !isIssueRef &&
+          /^[A-Za-z0-9_.+#/@ -]+$/.test(clean) &&
+          (wasCode || /^[A-Z]/.test(clean));
+        if (!validToken) {
+          allValid = false;
+          break;
+        }
+        parsedScopes.push(clean);
+      }
+      if (allValid && parsedScopes.length > 0) {
+        scopes = parsedScopes;
+        title = title.slice(0, scopeMatch.index).trim();
+      }
+    }
+  }
+
+  return { title: title || null, scopes, body };
+}
+
+function splitTopLevelSemicolonClauses(text) {
+  const s = String(text ?? "").trim();
+  if (s.length < 180 || !s.includes("; ")) return [];
+  const parts = [];
+  let depthParen = 0;
+  let inCode = false;
+  let start = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === "`" && s[i - 1] !== "\\") {
+      inCode = !inCode;
+      continue;
+    }
+    if (inCode) continue;
+    if (ch === "(") depthParen++;
+    else if (ch === ")" && depthParen > 0) depthParen--;
+    else if (ch === ";" && depthParen === 0 && s[i + 1] === " ") {
+      const seg = s.slice(start, i).trim();
+      if (seg) parts.push(seg);
+      start = i + 2;
+      i++;
+    }
+  }
+  const tail = s.slice(start).trim();
+  if (tail) parts.push(tail);
+  if (parts.length < 2) return [];
+  return parts.map((p) => {
+    const c = p.replace(/^(?:and|plus)\s+/i, "").trim();
+    if (!c) return c;
+    const first = c[0];
+    const normalized = first >= "a" && first <= "z" ? first.toUpperCase() + c.slice(1) : c;
+    return /[.!?`)]$/.test(normalized) ? normalized : `${normalized}.`;
+  });
+}
+
 export function structureChangelogNotes(notes) {
   const items = [];
   let lastTop = null;
@@ -421,7 +510,13 @@ export function structureChangelogNotes(notes) {
     if (/^\s{2,}[-*]\s+/.test(str) && lastTop) {
       const childBody = str.replace(/^\s+[-*]\s+/, "").trim();
       const parsedChild = classifyChangelogNote(childBody);
-      lastTop.children.push(parsedChild.text);
+      const childParts = decomposeChangelogItem(parsedChild.text);
+      lastTop.children.push({
+        text: parsedChild.text,
+        title: childParts.title,
+        scopes: childParts.scopes,
+        body: childParts.body,
+      });
       if (lastTop.umbrellaOnly) {
         lastTop.text = lastTop.text.replace(/:\s*$/, "");
       }
@@ -430,17 +525,19 @@ export function structureChangelogNotes(notes) {
     const trimmed = str.replace(/^[-*]\s+/, "").trim();
     const parsed = classifyChangelogNote(trimmed);
     const umbrellaOnly = /:\s*$/.test(parsed.text);
+    const cleanTopText = umbrellaOnly ? parsed.text.replace(/:\s*$/, "") : parsed.text;
+    const parts = decomposeChangelogItem(cleanTopText);
     lastTop = {
       category: parsed.category,
-      text: parsed.text,
+      text: cleanTopText,
+      title: parts.title,
+      scopes: parts.scopes,
+      body: parts.body,
+      clauses: splitTopLevelSemicolonClauses(parts.body),
       umbrellaOnly,
       children: [],
     };
     items.push(lastTop);
-  }
-  // Strip any leftover trailing colon on bodyless single items
-  for (const item of items) {
-    if (item.umbrellaOnly) item.text = item.text.replace(/:\s*$/, "");
   }
   return items;
 }
@@ -467,10 +564,22 @@ export function flattenChangelogToastItems(entries) {
     for (const item of structureChangelogNotes(e?.notes)) {
       if (item.umbrellaOnly && item.children.length > 0) {
         for (const child of item.children) {
-          out.push({ category: item.category, text: child });
+          out.push({
+            category: item.category,
+            text: child.text,
+            title: child.title,
+            scopes: child.scopes,
+            body: child.body,
+          });
         }
       } else {
-        out.push({ category: item.category, text: item.text });
+        out.push({
+          category: item.category,
+          text: item.text,
+          title: item.title,
+          scopes: item.scopes,
+          body: item.body,
+        });
       }
     }
   }
@@ -481,6 +590,8 @@ const CHANGELOG_CATEGORY_HELPER = [
   `const CHANGELOG_CATEGORIES = ${JSON.stringify(CHANGELOG_CATEGORIES)};`,
   mapCategoryToken.toString(),
   classifyChangelogNote.toString().replace(/^export\s+/, ""),
+  decomposeChangelogItem.toString().replace(/^export\s+/, ""),
+  splitTopLevelSemicolonClauses.toString(),
   structureChangelogNotes.toString().replace(/^export\s+/, ""),
   groupChangelogNotes.toString().replace(/^export\s+/, ""),
   flattenChangelogToastItems.toString().replace(/^export\s+/, ""),
@@ -616,9 +727,11 @@ const NOTIFY_JS_NEW = `export function notify(opts = {}) {
     if (history.length > MAX_HISTORY) history.length = MAX_HISTORY;
     shown = [n, ...shown].slice(0, MAX_SHOWN);
     ensureRoot({ interactive: true });
-    setTimeout(() => { if (shown.includes(n)) ensureRoot({ interactive: true }); }, 400);
-    setTimeout(() => { if (shown.includes(n)) ensureRoot({ interactive: true }); }, 1500);
     emit();
+    setTimeout(() => { if (shown.includes(n) && !n.domMounted) { ensureRoot({ interactive: true }); emit(); } }, 32);
+    setTimeout(() => { if (shown.includes(n) && !n.domMounted) { ensureRoot({ interactive: true }); emit(); } }, 180);
+    setTimeout(() => { if (shown.includes(n)) { ensureRoot({ interactive: true }); if (!n.domMounted) emit(); } }, 450);
+    setTimeout(() => { if (shown.includes(n)) { ensureRoot({ interactive: true }); if (!n.domMounted) emit(); } }, 1500);
     if (opts.system) sendSystem(n);
     return close;
 }`;
@@ -925,12 +1038,37 @@ ${CHANGELOG_CATEGORY_HELPER}
 
 ${UPDATE_VERSION_STATE_HELPER}
 
-function renderToastItemContent(item, t) {
+const GGPP_BRAND_PATH_STR = ${JSON.stringify(
+  "M58.6819 29.4195C53.6116 27.2369 49.1753 24.2426 45.3711 20.4403C41.5688 16.638 38.5745 12.1998 36.3919 7.12951C35.554 5.18629 34.8807 3.18883 34.3645 1.14087C34.1962 0.471311 33.5958 0 32.9057 0C32.2156 0 31.6152 0.471311 31.4469 1.14087C30.9307 3.18883 30.2574 5.18442 29.4195 7.12951C27.2369 12.1998 24.2426 16.638 20.4403 20.4403C16.638 24.2426 12.1998 27.2369 7.12951 29.4195C5.18629 30.2574 3.18883 30.9307 1.14087 31.4469C0.471311 31.6152 0 32.2156 0 32.9057C0 33.5958 0.471311 34.1962 1.14087 34.3645C3.18883 34.8807 5.18442 35.554 7.12951 36.3919C12.1998 38.5745 16.6361 41.5688 20.4403 45.3711C24.2444 49.1734 27.2369 53.6116 29.4195 58.6819C30.2574 60.6251 30.9307 62.6226 31.4469 64.6705C31.6152 65.3401 32.2156 65.8114 32.9057 65.8114C33.5958 65.8114 34.1962 65.3401 34.3645 64.6705C34.8807 62.6226 35.554 60.627 36.3919 58.6819C38.5745 53.6116 41.5688 49.1753 45.3711 45.3711C49.1734 41.5688 53.6116 38.5745 58.6819 36.3919C60.6251 35.554 62.6226 34.8807 64.6705 34.3645C65.3401 34.1962 65.8114 33.5958 65.8114 32.9057C65.8114 32.2156 65.3401 31.6152 64.6705 31.4469C62.6226 30.9307 60.627 30.2574 58.6819 29.4195Z M21.200,26.300 H26.000 V30.500 H30.200 V35.300 H26.000 V39.500 H21.200 V35.300 H17.000 V30.500 H21.200 Z M39.800,26.300 H44.600 V30.500 H48.800 V35.300 H44.600 V39.500 H39.800 V35.300 H35.600 V30.500 H39.800 Z",
+)};
+
+function renderUpdateBrandIcon() {
+    return h("svg", {
+        className: "uspp-update-brand",
+        width: 16,
+        height: 16,
+        viewBox: "0 0 66 66",
+        fill: "none",
+        "aria-hidden": "true",
+    },
+    h("defs", null,
+        h("linearGradient", { id: "uspp-update-spark-grad", x1: "18.45", y1: "43.42", x2: "52.15", y2: "15.00", gradientUnits: "userSpaceOnUse" },
+            h("stop", { stopColor: "#4893FC" }),
+            h("stop", { offset: "0.27", stopColor: "#4893FC" }),
+            h("stop", { offset: "0.777", stopColor: "#969DFF" }),
+            h("stop", { offset: "1", stopColor: "#BD99FE" }))),
+    h("path", { fill: "url(#uspp-update-spark-grad)", fillRule: "evenodd", d: GGPP_BRAND_PATH_STR }));
+}
+
+function renderToastItem(item, key, t) {
     const label = (t.categories && t.categories[item.category]) || item.category;
-    return [
-        h("span", { key: "badge", className: "uspp-changelog-badge uspp-changelog-badge-sm", "data-cat": item.category }, label),
-        h("span", { key: "text" }, renderInlineMd(item.text)),
-    ];
+    const headline = item.title || item.body || item.text;
+    const summary = item.title && item.body ? item.body : "";
+    return h("div", { key, className: "uspp-update-item" },
+        h("div", { className: "uspp-update-item-head" },
+            h("span", { className: "uspp-changelog-badge uspp-changelog-badge-sm", "data-cat": item.category }, label),
+            h("span", { className: "uspp-update-item-title" }, renderInlineMd(headline))),
+        summary && h("div", { className: "uspp-update-item-desc" }, renderInlineMd(summary)));
 }
 
 function buildUpdateBody(changed, t) {
@@ -939,9 +1077,7 @@ function buildUpdateBody(changed, t) {
     const shown = items.slice(0, 2);
     const rest = items.length - shown.length;
     return h("div", { className: "uspp-update-body" },
-        shown.length === 1
-            ? h("p", { className: "uspp-update-summary" }, renderToastItemContent(shown[0], t))
-            : h("ul", { className: "uspp-update-notes" }, shown.map((item, i) => h("li", { key: i, "data-categorized": "1" }, renderToastItemContent(item, t)))),
+        h("div", { className: "uspp-update-list" }, shown.map((item, i) => renderToastItem(item, i, t))),
         rest > 0 && h("div", { className: "uspp-update-more" }, t.moreChanges(rest)),
         h("div", { className: "uspp-update-cta" },
             h("span", { className: "uspp-update-status" },
@@ -1004,7 +1140,7 @@ function runForegroundUpdateToast() {
         const verLabel = changed.from ? \`v\${changed.from} → v\${changed.to}\` : \`v\${changed.to}\`;
         notify({
             title: h("span", { className: "uspp-update-head" },
-                h("span", { className: "uspp-update-dot", "aria-hidden": "true" }),
+                renderUpdateBrandIcon(),
                 h("span", null, t.updatedTitle(SCRIPT_NAME)),
                 h("span", { className: "uspp-update-ver" }, verLabel)),
             body: buildUpdateBody(changed, t),
@@ -1080,7 +1216,42 @@ export function openChangelog({ entries = CHANGELOG, title = "What's new" } = {}
     return key;
 }`;
 
-const UPDATES_TAB_NEW = `export function ChangelogList({ entries = CHANGELOG, current = VERSION }) {
+const UPDATES_TAB_NEW = `const MAX_VISIBLE_SCOPES = 4;
+
+function renderScopeChips(scopes) {
+    if (!Array.isArray(scopes) || !scopes.length) return null;
+    const visible = scopes.slice(0, MAX_VISIBLE_SCOPES);
+    const overflow = scopes.length - visible.length;
+    return h("span", { className: "uspp-changelog-scopes" },
+        visible.map((sc, i) => h("span", { key: i, className: "uspp-changelog-scope" }, sc)),
+        overflow > 0 && h("span", { className: "uspp-changelog-scope uspp-changelog-scope-more" }, \`+\${overflow}\`));
+}
+
+function renderSubItemRow(sub, key) {
+    return h("li", { key, className: "uspp-changelog-subitem" },
+        h("span", { className: "uspp-changelog-subitem-marker", "aria-hidden": "true" }),
+        h("div", { className: "uspp-changelog-subitem-content" },
+            sub.title && h("div", { className: "uspp-changelog-subitem-head" },
+                h("span", { className: "uspp-changelog-subitem-title" }, renderInlineMd(sub.title)),
+                renderScopeChips(sub.scopes)),
+            (sub.body || !sub.title) && h("div", { className: "uspp-changelog-subitem-body" }, renderInlineMd(sub.body || sub.text))));
+}
+
+function renderChangelogItemCard(item, key, cat) {
+    const hasSubChildren = Array.isArray(item.children) && item.children.length > 0;
+    const useClauseBullets = !hasSubChildren && Array.isArray(item.clauses) && item.clauses.length >= 2;
+    return h("article", { key, className: "uspp-changelog-item", "data-cat": cat },
+        item.title && h("div", { className: "uspp-changelog-item-head" },
+            h("div", { className: "uspp-changelog-item-title" }, renderInlineMd(item.title)),
+            renderScopeChips(item.scopes)),
+        !useClauseBullets && (item.body || !item.title) && h("div", { className: "uspp-changelog-item-body" }, renderInlineMd(item.body || item.text)),
+        useClauseBullets && h("ul", { className: "uspp-changelog-subitems" },
+            item.clauses.map((clause, cIdx) => renderSubItemRow({ text: clause, title: null, scopes: [], body: clause }, cIdx))),
+        hasSubChildren && h("ul", { className: "uspp-changelog-subitems", "data-divided": item.body ? "1" : undefined },
+            item.children.map((sub, sIdx) => renderSubItemRow(sub, sIdx))));
+}
+
+export function ChangelogList({ entries = CHANGELOG, current = VERSION }) {
     const [activeCat, setActiveCat] = useState("all");
     const t = getUpdateUiStrings();
     if (!entries.length) return h("div", { className: "uspp-empty" }, "No changelog in this build.");
@@ -1139,12 +1310,10 @@ const UPDATES_TAB_NEW = `export function ChangelogList({ entries = CHANGELOG, cu
                     e.visibleGroups.map(g => h("div", { key: g.category, className: "uspp-changelog-group", "data-cat": g.category },
                         h("div", { className: "uspp-changelog-cat-head" },
                             h("span", { className: "uspp-changelog-badge", "data-cat": g.category }, t.categories[g.category] || g.category),
+                            h("span", { className: "uspp-changelog-cat-line", "aria-hidden": "true" }),
                             g.items.length > 1 && h("span", { className: "uspp-changelog-cat-count" }, String(g.items.length))),
-                        h("ul", { className: "uspp-changelog-notes" },
-                            g.items.map((item, idx) => h("li", { key: idx },
-                                renderInlineMd(item.text),
-                                item.children.length > 0 && h("ul", { className: "uspp-changelog-subnotes" },
-                                    item.children.map((sub, sIdx) => h("li", { key: sIdx }, renderInlineMd(sub)))))))))))));
+                        h("div", { className: "uspp-changelog-items" },
+                            g.items.map((item, idx) => renderChangelogItemCard(item, idx, g.category)))))))));
 }
 
 /** 更新日志弹窗:entries 缺省为全部 */
@@ -1152,7 +1321,7 @@ export function openChangelog({ entries = CHANGELOG, title } = {}) {
     const key = "uspp-changelog";
     const t = getUpdateUiStrings();
     const resolvedTitle = title ?? t.whatsNewTitle;
-    openModal(() => h(ModalCard, { title: resolvedTitle, subtitle: t.installedSubtitle(VERSION), width: 600, onClose: () => closeModal(key) }, h(ChangelogList, { entries })), { modalKey: key });
+    openModal(() => h(ModalCard, { title: resolvedTitle, subtitle: t.installedSubtitle(VERSION), width: 620, onClose: () => closeModal(key) }, h(ChangelogList, { entries })), { modalKey: key });
     return key;
 }`;
 
@@ -1208,15 +1377,17 @@ const STYLES_NEW = `.uspp-notify-stack { position: fixed; right: 16px; bottom: 1
 .uspp-notify[data-paused] .uspp-notify-progress { animation-play-state: paused; opacity: .35; }
 @keyframes uspp-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 .uspp-update-head { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.uspp-update-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; flex: none; box-shadow: 0 0 0 3px rgb(34 197 94 / .18); }
+.uspp-update-brand { width: 16px; height: 16px; display: block; flex: none; }
 .uspp-update-ver { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 9999px; background: var(--uspp-surface-l3); color: var(--uspp-fg-primary); font: 600 11px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .01em; }
 .uspp-update-body { display: flex; flex-direction: column; gap: 10px; }
+.uspp-update-list { display: flex; flex-direction: column; gap: 9px; }
+.uspp-update-item { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.uspp-update-item-head { display: flex; align-items: flex-start; gap: 7px; min-width: 0; }
+.uspp-update-item-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.38; color: var(--uspp-fg-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.uspp-update-item-desc { font-size: 12px; line-height: 1.58; color: var(--uspp-fg-secondary); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.uspp-update-item-desc .uspp-inline-code { padding: 0 4px; font-size: 11px; }
 .uspp-update-summary { margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .uspp-update-notes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
-.uspp-update-notes li { position: relative; padding-left: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.uspp-update-notes li::before { content: ""; position: absolute; left: 0; top: 8px; width: 4px; height: 4px; border-radius: 50%; background: var(--uspp-fg-tertiary); }
-.uspp-update-notes li[data-categorized="1"] { padding-left: 0; }
-.uspp-update-notes li[data-categorized="1"]::before { display: none; }
 .uspp-update-more { font-size: 12px; color: var(--uspp-fg-tertiary); }
 .uspp-update-cta { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 9px; border-top: 1px solid var(--uspp-border-l1); font-size: 12px; }
 .uspp-update-status { color: var(--uspp-fg-tertiary); }
@@ -1232,37 +1403,57 @@ const USPP_ROOT_CSS_OLD = `uspp-root { position: fixed; inset: 0; z-index: 21474
 const USPP_ROOT_CSS_NEW = `uspp-root { position: fixed; inset: 0; z-index: 2147483500; pointer-events: none; }`;
 
 const CHANGELOG_CSS_OLD = `.uspp-changelog-notes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }`;
-const CHANGELOG_CSS_NEW = `.uspp-changelog-badge { --cat-fg: var(--uspp-cat-improved-fg); --cat-bg: var(--uspp-cat-improved-bg); --cat-bd: var(--uspp-cat-improved-bd); display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 9999px; border: 1px solid var(--cat-bd); background: var(--cat-bg); color: var(--cat-fg); font: 600 11px/1 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .02em; white-space: nowrap; flex: none; box-sizing: border-box; }
-.uspp-changelog-badge::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex: none; }
+const CHANGELOG_CSS_NEW = `.uspp-changelog { display: flex; flex-direction: column; gap: 12px; }
+.uspp-changelog-badge { --cat-fg: var(--uspp-cat-improved-fg); --cat-bg: var(--uspp-cat-improved-bg); --cat-bd: var(--uspp-cat-improved-bd); display: inline-flex; align-items: center; justify-content: center; height: 20px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--cat-bd); background: var(--cat-bg); color: var(--cat-fg); font: 600 11px/1 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .02em; white-space: nowrap; flex: none; box-sizing: border-box; }
 .uspp-changelog-badge[data-cat="new"] { --cat-fg: var(--uspp-cat-new-fg); --cat-bg: var(--uspp-cat-new-bg); --cat-bd: var(--uspp-cat-new-bd); }
 .uspp-changelog-badge[data-cat="improved"] { --cat-fg: var(--uspp-cat-improved-fg); --cat-bg: var(--uspp-cat-improved-bg); --cat-bd: var(--uspp-cat-improved-bd); }
 .uspp-changelog-badge[data-cat="perf"] { --cat-fg: var(--uspp-cat-perf-fg); --cat-bg: var(--uspp-cat-perf-bg); --cat-bd: var(--uspp-cat-perf-bd); }
 .uspp-changelog-badge[data-cat="fixed"] { --cat-fg: var(--uspp-cat-fixed-fg); --cat-bg: var(--uspp-cat-fixed-bg); --cat-bd: var(--uspp-cat-fixed-bd); }
 .uspp-changelog-badge[data-cat="removed"] { --cat-fg: var(--uspp-cat-removed-fg); --cat-bg: var(--uspp-cat-removed-bg); --cat-bd: var(--uspp-cat-removed-bd); }
-.uspp-changelog-badge-sm { height: 18px; padding: 0 6px; gap: 4px; font-size: 10.5px; margin-right: 6px; vertical-align: 1px; }
-.uspp-changelog-badge-sm::before { width: 4px; height: 4px; }
+.uspp-changelog-badge-sm { height: 18px; padding: 0 6px; border-radius: 5px; font-size: 10.5px; margin-top: 1px; }
 .uspp-changelog-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 2px; }
-.uspp-changelog-filter { --cat-fg: var(--uspp-fg-primary); --cat-bg: var(--uspp-surface-l3); --cat-bd: var(--uspp-border-l2); display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 9999px; border: 1px solid var(--uspp-border-l1); background: var(--uspp-surface-l2); color: var(--uspp-fg-secondary); font: 500 12px/1 inherit; cursor: pointer; transition: background .14s, border-color .14s, color .14s; }
+.uspp-changelog-filter { --cat-fg: var(--uspp-fg-primary); --cat-bg: var(--uspp-surface-l3); --cat-bd: var(--uspp-border-l2); display: inline-flex; align-items: center; gap: 6px; height: 27px; padding: 0 11px; border-radius: 9999px; border: 1px solid var(--uspp-border-l1); background: var(--uspp-surface-l2); color: var(--uspp-fg-secondary); font: 500 12px/1 inherit; cursor: pointer; transition: background .14s, border-color .14s, color .14s; }
 .uspp-changelog-filter:hover { background: var(--uspp-button-ghost-hover); color: var(--uspp-fg-primary); }
 .uspp-changelog-filter[data-cat="new"] { --cat-fg: var(--uspp-cat-new-fg); --cat-bg: var(--uspp-cat-new-bg); --cat-bd: var(--uspp-cat-new-bd); }
 .uspp-changelog-filter[data-cat="improved"] { --cat-fg: var(--uspp-cat-improved-fg); --cat-bg: var(--uspp-cat-improved-bg); --cat-bd: var(--uspp-cat-improved-bd); }
 .uspp-changelog-filter[data-cat="perf"] { --cat-fg: var(--uspp-cat-perf-fg); --cat-bg: var(--uspp-cat-perf-bg); --cat-bd: var(--uspp-cat-perf-bd); }
 .uspp-changelog-filter[data-cat="fixed"] { --cat-fg: var(--uspp-cat-fixed-fg); --cat-bg: var(--uspp-cat-fixed-bg); --cat-bd: var(--uspp-cat-fixed-bd); }
 .uspp-changelog-filter[data-cat="removed"] { --cat-fg: var(--uspp-cat-removed-fg); --cat-bg: var(--uspp-cat-removed-bg); --cat-bd: var(--uspp-cat-removed-bd); }
-.uspp-changelog-filter-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cat-fg); flex: none; opacity: .85; }
+.uspp-changelog-filter-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--cat-fg); flex: none; opacity: .9; }
 .uspp-changelog-filter[data-active="true"] { background: var(--cat-bg); border-color: var(--cat-bd); color: var(--cat-fg); font-weight: 600; }
-.uspp-changelog-filter-count { font-size: 11px; opacity: .75; font-variant-numeric: tabular-nums; }
+.uspp-changelog-filter-count { font-size: 11px; opacity: .72; font-variant-numeric: tabular-nums; }
 .uspp-changelog-ver-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--uspp-border-l1); }
 .uspp-changelog-ver-title { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 2px; min-width: 0; }
 .uspp-changelog-ver-num { font: 600 15px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--uspp-fg-primary); }
 .uspp-changelog-installed { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 9999px; background: var(--uspp-surface-l2); border: 1px solid var(--uspp-border-l1); color: var(--uspp-fg-secondary); font-size: 11px; font-weight: 500; white-space: nowrap; flex: none; }
-.uspp-changelog-groups { display: flex; flex-direction: column; gap: 12px; padding-top: 2px; }
-.uspp-changelog-group { display: flex; flex-direction: column; gap: 7px; }
-.uspp-changelog-group + .uspp-changelog-group { padding-top: 10px; border-top: 1px solid var(--uspp-border-l1); }
-.uspp-changelog-cat-head { display: flex; align-items: center; gap: 6px; }
-.uspp-changelog-cat-count { font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--uspp-fg-tertiary); }
-.uspp-changelog-notes { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 7px; line-height: 1.55; color: var(--uspp-fg-secondary); }
-.uspp-changelog-subnotes { margin: 6px 0 2px; padding: 0 0 0 12px; list-style: none; border-left: 2px solid var(--uspp-border-l2); display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.5; color: var(--uspp-fg-secondary); }`;
+.uspp-changelog-groups { display: flex; flex-direction: column; gap: 14px; padding-top: 4px; }
+.uspp-changelog-group { display: flex; flex-direction: column; gap: 8px; }
+.uspp-changelog-cat-head { display: flex; align-items: center; gap: 8px; }
+.uspp-changelog-cat-line { flex: 1; height: 1px; background: var(--uspp-border-l1); }
+.uspp-changelog-cat-count { font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--uspp-fg-tertiary); font-variant-numeric: tabular-nums; }
+.uspp-changelog-items { display: flex; flex-direction: column; gap: 8px; }
+.uspp-changelog-item { --item-accent: var(--uspp-cat-improved-fg); display: flex; flex-direction: column; gap: 6px; padding: 11px 13px; border-radius: 12px; background: color-mix(in srgb, var(--uspp-surface-l2) 72%, transparent); border: 1px solid var(--uspp-border-l1); }
+.uspp-changelog-item[data-cat="new"] { --item-accent: var(--uspp-cat-new-fg); }
+.uspp-changelog-item[data-cat="improved"] { --item-accent: var(--uspp-cat-improved-fg); }
+.uspp-changelog-item[data-cat="perf"] { --item-accent: var(--uspp-cat-perf-fg); }
+.uspp-changelog-item[data-cat="fixed"] { --item-accent: var(--uspp-cat-fixed-fg); }
+.uspp-changelog-item[data-cat="removed"] { --item-accent: var(--uspp-cat-removed-fg); }
+.uspp-changelog-item-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.uspp-changelog-item-title { flex: 1 1 auto; min-width: 0; font-size: 13.5px; font-weight: 600; line-height: 1.42; color: var(--uspp-fg-primary); }
+.uspp-changelog-scopes { flex: 0 1 auto; max-width: 46%; margin-top: 1px; display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; }
+.uspp-changelog-scope { display: inline-flex; align-items: center; height: 19px; padding: 0 7px; border-radius: 5px; background: color-mix(in srgb, var(--uspp-surface-l3) 60%, transparent); border: 1px solid var(--uspp-border-l1); color: var(--uspp-fg-secondary); font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
+.uspp-changelog-scope-more { color: var(--uspp-fg-tertiary); background: transparent; }
+.uspp-changelog-item-body { font-size: 13px; line-height: 1.62; color: var(--uspp-fg-secondary); overflow-wrap: break-word; }
+.uspp-changelog-item-body .uspp-inline-code, .uspp-changelog-subitems .uspp-inline-code { padding: 0.5px 5px; border-radius: 5px; background: color-mix(in srgb, var(--uspp-surface-l3) 48%, transparent); border: 1px solid var(--uspp-border-l1); color: var(--uspp-fg-primary); font-size: 11.5px; }
+.uspp-changelog-subitems { margin: 2px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.uspp-changelog-subitems[data-divided="1"] { margin-top: 4px; padding-top: 9px; border-top: 1px solid var(--uspp-border-l1); }
+.uspp-changelog-subitem { display: flex; align-items: flex-start; gap: 9px; font-size: 12.75px; line-height: 1.56; color: var(--uspp-fg-secondary); }
+.uspp-changelog-subitem-marker { width: 4px; height: 4px; margin-top: 8px; border-radius: 9999px; background: var(--item-accent); opacity: .75; flex: none; }
+.uspp-changelog-subitem-content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.uspp-changelog-subitem-head { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
+.uspp-changelog-subitem-title { font-size: 12.75px; font-weight: 600; line-height: 1.42; color: var(--uspp-fg-primary); }
+.uspp-changelog-subitem-body { color: var(--uspp-fg-secondary); overflow-wrap: break-word; }
+.uspp-changelog-notes { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 7px; line-height: 1.55; color: var(--uspp-fg-secondary); }`;
 
 export function patchStylesCss(src) {
   if (!src.includes(LIGHT_TOKEN_OLD) || !src.includes(DARK_TOKEN_OLD)) {
