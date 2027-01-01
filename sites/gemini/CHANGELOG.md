@@ -1,15 +1,20 @@
+## 0.2.333
+
+### Improved
+
+- **Borderless Editorial Changelog Typography & Slim Shadow-DOM Scrollbar (`Updates`, `Update UI`)**: Redesign the What's New modal with an open, zero-divider editorial layout and a custom slim pill scrollbar inside the Shadow DOM host.
+  - **Zero Nested Borders or Divider Lines**: Separate outcome headlines, inline tonal scope chips, body descriptions, and sub-points purely through whitespace and typographic contrast without card frames or horizontal rules.
+  - **Theme-Matched Slim Modal Scrollbar**: Inherit active light/dark `color-scheme` on `uspp-root` and style `.uspp-modal-body` with a `3px` inset rounded scrollbar thumb over a transparent track.
+
+### Fixed
+
+- **Replace Neon-Green Toast Dot with Official GG++ Brand Mark & First-Frame Catch-Up (`Notify`, `Update UI`)**: Render GG++'s official gradient sparkle vector icon in the update toast header with two-tier headline + summary rows, and re-emit unmounted first-frame notifications across post-paint frames.
+
 ## 0.2.332
 
 ### Improved
 
-- **Editorial Release-Note Card Hierarchy & Module Scope Tags (`Updates`, `Update UI`)**: Separate every changelog item into a clear outcome headline, extracted module scope chips, and structured detail bullets instead of a single inline paragraph.
-  - **Three-Layer Item Anatomy**: Render a dedicated headline row with right-aligned plugin/module tags, a calm body summary layer, and category-accented sub-points (including automatic top-level `; ` clause decomposition for long historical notes).
-  - **Two-Tier Toast Micro-Typography & Tonal Code Chips**: Display a dotless semantic category tag + bold headline on line 1 with a concise 1-line summary underneath in update toasts, and soften inline code token borders inside body prose.
-
-### Fixed
-
-- **Replace Neon-Green Toast Status Dot with Official GG++ Sparkle Brand Mark (`Update UI`)**: Remove the clashing `#22c55e` green status circle from the update toast header and badge pills, rendering GG++'s official blue-violet gradient sparkle vector icon instead.
-- **Eliminate Preact `useSubscription` First-Frame Notification Drop (`Notify`)**: Re-emit pending unmounted notifications across post-paint frames (`32ms` / `180ms` / `450ms`) so notifications queued before `NotifyHost`'s `useEffect` subscription attaches never get stranded off-DOM.
+- **Structured Changelog Item Decomposition (`Updates`, `Update UI`)**: Decompose release notes into outcome headlines, module scope tags, and structured detail points.
 
 ## 0.2.331
 

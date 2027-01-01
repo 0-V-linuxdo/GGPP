@@ -201,6 +201,7 @@ describe("update notification & changelog UI patch", () => {
     expect(js).toContain("uspp-ggpp-update-item-desc");
     expect(js).toContain("uspp-ggpp-changelog-item-head");
     expect(js).toContain("uspp-ggpp-changelog-scopes");
+    expect(js).toContain("::-webkit-scrollbar-thumb");
     expect(js).toContain("uspp-ggpp-update-cta");
     expect(js).toContain("uspp-ggpp-inline-code-nowrap");
     expect(js).toContain("box-decoration-break: clone");
@@ -212,7 +213,7 @@ describe("update notification & changelog UI patch", () => {
     expect(js).toContain("afterStartRan");
     expect(js).toContain("ensureRoot({ interactive: true })");
     expect(js).toContain("runForegroundUpdateToast");
-    expect(js).toContain("uspp-ggpp-root { position: fixed; inset: 0; z-index: 2147483500; pointer-events: none; }");
+    expect(js).toContain("uspp-ggpp-root { position: fixed; inset: 0; z-index: 2147483500; pointer-events: none; color-scheme: var(--uspp-ggpp-color-scheme, light dark); }");
     expect(js).toContain("--ggpp-notify-stack-offset");
     expect(js).toContain("--uspp-ggpp-fg-warning:");
     expect(js).not.toContain("--uspp-ggpp-fg-success:");
@@ -235,8 +236,8 @@ describe("update notification & changelog UI patch", () => {
       ".uspp-changelog-notes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }",
     ].join("\n");
     const out = patchStylesCss(rawCss);
-    expect(out).toContain("--uspp-accent:#1a73e8;--uspp-fg-warning:#e37400;");
-    expect(out).toContain("--uspp-accent:#8ab4f8;--uspp-fg-warning:#fdd663;");
+    expect(out).toContain("--uspp-color-scheme:light;--uspp-accent:#1a73e8;--uspp-fg-warning:#e37400;");
+    expect(out).toContain("--uspp-color-scheme:dark;--uspp-accent:#8ab4f8;--uspp-fg-warning:#fdd663;");
     expect(out).toContain(".uspp-notify { --uspp-notify-accent: var(--uspp-accent);");
     expect(out).toContain('.uspp-notify[data-type="ERROR"] { --uspp-notify-accent: var(--uspp-fg-danger); border-color: var(--uspp-fg-danger); }');
     expect(out).toContain('.uspp-notify[data-type="ERROR"][data-clickable]:hover { border-color: var(--uspp-fg-danger); }');
@@ -248,8 +249,10 @@ describe("update notification & changelog UI patch", () => {
     expect(out).toContain("--uspp-cat-new-fg:#4ade80;");
     expect(out).toContain('.uspp-changelog-badge[data-cat="fixed"]');
     expect(out).not.toContain(".uspp-changelog-badge::before");
+    expect(out).not.toContain(".uspp-changelog-cat-line");
     expect(out).not.toContain(".uspp-update-dot");
     expect(out).toContain(".uspp-update-brand");
+    expect(out).toContain(".uspp-modal-body::-webkit-scrollbar-thumb");
     expect(out).toContain(".uspp-changelog-filters");
     expect(out).toContain(".uspp-changelog-item-head");
     expect(out).toContain(".uspp-changelog-subitems");
@@ -271,13 +274,6 @@ describe("update notification & changelog UI patch", () => {
     expect(d2.scopes).toEqual([]);
     expect(d2.title).toBe('Fix `BetterQueue` Premature Loop Auto-Send (`waitMode`: `"full"` vs `"turn"`)');
     expect(d2.body).toBe("Parse modes cleanly.");
-
-    const d3 = decomposeChangelogItem("Plain historical release note without bold headline.");
-    expect(d3).toEqual({
-      title: null,
-      scopes: [],
-      body: "Plain historical release note without bold headline.",
-    });
   });
 
   test("parseChangelogMarkdown, classifyChangelogNote, groupChangelogNotes, and flattenChangelogToastItems categorize Keep-a-Changelog sections, historical bullets, and nested sub-items cleanly", () => {

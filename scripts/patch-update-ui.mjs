@@ -1216,7 +1216,7 @@ export function openChangelog({ entries = CHANGELOG, title = "What's new" } = {}
     return key;
 }`;
 
-const UPDATES_TAB_NEW = `const MAX_VISIBLE_SCOPES = 4;
+const UPDATES_TAB_NEW = `const MAX_VISIBLE_SCOPES = 3;
 
 function renderScopeChips(scopes) {
     if (!Array.isArray(scopes) || !scopes.length) return null;
@@ -1231,23 +1231,26 @@ function renderSubItemRow(sub, key) {
     return h("li", { key, className: "uspp-changelog-subitem" },
         h("span", { className: "uspp-changelog-subitem-marker", "aria-hidden": "true" }),
         h("div", { className: "uspp-changelog-subitem-content" },
-            sub.title && h("div", { className: "uspp-changelog-subitem-head" },
-                h("span", { className: "uspp-changelog-subitem-title" }, renderInlineMd(sub.title)),
-                renderScopeChips(sub.scopes)),
-            (sub.body || !sub.title) && h("div", { className: "uspp-changelog-subitem-body" }, renderInlineMd(sub.body || sub.text))));
+            sub.title
+                ? [
+                    h("span", { key: "lead", className: "uspp-changelog-subitem-title" }, renderInlineMd(sub.title)),
+                    sub.body ? h("span", { key: "sep", className: "uspp-changelog-subitem-sep" }, " — ") : null,
+                    sub.body ? h("span", { key: "body", className: "uspp-changelog-subitem-body" }, renderInlineMd(sub.body)) : null,
+                ]
+                : h("span", { className: "uspp-changelog-subitem-body" }, renderInlineMd(sub.body || sub.text))));
 }
 
-function renderChangelogItemCard(item, key, cat) {
+function renderChangelogItemBlock(item, key, cat) {
     const hasSubChildren = Array.isArray(item.children) && item.children.length > 0;
     const useClauseBullets = !hasSubChildren && Array.isArray(item.clauses) && item.clauses.length >= 2;
     return h("article", { key, className: "uspp-changelog-item", "data-cat": cat },
         item.title && h("div", { className: "uspp-changelog-item-head" },
-            h("div", { className: "uspp-changelog-item-title" }, renderInlineMd(item.title)),
+            h("span", { className: "uspp-changelog-item-title" }, renderInlineMd(item.title)),
             renderScopeChips(item.scopes)),
         !useClauseBullets && (item.body || !item.title) && h("div", { className: "uspp-changelog-item-body" }, renderInlineMd(item.body || item.text)),
         useClauseBullets && h("ul", { className: "uspp-changelog-subitems" },
             item.clauses.map((clause, cIdx) => renderSubItemRow({ text: clause, title: null, scopes: [], body: clause }, cIdx))),
-        hasSubChildren && h("ul", { className: "uspp-changelog-subitems", "data-divided": item.body ? "1" : undefined },
+        hasSubChildren && h("ul", { className: "uspp-changelog-subitems" },
             item.children.map((sub, sIdx) => renderSubItemRow(sub, sIdx))));
 }
 
@@ -1273,6 +1276,12 @@ export function ChangelogList({ entries = CHANGELOG, current = VERSION }) {
             visibleGroups: effectiveCat === "all" ? e.groups : e.groups.filter(g => g.category === effectiveCat),
         }))
         .filter(e => e.visibleGroups.length > 0 || (effectiveCat === "all" && !e.groups.length));
+
+    const hideSingleCurrentHeader =
+        entries.length === 1 &&
+        filteredEntries.length === 1 &&
+        compareVersions(filteredEntries[0].version, current) === 0 &&
+        !filteredEntries[0].date;
 
     return h("div", { className: "uspp-changelog" },
         presentCats.length >= 2 && h("div", { className: "uspp-changelog-filters", role: "tablist" },
@@ -1300,8 +1309,8 @@ export function ChangelogList({ entries = CHANGELOG, current = VERSION }) {
             h("span", { className: "uspp-changelog-filter-count" }, String(catCounts[cat]))))),
         !filteredEntries.length
             ? h("div", { className: "uspp-empty" }, t.emptyCategory)
-            : filteredEntries.map(e => h("div", { key: e.version, className: "uspp-section", "data-uspp-changelog-version": e.version },
-                h("div", { className: "uspp-changelog-ver-head" },
+            : filteredEntries.map(e => h("section", { key: e.version, className: "uspp-changelog-entry", "data-uspp-changelog-version": e.version },
+                !hideSingleCurrentHeader && h("div", { className: "uspp-changelog-ver-head" },
                     h("div", { className: "uspp-changelog-ver-title" },
                         h("span", { className: "uspp-changelog-ver-num" }, \`v\${e.version}\`),
                         e.date && h("span", { className: "uspp-muted uspp-small" }, \` · \${e.date}\`)),
@@ -1310,10 +1319,9 @@ export function ChangelogList({ entries = CHANGELOG, current = VERSION }) {
                     e.visibleGroups.map(g => h("div", { key: g.category, className: "uspp-changelog-group", "data-cat": g.category },
                         h("div", { className: "uspp-changelog-cat-head" },
                             h("span", { className: "uspp-changelog-badge", "data-cat": g.category }, t.categories[g.category] || g.category),
-                            h("span", { className: "uspp-changelog-cat-line", "aria-hidden": "true" }),
                             g.items.length > 1 && h("span", { className: "uspp-changelog-cat-count" }, String(g.items.length))),
                         h("div", { className: "uspp-changelog-items" },
-                            g.items.map((item, idx) => renderChangelogItemCard(item, idx, g.category)))))))));
+                            g.items.map((item, idx) => renderChangelogItemBlock(item, idx, g.category)))))))));
 }
 
 /** 更新日志弹窗:entries 缺省为全部 */
@@ -1321,7 +1329,7 @@ export function openChangelog({ entries = CHANGELOG, title } = {}) {
     const key = "uspp-changelog";
     const t = getUpdateUiStrings();
     const resolvedTitle = title ?? t.whatsNewTitle;
-    openModal(() => h(ModalCard, { title: resolvedTitle, subtitle: t.installedSubtitle(VERSION), width: 620, onClose: () => closeModal(key) }, h(ChangelogList, { entries })), { modalKey: key });
+    openModal(() => h(ModalCard, { title: resolvedTitle, subtitle: t.installedSubtitle(VERSION), width: 600, onClose: () => closeModal(key) }, h(ChangelogList, { entries })), { modalKey: key });
     return key;
 }`;
 
@@ -1345,9 +1353,9 @@ export function patchUpdatesTab(src) {
 }
 
 const LIGHT_TOKEN_OLD = `--uspp-button-ghost-hover:rgb(0 0 0 / .06);`;
-const LIGHT_TOKEN_NEW = `--uspp-button-ghost-hover:rgb(0 0 0 / .06);--uspp-accent:#1a73e8;--uspp-fg-warning:#e37400;--uspp-cat-new-fg:#15803d;--uspp-cat-new-bg:rgb(21 128 61 / .11);--uspp-cat-new-bd:rgb(21 128 61 / .26);--uspp-cat-improved-fg:#1a73e8;--uspp-cat-improved-bg:rgb(26 115 232 / .11);--uspp-cat-improved-bd:rgb(26 115 232 / .26);--uspp-cat-perf-fg:#7c3aed;--uspp-cat-perf-bg:rgb(124 58 237 / .11);--uspp-cat-perf-bd:rgb(124 58 237 / .26);--uspp-cat-fixed-fg:#b45309;--uspp-cat-fixed-bg:rgb(180 83 9 / .11);--uspp-cat-fixed-bd:rgb(180 83 9 / .28);--uspp-cat-removed-fg:#be123c;--uspp-cat-removed-bg:rgb(190 18 60 / .11);--uspp-cat-removed-bd:rgb(190 18 60 / .26);`;
+const LIGHT_TOKEN_NEW = `--uspp-button-ghost-hover:rgb(0 0 0 / .06);--uspp-color-scheme:light;--uspp-accent:#1a73e8;--uspp-fg-warning:#e37400;--uspp-tonal-chip:rgb(0 0 0 / .045);--uspp-tonal-code:rgb(0 0 0 / .055);--uspp-sb-thumb:rgb(0 0 0 / .16);--uspp-sb-thumb-hover:rgb(0 0 0 / .32);--uspp-cat-new-fg:#15803d;--uspp-cat-new-bg:rgb(21 128 61 / .11);--uspp-cat-improved-fg:#1a73e8;--uspp-cat-improved-bg:rgb(26 115 232 / .11);--uspp-cat-perf-fg:#7c3aed;--uspp-cat-perf-bg:rgb(124 58 237 / .11);--uspp-cat-fixed-fg:#b45309;--uspp-cat-fixed-bg:rgb(180 83 9 / .11);--uspp-cat-removed-fg:#be123c;--uspp-cat-removed-bg:rgb(190 18 60 / .11);`;
 const DARK_TOKEN_OLD = `--uspp-button-ghost-hover:rgb(255 255 255 / .08);`;
-const DARK_TOKEN_NEW = `--uspp-button-ghost-hover:rgb(255 255 255 / .08);--uspp-accent:#8ab4f8;--uspp-fg-warning:#fdd663;--uspp-cat-new-fg:#4ade80;--uspp-cat-new-bg:rgb(74 222 128 / .13);--uspp-cat-new-bd:rgb(74 222 128 / .28);--uspp-cat-improved-fg:#8ab4f8;--uspp-cat-improved-bg:rgb(138 180 248 / .14);--uspp-cat-improved-bd:rgb(138 180 248 / .3);--uspp-cat-perf-fg:#c084fc;--uspp-cat-perf-bg:rgb(192 132 252 / .14);--uspp-cat-perf-bd:rgb(192 132 252 / .3);--uspp-cat-fixed-fg:#fbbf24;--uspp-cat-fixed-bg:rgb(251 191 36 / .13);--uspp-cat-fixed-bd:rgb(251 191 36 / .28);--uspp-cat-removed-fg:#fb7185;--uspp-cat-removed-bg:rgb(251 113 133 / .14);--uspp-cat-removed-bd:rgb(251 113 133 / .3);`;
+const DARK_TOKEN_NEW = `--uspp-button-ghost-hover:rgb(255 255 255 / .08);--uspp-color-scheme:dark;--uspp-accent:#8ab4f8;--uspp-fg-warning:#fdd663;--uspp-tonal-chip:rgb(255 255 255 / .06);--uspp-tonal-code:rgb(255 255 255 / .07);--uspp-sb-thumb:rgb(255 255 255 / .17);--uspp-sb-thumb-hover:rgb(255 255 255 / .34);--uspp-cat-new-fg:#4ade80;--uspp-cat-new-bg:rgb(74 222 128 / .13);--uspp-cat-improved-fg:#8ab4f8;--uspp-cat-improved-bg:rgb(138 180 248 / .14);--uspp-cat-perf-fg:#c084fc;--uspp-cat-perf-bg:rgb(192 132 252 / .14);--uspp-cat-fixed-fg:#fbbf24;--uspp-cat-fixed-bg:rgb(251 191 36 / .13);--uspp-cat-removed-fg:#fb7185;--uspp-cat-removed-bg:rgb(251 113 133 / .14);`;
 
 const STYLES_OLD = `.uspp-notify-stack { position: fixed; right: 16px; bottom: 16px; z-index: 2147483600; display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100vw - 32px)); pointer-events: none; }
 .uspp-notify { display: flex; align-items: flex-start; gap: 10px; padding: 10px 8px 10px 14px; border-radius: 14px; background: var(--uspp-surface-l2); color: var(--uspp-fg-primary); border: 1px solid var(--uspp-border-l2); box-shadow: 0 8px 32px rgb(0 0 0 / .3); font-size: 14px; pointer-events: auto; animation: uspp-fade .12s ease-out; }
@@ -1378,7 +1386,7 @@ const STYLES_NEW = `.uspp-notify-stack { position: fixed; right: 16px; bottom: 1
 @keyframes uspp-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 .uspp-update-head { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .uspp-update-brand { width: 16px; height: 16px; display: block; flex: none; }
-.uspp-update-ver { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 9999px; background: var(--uspp-surface-l3); color: var(--uspp-fg-primary); font: 600 11px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .01em; }
+.uspp-update-ver { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 9999px; background: var(--uspp-tonal-chip); color: var(--uspp-fg-primary); font: 600 11px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .01em; }
 .uspp-update-body { display: flex; flex-direction: column; gap: 10px; }
 .uspp-update-list { display: flex; flex-direction: column; gap: 9px; }
 .uspp-update-item { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -1386,73 +1394,75 @@ const STYLES_NEW = `.uspp-notify-stack { position: fixed; right: 16px; bottom: 1
 .uspp-update-item-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.38; color: var(--uspp-fg-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .uspp-update-item-desc { font-size: 12px; line-height: 1.58; color: var(--uspp-fg-secondary); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .uspp-update-item-desc .uspp-inline-code { padding: 0 4px; font-size: 11px; }
-.uspp-update-summary { margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.uspp-update-notes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .uspp-update-more { font-size: 12px; color: var(--uspp-fg-tertiary); }
-.uspp-update-cta { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 9px; border-top: 1px solid var(--uspp-border-l1); font-size: 12px; }
+.uspp-update-cta { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 2px; font-size: 12px; }
 .uspp-update-status { color: var(--uspp-fg-tertiary); }
 .uspp-update-hint-paused { display: none; }
 .uspp-notify[data-paused] .uspp-update-hint-idle { display: none; }
 .uspp-notify[data-paused] .uspp-update-hint-paused { display: inline; }
 .uspp-update-link { color: var(--uspp-accent); font-weight: 500; }
 .uspp-inline-strong { font-weight: 600; color: var(--uspp-fg-primary); }
-.uspp-inline-code { padding: 1px 5px; border-radius: 5px; background: var(--uspp-surface-l3); color: var(--uspp-fg-primary); font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.uspp-inline-code { padding: 1px 5px; border-radius: 5px; background: var(--uspp-tonal-code); color: var(--uspp-fg-primary); font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .uspp-inline-code-nowrap { white-space: nowrap; }`;
 
 const USPP_ROOT_CSS_OLD = `uspp-root { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; }`;
-const USPP_ROOT_CSS_NEW = `uspp-root { position: fixed; inset: 0; z-index: 2147483500; pointer-events: none; }`;
+const USPP_ROOT_CSS_NEW = `uspp-root { position: fixed; inset: 0; z-index: 2147483500; pointer-events: none; color-scheme: var(--uspp-color-scheme, light dark); }
+.uspp-modal-body { overscroll-behavior: contain; padding: 10px 20px 22px 24px; }
+.uspp-modal-body::-webkit-scrollbar, .uspp-palette-list::-webkit-scrollbar, .uspp-error-detail::-webkit-scrollbar, .uspp-stack::-webkit-scrollbar { width: 9px; height: 9px; background: transparent; }
+.uspp-modal-body::-webkit-scrollbar-track, .uspp-palette-list::-webkit-scrollbar-track, .uspp-error-detail::-webkit-scrollbar-track, .uspp-stack::-webkit-scrollbar-track, .uspp-modal-body::-webkit-scrollbar-corner { background: transparent; }
+.uspp-modal-body::-webkit-scrollbar-thumb, .uspp-palette-list::-webkit-scrollbar-thumb, .uspp-error-detail::-webkit-scrollbar-thumb, .uspp-stack::-webkit-scrollbar-thumb { background-color: var(--uspp-sb-thumb); background-clip: content-box; border: 3px solid transparent; border-radius: 9999px; min-height: 36px; }
+.uspp-modal-body::-webkit-scrollbar-thumb:hover, .uspp-modal-body::-webkit-scrollbar-thumb:active, .uspp-palette-list::-webkit-scrollbar-thumb:hover, .uspp-error-detail::-webkit-scrollbar-thumb:hover, .uspp-stack::-webkit-scrollbar-thumb:hover { background-color: var(--uspp-sb-thumb-hover); }`;
 
 const CHANGELOG_CSS_OLD = `.uspp-changelog-notes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }`;
-const CHANGELOG_CSS_NEW = `.uspp-changelog { display: flex; flex-direction: column; gap: 12px; }
-.uspp-changelog-badge { --cat-fg: var(--uspp-cat-improved-fg); --cat-bg: var(--uspp-cat-improved-bg); --cat-bd: var(--uspp-cat-improved-bd); display: inline-flex; align-items: center; justify-content: center; height: 20px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--cat-bd); background: var(--cat-bg); color: var(--cat-fg); font: 600 11px/1 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .02em; white-space: nowrap; flex: none; box-sizing: border-box; }
-.uspp-changelog-badge[data-cat="new"] { --cat-fg: var(--uspp-cat-new-fg); --cat-bg: var(--uspp-cat-new-bg); --cat-bd: var(--uspp-cat-new-bd); }
-.uspp-changelog-badge[data-cat="improved"] { --cat-fg: var(--uspp-cat-improved-fg); --cat-bg: var(--uspp-cat-improved-bg); --cat-bd: var(--uspp-cat-improved-bd); }
-.uspp-changelog-badge[data-cat="perf"] { --cat-fg: var(--uspp-cat-perf-fg); --cat-bg: var(--uspp-cat-perf-bg); --cat-bd: var(--uspp-cat-perf-bd); }
-.uspp-changelog-badge[data-cat="fixed"] { --cat-fg: var(--uspp-cat-fixed-fg); --cat-bg: var(--uspp-cat-fixed-bg); --cat-bd: var(--uspp-cat-fixed-bd); }
-.uspp-changelog-badge[data-cat="removed"] { --cat-fg: var(--uspp-cat-removed-fg); --cat-bg: var(--uspp-cat-removed-bg); --cat-bd: var(--uspp-cat-removed-bd); }
+const CHANGELOG_CSS_NEW = `.uspp-changelog { display: flex; flex-direction: column; gap: 22px; padding-top: 2px; }
+.uspp-changelog-badge { --cat-fg: var(--uspp-cat-improved-fg); --cat-bg: var(--uspp-cat-improved-bg); display: inline-flex; align-items: center; justify-content: center; height: 21px; padding: 0 8px; border-radius: 6px; background: var(--cat-bg); color: var(--cat-fg); font: 600 11.5px/1 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .01em; white-space: nowrap; flex: none; box-sizing: border-box; }
+.uspp-changelog-badge[data-cat="new"] { --cat-fg: var(--uspp-cat-new-fg); --cat-bg: var(--uspp-cat-new-bg); }
+.uspp-changelog-badge[data-cat="improved"] { --cat-fg: var(--uspp-cat-improved-fg); --cat-bg: var(--uspp-cat-improved-bg); }
+.uspp-changelog-badge[data-cat="perf"] { --cat-fg: var(--uspp-cat-perf-fg); --cat-bg: var(--uspp-cat-perf-bg); }
+.uspp-changelog-badge[data-cat="fixed"] { --cat-fg: var(--uspp-cat-fixed-fg); --cat-bg: var(--uspp-cat-fixed-bg); }
+.uspp-changelog-badge[data-cat="removed"] { --cat-fg: var(--uspp-cat-removed-fg); --cat-bg: var(--uspp-cat-removed-bg); }
 .uspp-changelog-badge-sm { height: 18px; padding: 0 6px; border-radius: 5px; font-size: 10.5px; margin-top: 1px; }
-.uspp-changelog-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 2px; }
-.uspp-changelog-filter { --cat-fg: var(--uspp-fg-primary); --cat-bg: var(--uspp-surface-l3); --cat-bd: var(--uspp-border-l2); display: inline-flex; align-items: center; gap: 6px; height: 27px; padding: 0 11px; border-radius: 9999px; border: 1px solid var(--uspp-border-l1); background: var(--uspp-surface-l2); color: var(--uspp-fg-secondary); font: 500 12px/1 inherit; cursor: pointer; transition: background .14s, border-color .14s, color .14s; }
+.uspp-changelog-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.uspp-changelog-filter { --cat-fg: var(--uspp-fg-primary); --cat-bg: var(--uspp-surface-l3); display: inline-flex; align-items: center; gap: 6px; height: 27px; padding: 0 11px; border-radius: 9999px; border: 0; background: var(--uspp-tonal-chip); color: var(--uspp-fg-secondary); font: 500 12px/1 inherit; cursor: pointer; transition: background .14s, color .14s; }
 .uspp-changelog-filter:hover { background: var(--uspp-button-ghost-hover); color: var(--uspp-fg-primary); }
-.uspp-changelog-filter[data-cat="new"] { --cat-fg: var(--uspp-cat-new-fg); --cat-bg: var(--uspp-cat-new-bg); --cat-bd: var(--uspp-cat-new-bd); }
-.uspp-changelog-filter[data-cat="improved"] { --cat-fg: var(--uspp-cat-improved-fg); --cat-bg: var(--uspp-cat-improved-bg); --cat-bd: var(--uspp-cat-improved-bd); }
-.uspp-changelog-filter[data-cat="perf"] { --cat-fg: var(--uspp-cat-perf-fg); --cat-bg: var(--uspp-cat-perf-bg); --cat-bd: var(--uspp-cat-perf-bd); }
-.uspp-changelog-filter[data-cat="fixed"] { --cat-fg: var(--uspp-cat-fixed-fg); --cat-bg: var(--uspp-cat-fixed-bg); --cat-bd: var(--uspp-cat-fixed-bd); }
-.uspp-changelog-filter[data-cat="removed"] { --cat-fg: var(--uspp-cat-removed-fg); --cat-bg: var(--uspp-cat-removed-bg); --cat-bd: var(--uspp-cat-removed-bd); }
+.uspp-changelog-filter[data-cat="new"] { --cat-fg: var(--uspp-cat-new-fg); --cat-bg: var(--uspp-cat-new-bg); }
+.uspp-changelog-filter[data-cat="improved"] { --cat-fg: var(--uspp-cat-improved-fg); --cat-bg: var(--uspp-cat-improved-bg); }
+.uspp-changelog-filter[data-cat="perf"] { --cat-fg: var(--uspp-cat-perf-fg); --cat-bg: var(--uspp-cat-perf-bg); }
+.uspp-changelog-filter[data-cat="fixed"] { --cat-fg: var(--uspp-cat-fixed-fg); --cat-bg: var(--uspp-cat-fixed-bg); }
+.uspp-changelog-filter[data-cat="removed"] { --cat-fg: var(--uspp-cat-removed-fg); --cat-bg: var(--uspp-cat-removed-bg); }
 .uspp-changelog-filter-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--cat-fg); flex: none; opacity: .9; }
-.uspp-changelog-filter[data-active="true"] { background: var(--cat-bg); border-color: var(--cat-bd); color: var(--cat-fg); font-weight: 600; }
-.uspp-changelog-filter-count { font-size: 11px; opacity: .72; font-variant-numeric: tabular-nums; }
-.uspp-changelog-ver-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--uspp-border-l1); }
+.uspp-changelog-filter[data-active="true"] { background: var(--cat-bg); color: var(--cat-fg); font-weight: 600; }
+.uspp-changelog-filter-count { font-size: 11px; opacity: .7; font-variant-numeric: tabular-nums; }
+.uspp-changelog-entry { display: flex; flex-direction: column; gap: 14px; }
+.uspp-changelog-ver-head { display: flex; align-items: center; gap: 10px; }
 .uspp-changelog-ver-title { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 2px; min-width: 0; }
-.uspp-changelog-ver-num { font: 600 15px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--uspp-fg-primary); }
-.uspp-changelog-installed { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 9999px; background: var(--uspp-surface-l2); border: 1px solid var(--uspp-border-l1); color: var(--uspp-fg-secondary); font-size: 11px; font-weight: 500; white-space: nowrap; flex: none; }
-.uspp-changelog-groups { display: flex; flex-direction: column; gap: 14px; padding-top: 4px; }
-.uspp-changelog-group { display: flex; flex-direction: column; gap: 8px; }
-.uspp-changelog-cat-head { display: flex; align-items: center; gap: 8px; }
-.uspp-changelog-cat-line { flex: 1; height: 1px; background: var(--uspp-border-l1); }
+.uspp-changelog-ver-num { font: 600 15.5px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--uspp-fg-primary); }
+.uspp-changelog-installed { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 9999px; background: var(--uspp-tonal-chip); color: var(--uspp-fg-secondary); font-size: 11px; font-weight: 500; white-space: nowrap; flex: none; }
+.uspp-changelog-groups { display: flex; flex-direction: column; gap: 20px; }
+.uspp-changelog-group { display: flex; flex-direction: column; gap: 11px; }
+.uspp-changelog-cat-head { display: flex; align-items: center; gap: 7px; }
 .uspp-changelog-cat-count { font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--uspp-fg-tertiary); font-variant-numeric: tabular-nums; }
-.uspp-changelog-items { display: flex; flex-direction: column; gap: 8px; }
-.uspp-changelog-item { --item-accent: var(--uspp-cat-improved-fg); display: flex; flex-direction: column; gap: 6px; padding: 11px 13px; border-radius: 12px; background: color-mix(in srgb, var(--uspp-surface-l2) 72%, transparent); border: 1px solid var(--uspp-border-l1); }
+.uspp-changelog-items { display: flex; flex-direction: column; gap: 15px; }
+.uspp-changelog-item { --item-accent: var(--uspp-cat-improved-fg); display: flex; flex-direction: column; gap: 5px; }
 .uspp-changelog-item[data-cat="new"] { --item-accent: var(--uspp-cat-new-fg); }
 .uspp-changelog-item[data-cat="improved"] { --item-accent: var(--uspp-cat-improved-fg); }
 .uspp-changelog-item[data-cat="perf"] { --item-accent: var(--uspp-cat-perf-fg); }
 .uspp-changelog-item[data-cat="fixed"] { --item-accent: var(--uspp-cat-fixed-fg); }
 .uspp-changelog-item[data-cat="removed"] { --item-accent: var(--uspp-cat-removed-fg); }
-.uspp-changelog-item-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.uspp-changelog-item-title { flex: 1 1 auto; min-width: 0; font-size: 13.5px; font-weight: 600; line-height: 1.42; color: var(--uspp-fg-primary); }
-.uspp-changelog-scopes { flex: 0 1 auto; max-width: 46%; margin-top: 1px; display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; }
-.uspp-changelog-scope { display: inline-flex; align-items: center; height: 19px; padding: 0 7px; border-radius: 5px; background: color-mix(in srgb, var(--uspp-surface-l3) 60%, transparent); border: 1px solid var(--uspp-border-l1); color: var(--uspp-fg-secondary); font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
-.uspp-changelog-scope-more { color: var(--uspp-fg-tertiary); background: transparent; }
-.uspp-changelog-item-body { font-size: 13px; line-height: 1.62; color: var(--uspp-fg-secondary); overflow-wrap: break-word; }
-.uspp-changelog-item-body .uspp-inline-code, .uspp-changelog-subitems .uspp-inline-code { padding: 0.5px 5px; border-radius: 5px; background: color-mix(in srgb, var(--uspp-surface-l3) 48%, transparent); border: 1px solid var(--uspp-border-l1); color: var(--uspp-fg-primary); font-size: 11.5px; }
-.uspp-changelog-subitems { margin: 2px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
-.uspp-changelog-subitems[data-divided="1"] { margin-top: 4px; padding-top: 9px; border-top: 1px solid var(--uspp-border-l1); }
-.uspp-changelog-subitem { display: flex; align-items: flex-start; gap: 9px; font-size: 12.75px; line-height: 1.56; color: var(--uspp-fg-secondary); }
-.uspp-changelog-subitem-marker { width: 4px; height: 4px; margin-top: 8px; border-radius: 9999px; background: var(--item-accent); opacity: .75; flex: none; }
-.uspp-changelog-subitem-content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.uspp-changelog-subitem-head { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
-.uspp-changelog-subitem-title { font-size: 12.75px; font-weight: 600; line-height: 1.42; color: var(--uspp-fg-primary); }
-.uspp-changelog-subitem-body { color: var(--uspp-fg-secondary); overflow-wrap: break-word; }
+.uspp-changelog-item-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.uspp-changelog-item-title { font-size: 14px; font-weight: 600; line-height: 1.44; color: var(--uspp-fg-primary); }
+.uspp-changelog-scopes { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.uspp-changelog-scope { display: inline-flex; align-items: center; height: 19px; padding: 0 7px; border-radius: 5px; background: var(--uspp-tonal-chip); color: var(--uspp-fg-tertiary); font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
+.uspp-changelog-scope-more { opacity: .8; }
+.uspp-changelog-item-body { font-size: 13.25px; line-height: 1.64; color: var(--uspp-fg-secondary); overflow-wrap: break-word; }
+.uspp-changelog-item-body .uspp-inline-code, .uspp-changelog-subitems .uspp-inline-code { padding: 1px 5px; border-radius: 4px; background: var(--uspp-tonal-code); color: var(--uspp-fg-primary); font-size: 11.75px; }
+.uspp-changelog-subitems { margin: 3px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; }
+.uspp-changelog-subitem { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; line-height: 1.58; color: var(--uspp-fg-secondary); }
+.uspp-changelog-subitem-marker { width: 4px; height: 4px; margin-top: 8px; border-radius: 9999px; background: var(--item-accent); opacity: .72; flex: none; }
+.uspp-changelog-subitem-content { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.uspp-changelog-subitem-title { font-weight: 600; color: var(--uspp-fg-primary); }
+.uspp-changelog-subitem-sep { color: var(--uspp-fg-tertiary); }
+.uspp-changelog-subitem-body { color: var(--uspp-fg-secondary); }
 .uspp-changelog-notes { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 7px; line-height: 1.55; color: var(--uspp-fg-secondary); }`;
 
 export function patchStylesCss(src) {
