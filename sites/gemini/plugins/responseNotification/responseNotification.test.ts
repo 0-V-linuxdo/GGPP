@@ -776,4 +776,172 @@ console.log(JSON.stringify({
     expect(out.chimesAfterTurn1a).toBe(4); // 1 chime for Turn 1a in turn mode
     expect(out.chimesAfterAllSubagentsCompleted).toBe(4); // 0 extra chimes on All subagents completed!
   });
+
+  test("v0.2.338: suppresses premature chimes on WAITING_FOR_SUBAGENTS wakeup turns and cross-tab peer awaitingSynthesis gaps, chiming once on final synthesis", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESP_NOTIF_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+let chimeOscCount = 0;
+class FakeAudioContext {
+  constructor() { this.state = "running"; this.currentTime = 0; this.destination = {}; }
+  resume() { return Promise.resolve(); }
+  createOscillator() {
+    chimeOscCount++;
+    return { type: "sine", frequency: { value: 0 }, connect(d) { return d; }, start() {}, stop() {} };
+  }
+  createGain() {
+    return {
+      gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
+      connect() {},
+    };
+  }
+}
+globalThis.AudioContext = FakeAudioContext;
+globalThis.Notification = class FakeNotif {
+  static permission = "granted";
+  constructor() {}
+};
+
+const ls = new Map();
+const fakeStorage = {
+  getItem: (k) => ls.get(k) ?? null,
+  setItem: (k, v) => ls.set(k, String(v)),
+  removeItem: (k) => ls.delete(k),
+};
+globalThis.localStorage = fakeStorage;
+const winListeners = new Map();
+globalThis.window = {
+  localStorage: fakeStorage,
+  Notification: globalThis.Notification,
+  addEventListener(ev, fn) { winListeners.set(ev, fn); },
+  removeEventListener() {},
+};
+globalThis.document = {
+  hidden: false,
+  hasFocus: () => true,
+  createElement: () => ({ append() {}, setAttribute() {}, style: {} }),
+  querySelectorAll: () => [],
+};
+
+let awaitingSynth = true;
+const listeners = new Map();
+const ac = new AbortController();
+const gemini = {
+  SEL: {
+    modelResponse: "model-response",
+    conversationTurn: ".turn",
+    userQuery: "user-query",
+    responseActions: "message-actions",
+    error: ".error",
+    conversationRow: ".row",
+    conversationLink: "a[href*='/app/']",
+  },
+  route: () => ({ conversationId: "c_huixi_tab1" }),
+  title: () => "GG++",
+  isGenerating: () => false,
+  isReplyStreaming: () => false,
+  isAwaitingSubagentSynthesis: () => awaitingSynth,
+  qa: () => [],
+};
+const ctx = {
+  signal: ac.signal,
+  settings: {
+    waitMode: "full",
+    sound: true,
+    soundUrl: "",
+    volume: 50,
+    browserNotification: false,
+    requireInteraction: false,
+    onlyWhenHidden: false,
+  },
+  use: (id) => (id === "gemini" ? gemini : { button: () => ({}) }),
+  tryUse: () => null,
+  provide() {},
+  cleanup() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+};
+
+const busMod = await import(pathToFileURL(resolve(here, "../chatListStatus/crossTabStatusBus.ts")).href);
+const peerTab3Bus = busMod.createCrossTabChatStatusBus({ tabId: "tab-3-ggpp" });
+// Tab 3 holds GG++ in live + awaitingSynthesis=true right after "All subagents completed"
+peerTab3Bus.publish({
+  convId: "c_ggpp_parent",
+  state: "live",
+  authority: "foreground",
+  awaitingSynthesis: true,
+});
+
+const mod = await import(pathToFileURL(target).href);
+mod.default.start(ctx);
+winListeners.get("pointerdown")?.();
+
+// 1) WAITING_FOR_SUBAGENTS intermediate wakeup turn ends -> MUST NOT CHIME (even with onlyWhenHidden: false)!
+listeners.get("gemini:response-end")({
+  conversationId: "c_huixi_tab1",
+  title: "GG++",
+  hidden: false,
+  responseId: "r_wakeup_1",
+  text: "WAITING_FOR_SUBAGENTS",
+  workflowComplete: true,
+});
+const chimesAfterWakeupSentinel = chimeOscCount;
+
+// 2) Background gemini:response-elsewhere arrives in Tab 1 for c_ggpp_parent while Tab 3 is still awaitingSynthesis=true!
+awaitingSynth = false; // Tab 1 itself doesn't have Tab 3's DOM! It relies on crossTabStatusBus snapshot!
+listeners.get("gemini:response-elsewhere")({
+  conversationId: "c_ggpp_parent",
+  title: "GG++",
+  hidden: false,
+  responseId: "r_subagents_done_gap",
+  text: "",
+  workflowComplete: true,
+});
+const chimesDuringPeerSynthesisGap = chimeOscCount;
+
+// 3) Tab 3 finishes Turn C synthesis (state: "done") -> retry / completion now chimes cleanly ONCE!
+peerTab3Bus.publish({
+  convId: "c_ggpp_parent",
+  state: "done",
+  unread: true,
+  authority: "away-owner",
+});
+await new Promise((r) => setTimeout(r, 420));
+const chimesAfterPeerSynthesisDone = chimeOscCount;
+
+peerTab3Bus.close();
+ac.abort();
+console.log(JSON.stringify({
+  chimesAfterWakeupSentinel,
+  chimesDuringPeerSynthesisGap,
+  chimesAfterPeerSynthesisDone,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESP_NOTIF_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.chimesAfterWakeupSentinel).toBe(0);
+    expect(out.chimesDuringPeerSynthesisGap).toBe(0);
+    expect(out.chimesAfterPeerSynthesisDone).toBe(2); // 1 two-note chime after synthesis finishes!
+  });
 });

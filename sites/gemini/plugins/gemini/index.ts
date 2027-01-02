@@ -12,6 +12,8 @@ import {
   hasLiveSteerOrPendingContinuation,
   hasCompletedSubagentsAwaitingReply,
   hasRunningSubagents,
+  isSubagentIntermediateWakeupResponse,
+  isSubagentWaitSentinelText,
   normalizeConversationId,
   probeAndHealStalledIslandTurn,
   readIslandChatSessionActivity,
@@ -37,6 +39,7 @@ import {
 import { readIslandElementTurnSnapshot, resolveLogicalModelGroup } from "./islandTurnSource";
 import { resolveQuickReplyClick } from "./quickReplyPrompt";
 import { extractConversationIdFromHref, readSidebarConversations } from "./sidebarSync";
+import { readCrossTabConvStatusSnapshot } from "../chatListStatus/crossTabStatusBus";
 import {
   areComposerQuotesSubsetOf,
   clearComposerNativeQuote,
@@ -2426,6 +2429,7 @@ export default definePlugin({
       launchRespEl: HTMLElement | null;
       launchRespId: string | null;
       launchModelCount: number;
+      absorbedModelCount: number;
       lastRunningAt: number;
       completedSeenAt: number;
       bodyLenAtComplete: number;
@@ -2831,12 +2835,20 @@ export default definePlugin({
       let entry = subagentWorkflowByConv.get(wKey) ?? null;
 
       if (rawSubagentsRunning) {
-        if (!entry || (entry.completedSeenAt > 0 && lastResp && entry.launchRespEl && lastResp !== entry.launchRespEl)) {
+        if (
+          !entry ||
+          (entry.completedSeenAt > 0 &&
+            !entry.awaitingSynthesis &&
+            lastResp &&
+            entry.launchRespEl &&
+            lastResp !== entry.launchRespEl)
+        ) {
           entry = {
             sawRunning: true,
             launchRespEl: lastResp,
             launchRespId: lastResp ? responseId(lastResp) : null,
             launchModelCount: responses.length,
+            absorbedModelCount: responses.length,
             lastRunningAt: nowMs,
             completedSeenAt: 0,
             bodyLenAtComplete: 0,
@@ -2851,9 +2863,20 @@ export default definePlugin({
           entry.awaitingSynthesis = true;
           entry.holdReleasedEmitted = false;
           if (!entry.launchRespEl || !entry.launchRespEl.isConnected) {
-            entry.launchRespEl = lastResp;
-            entry.launchRespId = lastResp ? responseId(lastResp) : entry.launchRespId;
-            if (responses.length > 0) entry.launchModelCount = responses.length;
+            const launchIdx = Math.max(0, Math.min(responses.length - 1, (entry.launchModelCount || 1) - 1));
+            const reboundLaunch = responses[launchIdx] ?? lastResp;
+            entry.launchRespEl = reboundLaunch;
+            entry.launchRespId = reboundLaunch ? responseId(reboundLaunch) : entry.launchRespId;
+            if (entry.launchModelCount <= 0 && responses.length > 0) {
+              entry.launchModelCount = responses.length;
+            }
+          }
+          if (
+            responses.length > entry.absorbedModelCount &&
+            lastResp &&
+            isSubagentIntermediateWakeupResponse(lastResp, { inSubagentExchange: true })
+          ) {
+            entry.absorbedModelCount = responses.length;
           }
         }
         return entry;
@@ -2881,6 +2904,7 @@ export default definePlugin({
             launchRespEl: lastResp,
             launchRespId: responseId(lastResp),
             launchModelCount: responses.length,
+            absorbedModelCount: responses.length,
             lastRunningAt: nowMs,
             completedSeenAt: nowMs,
             bodyLenAtComplete: messageText(lastResp, "model").trim().length,
@@ -2914,48 +2938,79 @@ export default definePlugin({
           return null;
         }
 
+        // Absorb intermediate `<Automated subagent execution update>` wakeup turns (`WAITING_FOR_SUBAGENTS` or
+        // thinking/tool-only turns) without moving `launchRespEl` / `bodyLenAtComplete` off Turn A!
+        if (
+          responses.length > entry.absorbedModelCount &&
+          isSubagentIntermediateWakeupResponse(lastResp, { inSubagentExchange: true })
+        ) {
+          entry.absorbedModelCount = responses.length;
+          entry.lastRunningAt = nowMs;
+          return entry;
+        }
+
+        const launchIdx = Math.max(0, Math.min(responses.length - 1, (entry.launchModelCount || 1) - 1));
+        const launchSlotResp = responses[launchIdx] ?? null;
         const hasCompletedBannerOnLast = responseHasCompletedSubagentsBanner(lastResp, SEL.conversationTurn);
+        const hasCompletedBannerOnLaunchSlot = Boolean(
+          launchSlotResp && responseHasCompletedSubagentsBanner(launchSlotResp, SEL.conversationTurn),
+        );
         if (
           entry.completedSeenAt === 0 &&
-          (hasCompletedBannerOnLast || (entry.sawRunning && nowMs - entry.lastRunningAt >= 250))
+          (hasCompletedBannerOnLast ||
+            hasCompletedBannerOnLaunchSlot ||
+            (entry.sawRunning && nowMs - entry.lastRunningAt >= 250))
         ) {
           entry.completedSeenAt = nowMs;
-          entry.bodyLenAtComplete = lastText.trim().length;
+          const anchorEl =
+            entry.launchRespEl && entry.launchRespEl.isConnected
+              ? entry.launchRespEl
+              : (launchSlotResp ?? lastResp);
+          entry.bodyLenAtComplete = messageText(anchorEl, "model").trim().length;
         }
 
         const curRespId = responseId(lastResp);
+        const isSameLaunchNode =
+          (!!entry.launchRespEl?.isConnected && lastResp === entry.launchRespEl) ||
+          (entry.launchModelCount > 0 && responses.length === entry.launchModelCount && hasCompletedBannerOnLast);
         const curBodyLen = lastText.trim().length;
         const grewSubstantialInPlace =
+          isSameLaunchNode &&
           entry.completedSeenAt > 0 &&
           ((entry.bodyLenAtComplete > 0 && curBodyLen >= entry.bodyLenAtComplete + 60) ||
             (entry.bodyLenAtComplete === 0 && !hasCompletedBannerOnLast && responseHasSubstantiveBody(lastResp)));
-        // React 19 `punctualRefresh` can replace the launch `<section>` in place and promote a `client:...`
-        // turn ID to a server `r_...` ID right when `3 subagents running` flips to `All subagents completed`.
-        // As long as `responses.length <= entry.launchModelCount`, `hasCompletedBannerOnLast` is still on `lastResp`,
-        // and no synthesis body growth occurred, re-bind `launchRespEl` / `launchRespId` instead of treating the
-        // parking turn itself as the completed synthesis turn!
+        // React 19 `punctualRefresh` can replace Turn A's `<section>` in place and promote `client:...` -> `r_...`
+        // right when `3 subagents running` flips to `All subagents completed` (mounting `[data-testid="chat-response-action-bar"]`!).
+        // Keep `entry.launchRespEl` AND outer `subagentLaunchResp` bound to the replaced Turn A node.
         if (
           entry.launchModelCount > 0 &&
-          responses.length === entry.launchModelCount &&
-          hasCompletedBannerOnLast &&
-          !grewSubstantialInPlace
+          launchSlotResp &&
+          hasCompletedBannerOnLaunchSlot &&
+          !(launchSlotResp === lastResp && grewSubstantialInPlace)
         ) {
-          entry.launchRespEl = lastResp;
-          if (curRespId) entry.launchRespId = curRespId;
+          entry.launchRespEl = launchSlotResp;
+          const slotId = responseId(launchSlotResp);
+          if (slotId) entry.launchRespId = slotId;
+          if (sawSubagentsInTurn) subagentLaunchResp = launchSlotResp;
         }
+        const effectiveFloor = Math.max(entry.launchModelCount, entry.absorbedModelCount);
         const isNewSynthesisTurn =
-          (entry.launchModelCount > 0 && responses.length > entry.launchModelCount) ||
-          (!hasCompletedBannerOnLast &&
-            ((!!entry.launchRespEl?.isConnected && lastResp !== entry.launchRespEl) ||
-              (!!entry.launchRespId && !!curRespId && curRespId !== entry.launchRespId)));
+          !isSubagentIntermediateWakeupResponse(lastResp, { inSubagentExchange: true }) &&
+          ((effectiveFloor > 0 && responses.length > effectiveFloor) ||
+            (effectiveFloor === 0 &&
+              !hasCompletedBannerOnLast &&
+              ((!!entry.launchRespEl?.isConnected && lastResp !== entry.launchRespEl) ||
+                (!!entry.launchRespId && !!curRespId && curRespId !== entry.launchRespId))));
 
         if ((isNewSynthesisTurn || grewSubstantialInPlace) && !rawActive) {
-          const synthesisHasFinal = responseIsTrulyFinalized(
-            lastResp,
-            SEL.responseActions,
-            SEL.error,
-            SEL.conversationTurn,
-          );
+          const synthesisHasFinal =
+            responseHasSubstantiveBody(lastResp) &&
+            responseIsTrulyFinalized(
+              lastResp,
+              SEL.responseActions,
+              SEL.error,
+              SEL.conversationTurn,
+            );
           if (synthesisHasFinal) {
             entry.awaitingSynthesis = false;
           }
@@ -3026,10 +3081,14 @@ export default definePlugin({
         hasCompletedSubagentsAwaitingReply(document, {
           modelSel: SEL.modelResponse,
           turnSel: SEL.conversationTurn,
+          userSel: SEL.userQuery,
+          hasPromptContent: hasUserPromptContent,
           actionsSel: SEL.responseActions,
           errorSel: SEL.error,
-          subagentLaunchResp,
+          subagentLaunchResp: activeWfEntry?.launchRespEl?.isConnected ? activeWfEntry.launchRespEl : subagentLaunchResp,
           launchModelCount: activeWfEntry?.launchModelCount ?? 0,
+          absorbedModelCount: activeWfEntry?.absorbedModelCount ?? 0,
+          awaitingSynthesis: Boolean(activeWfEntry?.awaitingSynthesis),
           recentTransition: recentSubagentTransition,
           rowHasNativeSpinner: effectiveRowSpinnerForSubagents,
           completedSeenAt: subagentCompletedSeenAt || undefined,
@@ -3130,12 +3189,12 @@ export default definePlugin({
       const anchor = entry.completedSeenAt > 0 ? entry.completedSeenAt : entry.lastRunningAt;
       const allSynthResponses = qa(SEL.modelResponse);
       const curTailForSynth = allSynthResponses[allSynthResponses.length - 1] ?? null;
+      const effectiveFloorForSynth = Math.max(entry.launchModelCount, entry.absorbedModelCount);
       const tailStillOnLaunchTurn =
         !!curTailForSynth &&
         (curTailForSynth === entry.launchRespEl ||
-          (entry.launchModelCount > 0 &&
-            allSynthResponses.length <= entry.launchModelCount &&
-            responseHasCompletedSubagentsBanner(curTailForSynth, SEL.conversationTurn)));
+          isSubagentIntermediateWakeupResponse(curTailForSynth, { inSubagentExchange: true }) ||
+          (effectiveFloorForSynth > 0 && allSynthResponses.length <= effectiveFloorForSynth));
       const curTailFinalizedForSynth =
         !!curTailForSynth &&
         !tailStillOnLaunchTurn &&
@@ -3518,6 +3577,15 @@ export default definePlugin({
       const nowTurnEnd = Date.now();
       const curWKey = unsettledKeyOf(route.conversationId);
       const targetResp = targetRespOverride ?? lastReplyTurnRespEl ?? qa(SEL.modelResponse).pop() ?? null;
+      const inSubagentHold = Boolean(subagentWorkflowByConv.get(curWKey)?.awaitingSynthesis) || sawSubagentsInTurn;
+      if (targetResp && isSubagentIntermediateWakeupResponse(targetResp, { inSubagentExchange: inSubagentHold })) {
+        if (!targetResp || unfinalizedReplyRespEl === targetResp) {
+          unfinalizedReplyRespEl = null;
+          unfinalizedReplyMeta = null;
+        }
+        replyTurnStartedAt = 0;
+        return;
+      }
       const targetFt = targetResp ? readIslandTurnFiberActivity(targetResp) : null;
       const validFallbackGenStart =
         generatingSince > 0 &&
@@ -3733,7 +3801,17 @@ export default definePlugin({
         unfinalizedReplyRespEl.isConnected &&
         readIslandElementTurnSnapshot(unfinalizedReplyRespEl)?.isTerminal === true
       ) {
-        emitReplyTurnEndNow(unfinalizedReplyRespEl);
+        const wfNow = subagentWorkflowByConv.get(curWKey);
+        const isAlreadyEmittedLaunchTurn =
+          Boolean(wfNow?.awaitingSynthesis) &&
+          (unfinalizedReplyRespEl === wfNow?.launchRespEl ||
+            emittedReplyTurnRecords.get(curWKey)?.respEl === unfinalizedReplyRespEl);
+        if (isAlreadyEmittedLaunchTurn) {
+          unfinalizedReplyRespEl = null;
+          unfinalizedReplyMeta = null;
+        } else {
+          emitReplyTurnEndNow(unfinalizedReplyRespEl);
+        }
       }
       prevReplyStreaming = replyStreaming;
 
@@ -4024,10 +4102,14 @@ export default definePlugin({
       const armedCompletedAwaiting = hasCompletedSubagentsAwaitingReply(document, {
         modelSel: SEL.modelResponse,
         turnSel: SEL.conversationTurn,
+        userSel: SEL.userQuery,
+        hasPromptContent: hasUserPromptContent,
         actionsSel: SEL.responseActions,
         errorSel: SEL.error,
-        subagentLaunchResp,
+        subagentLaunchResp: armedWfEntry?.launchRespEl?.isConnected ? armedWfEntry.launchRespEl : subagentLaunchResp,
         launchModelCount: armedWfEntry?.launchModelCount ?? 0,
+        absorbedModelCount: armedWfEntry?.absorbedModelCount ?? 0,
+        awaitingSynthesis: Boolean(armedWfEntry?.awaitingSynthesis),
         recentTransition: sawSubagentsInTurn || (lastSubagentsRunningAt > 0 && Date.now() - lastSubagentsRunningAt <= 20_000),
         rowHasNativeSpinner: armedRowSpinner,
         completedSeenAt: subagentCompletedSeenAt || undefined,
@@ -4138,7 +4220,7 @@ export default definePlugin({
       subagentCompletedResp = null;
       lastSubagentsRunningAt = 0;
       if (route.conversationId) startedAtByConv.delete(route.conversationId);
-      if (isRouteFlicker) return;
+      if (isRouteFlicker || isSubagentWaitSentinelText(lastText)) return;
       const uKey = unsettledKeyOf(route.conversationId);
       const hadFinalChrome =
         !!last && responseIsTrulyFinalized(last, SEL.responseActions, SEL.error, SEL.conversationTurn);
@@ -4845,11 +4927,14 @@ export default definePlugin({
         }
         const inFlight = hasInFlightFor(id);
         const row = findConversationRow(id);
+        const peerXtab = readCrossTabConvStatusSnapshot(id, now);
+        const peerStillLive = Boolean(peerXtab && (peerXtab.state === "live" || peerXtab.awaitingSynthesis));
+        const holdingLocalSynth = isAwaitingSubagentSynthesis(id);
         const decision = evaluateAwayCompletion({
           entry: a,
           now,
-          inFlight,
-          rowHasNativeSpinner: rowShowsGeneratingActivity(row, id),
+          inFlight: inFlight || peerStillLive || holdingLocalSynth,
+          rowHasNativeSpinner: rowShowsGeneratingActivity(row, id) || peerStillLive,
           lastAnyData,
           lastAnyStart,
           confirmMs: CONFIRM_MS,
@@ -4859,6 +4944,21 @@ export default definePlugin({
         });
         if (decision === "wait") continue;
         away.delete(id);
+        // If another visible foreground window already read and settled this conversation after `leftAt`,
+        // stay silent instead of firing a duplicate background completion event.
+        if (
+          decision === "emit" &&
+          peerXtab &&
+          peerXtab.authority === "foreground" &&
+          peerXtab.state === "idle" &&
+          !peerXtab.unread &&
+          typeof peerXtab.readAt === "number" &&
+          peerXtab.readAt >= a.leftAt
+        ) {
+          startedAtByConv.delete(id);
+          workflowStartedAtByConv.delete(unsettledKeyOf(id));
+          continue;
+        }
         const wfKey = unsettledKeyOf(id);
         const startedAt = startedAtByConv.get(id);
         const wfStartedAt =
@@ -5689,6 +5789,16 @@ export default definePlugin({
       const matchedAwayEntry = findAwayEntry(e.conversationId);
       const isTrackedAway = !!matchedAwayEntry;
       if (!isTrackedAway && now - sentAt > 5000 && !generating) return;
+      // Ignore internal hidden subagent `c_<hex>` streams that belong to neither the active chat nor a tracked `away` chat.
+      if (
+        !isTrackedAway &&
+        e.conversationId &&
+        route.conversationId &&
+        !sameConversationId(e.conversationId, route.conversationId) &&
+        !(now - sentAt <= 8000 && lastSentConvId && sameConversationId(e.conversationId, lastSentConvId))
+      ) {
+        return;
+      }
       // A request is always sent from the chat on screen, so that is the best owner when the body can't be read.
       const rawId = e.conversationId ?? route.conversationId ?? "new";
       const canonicalActive =

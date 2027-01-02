@@ -42,6 +42,55 @@ const ACTIVE_THINKING_PREFIX_RE =
 const FINISHED_THINKING_LABEL_RE =
   /^(?:finished\s+thinking|thought\s+for\b|已完成思考|完成思考|思考完成|思考完[毕畢]|思考了\b)/i;
 
+export const SUBAGENT_WAIT_SENTINEL_RE = /^WAITING[_ ]FOR[_ ]SUBAGENTS?[.!]?$/i;
+
+const THINKING_DURATION_CHEVRON_PREFIX_RE =
+  /^(?:(?:[>›»]|chevron_right|keyboard_arrow_(?:right|down|up)|expand_(?:more|less)|(?:\d+h\s*)?(?:\d+m\s*)?\d+(?:\.\d+)?s)(?:\s+|$))+/i;
+
+export function isSubagentWaitSentinelText(raw: string | null | undefined): boolean {
+  let txt = String(raw ?? "").replace(/\s+/g, " ").trim();
+  if (!txt) return false;
+  if (SUBAGENT_WAIT_SENTINEL_RE.test(txt)) return true;
+  if (FINISHED_THINKING_LABEL_RE.test(txt)) {
+    txt = txt.replace(FINISHED_THINKING_LABEL_RE, "").trim();
+    txt = txt.replace(THINKING_DURATION_CHEVRON_PREFIX_RE, "").trim();
+    if (SUBAGENT_WAIT_SENTINEL_RE.test(txt)) return true;
+  }
+  return false;
+}
+
+export function resolveCurrentExchangeModelStartIdx(
+  root: ParentNode,
+  responses: readonly Element[],
+  userSel = "user-query, [data-test-id='user-query'], [data-testid='user-query']",
+  hasPromptContent?: (userEl: HTMLElement) => boolean,
+  maxLookback = 8,
+): number {
+  if (responses.length <= 1) return 0;
+  const unanchoredStart = Math.max(0, responses.length - 2);
+  const anchoredFloor = Math.max(0, responses.length - maxLookback);
+  try {
+    const users = [...root.querySelectorAll<HTMLElement>(userSel)];
+    for (let ui = users.length - 1; ui >= 0; ui--) {
+      const u = users[ui];
+      const contentful = hasPromptContent
+        ? hasPromptContent(u)
+        : (u.textContent ?? "").replace(/\s+/g, " ").trim().length > 0;
+      if (!contentful || typeof u.compareDocumentPosition !== "function") continue;
+      for (let ri = 0; ri < responses.length; ri++) {
+        const r = responses[ri];
+        if (typeof r.compareDocumentPosition === "function" && (u.compareDocumentPosition(r) & 4) !== 0) {
+          return Math.max(anchoredFloor, ri);
+        }
+      }
+      return responses.length;
+    }
+  } catch {
+    /* ignore minimal stub DOM */
+  }
+  return unanchoredStart;
+}
+
 const ISLAND_MAX_ACTIVE_TURN_AGE_MS = 6 * 60 * 60_000;
 
 export interface IslandTurnFiberActivity {
@@ -621,7 +670,13 @@ export function hasRunningSubagents(
     scopes.push({ node, settled });
   };
 
-  const startIdx = Math.max(0, responses.length - 2);
+  const startIdx = resolveCurrentExchangeModelStartIdx(
+    root,
+    responses,
+    opts.userSel,
+    opts.hasPromptContent,
+    8,
+  );
   let chatSession: IslandChatSessionActivity | null | undefined;
   const isChatSessionBusy = () => {
     if (chatSession === undefined) {
@@ -725,6 +780,7 @@ function isPureThinkingOrSubagentStatusText(raw: string): boolean {
   const txt = raw.replace(/\s+/g, " ").trim();
   if (!txt) return true;
   if (
+    isSubagentWaitSentinelText(txt) ||
     textIndicatesSubagentsCompleted(txt) ||
     textIndicatesSubagentsRunning(txt) ||
     textIndicatesActiveThinking(txt)
@@ -734,15 +790,66 @@ function isPureThinkingOrSubagentStatusText(raw: string): boolean {
   if (FINISHED_THINKING_LABEL_RE.test(txt)) {
     const rest = txt.replace(FINISHED_THINKING_LABEL_RE, "").trim();
     if (!rest) return true;
-    if (
-      /^(?:[>›»]|chevron_right|keyboard_arrow_(?:right|down|up)|expand_(?:more|less)|(?:\d+h\s*)?(?:\d+m\s*)?\d+(?:\.\d+)?s)(?:\s+(?:[>›»]|chevron_right|keyboard_arrow_(?:right|down|up)|expand_(?:more|less)|(?:\d+h\s*)?(?:\d+m\s*)?\d+(?:\.\d+)?s))*$/i.test(
-        rest,
-      )
-    ) {
-      return true;
-    }
+    if (isSubagentWaitSentinelText(rest)) return true;
+    const strippedRest = rest.replace(THINKING_DURATION_CHEVRON_PREFIX_RE, "").trim();
+    if (!strippedRest || isSubagentWaitSentinelText(strippedRest)) return true;
   }
   return false;
+}
+
+const RICH_ARTIFACT_BODY_SEL =
+  "img, video, audio, canvas, iframe, [data-testid*='immersive' i], [data-test-id*='immersive' i], [data-testid*='canvas' i], [data-test-id*='canvas' i], [data-testid*='generated-image' i], [data-test-id*='generated-image' i], .attachment-card";
+
+export function isSubagentWaitSentinelResponse(respEl: Element | null | undefined): boolean {
+  if (!respEl) return false;
+  try {
+    if (typeof respEl.querySelectorAll === "function") {
+      const bodyNodes = [
+        ...respEl.querySelectorAll("message-content, .markdown, .model-response-text, [data-model-response-turn-id]"),
+      ].filter((n) => !(typeof n.closest === "function" && n.closest(NON_BODY_EXCLUDED_SEL)));
+      if (bodyNodes.length > 0) {
+        let sawSentinel = false;
+        for (const node of bodyNodes) {
+          const txt = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+          if (!txt) continue;
+          if (isSubagentWaitSentinelText(txt)) {
+            sawSentinel = true;
+            continue;
+          }
+          if (!isPureThinkingOrSubagentStatusText(txt)) return false;
+        }
+        if (sawSentinel) return true;
+      }
+    }
+    let ownText = (respEl.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (typeof respEl.querySelectorAll === "function") {
+      for (const ex of respEl.querySelectorAll(NON_BODY_EXCLUDED_SEL)) {
+        const exTxt = (ex.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (exTxt) ownText = ownText.replace(exTxt, " ").replace(/\s+/g, " ").trim();
+      }
+    }
+    return isSubagentWaitSentinelText(ownText);
+  } catch {
+    return false;
+  }
+}
+
+export function isSubagentIntermediateWakeupResponse(
+  respEl: Element | null | undefined,
+  opts: { inSubagentExchange?: boolean } = {},
+): boolean {
+  if (!respEl) return false;
+  if (isSubagentWaitSentinelResponse(respEl)) return true;
+  if (!opts.inSubagentExchange) return false;
+  if (responseHasSubstantiveBody(respEl)) return false;
+  try {
+    if (typeof respEl.querySelector === "function" && respEl.querySelector(RICH_ARTIFACT_BODY_SEL)) {
+      return false;
+    }
+  } catch {
+    /* ignore stub */
+  }
+  return true;
 }
 
 export function responseHasSubstantiveBody(respEl: Element | null | undefined): boolean {
@@ -791,10 +898,14 @@ export function responseHasSubstantiveBody(respEl: Element | null | undefined): 
 export interface CompletedSubagentsAwaitingOpts {
   modelSel?: string;
   turnSel?: string;
+  userSel?: string;
+  hasPromptContent?: (userEl: HTMLElement) => boolean;
   actionsSel?: string;
   errorSel?: string;
   subagentLaunchResp?: Element | null;
   launchModelCount?: number;
+  absorbedModelCount?: number;
+  awaitingSynthesis?: boolean;
   recentTransition?: boolean;
   explicitlyStopped?: boolean;
   rowHasNativeSpinner?: boolean;
@@ -804,9 +915,9 @@ export interface CompletedSubagentsAwaitingOpts {
 }
 
 /**
- * True when the latest response displays "All subagents completed" (or equivalent)
- * while the main agent is still transitioning into its final synthesis reply.
- * Guarded against historical conversations and capped at `maxWaitMs` (20s) to prevent hangs.
+ * True when the current exchange displays "All subagents completed" (or holds `awaitingSynthesis`)
+ * while the main agent is still transitioning through intermediate hidden wakeup turns
+ * (`WAITING_FOR_SUBAGENTS` / thinking-only) into its final user-facing synthesis reply.
  */
 export function hasCompletedSubagentsAwaitingReply(
   root: ParentNode,
@@ -815,10 +926,14 @@ export function hasCompletedSubagentsAwaitingReply(
   const {
     modelSel = "model-response",
     turnSel = ".conversation-container",
+    userSel,
+    hasPromptContent,
     actionsSel = "message-actions",
     errorSel = ".error-message",
     subagentLaunchResp = null,
     launchModelCount = 0,
+    absorbedModelCount = 0,
+    awaitingSynthesis = false,
     recentTransition = false,
     explicitlyStopped = false,
     rowHasNativeSpinner = false,
@@ -841,39 +956,70 @@ export function hasCompletedSubagentsAwaitingReply(
   const lastResp = responses[responses.length - 1];
   if (!lastResp) return false;
 
-  let scope: ParentNode = lastResp;
-  try {
-    const turnContainer = typeof lastResp.closest === "function" ? lastResp.closest(turnSel) : null;
-    if (turnContainer) scope = turnContainer;
-  } catch {
-    /* ignore stub */
-  }
-
-  if (!scopeHasCompletedSubagentsBanner(scope)) return false;
-
-  let hasFinalChrome = false;
   try {
     if (lastResp.querySelector(errorSel) || lastResp.querySelector(".info-content")) {
       return false;
     }
+  } catch {
+    /* ignore stub */
+  }
+
+  const exchangeStartIdx = resolveCurrentExchangeModelStartIdx(root, responses, userSel, hasPromptContent, 8);
+  let bannerIdx = -1;
+  for (let i = responses.length - 1; i >= exchangeStartIdx; i--) {
+    const cand = responses[i];
+    let candScope: ParentNode = cand;
+    try {
+      const tc = typeof cand.closest === "function" ? cand.closest(turnSel) : null;
+      if (tc) candScope = tc;
+    } catch {
+      /* ignore stub */
+    }
+    if (scopeHasCompletedSubagentsBanner(candScope)) {
+      bannerIdx = i;
+      break;
+    }
+  }
+
+  if (bannerIdx < 0 && !awaitingSynthesis) return false;
+
+  const effectiveLaunchFloor = Math.max(
+    bannerIdx >= 0 ? bannerIdx + 1 : 0,
+    launchModelCount,
+    absorbedModelCount,
+  );
+
+  let hasFinalChrome = false;
+  try {
     hasFinalChrome = responseHasFinalChrome(lastResp, actionsSel, "", turnSel);
   } catch {
     hasFinalChrome = false;
   }
 
-  const hasBody = responseHasSubstantiveBody(lastResp);
-  // (a) No final chrome or no substantive reply text outside thoughts/subagent cards
-  if (!hasFinalChrome || !hasBody) return true;
-  // (b) Same subagent-launching response (or React `<section>` replacement of the same launch turn) without a new finalized response
-  const mountedNewResponseAfterLaunch =
-    launchModelCount > 0
-      ? responses.length > launchModelCount
-      : Boolean(subagentLaunchResp && subagentLaunchResp.isConnected && lastResp !== subagentLaunchResp);
-  if ((subagentLaunchResp && lastResp === subagentLaunchResp) || recentTransition) {
-    if (!(mountedNewResponseAfterLaunch && hasFinalChrome)) {
-      return true;
-    }
+  if (isSubagentIntermediateWakeupResponse(lastResp, { inSubagentExchange: true })) {
+    return true;
   }
+
+  const hasBody = responseHasSubstantiveBody(lastResp);
+  // (a) No final chrome or no substantive reply text outside thoughts/subagent cards/wait-sentinel
+  if (!hasFinalChrome || !hasBody) return true;
+
+  // (b) When a live subagent workflow was observed in this session (`awaitingSynthesis`, `recentTransition`,
+  // `launchModelCount`, or `subagentLaunchResp`), Turn A's newly-unmasked action bar (`_s` flipping true the
+  // instant `dispatchedSubagentRunningCount` reaches 0) must NOT satisfy completion before Turn C mounts!
+  const hasLiveWorkflowContext =
+    awaitingSynthesis ||
+    recentTransition ||
+    (effectiveLaunchFloor > 0 && (launchModelCount > 0 || absorbedModelCount > 0)) ||
+    Boolean(subagentLaunchResp && subagentLaunchResp.isConnected);
+  const mountedNewSynthesisAfterLaunch =
+    effectiveLaunchFloor > 0
+      ? responses.length > effectiveLaunchFloor
+      : Boolean(subagentLaunchResp && subagentLaunchResp.isConnected && lastResp !== subagentLaunchResp);
+  if ((subagentLaunchResp && lastResp === subagentLaunchResp) || (hasLiveWorkflowContext && !mountedNewSynthesisAfterLaunch)) {
+    return true;
+  }
+
   // (c) Sidebar row for this conversation still displays a native spinner
   if (rowHasNativeSpinner) return true;
   return false;
@@ -998,9 +1144,6 @@ export function responseIsTrulyFinalized(
   if (snap?.isActivelyStreaming || snap?.isHandedOff || snap?.suppressCompleteForSubagents === true) {
     return false;
   }
-  if (responseHasFinalChrome(resp, actionsSel, errorSel, turnSel)) {
-    return true;
-  }
   const domStatus = (resp.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
   if (
     domStatus === "failed" ||
@@ -1009,6 +1152,12 @@ export function responseIsTrulyFinalized(
     snap?.isFailed === true ||
     snap?.isStopped === true
   ) {
+    return true;
+  }
+  if (isSubagentWaitSentinelResponse(resp)) {
+    return false;
+  }
+  if (responseHasFinalChrome(resp, actionsSel, errorSel, turnSel)) {
     return true;
   }
   if (domStatus === "settled" || snap?.isSettled === true) {

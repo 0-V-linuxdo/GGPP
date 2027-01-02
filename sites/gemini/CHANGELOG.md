@@ -1,3 +1,10 @@
+## 0.2.338
+
+### Fixed
+
+- **Real-Time Cross-Tab Sidebar Conversation Status Synchronization (`ChatListStatus`, `ChatStateFavicons`, `Gemini`)**: Synchronize `live` spinners, `flag` user-action prompts, `error` indicators, `done` unread blue dots, and `idle` read states across all open Gemini tabs in real time over a dual `BroadcastChannel` + `localStorage` status bus with in-place Neon Island Relay `ClientConversation` store commits, outer `[data-base-ui-tooltip-trigger]` and StyleX unread-dot badge suppression, a `12s` user-action transition shield against lagging background polls, hidden-tab authority demotion so fresh prompts preempt stale leases, monotonic `readAt` watermarks, and a reload boot-freshness guard that preserves brand-new server statuses over older stored resting snapshots.
+- **Suppress Premature Completion Chimes & Toasts on Subagent Wakeup Turns (`Gemini`, `ResponseNotification`, `CompleteToast`)**: Absorb hidden `<Automated subagent execution update>` turns (`WAITING_FOR_SUBAGENTS` and settled thinking-only wakeup turns) without unbinding the subagent-launching turn, scan back across the active user exchange to detect `[data-testid="subagents-status-row"]` across multi-wave wakeups, hold `awaitingSynthesis` when Neon Island mounts `ChatResponseActionBar` at `"All subagents completed"` before the final synthesis reply streams, filter internal subagent conversation streams out of `net:stream-start`, and coordinate `awaitingSynthesis` leases across tabs so background peer tabs never chime prematurely during post-subagent synthesis gaps.
+
 ## 0.2.337
 
 ### Improved

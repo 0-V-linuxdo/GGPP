@@ -8,6 +8,7 @@ import {
   hasActiveThinkingOrToolCall,
   hasCompletedSubagentsAwaitingReply,
   hasRunningSubagents,
+  isSubagentWaitSentinelText,
   normalizeConversationId,
   responseHasFinalChrome,
   responseIsTrulyFinalized,
@@ -17,6 +18,7 @@ import {
   sameConversationId,
 } from "../gemini/generationState";
 import { sanitizeTopicPreviewText } from "../recentTopics";
+import { readCrossTabConvStatusSnapshot } from "../chatListStatus/crossTabStatusBus";
 import type { UiApi } from "../ui";
 import {
   clearAllPendingCrossTabToasts,
@@ -952,10 +954,12 @@ export default definePlugin({
       const _row = findSidebarRow(e.conversationId);
       const _rs = readRelayConversationState(_row, e.conversationId);
       if (_rs === "failed") { clearPendingRetry(e.conversationId); return true; }
+      const _xtab = readCrossTabConvStatusSnapshot(e.conversationId);
       if (
         (_rs === "running" ||
           rowShowsGeneratingActivity(_row, e.conversationId) ||
-          Boolean(gemini.isAwaitingSubagentSynthesis?.(e.conversationId))) &&
+          Boolean(gemini.isAwaitingSubagentSynthesis?.(e.conversationId)) ||
+          Boolean(_xtab && (_xtab.state === "live" || _xtab.awaitingSynthesis))) &&
         mode === "full"
       ) {
         if (allowRetry) {
@@ -1018,8 +1022,11 @@ export default definePlugin({
           typeof gemini.isReplyStreaming === "function" ? gemini.isReplyStreaming() : gemini.isGenerating();
         if (active && turnStillStreaming) return true;
       }
+      if (isSubagentWaitSentinelText((e.text ?? "").trim())) return true;
+      const peerXtabForEnd = e.conversationId ? readCrossTabConvStatusSnapshot(e.conversationId) : null;
       const rowSpinning =
-        !!e.conversationId && rowShowsGeneratingActivity(findSidebarRow(e.conversationId), e.conversationId);
+        (!!e.conversationId && rowShowsGeneratingActivity(findSidebarRow(e.conversationId), e.conversationId)) ||
+        Boolean(mode === "full" && !active && peerXtabForEnd && (peerXtabForEnd.state === "live" || peerXtabForEnd.awaitingSynthesis));
       if (active && mode === "full") {
         const subagentsRunning = hasRunningSubagents(document, gemini.SEL?.modelResponse, {
           turnSel: gemini.SEL?.conversationTurn,
@@ -1030,8 +1037,11 @@ export default definePlugin({
         const subagentsAwaiting = hasCompletedSubagentsAwaitingReply(document, {
           modelSel: gemini.SEL?.modelResponse,
           turnSel: gemini.SEL?.conversationTurn,
+          userSel: gemini.SEL?.userQuery,
+          hasPromptContent: gemini.hasUserPromptContent,
           actionsSel: gemini.SEL?.responseActions,
           errorSel: gemini.SEL?.error,
+          awaitingSynthesis: Boolean(gemini.isAwaitingSubagentSynthesis?.()),
           rowHasNativeSpinner: rowSpinning,
         });
         if (subagentsAwaiting) return true;

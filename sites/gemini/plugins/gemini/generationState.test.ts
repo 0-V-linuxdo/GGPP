@@ -2132,4 +2132,179 @@ describe("v0.2.247: Neon Island Relay conversation state & premature CompleteToa
       }),
     ).toBe(false);
   });
+
+  it("v0.2.338: absorbs WAITING_FOR_SUBAGENTS and stripped thinking-only intermediate wakeup turns while Turn A displays All subagents completed + action bar, holding awaitingSynthesis until Turn C finalizes", async () => {
+    const {
+      isSubagentWaitSentinelText,
+      isSubagentWaitSentinelResponse,
+      isSubagentIntermediateWakeupResponse,
+      responseHasSubstantiveBody,
+    } = await import("./generationState");
+
+    expect(isSubagentWaitSentinelText("WAITING_FOR_SUBAGENTS")).toBe(true);
+    expect(isSubagentWaitSentinelText("Finished thinking 1.4s chevron_right WAITING_FOR_SUBAGENTS")).toBe(true);
+    expect(isSubagentWaitSentinelText("已完成思考 2.1s WAITING_FOR_SUBAGENTS.")).toBe(true);
+    expect(isSubagentWaitSentinelText("Here is the final synthesized report.")).toBe(false);
+
+    // Build a realistic 3-turn exchange under 1 contentful <user-query>:
+    // Turn A (parking prose + subagents-status-row + premature action bar once runningCount hits 0)
+    // Turn B (<Automated subagent execution update> outputting WAITING_FOR_SUBAGENTS + settled + action bar)
+    // Turn B2 (stripped thinking-only wakeup turn running conversations:read)
+    // Turn C (actual final synthesis prose — intentionally shorter than Turn A's parking prose!)
+    let docOrder = 0;
+    const makeOrderedNode = (base: any) => {
+      const ord = ++docOrder;
+      base._ord = ord;
+      base.compareDocumentPosition = (other: any) => (other && other._ord > ord ? 4 : 2);
+      return base;
+    };
+
+    const userPrompt = makeOrderedNode({
+      tagName: "SECTION",
+      textContent: "@Webcodex @Ego (Lite) Mcp 使用agents并行处理任务!",
+    });
+
+    let turnAStatusText = "1 of 3 subagents running";
+    let turnAShowActionBar = false;
+    const turnA = makeOrderedNode({
+      tagName: "SECTION",
+      isConnected: true,
+      getAttribute: (k: string) => (k === "data-turn-status" ? "settled" : null),
+      closest: () => null,
+      querySelector: (sel: string) => {
+        if (sel.includes("chat-response-action-bar") && turnAShowActionBar) return { tagName: "DIV" };
+        return null;
+      },
+      querySelectorAll: (sel: string) => {
+        if (sel.includes("message-content") || sel.includes("markdown")) {
+          return [
+            {
+              tagName: "DIV",
+              textContent:
+                "正在并行深入核查以下三个关键维度：1) 侧边栏原生徽章 DOM 与 Relay 状态；2) 跨标签页广播与租约；3) 子代理防误响提示音链路。",
+              closest: () => null,
+            },
+          ];
+        }
+        if (sel.includes("subagent")) {
+          return [
+            {
+              tagName: "DIV",
+              childElementCount: 1,
+              textContent: turnAStatusText,
+              matches: (s: string) => s.includes("subagent"),
+              closest: () => null,
+              getAttribute: () => null,
+              hasAttribute: () => false,
+            },
+          ];
+        }
+        return [];
+      },
+    });
+
+    const turnBSentinel = makeOrderedNode({
+      tagName: "SECTION",
+      isConnected: true,
+      textContent: "Finished thinking 1.2s WAITING_FOR_SUBAGENTS",
+      getAttribute: (k: string) => (k === "data-turn-status" ? "settled" : null),
+      closest: () => null,
+      querySelector: (sel: string) => (sel.includes("chat-response-action-bar") ? { tagName: "DIV" } : null),
+      querySelectorAll: (sel: string) => {
+        if (sel.includes("markdown") || sel.includes("message-content")) {
+          return [{ tagName: "DIV", textContent: "WAITING_FOR_SUBAGENTS", closest: () => null }];
+        }
+        return [];
+      },
+    });
+
+    const turnB2ThinkingOnly = makeOrderedNode({
+      tagName: "SECTION",
+      isConnected: true,
+      textContent: "Finished thinking 2.4s",
+      getAttribute: (k: string) => (k === "data-turn-status" ? "settled" : null),
+      closest: () => null,
+      querySelector: (sel: string) => (sel.includes("chat-response-action-bar") ? { tagName: "DIV" } : null),
+      querySelectorAll: (sel: string) => {
+        if (sel.includes("markdown") || sel.includes("message-content")) {
+          return [{ tagName: "DIV", textContent: "Finished thinking 2.4s", closest: () => null }];
+        }
+        return [];
+      },
+    });
+
+    expect(isSubagentWaitSentinelResponse(turnBSentinel)).toBe(true);
+    expect(responseHasSubstantiveBody(turnBSentinel)).toBe(false);
+    // Even with chat-response-action-bar mounted, WAITING_FOR_SUBAGENTS MUST NOT be considered truly finalized!
+    expect(responseIsTrulyFinalized(turnBSentinel, "[data-testid='chat-response-action-bar']")).toBe(false);
+    expect(isSubagentIntermediateWakeupResponse(turnB2ThinkingOnly, { inSubagentExchange: true })).toBe(true);
+    expect(isSubagentIntermediateWakeupResponse(turnB2ThinkingOnly, { inSubagentExchange: false })).toBe(false);
+
+    let currentResponses: any[] = [turnA, turnBSentinel, turnB2ThinkingOnly];
+    const root = {
+      querySelector: () => null,
+      querySelectorAll: (sel: string) => {
+        if (sel === "[data-test-id='model-response']") return currentResponses;
+        if (sel.includes("user-query")) return [userPrompt];
+        return [];
+      },
+    } as unknown as ParentNode;
+
+    // 1) Even after 2 intermediate wakeup turns mounted after Turn A, hasRunningSubagents STILL finds Turn A's running banner!
+    expect(
+      hasRunningSubagents(root, "[data-test-id='model-response']", {
+        userSel: "[data-test-id='user-query']",
+      }),
+    ).toBe(true);
+
+    // 2) Subagent 3 finishes -> Turn A flips to "All subagents completed" AND mounts chat-response-action-bar immediately,
+    //    while Turn B / Turn B2 are still the tail before Turn C mounts (at t=35s > 20s): MUST STILL HOLD awaiting=true!
+    turnAStatusText = "All subagents completed";
+    turnAShowActionBar = true;
+    expect(
+      hasCompletedSubagentsAwaitingReply(root, {
+        modelSel: "[data-test-id='model-response']",
+        userSel: "[data-test-id='user-query']",
+        actionsSel: "[data-testid='chat-response-action-bar']",
+        subagentLaunchResp: turnA,
+        launchModelCount: 1,
+        absorbedModelCount: 3,
+        awaitingSynthesis: true,
+        recentTransition: true,
+        completedSeenAt: 1_000,
+        now: 36_000,
+        maxWaitMs: FULL_SUBAGENT_SYNTHESIS_WAIT_MS,
+      }),
+    ).toBe(true);
+
+    // 3) Turn C mounts with finalized synthesis (shorter than Turn A's parking prose!) -> awaiting cleanly releases to false!
+    const turnCSynthesis = makeOrderedNode({
+      tagName: "SECTION",
+      isConnected: true,
+      textContent: "全部修复并验收通过。",
+      getAttribute: (k: string) => (k === "data-turn-status" ? "settled" : null),
+      closest: () => null,
+      querySelector: (sel: string) => (sel.includes("chat-response-action-bar") ? { tagName: "DIV" } : null),
+      querySelectorAll: (sel: string) =>
+        sel.includes("markdown")
+          ? [{ tagName: "DIV", textContent: "全部修复并验收通过。", closest: () => null }]
+          : [],
+    });
+    currentResponses = [turnA, turnBSentinel, turnB2ThinkingOnly, turnCSynthesis];
+    expect(
+      hasCompletedSubagentsAwaitingReply(root, {
+        modelSel: "[data-test-id='model-response']",
+        userSel: "[data-test-id='user-query']",
+        actionsSel: "[data-testid='chat-response-action-bar']",
+        subagentLaunchResp: turnA,
+        launchModelCount: 1,
+        absorbedModelCount: 3,
+        awaitingSynthesis: true,
+        recentTransition: true,
+        completedSeenAt: 1_000,
+        now: 42_000,
+        maxWaitMs: FULL_SUBAGENT_SYNTHESIS_WAIT_MS,
+      }),
+    ).toBe(false);
+  });
 });

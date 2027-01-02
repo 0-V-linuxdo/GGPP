@@ -18,6 +18,16 @@ import {
   toPageData,
 } from "../gemini/islandTurnSource";
 import { shouldHideChatListStatus } from "../gemini/taskLayout";
+import {
+  ACTION_TRANSITION_SHIELD_MS,
+  createCrossTabChatStatusBus,
+  FOREGROUND_AUTHORITY_SHIELD_MS,
+  isCrossTabRecordEligibleAgainstServer,
+  LIVE_STATUS_HEARTBEAT_MS,
+  type CrossTabAuthority,
+  type CrossTabConvStatusRecord,
+  type ResolvedConvStatus,
+} from "./crossTabStatusBus";
 
 /** Status marks on side panel chats: replying, finished while you were away, or error. */
 
@@ -481,13 +491,14 @@ function isReddishColor(color: string | null | undefined): boolean {
   if (!color) return false;
   const c = color.trim().toLowerCase();
   if (!c) return false;
-  if (/^#(?:ea4335|d93025|f28b82|f2b8b5|ef4444|dc2626|e53935|f44336|ff5252)$/i.test(c)) return true;
+  if (/^#(?:ea4335|d93025|f28b82|f2b8b5|ef4444|dc2626|e53935|f44336|ff5252|fa7b17|f9ab00|e37400|fb8c00|f57c00|ff6d00|ff9100)$/i.test(c)) return true;
   const m = c.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
   if (!m) return false;
   const r = Number(m[1]);
   const g = Number(m[2]);
   const b = Number(m[3]);
-  return r >= 180 && g <= 130 && b <= 130 && r - Math.max(g, b) >= 60;
+  if (r >= 180 && g <= 130 && b <= 130 && r - Math.max(g, b) >= 60) return true;
+  return r >= 185 && g >= 85 && g <= 180 && b <= 85 && r - b >= 110 && r - g >= 35;
 }
 
 function hasRedFlagTint(el: Element): boolean {
@@ -722,7 +733,9 @@ export default definePlugin({
       ${gemini.SEL.conversationRow}[data-ggpp-cls-has-menu="1"]${ROW_ENGAGED_PSEUDO_CSS} :is(remy-goal-status-badge, .hovered-trailing-content) .ggpp-cls { display: none !important; opacity: 0 !important; pointer-events: none !important; }
       [data-ggpp-cls-active="1"]:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [aria-busy='true'], [data-test-id*='spinner' i], [data-testid*='spinner' i], [data-test-id*='loading' i], [data-testid*='loading' i], [data-test-id*='progress' i], [data-testid*='progress' i], [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon)) .ggpp-cls { display: none !important; }
       [data-ggpp-cls-active="1"]:has([data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i]:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [aria-label*='旗']:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [data-testid*='unread' i], [aria-label*='未读']:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [aria-label*='未讀']:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)) .ggpp-cls:not([data-s="live"]) { display: none !important; }
-      [data-ggpp-cls-live="1"] :is([data-ggpp-cls-stale-flag="1"], [data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i], [aria-label*='旗'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [data-testid*='unread' i], [aria-label*='未读'], [aria-label*='未讀'], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)):not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']):not(button):not([role='button']):not([data-ggpp-cls-has-btn='1']):not([data-test-id='conversation-title']):not([data-testid='conversation-title']):not(a) { display: none !important; }
+      :is([data-ggpp-cls-live="1"], [data-ggpp-cls-xtab-no-flag="1"]) :is([data-ggpp-cls-stale-flag="1"], [data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i], [aria-label*='旗']):not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']):not(button):not([role='button']):not([data-ggpp-cls-has-btn='1']):not([data-test-id='conversation-title']):not([data-testid='conversation-title']):not(a),
+      :is([data-ggpp-cls-live="1"], [data-ggpp-cls-xtab-no-dot="1"]) :is([data-ggpp-cls-stale-dot="1"], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [data-testid*='unread' i], [aria-label*='未读'], [aria-label*='未讀'], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)):not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']):not(button):not([role='button']):not([data-ggpp-cls-has-btn='1']):not([data-test-id='conversation-title']):not([data-testid='conversation-title']):not(a),
+      [data-ggpp-cls-xtab-no-spinner="1"] :is([data-ggpp-cls-stale-spinner="1"], circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [aria-busy='true'], [data-test-id*='spinner' i], [data-testid*='spinner' i], [data-test-id*='loading' i], [data-testid*='loading' i], [data-test-id*='progress' i], [data-testid*='progress' i], [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon)):not(.ggpp-cls):not(.ggpp-cls-icon):not(button):not(a) { display: none !important; }
     `);
 
     const createNativeProgressIcon = () => {
@@ -773,6 +786,126 @@ export default definePlugin({
     const staticChromeCache = new WeakMap<Element, { status: Status; sig: string; hide: boolean }>();
     const rowFiberEnvCache = new WeakMap<object, any>();
     let lastRelayEnv: any = null;
+    const patchedRelayByConv = new Map<
+      string,
+      {
+        conversationState: string | null;
+        unreadTurnCount: string | null;
+        state: ResolvedConvStatus;
+        updatedAt: number;
+      }
+    >();
+    const lastServerRelayByConv = new Map<string, "running" | "waiting" | "failed" | "unread" | "idle">();
+
+    const relayConversationStateForResolved = (st: ResolvedConvStatus): string => {
+      if (st === "live") return "CLIENT_CONVERSATION_STATE_RUNNING";
+      if (st === "flag") return "CLIENT_CONVERSATION_STATE_WAITING_FOR_USER";
+      if (st === "error") return "CLIENT_CONVERSATION_STATE_FAILED";
+      if (st === "done") return "CLIENT_CONVERSATION_STATE_COMPLETED";
+      return "CLIENT_CONVERSATION_STATE_IDLE";
+    };
+
+    const syncRelayRecordFromCrossTab = (
+      normId: string,
+      xtab: CrossTabConvStatusRecord,
+      rowHint?: Element | null,
+    ): boolean => {
+      if (!normId || normId === "home") return false;
+      if (!lastRelayEnv && rowHint) {
+        readIslandRowRelayState(rowHint);
+      }
+      if (!lastRelayEnv) {
+        for (const r of gemini.qa(gemini.SEL.conversationRow)) {
+          readIslandRowRelayState(r);
+          if (lastRelayEnv) break;
+        }
+      }
+      const env = lastRelayEnv;
+      if (!env) return false;
+      const targetState = relayConversationStateForResolved(xtab.state);
+      const targetUnreadCount = xtab.unread ? "1" : "0";
+      const shouldTouchUnread = !xtab.unread || xtab.state === "done";
+      try {
+        const source = env.getStore?.()?.getSource?.();
+        const recKeyC = `client:assistant_lamda_ClientConversation:c_${normId}`;
+        const recKeyBare = `client:assistant_lamda_ClientConversation:${normId}`;
+        const rec =
+          source?.get?.(recKeyC) ??
+          source?.get?.(recKeyBare) ??
+          source?.get?.(`c_${normId}`) ??
+          source?.get?.(normId) ??
+          null;
+        if (!rec || typeof rec !== "object") return false;
+        const curState = rec.conversationState ?? rec.clientConversationState ?? null;
+        const curPending = rec.clientIsPending === true;
+        const uMeta = rec.unreadMetadata;
+        const uRec =
+          uMeta && typeof uMeta === "object" && typeof uMeta.__ref === "string" && source
+            ? source.get?.(uMeta.__ref)
+            : uMeta;
+        const curUnreadNum = Number(uRec?.unreadTurnCount ?? uRec?.unreadCount ?? (rec.isUnread ? 1 : 0)) || 0;
+        const unreadNeedsSync = shouldTouchUnread && (xtab.unread ? curUnreadNum <= 0 : curUnreadNum > 0 || rec.isUnread === true);
+        const pendingNeedsClear = xtab.state !== "live" && curPending;
+        if (curState === targetState && !unreadNeedsSync && !pendingNeedsClear) {
+          patchedRelayByConv.set(normId, {
+            conversationState: targetState,
+            unreadTurnCount: shouldTouchUnread ? targetUnreadCount : null,
+            state: xtab.state,
+            updatedAt: xtab.updatedAt,
+          });
+          return false;
+        }
+        const pageWin = getPageWindow();
+        let committed = false;
+        if (typeof env.commitUpdate === "function") {
+          env.commitUpdate(
+            toPageCallback((store: any) => {
+              const r =
+                store.get?.(recKeyC) ??
+                store.get?.(recKeyBare) ??
+                store.get?.(`c_${normId}`) ??
+                store.get?.(normId);
+              if (!r) return;
+              committed = true;
+              r.setValue?.(targetState, "conversationState");
+              if (xtab.state !== "live" && r.getValue?.("clientIsPending") === true) {
+                r.setValue?.(false, "clientIsPending");
+              }
+              if (shouldTouchUnread) {
+                const um =
+                  r.getLinkedRecord?.("unreadMetadata") ??
+                  (xtab.unread ? r.getOrCreateLinkedRecord?.("unreadMetadata", "assistant_lamda_UnreadMetadata") : null);
+                const prevVal = um?.getValue?.("unreadTurnCount");
+                const typedUnread = typeof prevVal === "number" ? (xtab.unread ? 1 : 0) : targetUnreadCount;
+                um?.setValue?.(typedUnread, "unreadTurnCount");
+              }
+            }, pageWin),
+          );
+        } else {
+          committed = true;
+          rec.conversationState = targetState;
+          if (xtab.state !== "live" && rec.clientIsPending === true) rec.clientIsPending = false;
+          if (shouldTouchUnread) {
+            rec.isUnread = xtab.unread;
+            if (uRec && typeof uRec === "object") {
+              uRec.unreadTurnCount = typeof uRec.unreadTurnCount === "number" ? (xtab.unread ? 1 : 0) : targetUnreadCount;
+            } else if (xtab.unread) {
+              rec.unreadMetadata = { unreadTurnCount: targetUnreadCount };
+            }
+          }
+        }
+        if (!committed) return false;
+        patchedRelayByConv.set(normId, {
+          conversationState: targetState,
+          unreadTurnCount: shouldTouchUnread ? targetUnreadCount : null,
+          state: xtab.state,
+          updatedAt: xtab.updatedAt,
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    };
 
     const classifyRelayConversationRecord = (
       rec: any,
@@ -1449,6 +1582,7 @@ export default definePlugin({
                 pageWin,
               ),
             );
+            publishCrossTabStatus(normId, nextUnread ? "done" : "idle", "foreground", nextUnread, true);
             schedulePaint();
             return;
           } catch {
@@ -1475,6 +1609,11 @@ export default definePlugin({
         } catch {
           if (rec && typeof rec === "object") rec.isUnread = nextUnread;
         }
+        publishCrossTabStatus(normId, nextUnread ? "done" : "idle", "foreground", nextUnread, {
+          force: true,
+          actionTransition: true,
+          markRead: !nextUnread,
+        });
         schedulePaint();
       };
 
@@ -1823,15 +1962,358 @@ export default definePlugin({
       }
     };
 
+    const resolveOuterNativeBadgeTarget = (el: Element, row: Element): Element | null => {
+      let cur: Element | null = el;
+      let outer: Element | null = null;
+      for (let d = 0; cur && cur !== row && d < 5; cur = cur.parentElement, d++) {
+        if (
+          cur.matches?.("a, button, [role='button'], [data-ggpp-cls-has-btn='1'], .ggpp-cls, .ggpp-cls-menu-btn") ||
+          cur.querySelector?.(
+            "a, button, [data-test-id='conversation-title'], [data-testid='conversation-title'], .ggpp-cls, .ggpp-cls-menu-btn",
+          ) ||
+          isPinIconHost(cur)
+        ) {
+          break;
+        }
+        if (
+          cur.hasAttribute?.("data-base-ui-tooltip-trigger") ||
+          cur.getAttribute?.("aria-hidden") === "true" ||
+          cur.parentElement?.matches?.("[style*='--x-width'], .hovered-trailing-content, remy-goal-status-badge")
+        ) {
+          outer = cur;
+        }
+      }
+      return outer;
+    };
+
     const clearStaleFlagMarks = (row: Element) => {
       if (row.hasAttribute?.("data-ggpp-cls-live")) row.removeAttribute?.("data-ggpp-cls-live");
+      const hadNoFlag = Boolean(row.hasAttribute?.("data-ggpp-cls-xtab-no-flag"));
+      const hadNoDot = Boolean(row.hasAttribute?.("data-ggpp-cls-xtab-no-dot"));
+      const hadNoSpinner = Boolean(row.hasAttribute?.("data-ggpp-cls-xtab-no-spinner"));
+      if (hadNoFlag) row.removeAttribute?.("data-ggpp-cls-xtab-no-flag");
+      if (hadNoDot) row.removeAttribute?.("data-ggpp-cls-xtab-no-dot");
+      if (hadNoSpinner) row.removeAttribute?.("data-ggpp-cls-xtab-no-spinner");
       try {
         for (const f of row.querySelectorAll?.("[data-ggpp-cls-stale-flag]") ?? []) {
           f.removeAttribute?.("data-ggpp-cls-stale-flag");
         }
+        if (hadNoDot) {
+          for (const d of row.querySelectorAll?.("[data-ggpp-cls-stale-dot]") ?? []) {
+            d.removeAttribute?.("data-ggpp-cls-stale-dot");
+          }
+        }
+        if (hadNoSpinner) {
+          for (const sp of row.querySelectorAll?.("[data-ggpp-cls-stale-spinner]") ?? []) {
+            sp.removeAttribute?.("data-ggpp-cls-stale-spinner");
+          }
+        }
       } catch {
         /* stub */
       }
+    };
+
+    const markStaleFlagNodes = (row: Element) => {
+      try {
+        for (const el of row.querySelectorAll?.("svg, mat-icon, .google-symbols, .lumi-symbols, span[style*='font-variation-settings']") ?? []) {
+          if (el.closest?.(".ggpp-cls") || isPinChrome(el) || isMenuChrome(el)) continue;
+          if (isExplicitFlagNode(el)) {
+            if (el.getAttribute?.("data-ggpp-cls-stale-flag") !== "1") {
+              el.setAttribute?.("data-ggpp-cls-stale-flag", "1");
+            }
+            const outer = resolveOuterNativeBadgeTarget(el, row);
+            if (outer && outer.getAttribute?.("data-ggpp-cls-stale-flag") !== "1") {
+              outer.setAttribute?.("data-ggpp-cls-stale-flag", "1");
+            }
+          }
+        }
+      } catch {
+        /* stub */
+      }
+    };
+
+    const markStaleDotNodes = (row: Element) => {
+      try {
+        for (const el of row.querySelectorAll?.(NATIVE_SIDEBAR_DOT_SEL) ?? []) {
+          if (el.closest?.(".ggpp-cls") || isPinOnlyChrome(el) || isMenuChrome(el)) continue;
+          if (el.getAttribute?.("data-ggpp-cls-stale-dot") !== "1") {
+            el.setAttribute?.("data-ggpp-cls-stale-dot", "1");
+          }
+          const outer = resolveOuterNativeBadgeTarget(el, row);
+          if (outer && outer.getAttribute?.("data-ggpp-cls-stale-dot") !== "1") {
+            outer.setAttribute?.("data-ggpp-cls-stale-dot", "1");
+          }
+        }
+        const box = typeof row.getBoundingClientRect === "function" ? row.getBoundingClientRect() : null;
+        if (!box) return;
+        for (const el of row.querySelectorAll?.(TRAILING_RING_SEL) ?? []) {
+          if (el.closest?.(".ggpp-cls") || isPinOnlyChrome(el) || isMenuChrome(el) || containsGgppMark(el)) continue;
+          const tag = (el.tagName || "").toUpperCase();
+          if (tag === "INPUT" || tag === "BUTTON" || tag === "A") continue;
+          if (!isTrailingDotBox(el, box)) continue;
+          const r = el.getBoundingClientRect();
+          if (isSolidDotStyle(el, Math.min(r.width, r.height))) {
+            if (el.getAttribute?.("data-ggpp-cls-stale-dot") !== "1") {
+              el.setAttribute?.("data-ggpp-cls-stale-dot", "1");
+            }
+            const outer = resolveOuterNativeBadgeTarget(el, row);
+            if (outer && outer.getAttribute?.("data-ggpp-cls-stale-dot") !== "1") {
+              outer.setAttribute?.("data-ggpp-cls-stale-dot", "1");
+            }
+          }
+        }
+      } catch {
+        /* stub */
+      }
+    };
+
+    const markStaleSpinnerNodes = (row: Element) => {
+      try {
+        for (const el of row.querySelectorAll?.("svg, mat-icon, .google-symbols, .lumi-symbols, span[style*='font-variation-settings'], [role='progressbar'], circular-progress, mat-progress-spinner, mat-spinner") ?? []) {
+          if (el.closest?.(".ggpp-cls") || isPinOnlyChrome(el) || isMenuChrome(el)) continue;
+          if (looksLikeNamedSpinner(el) || isCircularSpinStyle(el)) {
+            if (el.getAttribute?.("data-ggpp-cls-stale-spinner") !== "1") {
+              el.setAttribute?.("data-ggpp-cls-stale-spinner", "1");
+            }
+            const outer = resolveOuterNativeBadgeTarget(el, row);
+            if (outer && outer.getAttribute?.("data-ggpp-cls-stale-spinner") !== "1") {
+              outer.setAttribute?.("data-ggpp-cls-stale-spinner", "1");
+            }
+          }
+        }
+      } catch {
+        /* stub */
+      }
+    };
+
+    const applyCrossTabSuppressionAttrs = (row: Element, suppress: { noFlag: boolean; noDot: boolean; noSpinner: boolean }) => {
+      toggleFlagAttr(row, "data-ggpp-cls-xtab-no-flag", suppress.noFlag);
+      toggleFlagAttr(row, "data-ggpp-cls-xtab-no-dot", suppress.noDot);
+      toggleFlagAttr(row, "data-ggpp-cls-xtab-no-spinner", suppress.noSpinner);
+      if (suppress.noFlag) {
+        markStaleFlagNodes(row);
+      } else {
+        try {
+          for (const f of row.querySelectorAll?.("[data-ggpp-cls-stale-flag]") ?? []) {
+            if (!row.hasAttribute?.("data-ggpp-cls-live")) f.removeAttribute?.("data-ggpp-cls-stale-flag");
+          }
+        } catch {
+          /* stub */
+        }
+      }
+      if (suppress.noDot) {
+        markStaleDotNodes(row);
+      } else {
+        try {
+          for (const d of row.querySelectorAll?.("[data-ggpp-cls-stale-dot]") ?? []) {
+            if (!row.hasAttribute?.("data-ggpp-cls-live")) d.removeAttribute?.("data-ggpp-cls-stale-dot");
+          }
+        } catch {
+          /* stub */
+        }
+      }
+      if (suppress.noSpinner) {
+        markStaleSpinnerNodes(row);
+      } else {
+        try {
+          for (const sp of row.querySelectorAll?.("[data-ggpp-cls-stale-spinner]") ?? []) {
+            sp.removeAttribute?.("data-ggpp-cls-stale-spinner");
+          }
+        } catch {
+          /* stub */
+        }
+      }
+    };
+
+    const isActiveTailTrulyFinalized = (): boolean => {
+      const activeTail = gemini.qa(gemini.SEL.modelResponse).pop() ?? null;
+      if (!activeTail) return false;
+      const activeUsers = gemini.qa(gemini.SEL.userQuery);
+      const activeLastUser = activeUsers[activeUsers.length - 1] ?? null;
+      const activeTailBeforeUser = Boolean(
+        activeLastUser &&
+          (activeLastUser.textContent ?? "").trim().length > 0 &&
+          typeof activeTail.compareDocumentPosition === "function" &&
+          (activeTail.compareDocumentPosition(activeLastUser) & 4) !== 0,
+      );
+      if (activeTailBeforeUser) return false;
+      return responseIsTrulyFinalized(
+        activeTail,
+        gemini.SEL.responseActions,
+        gemini.SEL.error,
+        gemini.SEL.conversationTurn,
+      );
+    };
+
+    let applyRemoteUpdatesInFlight = false;
+    const crossTabBus = createCrossTabChatStatusBus({
+      signal: ctx.signal,
+      onRemoteUpdate: (records) => {
+        applyRemoteUpdatesInFlight = true;
+        try {
+          const activeKey = normalizeConversationId(gemini.route().conversationId);
+          const changed: Array<{ id: string; next: Status | null }> = [];
+          for (const rec of records) {
+            const row = findSidebarRowForConversation(gemini.qa(gemini.SEL.conversationRow), rec.convId, gemini.SEL.conversationLink);
+            syncRelayRecordFromCrossTab(rec.convId, rec, row);
+            const isFocusedHere = !document.hidden && (typeof document.hasFocus !== "function" || document.hasFocus());
+            if (rec.awaitingSynthesis && rec.state === "live") {
+              awaitingSynthesisConvs.add(rec.convId);
+            } else if (!rec.awaitingSynthesis) {
+              awaitingSynthesisConvs.delete(rec.convId);
+            }
+            if (activeKey && rec.convId === activeKey && isFocusedHere && isActiveBusy()) continue;
+            const prev = status.get(rec.convId);
+            let nextStatus: Status | null = null;
+            if (rec.state === "live") {
+              seenFlags.delete(rec.convId);
+              nextStatus = "live";
+            } else if (rec.state === "flag") {
+              relayTrackedLive.delete(rec.convId);
+              awaitingSynthesisConvs.delete(rec.convId);
+              seenFlags.add(rec.convId);
+              nextStatus = null;
+            } else if (rec.state === "error") {
+              relayTrackedLive.delete(rec.convId);
+              awaitingSynthesisConvs.delete(rec.convId);
+              seenFlags.delete(rec.convId);
+              nextStatus = "error";
+            } else if (rec.state === "done" && rec.unread) {
+              relayTrackedLive.delete(rec.convId);
+              awaitingSynthesisConvs.delete(rec.convId);
+              seenFlags.delete(rec.convId);
+              nextStatus = "done";
+            } else {
+              relayTrackedLive.delete(rec.convId);
+              awaitingSynthesisConvs.delete(rec.convId);
+              seenFlags.delete(rec.convId);
+              nextStatus = null;
+            }
+            if (nextStatus) status.set(rec.convId, nextStatus);
+            else status.delete(rec.convId);
+            if (prev !== (nextStatus ?? undefined)) {
+              changed.push({ id: rec.convId, next: nextStatus });
+            }
+          }
+          schedulePaint();
+          for (const ch of changed) {
+            ctx.emit?.("chatListStatus:changed", { conversationId: ch.id, status: ch.next });
+          }
+        } finally {
+          applyRemoteUpdatesInFlight = false;
+        }
+      },
+      onLeaseExpired: (expired) => {
+        for (const rec of expired) {
+          const patched = patchedRelayByConv.get(rec.convId);
+          if (patched && patched.state === "live") {
+            patchedRelayByConv.delete(rec.convId);
+            syncRelayRecordFromCrossTab(rec.convId, {
+              ...rec,
+              state: "idle",
+              unread: false,
+              updatedAt: Date.now(),
+              leaseUntil: Date.now() + 1000,
+            });
+            patchedRelayByConv.delete(rec.convId);
+          }
+          if (rec.sourceTabId !== crossTabBus.tabId && status.get(rec.convId) === "live") {
+            status.delete(rec.convId);
+            ctx.emit?.("chatListStatus:changed", { conversationId: rec.convId, status: null });
+          }
+        }
+        schedulePaint();
+      },
+    });
+    ctx.cleanup(() => crossTabBus.close());
+
+    let lastForegroundUserActionAt = 0;
+    const publishCrossTabStatus = (
+      rawId: string | null | undefined,
+      resolved: ResolvedConvStatus,
+      authority: CrossTabAuthority,
+      unread?: boolean,
+      opts?: {
+        force?: boolean;
+        awaitingSynthesis?: boolean;
+        actionTransition?: boolean;
+        markRead?: boolean;
+      },
+    ) => {
+      if (applyRemoteUpdatesInFlight) return;
+      const k = normalizeConversationId(rawId);
+      if (!k || k === "home") return;
+      const nowMs = Date.now();
+      const recentAction =
+        opts?.actionTransition === true ||
+        (authority === "foreground" && lastForegroundUserActionAt > 0 && nowMs - lastForegroundUserActionAt <= 2_500);
+      crossTabBus.publish({
+        convId: k,
+        state: resolved,
+        unread: unread ?? resolved === "done",
+        authority,
+        awaitingSynthesis: opts?.awaitingSynthesis ?? (resolved === "live" && isConvHoldingSynthesis(k)),
+        actionTransition: recentAction,
+        markRead: opts?.markRead,
+        force: opts?.force ?? false,
+        nowMs,
+      });
+    };
+
+    const readEffectiveCrossTabForBgRow = (
+      normId: string,
+      rawRelayState: "running" | "waiting" | "failed" | "unread" | "idle" | null,
+    ): CrossTabConvStatusRecord | null => {
+      const nowMs = Date.now();
+      const xtab = crossTabBus.get(normId, nowMs);
+      const patched = patchedRelayByConv.get(normId);
+      const prevServer = lastServerRelayByConv.get(normId);
+      if (rawRelayState) {
+        const wasPatchedSame =
+          patched &&
+          ((rawRelayState === "running" && patched.state === "live") ||
+            (rawRelayState === "waiting" && patched.state === "flag") ||
+            (rawRelayState === "failed" && patched.state === "error") ||
+            (rawRelayState === "unread" && patched.state === "done") ||
+            (rawRelayState === "idle" && (patched.state === "idle" || (patched.state === "done" && patched.unreadTurnCount === "0"))));
+        if (!wasPatchedSame) {
+          lastServerRelayByConv.set(normId, rawRelayState);
+          if (prevServer !== undefined && prevServer !== rawRelayState) {
+            const mapped: ResolvedConvStatus =
+              rawRelayState === "running"
+                ? "live"
+                : rawRelayState === "waiting"
+                  ? "flag"
+                  : rawRelayState === "failed"
+                    ? "error"
+                    : rawRelayState === "unread"
+                      ? "done"
+                      : "idle";
+            const shieldUntil = xtab
+              ? Math.max(xtab.actionShieldUntil ?? 0, xtab.updatedAt + FOREGROUND_AUTHORITY_SHIELD_MS)
+              : 0;
+            const readBlocked =
+              mapped === "done" && typeof xtab?.readAt === "number" && xtab.readAt > 0 && nowMs - xtab.readAt < ACTION_TRANSITION_SHIELD_MS;
+            if (!readBlocked && (!xtab || nowMs >= shieldUntil || xtab.authority === "relay")) {
+              patchedRelayByConv.delete(normId);
+              publishCrossTabStatus(normId, mapped, "relay", mapped === "done");
+              return crossTabBus.get(normId, nowMs);
+            }
+          }
+        }
+      }
+      if (!xtab || xtab.sourceTabId === crossTabBus.tabId) return null;
+      if (
+        rawRelayState &&
+        !isCrossTabRecordEligibleAgainstServer(xtab, {
+          hasPrevServerSample: prevServer !== undefined,
+          tabBootAt: crossTabBus.bootedAt,
+          nowMs,
+        })
+      ) {
+        return null;
+      }
+      return xtab;
     };
 
     function paint() {
@@ -1840,18 +2322,45 @@ export default definePlugin({
       const activeIsGenerating = Boolean(activeConvKey && isActiveBusy());
       const changedStatuses: Array<{ id: string; next: Status | null }> = [];
       // Read phase: compute desired state for every row before mutating the DOM to avoid layout thrashing.
-      const plans: Array<{ row: HTMLElement; s: Status | undefined; mark: HTMLElement | null; hide: boolean }> = [];
+      const plans: Array<{
+        row: HTMLElement;
+        s: Status | undefined;
+        mark: HTMLElement | null;
+        hide: boolean;
+        suppress: { noFlag: boolean; noDot: boolean; noSpinner: boolean };
+      }> = [];
       for (const row of rows) {
         const id = idOf(row);
         let s = id ? status.get(id) : undefined;
+        let suppress = { noFlag: false, noDot: false, noSpinner: false };
         if (id && id === activeConvKey) {
-          const fgRelay = readIslandRowRelayState(row);
-          if (fgRelay === "waiting" || fgRelay === "failed") {
+          const fgRelay = readIslandRowRelayState(row) ?? readRelayConversationStateById(id);
+          const fgConsent = hasForegroundPendingConsent();
+          if (fgConsent || fgRelay === "waiting" || fgRelay === "failed") {
             awaitingSynthesisConvs.delete(id);
           }
-          const rowActiveBusy =
-            fgRelay === "waiting" ? false : activeIsGenerating || isConvHoldingSynthesis(id);
-          if (fgRelay === "waiting" || (!rowActiveBusy && rowHasNativeFlag(row))) seenFlags.add(id);
+          const turnModeWithStreamHook = getWaitMode() === "turn" && typeof gemini.isReplyStreaming === "function";
+          const relayBackedForegroundLive =
+            !fgConsent &&
+            !turnModeWithStreamHook &&
+            fgRelay === "running" &&
+            !isActiveTailTrulyFinalized();
+          const isFocusedTab = !document.hidden && (typeof document.hasFocus !== "function" || document.hasFocus());
+          const peerRecord = crossTabBus.get(id);
+          const peerOwnsLiveForActive = Boolean(
+            peerRecord &&
+              peerRecord.sourceTabId !== crossTabBus.tabId &&
+              peerRecord.state === "live" &&
+              !isFocusedTab,
+          );
+          const localRowBusy =
+            fgConsent || fgRelay === "waiting"
+              ? false
+              : activeIsGenerating || isConvHoldingSynthesis(id) || relayBackedForegroundLive;
+          const rowActiveBusy = localRowBusy || (!fgConsent && fgRelay !== "waiting" && peerOwnsLiveForActive);
+          const fgHasFlag = fgConsent || (!rowActiveBusy && (fgRelay === "waiting" || rowHasNativeFlag(row)));
+          const prevHadFlag = seenFlags.has(id);
+          if (fgHasFlag) seenFlags.add(id);
           else seenFlags.delete(id);
           if (rowActiveBusy && s !== "live") {
             status.set(id, "live");
@@ -1867,88 +2376,164 @@ export default definePlugin({
             changedStatuses.push({ id, next: null });
             s = undefined;
           }
-        } else if (id) {
-          const relayState = readRelayConversationStateById(id) ?? readIslandRowRelayState(row);
-          if (relayState === "waiting" || relayState === "failed") {
-            awaitingSynthesisConvs.delete(id);
+          if (!peerOwnsLiveForActive && (!document.hidden || localRowBusy || fgHasFlag)) {
+            const fgResolved: ResolvedConvStatus = localRowBusy
+              ? "live"
+              : fgHasFlag
+                ? "flag"
+                : s === "error" || fgRelay === "failed"
+                  ? "error"
+                  : s === "done"
+                    ? "done"
+                    : "idle";
+            const fgAuthority: CrossTabAuthority = document.hidden ? "away-owner" : "foreground";
+            const peerForegroundOverride =
+              peerRecord &&
+              peerRecord.sourceTabId !== crossTabBus.tabId &&
+              peerRecord.authority === "foreground" &&
+              !isFocusedTab &&
+              fgResolved === "idle" &&
+              peerRecord.state !== "done";
+            if (!peerForegroundOverride) {
+              publishCrossTabStatus(id, fgResolved, fgAuthority, fgResolved === "done" && document.hidden, {
+                awaitingSynthesis: localRowBusy && isConvHoldingSynthesis(id),
+                actionTransition: !document.hidden && prevHadFlag && fgResolved === "live",
+                markRead: !document.hidden && fgResolved === "idle",
+              });
+            }
           }
-          const holdingBgSynthesis = isConvHoldingSynthesis(id);
-          const fastIdleRow =
-            !holdingBgSynthesis &&
-            relayState === "idle" &&
-            !s &&
-            Boolean(row.querySelector?.("[data-test-id='actions-menu-button'], [data-testid='actions-menu-button']")) &&
-            !row.querySelector?.("remy-goal-status-badge, .hovered-trailing-content");
-          const hasNativeSpinner = fastIdleRow ? false : rowHasNativeGeneratingSpinner(row);
-          const hasNativeDot = !holdingBgSynthesis && !fastIdleRow && !hasNativeSpinner && rowHasNativeDot(row);
-          const hasFlag =
-            relayState === "waiting" ||
-            (!holdingBgSynthesis && !fastIdleRow && !hasNativeSpinner && s !== "live" && rowHasNativeFlag(row));
-          if (hasFlag) seenFlags.add(id);
-          else seenFlags.delete(id);
-          if (holdingBgSynthesis && relayState !== "waiting" && relayState !== "failed") {
-            if (s !== "live") {
+        } else if (id) {
+          const rawRelayState = readRelayConversationStateById(id) ?? readIslandRowRelayState(row);
+          const xtab = readEffectiveCrossTabForBgRow(id, rawRelayState);
+          if (xtab) {
+            syncRelayRecordFromCrossTab(id, xtab, row);
+          }
+          const relayState = xtab
+            ? xtab.state === "live"
+              ? "running"
+              : xtab.state === "flag"
+                ? "waiting"
+                : xtab.state === "error"
+                  ? "failed"
+                  : xtab.state === "done" && xtab.unread
+                    ? "unread"
+                    : "idle"
+            : rawRelayState;
+          if (xtab) {
+            suppress = {
+              noFlag: xtab.state !== "flag",
+              noDot: xtab.state === "live" || xtab.state === "flag" || (xtab.state === "idle" && !xtab.unread),
+              noSpinner: xtab.state !== "live",
+            };
+            const desired: Status | undefined =
+              xtab.state === "live"
+                ? "live"
+                : xtab.state === "error"
+                  ? "error"
+                  : xtab.state === "done" && xtab.unread
+                    ? "done"
+                    : undefined;
+            if (xtab.state === "flag") seenFlags.add(id);
+            else seenFlags.delete(id);
+            if (desired !== s) {
+              if (desired) status.set(id, desired);
+              else {
+                status.delete(id);
+                relayTrackedLive.delete(id);
+              }
+              changedStatuses.push({ id, next: desired ?? null });
+              s = desired;
+            }
+          } else {
+            if (relayState === "waiting" || relayState === "failed") {
+              awaitingSynthesisConvs.delete(id);
+            }
+            const holdingBgSynthesis = isConvHoldingSynthesis(id);
+            const fastIdleRow =
+              !holdingBgSynthesis &&
+              relayState === "idle" &&
+              !s &&
+              Boolean(row.querySelector?.("[data-test-id='actions-menu-button'], [data-testid='actions-menu-button']")) &&
+              !row.querySelector?.("remy-goal-status-badge, .hovered-trailing-content");
+            const hasNativeSpinner = fastIdleRow ? false : rowHasNativeGeneratingSpinner(row);
+            const hasNativeDot = !holdingBgSynthesis && !fastIdleRow && !hasNativeSpinner && rowHasNativeDot(row);
+            const hasFlag =
+              relayState === "waiting" ||
+              (!holdingBgSynthesis && !fastIdleRow && !hasNativeSpinner && s !== "live" && rowHasNativeFlag(row));
+            if (hasFlag) seenFlags.add(id);
+            else seenFlags.delete(id);
+            if (holdingBgSynthesis && relayState !== "waiting" && relayState !== "failed") {
+              if (s !== "live") {
+                status.set(id, "live");
+                changedStatuses.push({ id, next: "live" });
+                s = "live";
+              }
+            } else if (hasNativeDot && s === "live") {
+              // Gemini already rendered a native unread/completed dot without a native spinner:
+              // reconcile stale live state immediately so GG++ never wraps a spinner around the dot.
+              relayTrackedLive.delete(id);
+              status.set(id, "done");
+              changedStatuses.push({ id, next: "done" });
+              s = "done";
+            } else if (relayState === "running" && !hasNativeDot && s !== "live") {
               status.set(id, "live");
+              relayTrackedLive.add(id);
               changedStatuses.push({ id, next: "live" });
               s = "live";
+            } else if (s === "live" && relayState === "failed") {
+              relayTrackedLive.delete(id);
+              status.set(id, "error");
+              changedStatuses.push({ id, next: "error" });
+              s = "error";
+            } else if (s === "live" && relayState === "waiting") {
+              // Background chat paused on a tool consent prompt: yield immediately to Gemini's red flag.
+              relayTrackedLive.delete(id);
+              status.delete(id);
+              seenFlags.add(id);
+              changedStatuses.push({ id, next: null });
+              s = undefined;
+            } else if (s === "live" && (relayState === "idle" || relayState === "unread") && !hasNativeSpinner) {
+              relayTrackedLive.delete(id);
+              status.set(id, "done");
+              changedStatuses.push({ id, next: "done" });
+              s = "done";
             }
-          } else if (hasNativeDot && s === "live") {
-            // Gemini already rendered a native unread/completed dot without a native spinner:
-            // reconcile stale live state immediately so GG++ never wraps a spinner around the dot.
-            relayTrackedLive.delete(id);
-            status.set(id, "done");
-            changedStatuses.push({ id, next: "done" });
-            s = "done";
-          } else if (relayState === "running" && !hasNativeDot && s !== "live") {
-            status.set(id, "live");
-            relayTrackedLive.add(id);
-            changedStatuses.push({ id, next: "live" });
-            s = "live";
-          } else if (s === "live" && relayState === "failed") {
-            relayTrackedLive.delete(id);
-            status.set(id, "error");
-            changedStatuses.push({ id, next: "error" });
-            s = "error";
-          } else if (s === "live" && relayState === "waiting") {
-            // Background chat paused on a tool consent prompt: yield immediately to Gemini's red flag.
-            relayTrackedLive.delete(id);
-            status.delete(id);
-            seenFlags.add(id);
-            changedStatuses.push({ id, next: null });
-            s = undefined;
-          } else if (s === "live" && (relayState === "idle" || relayState === "unread") && !hasNativeSpinner) {
-            relayTrackedLive.delete(id);
-            status.set(id, "done");
-            changedStatuses.push({ id, next: "done" });
-            s = "done";
           }
         }
         const mark = row.querySelector<HTMLElement>(".ggpp-cls");
         let hide = !s;
         if (!hide && s) {
           if (s === "done" || s === "error") {
-            const sig = chromeSignature(row);
+            const sig = `${chromeSignature(row)}:${suppress.noFlag ? 1 : 0}${suppress.noDot ? 1 : 0}${suppress.noSpinner ? 1 : 0}`;
             const cached = staticChromeCache.get(row);
             if (cached && cached.status === s && cached.sig === sig) {
               hide = cached.hide;
             } else {
-              hide = shouldHideChatListStatus(goalBadgeHasVisibleNativeContent(row)) || rowHasNativeStatusChrome(row);
+              const hasSuppression = suppress.noFlag || suppress.noDot || suppress.noSpinner;
+              const nativeOccupies = hasSuppression
+                ? (suppress.noSpinner ? false : rowHasNativeGeneratingSpinner(row)) ||
+                  (suppress.noFlag ? false : rowHasNativeFlag(row)) ||
+                  (suppress.noDot ? false : rowHasNativeDot(row))
+                : rowHasNativeStatusChrome(row);
+              hide =
+                (!hasSuppression && shouldHideChatListStatus(goalBadgeHasVisibleNativeContent(row))) ||
+                nativeOccupies;
               staticChromeCache.set(row, { status: s, sig, hide });
             }
           } else {
             // For `s === "live"`, never let a stale red flag (`WAITING_FOR_USER`) or unread dot suppress the live spinner;
             // only yield when Gemini itself is rendering an active native generating spinner on the row.
             staticChromeCache.delete(row);
-            hide = rowHasNativeGeneratingSpinner(row);
+            hide = suppress.noSpinner ? false : rowHasNativeGeneratingSpinner(row);
           }
         } else {
           staticChromeCache.delete(row);
         }
-        plans.push({ row, s, mark, hide });
+        plans.push({ row, s, mark, hide, suppress });
       }
       // Write phase: apply all DOM mutations in a single batch.
       for (const plan of plans) {
-        const { row, s, hide } = plan;
+        const { row, s, hide, suppress } = plan;
         syncRowFallbackMenuButton(row, idOf(row));
         if (hide || !s) {
           if (row.hasAttribute?.("data-ggpp-cls-active")) row.removeAttribute?.("data-ggpp-cls-active");
@@ -1957,6 +2542,9 @@ export default definePlugin({
           if (row.hasAttribute?.("data-ggpp-cls-slot")) row.removeAttribute?.("data-ggpp-cls-slot");
           const prevParent = plan.mark?.parentElement;
           clearStaleFlagMarks(row);
+          if (suppress.noFlag || suppress.noDot || suppress.noSpinner) {
+            applyCrossTabSuppressionAttrs(row, suppress);
+          }
           plan.mark?.remove();
           if (prevParent && !prevParent.querySelector?.(".ggpp-cls")) {
             prevParent.removeAttribute?.("data-ggpp-cls-slot");
@@ -1966,18 +2554,11 @@ export default definePlugin({
         if (row.getAttribute?.("data-ggpp-cls-active") !== "1") row.setAttribute?.("data-ggpp-cls-active", "1");
         if (s === "live") {
           if (row.getAttribute?.("data-ggpp-cls-live") !== "1") row.setAttribute?.("data-ggpp-cls-live", "1");
-          try {
-            for (const el of row.querySelectorAll?.("svg, mat-icon, .google-symbols, .lumi-symbols, span[style*='font-variation-settings']") ?? []) {
-              if (el.closest?.(".ggpp-cls") || isPinChrome(el) || isMenuChrome(el)) continue;
-              if (isExplicitFlagNode(el) && el.getAttribute?.("data-ggpp-cls-stale-flag") !== "1") {
-                el.setAttribute?.("data-ggpp-cls-stale-flag", "1");
-              }
-            }
-          } catch {
-            /* stub */
-          }
+          applyCrossTabSuppressionAttrs(row, { noFlag: true, noDot: true, noSpinner: false });
+          markStaleFlagNodes(row);
         } else {
-          clearStaleFlagMarks(row);
+          if (row.hasAttribute?.("data-ggpp-cls-live")) row.removeAttribute?.("data-ggpp-cls-live");
+          applyCrossTabSuppressionAttrs(row, suppress);
         }
         if (rowHasNativePinIcon(row)) {
           if (row.getAttribute?.("data-ggpp-cls-pinned") !== "1") row.setAttribute?.("data-ggpp-cls-pinned", "1");
@@ -2024,12 +2605,28 @@ export default definePlugin({
         paint();
       }
     };
-    const set = (id: string | null | undefined, s: Status | null) => {
+    const set = (
+      id: string | null | undefined,
+      s: Status | null,
+      authority: CrossTabAuthority = "foreground",
+    ) => {
       const k = normalizeConversationId(id);
       if (!k) return;
       const prev = status.get(k);
       if (s) status.set(k, s);
       else status.delete(k);
+      const activeKey = normalizeConversationId(gemini.route().conversationId);
+      const effAuth: CrossTabAuthority =
+        activeKey && k === activeKey ? (document.hidden ? "away-owner" : "foreground") : authority;
+      const resolvedForBus: ResolvedConvStatus = s ? s : "idle";
+      const prevHadFlag = seenFlags.has(k);
+      publishCrossTabStatus(k, resolvedForBus, effAuth, resolvedForBus === "done", {
+        awaitingSynthesis: resolvedForBus === "live" && isConvHoldingSynthesis(k),
+        actionTransition:
+          effAuth === "foreground" &&
+          ((prevHadFlag && resolvedForBus === "live") || (prev === "done" && resolvedForBus === "idle")),
+        markRead: effAuth === "foreground" && !document.hidden && resolvedForBus === "idle",
+      });
       paint();
       if (prev !== (s ?? undefined)) {
         if (s === "live" || s === "done" || s === "error") seenFlags.delete(k);
@@ -2099,6 +2696,21 @@ export default definePlugin({
         if (tracked === "error" || relayState === "failed") return "error";
         if (tracked === "done" && document.hidden) return "done";
         return "idle";
+      }
+
+      const xtab = crossTabBus.get(k);
+      if (
+        xtab &&
+        xtab.sourceTabId !== crossTabBus.tabId &&
+        (!relayState ||
+          isCrossTabRecordEligibleAgainstServer(xtab, {
+            hasPrevServerSample: lastServerRelayByConv.has(k),
+            tabBootAt: crossTabBus.bootedAt,
+          }))
+      ) {
+        if (xtab.state === "flag") seenFlags.add(k);
+        else seenFlags.delete(k);
+        return xtab.state;
       }
 
       if (relayState === "waiting") {
@@ -2171,9 +2783,9 @@ export default definePlugin({
     ctx.on("gemini:stream-start", (e: ResponseEvent) => {
       const curId = gemini.route().conversationId;
       if (!sameConversationId(e.conversationId, curId)) {
-        set(e.conversationId, "live");
+        set(e.conversationId, "live", "away-owner");
       } else if (curId && (isActiveBusy() || isConvHoldingSynthesis(curId))) {
-        set(curId, "live");
+        set(curId, "live", "foreground");
       }
     });
     ctx.on("gemini:response-left", (e: ResponseEvent) => {
@@ -2181,17 +2793,21 @@ export default definePlugin({
       if (nk && Boolean(gemini.isAwaitingSubagentSynthesis?.(e.conversationId))) {
         awaitingSynthesisConvs.add(nk);
       }
-      set(e.conversationId, "live");
+      set(e.conversationId, "live", "away-owner");
     });
     // A left chat whose stream was cut off: we can't tell how it ends, so drop the spinner.
     ctx.on("gemini:response-lost", (e: ResponseEvent) => {
       const nk = normalizeConversationId(e.conversationId);
       if (nk) awaitingSynthesisConvs.delete(nk);
-      if (statusOf(e.conversationId) === "live") set(e.conversationId, null);
+      if (statusOf(e.conversationId) === "live") set(e.conversationId, null, "away-owner");
     });
     const rowStillSpinning = (id: string | null | undefined): boolean => {
       if (!id) return false;
       const normId = normalizeConversationId(id) ?? "";
+      const xtab = crossTabBus.get(normId);
+      if (xtab && xtab.sourceTabId !== crossTabBus.tabId) {
+        return xtab.state === "live";
+      }
       const row = findSidebarRowForConversation(gemini.qa(gemini.SEL.conversationRow), id, gemini.SEL.conversationLink);
       if (readRelayConversationStateById(normId) === "running") return true;
       if (!row) return false;
@@ -2208,13 +2824,13 @@ export default definePlugin({
           e.workflowComplete === false || Boolean(gemini.isAwaitingSubagentSynthesis?.(e.conversationId));
         if (holdSynthesis || (isCurrent && isActiveBusy()) || rowStillSpinning(e.conversationId)) {
           if (normTarget && holdSynthesis) awaitingSynthesisConvs.add(normTarget);
-          set(e.conversationId, "live");
+          set(e.conversationId, "live", isCurrent ? "foreground" : "away-owner");
           return;
         }
       }
       if (normTarget) awaitingSynthesisConvs.delete(normTarget);
       const open = isCurrent && !document.hidden;
-      set(e.conversationId, e.error ? "error" : open ? null : "done");
+      set(e.conversationId, e.error ? "error" : open ? null : "done", isCurrent ? "foreground" : "away-owner");
     });
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       const curId = gemini.route().conversationId;
@@ -2288,6 +2904,7 @@ export default definePlugin({
       if (!syncActiveGenerating()) paint();
     });
     ctx.on("gemini:send", () => {
+      lastForegroundUserActionAt = Date.now();
       const curId = gemini.route().conversationId;
       const normCur = normalizeConversationId(curId);
       if (normCur) awaitingSynthesisConvs.delete(normCur);
@@ -2300,11 +2917,95 @@ export default definePlugin({
     });
     let idlePollTick = 0;
     ctx.setInterval(() => {
+      crossTabBus.pruneExpired();
       if (document.hidden) return;
       idlePollTick = (idlePollTick + 1) % 3;
       if (!syncActiveGenerating() && (idlePollTick === 0 || fallbackMenuRows.size > 0 || status.size > 0)) paint();
     }, 500);
+    ctx.setInterval(() => {
+      const activeKey = normalizeConversationId(gemini.route().conversationId);
+      const liveOwned: Array<{ convId: string; authority: CrossTabAuthority; awaitingSynthesis?: boolean }> = [];
+      if (activeKey && activeKey !== "home") {
+        const row = findSidebarRowForConversation(gemini.qa(gemini.SEL.conversationRow), activeKey, gemini.SEL.conversationLink);
+        const fgRelay = (row ? readIslandRowRelayState(row) : null) ?? readRelayConversationStateById(activeKey);
+        const fgConsent = hasForegroundPendingConsent();
+        const turnModeWithStreamHook = getWaitMode() === "turn" && typeof gemini.isReplyStreaming === "function";
+        const relayBackedLive =
+          !fgConsent && !turnModeWithStreamHook && fgRelay === "running" && !isActiveTailTrulyFinalized();
+        const holdingSynth = isConvHoldingSynthesis(activeKey);
+        if (!fgConsent && fgRelay !== "waiting" && (isActiveBusy() || holdingSynth || relayBackedLive)) {
+          liveOwned.push({
+            convId: activeKey,
+            authority: document.hidden ? "away-owner" : "foreground",
+            awaitingSynthesis: holdingSynth,
+          });
+        }
+      }
+      for (const [cid, st] of status) {
+        if (st !== "live" || cid === activeKey) continue;
+        const curXtab = crossTabBus.get(cid);
+        if (curXtab && curXtab.sourceTabId === crossTabBus.tabId) {
+          liveOwned.push({
+            convId: cid,
+            authority: curXtab.authority,
+            awaitingSynthesis: isConvHoldingSynthesis(cid) || curXtab.awaitingSynthesis,
+          });
+        }
+      }
+      if (liveOwned.length > 0) {
+        crossTabBus.heartbeatLive(liveOwned);
+      }
+    }, LIVE_STATUS_HEARTBEAT_MS);
+    const scheduleActionRechecks = () => {
+      for (const delay of [60, 220, 650, 1400]) {
+        ctx.setTimeout?.(() => {
+          if (!syncActiveGenerating()) paint();
+        }, delay);
+      }
+    };
+    document.addEventListener(
+      "click",
+      (ev: Event) => {
+        const el = eventElement(ev.target);
+        if (!el) return;
+        if (
+          el.closest?.(
+            "vega-consent-bubble, [data-testid*='consent-card' i], [data-test-id*='consent-card' i], [data-testid*='tool-confirmation' i], [data-test-id*='tool-confirmation' i], [data-testid*='dynamo' i], [data-test-id*='dynamo' i], [data-testid*='computer-use' i], [data-test-id*='computer-use' i], main button, [role='dialog'] button",
+          )
+        ) {
+          lastForegroundUserActionAt = Date.now();
+          scheduleActionRechecks();
+        }
+      },
+      { capture: true, passive: true, signal: ctx.signal },
+    );
+    for (const hydrated of crossTabBus.getAll()) {
+      if (hydrated.sourceTabId === crossTabBus.tabId) continue;
+      const row = findSidebarRowForConversation(gemini.qa(gemini.SEL.conversationRow), hydrated.convId, gemini.SEL.conversationLink);
+      const initialServerRelay = (row ? readIslandRowRelayState(row) : null) ?? readRelayConversationStateById(hydrated.convId);
+      if (initialServerRelay) {
+        lastServerRelayByConv.set(hydrated.convId, initialServerRelay);
+      }
+      if (
+        initialServerRelay &&
+        !isCrossTabRecordEligibleAgainstServer(hydrated, {
+          hasPrevServerSample: false,
+          tabBootAt: crossTabBus.bootedAt,
+        })
+      ) {
+        continue;
+      }
+      syncRelayRecordFromCrossTab(hydrated.convId, hydrated, row);
+      if (hydrated.awaitingSynthesis && hydrated.state === "live") {
+        awaitingSynthesisConvs.add(hydrated.convId);
+      }
+      if (hydrated.state === "live") status.set(hydrated.convId, "live");
+      else if (hydrated.state === "error") status.set(hydrated.convId, "error");
+      else if (hydrated.state === "done" && hydrated.unread) status.set(hydrated.convId, "done");
+      else if (hydrated.state === "flag") seenFlags.add(hydrated.convId);
+    }
     syncActiveGenerating();
+    paint();
     const onRowHoverGuard = (ev: Event) => {
       const el = eventElement(ev.target);
       const row = el?.closest?.(gemini.SEL.conversationRow);
@@ -2377,12 +3078,17 @@ export default definePlugin({
       document.querySelectorAll(".ggpp-cls, .ggpp-cls-menu-btn, .ggpp-cls-fallback-menu").forEach((n) => n.remove());
       document
         .querySelectorAll(
-          "[data-ggpp-cls-active], [data-ggpp-cls-live], [data-ggpp-cls-stale-flag], [data-ggpp-cls-slot], [data-ggpp-cls-direct], [data-ggpp-cls-has-menu], [data-ggpp-cls-has-fallback-menu], [data-ggpp-cls-row-menu-open], [data-ggpp-cls-has-btn], [data-ggpp-cls-editing], [data-ggpp-cls-pinned]",
+          "[data-ggpp-cls-active], [data-ggpp-cls-live], [data-ggpp-cls-stale-flag], [data-ggpp-cls-stale-dot], [data-ggpp-cls-stale-spinner], [data-ggpp-cls-xtab-no-flag], [data-ggpp-cls-xtab-no-dot], [data-ggpp-cls-xtab-no-spinner], [data-ggpp-cls-slot], [data-ggpp-cls-direct], [data-ggpp-cls-has-menu], [data-ggpp-cls-has-fallback-menu], [data-ggpp-cls-row-menu-open], [data-ggpp-cls-has-btn], [data-ggpp-cls-editing], [data-ggpp-cls-pinned]",
         )
         .forEach((n) => {
           n.removeAttribute("data-ggpp-cls-active");
           n.removeAttribute("data-ggpp-cls-live");
           n.removeAttribute("data-ggpp-cls-stale-flag");
+          n.removeAttribute("data-ggpp-cls-stale-dot");
+          n.removeAttribute("data-ggpp-cls-stale-spinner");
+          n.removeAttribute("data-ggpp-cls-xtab-no-flag");
+          n.removeAttribute("data-ggpp-cls-xtab-no-dot");
+          n.removeAttribute("data-ggpp-cls-xtab-no-spinner");
           n.removeAttribute("data-ggpp-cls-slot");
           n.removeAttribute("data-ggpp-cls-direct");
           n.removeAttribute("data-ggpp-cls-has-menu");

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.337
+// @version      0.2.338
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -844,10 +844,10 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__GGPP_PLUGIN_UPDATED__>
-  var define_GGPP_PLUGIN_UPDATED_default = { accountSwitcher: 1797861291e3, autoCollapse: 1797517858e3, autoConnectConnector: 1798564849e3, autoConnectors: 1798862608218, autoDismissBreak: 1797861291e3, autoRetry: 1797932986e3, betterComposer: 1798804716e3, betterLinks: 1797871715e3, betterMentions: 1798858458e3, betterModeSelect: 1798804716e3, betterNavigator: 1798804716e3, betterQueue: 1798862608260, betterQuotes: 1797857235e3, betterSidebar: 1798804716e3, chatListStatus: 1798806947e3, chatStateFavicons: 1798445191e3, cleaner: 1798804716e3, cleanTabTitle: 1798804716e3, collapseConnectors: 1797849669e3, compactRightSidebar: 1798711544e3, completeToast: 1798860951e3, connectorIcons: 1798813973e3, customGreeting: 179871586e4, customInstructions: 1798862608243, customSidebarIdentity: 1798711544e3, defaultThinkingIndicator: 1798561937e3, diagnostics: 1797301679e3, editMentions: 1798564849e3, exportChat: 1798562487e3, hideAgentEntry: 1798804716e3, hideAnswerNow: 1797861291e3, hideFooterDisclaimer: 179742013e4, incognito: 1797861291e3, inputHistory: 1798733198e3, messageStars: 1798804716e3, messageTimestamps: 1798862608296, noDictation: 1798804716e3, noShareLink: 1798804716e3, noSidebarIdentity: 1798804716e3, noStarters: 1798804716e3, oneko: 1798804716e3, preferTask: 1798711544e3, quickCss: 1798429106e3, recentTopics: 179871854e4, responseMenuCleaner: 179880979e4, responseModel: 1798812048e3, responseNotification: 1798860951e3, responseTimer: 1798860951e3, settingsFlyout: 1796283642e3, settingsMenuCleaner: 1798858458e3, skillBlocker: 1797857235e3, slimScrollbar: 1798804716e3, starry: 1798804716e3, streamerMode: 1798804716e3, subagentPill: 1798566895e3, taskThinking: 1798639799e3, themes: 1798429106e3, thinkingPanel: 1798804716e3, uiLanguageLock: 1797861291e3, usageDisplay: 1798423807e3, userQuotes: 1797517858e3, widerChat: 1798804716e3 };
+  var define_GGPP_PLUGIN_UPDATED_default = { accountSwitcher: 1797861291e3, autoCollapse: 1797517858e3, autoConnectConnector: 1798564849e3, autoConnectors: 1798863492e3, autoDismissBreak: 1797861291e3, autoRetry: 1797932986e3, betterComposer: 1798804716e3, betterLinks: 1797871715e3, betterMentions: 1798858458e3, betterModeSelect: 1798804716e3, betterNavigator: 1798804716e3, betterQueue: 1798863492e3, betterQuotes: 1797857235e3, betterSidebar: 1798804716e3, chatListStatus: 1798867074766, chatStateFavicons: 1798445191e3, cleaner: 1798804716e3, cleanTabTitle: 1798804716e3, collapseConnectors: 1797849669e3, compactRightSidebar: 1798711544e3, completeToast: 1798866796847, connectorIcons: 1798813973e3, customGreeting: 179871586e4, customInstructions: 1798863492e3, customSidebarIdentity: 1798711544e3, defaultThinkingIndicator: 1798561937e3, diagnostics: 1797301679e3, editMentions: 1798564849e3, exportChat: 1798562487e3, hideAgentEntry: 1798804716e3, hideAnswerNow: 1797861291e3, hideFooterDisclaimer: 179742013e4, incognito: 1797861291e3, inputHistory: 1798733198e3, messageStars: 1798804716e3, messageTimestamps: 1798863492e3, noDictation: 1798804716e3, noShareLink: 1798804716e3, noSidebarIdentity: 1798804716e3, noStarters: 1798804716e3, oneko: 1798804716e3, preferTask: 1798711544e3, quickCss: 1798429106e3, recentTopics: 179871854e4, responseMenuCleaner: 179880979e4, responseModel: 1798812048e3, responseNotification: 1798866796833, responseTimer: 1798860951e3, settingsFlyout: 1796283642e3, settingsMenuCleaner: 1798858458e3, skillBlocker: 1797857235e3, slimScrollbar: 1798804716e3, starry: 1798804716e3, streamerMode: 1798804716e3, subagentPill: 1798566895e3, taskThinking: 1798639799e3, themes: 1798429106e3, thinkingPanel: 1798804716e3, uiLanguageLock: 1797861291e3, usageDisplay: 1798423807e3, userQuotes: 1797517858e3, widerChat: 1798804716e3 };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.337", date: null, notes: ['[Improved] **Auto-Attach `@Connectors` & Custom Instructions on Quick-Confirm `↪ Yes` & Elicitation Replies (`AutoConnectors`, `CustomInstructions`, `BetterQueue`, `Gemini`)**: Extract the underlying `query` / `prompt` payload from Neon Island `FollowUpNodeView` and `ElicitationsNodeView` (`[data-testid="elicitation"]` single `↪ Yes`, binary, multiple, and compact chips) as well as Legacy Angular `<follow-up>` and `<reply-chip>` buttons across isolated-world Xray/React Fiber and Relay store states, automatically bind per-conversation `@Connector` mention chips and custom instruction presets while stashing and restoring any unsent composer draft, support queuing quick-reply clicks via `BetterQueue` while generating or on `Alt+Click`, and start `ResponseTimer` / `MessageTimestamps` cleanly without duplicate `onSend` dispatches.'] }, { version: "0.2.336", date: null, notes: ['[Fixed] **Eliminate Premature & Duplicate Subagent Completion Chimes (`Gemini`, `ResponseNotification`, `CompleteToast`)**: Exempt Neon Island subagent and thinking status rows inside `[data-model-response-turn-id]` and `<message-content>` from markdown-body exclusion, hold full-workflow completion across React `<section>` replacements, `client:`-to-server ID promotions, and `>20s` synthesis prefill gaps after `"All subagents completed"`, suppress cross-tab `notif:complete` audio relays while the active tab\'s subagent workflow is still running or awaiting synthesis, and unify deduplication keys across `gemini:reply-turn-end`, `gemini:response-end`, `gemini:workflow-complete`, and `gemini:response-elsewhere`.', '[Fixed] **Auto-Stop Settled `"Finished thinking"` Timers & Immediate Next-Turn Timer Handoff (`ResponseTimer`)**: Finalize settled `"Finished thinking"` responses as soon as their action bar mounts without leaking multi-minute live counters across idle gaps, preserve verified completion durations when superseded by follow-up or steered prompts, and immediately mount a fresh `0.0s` live timer inline on pre-response `"Thinking it through..."` indicators.'] }, { version: "0.2.335", date: null, notes: ['[Fixed] **Adapt Hover Hide Buttons to Toggle Switches & Trailing Controls (`SettingsMenuCleaner`, `BetterMentions`)**: Detect native toggle switches (`mat-slide-toggle`, `[role="switch"]`, `menuitemcheckbox`, Base UI `[data-checked]`), keyboard shortcut hints, and submenu chevrons across Legacy Angular and Neon Island menus, dynamically offset `.ggpp-smc-hide-btn` to the left of trailing controls while widening compact Settings popups (`min-width: 272px`), strip switch noise from row label extraction, and ensure light/dark theme hover contrast.', '[Fixed] **Align "Edit Queued Message" & Prompt Editor Typography with Native Gemini Composer (`UI`, `BetterQueue`, `CustomInstructions`)**: Upgrade multiline prompt editors from `13px` monospace to Gemini\'s native `17px / 24px` `"Google Sans Flex"` proportional typography with live computed-style synchronization (excluding inline `@mention` chips), auto-fitted height, and IME composition protection.'] }, { version: "0.2.334", date: null, notes: ["[Improved] **Structured Release Notes & Single-Level Hairline Dividers (`Updates`, `Update UI`)**: Organize changelog entries into clean editorial rows separated by single-level hairline dividers, pairing a sticky underline category tab bar with eyebrow metadata, full-width headlines, and accent-bordered detail lists.", "  - **Underline Category Tab Bar & Single-Plane Item Dividers**: Replace nested card boxes and stacked section borders with an underline tab bar anchored by one header hairline and subtle row dividers between items.", "  - **Three-Tier Item Anatomy**: Separate each note into an eyebrow row (semantic badge + module scopes), a full-width outcome headline, and calm summary prose with left-accented sub-points.", "[Fixed] **Aligned Two-Column Update Toast & Official Brand Sparkle Mark (`Notify`, `Update UI`)**: Replace the neon-green status dot with GG++'s gradient sparkle icon, align toast preview rows on a uniform two-column badge-and-headline grid above a crisp footer divider, and re-emit unmounted first-frame notifications across post-paint frames.", "[Fixed] **Slim Theme-Matched Scrollbar Inside Shadow-DOM Modals (`Modal`, `Styles`)**: Propagate the active light/dark `color-scheme` into `<uspp-ggpp-root>` and render a `3px` translucent pill scrollbar thumb over a transparent track so dark modals never fall back to a thick light-grey native scrollbar."] }, { version: "0.2.331", date: null, notes: ["[New] **Categorized In-App Changelog & Interactive Category Filter (`Updates`, `Settings`)**: Group release notes into industry-standard semantic categories (`New`, `Improved`, `Perf`, `Fixed`, `Removed`, aligned with Keep a Changelog and modern in-app What's New UIs) with high-contrast WCAG-compliant color badges, an interactive category filter bar (`All` / `New` / `Improved` / `Perf` / `Fixed`), and a clickable `GG++ <version>` footer button in the GG++ Settings sidebar to open the changelog anytime.", "[Improved] **Semantic Category Pills in Post-Update Toasts & Structured Sub-Bullet Hierarchy (`Update UI`, `Build`)**: Lead every post-update notification bullet with its localized semantic category pill (`New` / `Improved` / `Perf` / `Fixed`), upgrade the `CHANGELOG.md` build parser to support Keep a Changelog `### Added` / `### Improved` / `### Performance` / `### Fixed` / `### Removed` sections alongside nested sub-bullets (eliminating flattened bodyless headings with trailing colons), and localize all changelog labels across English, Simplified Chinese, and Traditional Chinese."] }, { version: "0.2.330", date: null, notes: ['[Fixed] **Prioritize GM-Backed `Settings.plugins.Settings` State Over Shared Page `localStorage` (`patch-update-ui.mjs`)**: Persist `updateToastShown` and `updateToastFrom` inside authoritative userscript-manager GM storage (`Settings.plugins.Settings`) so cross-world or shared page `localStorage["ggpp:updateToastShown"]` entries can never suppress the post-update changelog toast when Violentmonkey upgrades `lastVersion -> VERSION`.', "[Fixed] **Normalize Rollback Version Watermarks & Gate Mount Acknowledgement on Sustained Foreground Visibility (`patch-update-ui.mjs`)**: Clamp `updateToastShown` down to `VERSION` on downgrades/rollbacks so subsequent upgrades never get swallowed by a stale higher version token, re-verify `<uspp-ggpp-root>` attachment across SPA hydration swaps, and commit `markUpdateToastShown` only after sustained foreground DOM visibility (`600ms`) or explicit user click/dismissal so sub-second `/ -> /app` redirects and rapid reloads never consume the update notification prematurely."] }, { version: "0.2.329", date: null, notes: ["[Fixed] **Seed Fresh Baseline Catalogs with Sentinel Epoch & Self-Heal Bulk-Seeded `firstSeen` Records (`Settings`, `recentSort.ts`)**: Fix `Settings` stamping every pre-existing plugin with `Date.now()` when `firstSeen` was initially empty (which previously caused `fresh` to flip to `false` on the very next page load and display `New` badges in the bottom-right corner of all 60+ baseline plugin cards for 48 hours); seed initial-install catalogs with `BASELINE_SEEN_SENTINEL` (`1`), automatically self-heal existing bulk-seeded initial cohorts (`>= 50%` and `>= 10` plugins sharing the earliest `5s` seed window) back to `1`, and preserve real `firstSeen` timestamps strictly for individual plugins added in later updates."] }, { version: "0.2.328", date: null, notes: ['[Fixed] **Restore Original Accent-Blue Countdown Progress Bar on Update & `SUCCESS` Toasts (`Userscript++ UI Patch`)**: Remove the `.uspp-notify[data-type="SUCCESS"]` green `--uspp-notify-accent` override introduced in `v0.2.325` and restore the default `.7` progress bar opacity so `GG++ updated` and `SUCCESS`/`INFO` notifications render the original accent-blue countdown bar (`var(--uspp-accent)`, `#8ab4f8` in dark mode and `#1a73e8` in light mode, matching `View details ->`) while retaining semantic red and amber countdown bars strictly for `ERROR` and `WARNING` notifications.'] }, { version: "0.2.327", date: null, notes: ['[Fixed] **Snap Padded Action, Attachment & Consent Cards Back to Outer Column Edge (`MessageTimestamps`, `anchor.ts`)**: Expand `snapToLeadingHeaderControl()` to walk up padded block card and top-level Markdown block containers (`.action-card`, `.attachment-container`, `.md-has-block-component`, `[data-test-id="generic-action-card"]`, `[data-testid="vega-consent-bubble"]`, `[data-vega-card-slot]`, `[data-testid="tool-consent-tombstone"]`, `tool-confirmation`, `mcp-tool-confirmation`, `extension-confirmation`, `mat-card`, `details`, `figure`, and padded `:is(.markdown, .markdown-main-panel) > *` blocks while skipping unpadded full-width centering shells), preventing a card\'s internal `20px` padding from shifting `--ggpp-ts-start` to `184px` instead of `164px` (or `20px` instead of `0px` on Neon Island) when `<spark-thinking-steps>` has not mounted yet or on card-first replies without thinking headers.', '[Fixed] **Eliminate `button[aria-expanded]` Anchor-Cache Key Collision & Self-Heal Late Thinking-Header Mounts (`MessageTimestamps`)**: Scope `THOUGHT_TOGGLE_SEL` strictly to thinking and subagent header toggles instead of unscoped `button[aria-expanded]` / `[role="button"][aria-expanded]` controls (which previously matched disclosure/menu buttons inside `.action-card` or `message-actions` before `<spark-thinking-steps>` mounted and collided with `<div class="thinking-header" aria-expanded="false">` afterward, freezing stale `anchorCache` entries permanently), include `hasThinkingContainer`, inner `.ggpp-response-timer` presence, and first-child Markdown block presence in `stateKey`, watch `spark-thinking-steps .thinking-header` directly, and check `stateKey` + element width drift across all turns in the periodic alignment check.', '[Fixed] **Exclude Visually-Hidden Screen-Reader Labels from `@connector` Badge Injection & User Timestamp Bounds (`ConnectorIcons`, `MessageTimestamps`)**: Add `.cdk-visually-hidden`, `.sr-only`, `.visually-hidden`, `[class*="screen-reader" i]`, and `.ggpp-ci-sr` to `UNSAFE_ANCESTOR_SELECTOR` in `ConnectorIcons` so `<h5 class="cdk-visually-hidden screen-reader-user-query-label">` never receives `inline-flex` `.ggpp-ci-badge` nodes that overflow narrow single-word user bubbles (e.g. single-word replies), and filter visually-hidden / `<=2x2` screen-reader nodes out of `user-query` `mediaNodes` bounds in `MessageTimestamps` so `--ggpp-ts-end` stays aligned at `12px` instead of drifting to `0px`.'] }, { version: "0.2.326", date: null, notes: ["[Fixed] **Recover Historical Angular Conversation Timestamps, Prevent Outlier Neighbor Wiping & Align Model Timestamps on Frame 0 Without `visibility: hidden` (`MessageTimestamps`, `ResponseModel`)**:", "  - **Hydrate Authoritative `batchexecute` (`hNvQHb`) `turn[4]` Server Timestamps**: Extract Google's `[seconds, nanos]` server turn timestamps (`turn[4]`) inside `parseConversationModelsPayload()` (`parseModelInfo.ts`) for both `r_<hex>` turn IDs and `rc_<hex>` candidate IDs, persist them in the model metadata cache, and consult them in `MessageTimestamps` `relabel()` whenever React Fiber metadata is absent (Angular `BardChatUi`)—automatically recovering timestamps for turns sent on other devices or during prior startup failures and self-healing cross-day text-hash fallback collisions (`>90s` drift).", "  - **Block Out-of-Order Future Outliers in `neighborVerifiedTimestamps()`**: Ignore contradictory `nextT < prevT - 60_000` future outliers when validating earlier stored timestamps so a single unverified fallback collision further down a conversation can never cascade backward and wipe valid earlier turn timestamps.", '  - **Frame-0 Centered Column Alignment Without `visibility: hidden` CSS**: Roll back `v0.2.325`\'s `visibility: hidden` / `[data-ggpp-ts-ready="1"]` CSS rule so offscreen `content-visibility: auto` and historical turns can never be hidden, write `--ggpp-ts-start` inline CSS variables strictly before `data-ggpp-ts`, and pre-seed `--ggpp-ts-start` on unlaid-out Frame-0 `<model-response>` hosts from either `lastAlignedColumn` or the paired `<user-query>` centered column offset (`uBox.left - box.left`).', "[Fixed] **Eliminate Ghost Queued Messages Across Page Reloads, Async Attachment Writes & Multi-Tab Sync (`BetterQueue`)**:", "  - **Serialize IndexedDB Attachment Persistence with Synchronous Deletion Tombstones**: Serialize all `ggpp_better_queue_files_v1` IndexedDB operations in `fileStore.ts` through a FIFO operation queue (`enqueueOp`) with synchronous `markQueueAttachmentIdsDeleted()` tombstones and `clearGeneration` invalidation so in-flight `File.arrayBuffer()` / `put()` tasks abort cleanly if an item is sent, removed (`×`), or cleared (`Clear queue`) before the write commits.", "  - **Persist Authoritative `queueAttachmentIds` Manifest & Canonicalize Conversation Keys**: Canonicalize `c_<id>` / `<id>` queue keys across `sanitizeQueues()`, `list()`, `setList()`, and `persistQueuesNow()`, persist an authoritative `queueAttachmentIds` manifest in `ctx.data` to purge orphan IndexedDB attachment records on cold reload and prevent cross-tab `data:changed` listeners from resurrecting deleted or sent attachment items, advance the queue immediately upon `started === true` in `sendItem()`, and reconcile interrupted mid-send reloads via an in-flight send journal (`UserscriptPP:ggpp:betterQueue:inflight_v1`)."] }, { version: "0.2.325", date: null, notes: ["**Eliminate Startup `ReferenceError` Crashes & Enforce Repository-Wide Undeclared/TDZ Identifier Checks (`Gemini Core`, `ChatListStatus`, `ChatStateFavicons`, `ResponseMenuCleaner`, `BetterQueue`, `CustomInstructions`)**:", "  - **Fix `turnRestartedAt` Startup `ReferenceError` & Hoist `Gemini Core` State Bindings**: Replace the undeclared `turnRestartedAt` identifier introduced in `v0.2.324` (`computeGeneratingState()` / `checkGenerating()`) with `lastTurnRestartAt`, update `isGeneratingState()` so `genStateDirty` and `cachedGenAt` are committed only after `computeGeneratingState()` succeeds, hoist `sentAt`, `lastSentConvId`, `lastTurnRestartAt`, `pendingInlineEditCandidate`, `lastInteractedModelEl`, `emitTurnRestartHook`, and `away` to the top of `gemini.start(ctx)`, and convert `responseId` and `findConversationRow` to hoisted function declarations so `ChatListStatus`, `ChatStateFavicons`, `MessageTimestamps`, and `AutoConnectors` never hit an undeclared identifier or Temporal Dead Zone (`TDZ`) crash.", "  - **Eliminate Three Latent Runtime `ReferenceError` Paths Discovered by Full `tsc` Audit**: Replace undeclared `findMoreButton(bar)` calls in `ResponseMenuCleaner` (`syncInlineBar` / `syncInlineButtons`) with `findBarMoreTrigger(bar)`, replace undeclared `normalizeText()` in `BetterQueue` chip-drain verification with `normEditorText()`, and import `isVisible` in `CustomInstructions` for `document.body` `Enter` modal checks.", "  - **Add Automated TypeScript `TS2304`/`TS2552`/`TS2448`/`TS2454` & Live `gemini.start()` Test Gates**: Add a programmatic TypeScript compiler test gate verifying zero undeclared identifiers and zero block-scoped TDZ accesses across all runtime source files alongside a direct `gemini.start(ctx)` + `isGenerating()` / `isReplyStreaming()` / `isAwaitingSubagentSynthesis()` execution test.", "**Fix `AutoConnectors` & `CustomInstructions` Dropping on Send Clicks & `Cmd+Enter` Dead Zones (`AutoConnectors`, `CustomInstructions`, `Gemini Core`)**:", "  - **Eliminate `Cmd+Enter` / `Ctrl+Enter` No-Op Swallowing & Premature Send-Click Focus Theft**: Remove the duplicate `!preSendRewriteNeeded` block inside `Gemini Core`'s `document`-capture `Cmd+Enter` live-steer/submit fallback (which runs strictly after `window`-capture rewrite plugins and previously swallowed un-intercepted `Cmd+Enter` presses), guard `Gemini Core`'s `document`-capture Send-button `click` and bare-`Enter` handlers with `isPreSendRewritePending()` so `onSend()` and `scheduleBlurWhenComposerClears()` never fire prematurely while `AutoConnectors` / `CustomInstructions` are binding `@connector` chips, forward `{ altKey, ctrlKey, metaKey }` in `suppressSpeculativeSendPointer` so `Cmd/Ctrl+Click` blocks speculative pre-send before rewrite, and unlock `inFlight` immediately after send settlement (or new user keystrokes) so rapid back-to-back submissions never bypass connector injection.", "**Harmonize Semantic Countdown Progress Bar Colors on Error, Warning & Success Toasts (`Userscript++ UI Patch`)**:", "  - **Match Toast Countdown Bar & Hover Border to Semantic Status Tokens**: Add light/dark MD3 semantic tokens (`--uspp-fg-warning` and `--uspp-fg-success`) and drive `.uspp-notify-progress` and semantic icon/hover-border rules via `--uspp-notify-accent` so `ERROR` notifications render a cohesive danger-red countdown bar (`var(--uspp-fg-danger)` at `.85` opacity) instead of clashing accent blue, while `WARNING`/`WARN` and `SUCCESS` toasts use amber and green respectively."] }, { version: "0.2.324", date: null, notes: ["**Fix False Active Generation State & Runaway Response Timer on Completed Multi-Agent Conversations (`Gemini Core`, `ChatListStatus`, `ResponseTimer`)**:", '  - **Ignore Completed Legacy Angular `<spark-thinking-steps>` History Drawers**: Exclude `.step-row.is-history`, `.thinking-collapsible.collapsed`, `[inert]`, and `<spark-thinking-steps>` blocks whose `.thinking-header` is marked `.done` inside `hasRunningSubagents()` and `hasActiveThinkingOrToolCall()`, preventing past thinking step labels such as `"Running tasks in parallel"` on an earlier subagent turn from latching completed conversations in `isGenerating() === true` and `ChatListStatus` `Replying…` spinner state.', "  - **Gate Sidebar Row Spinner Signals on Finalized Active Transcripts**: Require `!tailRespFinalized` before letting a lagging native sidebar row spinner drive `rawActive`, `syncSubagentWorkflowState()`, `isAwaitingSubagentSynthesis()`, or foreground `ChatListStatus.getResolvedStatus()`, and automatically purge stale `ggpp:gemini:active-starts:v1` entries when an idle foreground transcript's latest reply is already finalized.", "  - **Prevent Runaway `ResponseTimer` Badges on Settled Historical Replies**: Mark `.thinking-header.done` placement anchors as `isThinking: false` in `findThinkingAnchor()`, reject finalized and `>6h`-old historical replies in `pickLiveTargetResponse()` / `startTimer()` / `tick()` (`isSettledHistoricalResponse`) instead of falling back to `Date.now()`, and self-heal stale `ggpp:rt:conv-state:v1` running entries without overwriting historical timestamps or durations."] }, { version: "0.2.323", date: null, notes: ["**Eliminate Blink `:has()` Subtree Style-Invalidation Cascade & Restore Native DOM Text Setters (#3) (`ThinkingPanel`, `ChatListStatus`, `BetterSidebar`, `NoStarters`, `HideAgentEntry`, `Cleaner`, `BetterNavigator`, `CompleteToast`, `Oneko`, `StreamerMode`, `Starry`, `Settings`, `NoDictation`, `ResponseMenuCleaner`, `SettingsMenuCleaner`, `NoShareLink`, `NoSidebarIdentity`, `BetterComposer`, `BetterModeSelect`, `SlimScrollbar`, `WiderChat`, `MessageStars`, `BetterMentions`, `ChatBar`, `CleanTabTitle`, `ConnectorIcons`, `Gemini Core`)**:", '  - **Replace All Broad Descendant & Root `:has()` Selectors**: Eliminate every `body:has(...)` / `html:has(...)` rule and every `:has(...)` selector followed by a universal, bare-tag, or attribute-only terminal subject (which forced Blink\'s shared `RuleInvalidationData` `:has()` set to mark ~95–97% of the page `whole_subtree_invalid` on every DOM insertion and `aria-expanded` toggle), replacing them with targeted JS-synced state attributes and body classes (`[data-ggpp-tp-expanded="1"]` / `[data-ggpp-tp-collapsed="1"]`, `[data-ggpp-cls-slot="1"]` / `[data-ggpp-cls-direct="1"]` / `[data-ggpp-cls-has-menu="1"]` / `[data-ggpp-cls-row-menu-open="1"]` / `[data-ggpp-cls-has-btn="1"]`, `[data-ggpp-zero-state="1"]`, `body.ggpp-overlay-open`, `body.ggpp-snackbar-open`, and `.ggpp-bm-has-default`).', "  - **Eliminate Bare-Tag `:has()` Wrapper Rules**: Replace all remaining bare `div`/`span`/`li`/`p` `:has()` host rules across `BetterSidebar`, `Cleaner`, `NoDictation`, `ResponseMenuCleaner`, `SettingsMenuCleaner`, `NoShareLink`, `NoSidebarIdentity`, `BetterComposer`, `BetterModeSelect`, `SlimScrollbar`, `WiderChat`, and `Settings` (`settings.css`) with direct wrapper attributes/classes, cutting live DOM insertion + style-recalc latency on `gemini.google.com` by ~10x (`13.2 ms -> 1.3 ms` per insertion; `147.1 ms -> 14.5 ms` across 60 streaming token + timer updates) and adding an automated static CSS `:has()` invalidation guard to `perfOptimizations.test.ts`.", "  - **Scope `CleanTabTitle` Descriptors Strictly to `<title>` Instances & Optimize `ConnectorIcons` Card Scans**: Stop wrapping global `Node.prototype.textContent` and `CharacterData.prototype.data` on prototypes in `CleanTabTitle`—preserving native Blink/V8 C++ DOM text setters across Lexical typing, streaming Markdown tokens, and 10 Hz `ResponseTimer` ticks while keeping synchronous own-property descriptors on `<title>` and its single `Text` child—and replace the $O(N^2)$ nested row scan in `ConnectorIcons` `syncCardInnerToolIcons()` with a single $O(N)$ reverse-order pass."] }, { version: "0.2.322", date: null, notes: ["**Eliminate Background-Tab Title Suffix Flickering (`CleanTabTitle`)**:", "  - Intercept `Document.prototype.title`, `HTMLTitleElement.prototype.text`, `Node.prototype.textContent` (`<title>`), and `CharacterData.prototype.data` (`<title>` text node) synchronously in MAIN world (`unsafeWindow` / `wrappedJSObject` + `exportFunction`) and mutate single `Text` child `.data` in-place so repeated background-tab RxJS `Title.setTitle` and React 19 `<title>` updates are absorbed with zero intermediate `- Google Gemini` IPC title updates and zero React `Text` fiber destruction.", "**Render Message Timestamps & Response Timers Simultaneously & Eliminate Multi-Step Drift (`MessageTimestamps`, `ResponseTimer`, `Gemini Core`)**:", "  - Emit synchronous `ggpp:timer-before-place` before mounting or restoring `.ggpp-response-timer` badges (deferring cold-loaded completed badges briefly while `MessageTimestamps` IndexedDB hydration is still pending and refusing `Date.now()` synthesis on historical `server-e2e` turns), switch live watcher/send/route relabels from 60ms/120ms timers to 0ms macrotask/synchronous `relabel()` passes, mirror recent timestamps to `localStorage` (`400` entries) alongside `sessionStorage` (`600` entries) for `0ms` new-tab cold hydration, and raise `15m`/`30m` live auto-stamp cutoffs to `6 hours` (`MAX_RESPONSE_DURATION_MS`) so `1h+` multi-subagent replies never display a timer pill before their timestamp.", "  - Eliminate multi-step MCP/subagent timestamp-vs-timer split-brain (`00:17` timestamp vs `10m 0s` active thinking timer at `00:33`) by rejecting shared parent `TurnContext.timestampMs` on `subIndex > 0` continuation replies in `MessageTimestamps` `relabel()` Loop 1, unlatching `ResponseTimer` `postThinking` / `postThinkingFloorByConv` and restoring `turnStartAt` whenever active `Thinking it through...` resumes without an official duration header, extending unfinalized same-turn unsettled resume windows beyond `10m` (`600_000ms`) up to `MAX_RUNNING_AGE_MS`, and tightening bidirectional `ggpp:response-start-sync` alignment to `2s`.", "**Ensure `Cmd+Enter` / `Ctrl+Enter` Sends or Live-Steers Immediately Instead of Queueing (`BetterQueue`, `AutoConnectors`, `CustomInstructions`, `Gemini Core`)**:", "  - Exclude `ctrlKey` / `metaKey` submissions from `BetterQueue` interception (`shouldInterceptSubmit`, `keydown`, and `Cmd/Ctrl+Click`), forward modifier flags across `AutoConnectors`, `CustomInstructions`, and `Gemini Core`, and fix the unguarded `editorText()` `ReferenceError` (`extractEditorText(editor())`) inside `Gemini Core`'s `Enter` / `Cmd+Enter` bridge so bare `Enter` during generation continues queueing into `BetterQueue` while `Cmd+Enter` / `Ctrl+Enter` immediately sends or Live-Steers with `@Connector` chips and custom instructions attached (or preserves the composer draft intact when Send/Steer is disabled)."] }, { version: "0.2.321", date: null, notes: ["**New Plugin — `CleanTabTitle` (`CleanTabTitle`)**:", "  - Automatically strip the trailing `- Google Gemini` / `- Gemini` branding suffix from browser tab titles (`document.title`) across navigation and React `<title>` replacements while preserving internal hyphens and falling back safely on untitled `/app` home tabs.", "**Fix Missing Update Changelog Toast & Background-Tab Consumption (`Update UI`, `Settings`)**:", '  - Defer update changelog toast checks until a Gemini tab is actively visible (`document.visibilityState !== "hidden"`), pass `{ interactive: true }` to `ensureRoot()` so the notification host mounts reliably, pause auto-close timers while tabs are hidden, and commit `ggpp:updateToastShown` only after the toast card physically mounts in the DOM (with cross-reload baseline recovery via `ggpp:updateToastFrom`).', "**Fix `Cmd+Enter` / `Ctrl+Enter` Draft Swallowing, Mid-Generation Queueing & `@Connector` Chip Binding (`AutoConnectors`, `BetterQueue`, `CustomInstructions`, `Gemini Core`, `InputHistory`, `ResponseTimer`)**:", "  - Route `Cmd+Enter` and `Ctrl+Enter` consistently through `BetterQueue` during active generation, prevent `hasSendBeenAccepted()` from self-triggering when rollback clears unsent editor text in `AutoConnectors` and `CustomInstructions` (restoring the user's original draft intact on send timeouts), type punctuation-free leading tokens first when filtering `#at-mentions-v2-panel` for multi-word MCP connectors such as `Ego (Lite) Mcp`, and honor `paused` and `c_<id>` key normalization across conversation lookups.", "**Restore `MessageTimestamps` & Refresh Timestamps + `ResponseTimer` on Inline Prompt Edits & Model Redo (`Gemini Core`, `MessageTimestamps`, `ResponseTimer`, `ResponseModel`)**:", "  - Eliminate the `v0.2.320` Temporal Dead Zone startup crash in `checkGenerating()` on pre-rendered conversation tabs by hoisting turn-restart state declarations above initial generation probes, and emit unified `gemini:turn-restart` events across inline prompt `Edit -> Update` and model `Redo` / `Regenerate` actions so edited user prompts, regenerated replies, and `ResponseTimer` restart cleanly from `0.0s`.", "**Fix MCP Share-Info Confirmation Card Connector Icons (`ConnectorIcons`)**:", "  - Recognize Gemini's share-info / sensitive-action MCP consent prompts (`Allow Gemini to share...`) and two-button `Allow` / `Don't allow` cards across long command payloads (`<= 32 KB`), prepend the resolved connector icon to the card header, and replace generic inner tool-row plug icons with the card's resolved connector icon."] }, { version: "0.2.319", date: null, notes: ["**Align Tooltip Placement & Surface Geometry With Native Gemini Action Bars Across Legacy Angular & Neon Island (`UI`, `MessageStars`, `ResponseModel`, `CompleteToast`, `RecentTopics`)**:", '  - Switch all model reply and user turn action-bar controls—`.ggpp-star-btn`, `.ggpp-fallback-like-btn`, `.ggpp-fallback-dislike-btn`, `.ggpp-fallback-copy-btn`, and the `.ggpp-reply-model` pill—from `"above"` to `"below"` tooltip placement (`8px` gap with automatic viewport bottom-edge flip to `"above"`), eliminating reply-text collisions and matching adjacent native `Good response`, `Bad response`, `Copy`, `Copy prompt`, and `Edit prompt` buttons 1-to-1.', '  - Upgrade `resolvePreferredPlacement()` to inherit explicit `mattooltipposition` / `data-mat-tooltip-position` / `data-side` from sibling native buttons and auto-resolve `"below"` across model response action bars (`message-actions`, `.response-container-footer`, `.actions-container-v2`, `.buttons-container-v2`, `.response-actions`, `[data-testid="chat-response-action-bar"]`, `.ggpp-fallback-action-bar`), user turn action bars (`user-query .luminous-actions-container`, `user-query .query-content-actions`, `[data-testid="user-turn-actions"]`), top sidenav headers, and top-right completion toast stacks (`.ggpp-ct-stack`).', "  - Align `#ggpp-layer .ggpp-mat-tooltip` surface metrics with Gemini's live `.mdc-tooltip__surface` specification (`padding: 8px 16px`, `border-radius: 12px`, `13px/17px` typography, `min-height: 24px`, `box-shadow: none`).", '  - Clear stale `data-ggpp-tooltip-pos` attributes when `ui.tooltip(el, text)` is called without an explicit placement, live-refresh active tooltips on in-place `ui.tooltip()` updates, dismiss open tooltips on window `resize`, migrate `RecentTopics` status badges from slow OS `title` attributes to instant `data-ggpp-tooltip`, place `CompleteToast`\'s `.ggpp-ct-mode-chip` tooltip `"below"` so it never covers top-right header controls, and unify Legacy Angular `top-bar-actions` `.ggpp-stars-wrap .ggpp-star-btn` to `36px × 36px` with `8px`-gap / `0px`-reset `.ggpp-stars-list` popover positioning.'] }, { version: "0.2.318", date: null, notes: ["**Restore Missing Response Action Bars Across Legacy Angular LR26 & Multi-Turn Streaming (`ResponseModel`, `MessageStars`, `ResponseMenuCleaner`)**:", "  - Scope Legacy Angular `<model-response>` generation gating strictly to the latest active transcript reply (`!hasFollowingTranscriptTurn && !isLatestTranscriptMessage`) so historical turns whose native `<message-actions>` were unmounted by Gemini's LR26 `.enable-lr26-response-chrome-updates` / `.message-actions-hover-boundary` never lose their `.ggpp-fallback-action-bar` while a subsequent reply or subagent is generating.", "  - Mount `.ggpp-fallback-action-bar` directly inside `.response-container-footer` on Legacy Angular `<model-response>` (matching native `<message-actions>` geometry 1-to-1), require `>= 1` visible native action button before letting an empty `<message-actions>` shell suppress `.ggpp-fallback-action-bar`, expand `RICH_REPLY_CONTENT_SEL` to cover thinking-only, subagent-status, consent-card, `<inline-preview>`, and error turns, resolve multi-response `.conversation-container` action-bar ownership via `compareDocumentPosition`, and stop propagating `legacyConfirmedEmptySig` across unrelated sibling overflow menus.", "**Fix Intermittent `AutoConnectors` Failures Across `CustomInstructions`, `BetterQueue`, `BetterMentions` & Cold Popups (`AutoConnectors`, `CustomInstructions`, `BetterQueue`)**:", "  - Compose `AutoConnectors` missing `@Connector` chip binding directly inside `CustomInstructions` and `BetterQueue` (`bindLexicalConnectors` + `ggppAcSending` guard) so active preset rewrites and queued sends never drop `@Connector` chips regardless of capture-listener order.", '  - Skip hidden `BetterMentions` native rows (`hidden` / `data-ggpp-bm-hidden="1"` / `.ggpp-bm-hidden`) in `findMentionItemForConnector()` so pinned `.ggpp-bm-proxy-row` items click cleanly, prevent `boundViaLegacyText` false positives on Neon Island Lexical when typed filter text did not convert into a `[data-at-mention-chip]` node, extend cold `@` popup/search waits (`1500ms` / `900ms`), ignore unrelated generic `[role="menu"]` overlays on `Enter` unless `@` is active in the draft, use `isCurrentTurnGenerating()` to avoid dropping `Enter` during post-reply settle timers, and preserve in-flight sends plus `assigned.new` across `/app -> /app/<id>` route promotion.', "**Align Fallback Action Bars & Fallback Response Timer Rows Flush-Left With Centered Conversation Columns (`ResponseModel`, `ResponseTimer`)**:", "  - Stretch `.ggpp-fallback-action-bar` (`width: 100%; align-self: stretch; justify-content: flex-start`) so external sibling fallback bars mounted after subagent or rich-content turns (`All subagents completed`) never shrink-center ~200–300px to the right in Neon Island flex columns, and compute idempotent `--ggpp-fb-start` / `--ggpp-fb-optical` column offsets (with RTL guard) so the first visible button glyph aligns flush-left with the centered reply column.", "  - Stretch `.ggpp-timer-fallback-row` (`width: 100%; align-self: stretch; justify-content: flex-start; padding-inline-start: var(--ggpp-rt-slot-start, var(--ggpp-ts-start, 0px))`) and batch rAF geometric fallback column offsets on resize and `WiderChat` layout updates.", "**Eliminate `+36px` Timestamp Indent on `Finished thinking` Headers, Subagent Rows & Code/Table-First Replies (`MessageTimestamps`)**:", '  - Preserve visible `<span aria-hidden="true">Finished thinking</span>` labels inside Neon Island `structured-thinking-card(-toggle)`, `chat-turn-thinking`, `subagents-status-row`, and `spark-acknowledgement-row` headers while rejecting `height: 0; overflow: hidden` collapsed step lists up to 10 ancestor levels deep so anchor measurement never skips into `+36px` indented step items.', "  - Snap pure-StyleX `thinking-dots-animation` / `[data-thinking-variant]` / `[data-snowflake-stage]` spinners, `subagents-status-row` leading checkmarks, and first-child `code-block` / `table` containers back to the outer column edge, clamp indented text starts within `<= 64px` of a visible centered thinking header container, invalidate `anchorCache` when leading thinking dots unmount after subagent runs, and self-heal cleared user `--ggpp-ts-end` / `--ggpp-ts-top` properties.", "**Widen Sub-Components Uniformly & Broadcast Live Layout Reflows (`WiderChat`, `BetterNavigator`, `CustomGreeting`)**:", "  - Expand `WiderChat` CSS and read/write-batched ancestor widening across thinking cards (`spark-thinking-steps`, `structured-thinking-card`), subagent status rows, native and fallback action bars, disclaimers, and all Neon Island / Legacy Angular MCP confirmation cards (including turn-level siblings), emit `widerChat:layout` on widen/settings/cleanup so `MessageTimestamps`, `ResponseModel`, `ResponseTimer`, and `BetterNavigator` realign immediately, and inherit native `textAlign` plus `width: 100%` on `CustomGreeting`."] }, { version: "0.2.317", date: null, notes: ["**Cut Startup & Conversation Style-Recalculation Lag Across Gemini Web (`ThinkingPanel`, `Settings`, `NoStarters`, `ChatListStatus`, `ChatBar`, `Cleaner`, `NoSidebarIdentity`, `CustomSidebarIdentity`, `PreferTask`, `CompactRightSidebar`, `CustomGreeting`, `ConnectorIcons`, `Gemini Core`)**:", '  - **Eliminate High-Cost `:has(...)` & Substring Universal CSS Rules**: Strip `[class*="..." i]` pseudo-element rules and nested `:has(...)` expansions from `ThinkingPanel`, lazy-load the 481-line `settings.css` modal stylesheet on first open while booting with a lightweight `:has()`-free sidenav launcher sheet, replace `body:has(.ggpp-cls-native-menu)` and `form > div:has(.ggpp-chatbar:not(:empty))` with direct class/attribute toggles (`body.ggpp-cls-menu-open`, `[data-ggpp-has-chatbar="1"]`), replace `:has()` sidebar footer selectors in `NoSidebarIdentity` and `CustomSidebarIdentity` (skipping `CustomSidebarIdentity` entirely at default settings), and scope `NoStarters` (`media="not all"` outside zero-state) and `Cleaner` promo rules.', '  - **Remove Hot-Path Reflows & Redundant Watcher Queries**: Batch `gemini.watch` scans by unique selector while gating `:has()` user-turn probes behind `:has()`-free fast checks, add a direct `[jslog^="370080;"]` fast path and avoid `.innerText` reflows on icon buttons in `PreferTask`, pre-filter DOM signals before `getBoundingClientRect()` in `CompactRightSidebar`, and cache `CustomGreeting` computed typography.', "**Fix Text-Only Queue Persistence Across Reloads & Prevent Sudden Queue Panel Disappearance (`BetterQueue`, `BetterNavigator`, `Gemini Core`, `DOM`)**:", "  - **Immediate Queue Persistence & Cold-Reload Guard**: Add `.flush()` / `.pending()` to `debounce()`, persist queue updates synchronously on `setList` and `new -> <id>` conversation adoption, flush pending queue writes on `pagehide` / `beforeunload` / cleanup, and guard cold-restored text-only items against premature auto-send draining during initial page-load hydration.", '  - **Stop Offscreen or In-Stream Inline Previews From Hiding `.ggpp-q`**: Require positive dimensions and active viewport intersection in `chipLooksOpenFromDom()` so scrolled-off historical `<inline-preview>` / `<immersive-entry-chip>` cards never lock `body.ggpp-immersive-open` on, re-sync immersive state on scroll in `BetterNavigator`, keep `.ggpp-q` visible whenever the chat composer is uncovered (`[data-ggpp-composer-clear="1"]`), and self-heal `visibility: hidden` composer transitions in `BetterQueue`.', "**Clear Staged Image Previews Cleanly After `Enter` Submit on Neon Island & Legacy Angular UI (`Gemini Core`, `AutoConnectors`, `CustomInstructions`)**:", '  - Prioritize explicit remove labels and `<mat-icon>` `fonticon` / `data-mat-icon-name` (`close` / `cancel`) before add/upload/attach/preview exclusions so buttons like `"Remove attachment"`, `"Cancel upload"`, localized CJK remove-attachment labels, and icon-only `<uploader-file-preview>` / `.attachment-preview-wrapper` close controls are never skipped, clear residual staged attachments after `1650ms` even when the composer retains focus (`postSendUserReengaged`), and tolerate `new -> <id>` route promotion across post-send attachment cleanup timers.', "**Render Connector Icons on Legacy Angular UI MCP Confirmation Cards (`ConnectorIcons`)**:", '  - Upgrade `collectConfirmationCards()` ancestor resolution from inner prompt/button wrappers to the outer card container holding the connector header (e.g. `Tabbit MCP`), expand explicit consent-card and `[role="button"]` selectors plus `MutationObserver` fast-peeks, tolerate decorative inline wrapper children and hidden `0x0` placeholder images in `findConfirmationCardTitleTarget()`, and retry once when Angular binds the card header title one tick after action buttons.', "**Align Model `MessageTimestamps` With Centered Thinking Headers Without Top-Left Drift (`MessageTimestamps`)**:", '  - Filter StyleX and Angular visually-hidden screen-reader ancestor wrappers (`clip: rect(0,0,0,0)`, `clip-path: inset(50%)`, `<= 2px` `overflow: hidden`, `[class*="screen-reader" i]`) in `resolveFirstVisibleTextStart()`, expand centered thinking-column anchors across `structured-thinking-card`, `spark-thinking-steps`, `chat-turn-thinking`, and `model-thoughts`, batch layout reads before `data-ggpp-ts` writes in `relabel()`, watch thinking-card mounts and scroller width resizes, and self-heal cleared or `0px` `--ggpp-ts-start` values in the settled guard.'] }, { version: "0.2.316", date: null, notes: ["**Redesign Import Settings Modal Around Material 3 Tonal Elevation & Zero-Slop Hierarchy (`Settings`, `Backup`)**:", "  - **Single Unified Tonal Card**: Combine the backup snapshot overview (`Backup snapshot` + `YYYY-MM-DD` recessed badge + readable metadata line) and all diff sections (`Turns on`, `Turns off`, `Plugin settings`, `Configuration data`, `Skipped invalid values`) inside ONE elevated `var(--ggpp-surface)` container with hairline dividers, eliminating both the flat unstyled look of `v0.2.315` and the multi-box KPI/dot clutter of `v0.2.312`.", "  - **Crisp M3 Dialog Proportions & Accessible Contrast**: Use a `24px` Material 3 dialog radius, `600 18px/24px` headline (overriding the oversized thin default), flush-left recessed `var(--ggpp-bg)` monospace tokens (`8px` radius), and WCAG-legible `>= 12px` typography throughout."] }, { version: "0.2.315", date: null, notes: ["**Rewrite Import Settings Modal With Clean Hairline Key-Value Layout (`Settings`, `Backup`)**:", "  - **Revert Dashboard Cards & Rewrite Directly on Modal Surface**: Replace the nested KPI grid and decorated cards from `v0.2.312`–`v0.2.314` with an understated, changelog-toast-aligned layout: a single summary lead with an inline monospace date pill (`2026-12-29`) and dot-separated metadata line, a crisp 2-column hairline key-value diff list (`Turns on`, `Turns off`, `Plugin settings`, `Config data`, `Skipped invalid`) using neutral inline monospace code tokens (`.ggpp-import-code`), and a clean hairline-divided footer with vertically centered undo hint and primary `Import` action."] }, { version: "0.2.314", date: null, notes: ["**Refine Import Settings Modal Metrics Alignment & Flush-Left Diff Sheet (`Settings`, `Backup`)**:", "  - **Label-Top Inline-Unit Metric Strip**: Put each metric's label on top with its tabular number and inline unit on a single clean baseline (`Plugins`: `16 / 69`, `Settings`: `0 unchanged` / `45 changed`, `Themes`: `0` / `+ Quick CSS`), and give `Plugin data` its own 4th column (`11 stored`) instead of squeezing it under `Themes`.", "  - **Flush-Left Chips & Clean Status Dots**: Remove the radio-button-like halo on status dots and remove the left indent gutter on `.ggpp-import-chips` so chips align flush-left with section headers; vertically center the footer undo hint with the `Cancel` and `Import` buttons."] }, { version: "0.2.313", date: null, notes: ["**Preserve Multiline Line Breaks Without Duplication in Legacy Angular Quill Composer (`Gemini Core`)**:", '  - **Emit Canonical `<p>` Blocks Directly for Multiline Quill Writes**: Skip `execCommand("insertText")` whenever writing multiline text (`\\n`) into `.ql-editor` and build separate `<p>` paragraphs synchronously (`ed.append(...paragraphs)` after mention chips, `ed.replaceChildren(...paragraphs)` on full replacement, `<p><br></p>` for blank lines). This eliminates both Chrome `execCommand` `<br>`-stripping (which collapsed newlines) and async `paste` races (which duplicated the prompt body).', "**Eliminate `:has()` Selectors on Import Settings Modal (`Settings`)**:", "  - Replace the 6 `.ggpp-modal:has([data-ggpp-import-preview])` CSS rules with a direct `.ggpp-modal.ggpp-import-modal` class added on modal creation, removing unnecessary style-recalculation invalidation overhead on page load."] }, { version: "0.2.312", date: null, notes: ["**Fix Duplicate Message Body on Send in Legacy Angular Quill Composer (`Gemini Core`, `AutoConnectors`)**:", '  - **Keep Quill Multiline Writes Strictly Synchronous**: Remove the `v0.2.308` async `ClipboardEvent("paste")` dispatch on `.ql-editor` (which raced with `AutoConnectors`\'s `waitUntil` retry loop and caused the message body to be appended twice), relying solely on synchronous `execCommand("insertText")` plus the fixed separate-`<p>` fallback (which still preserves all newlines and blank lines).', "  - **Prevent Duplicate Append on Retry (`AutoConnectors`)**: Before firing the `skipPaste: true` retry in `bindLexicalConnectors()`, verify the editor does not already contain the message body so a slow or whitespace-normalized first write can never duplicate the prompt.", "**Overhaul Import Settings Confirmation Modal Layout & Visual Polish (`Settings`, `Backup`)**:", '  - **Segmented 3-Column KPI Bar & Unified Grouped Sheet**: Replace stacked boxes with a 3-column metric strip (`Plugins`, `Settings`, `Themes` with tabular monospace numbers), a single scrollable grouped changes sheet with `1px` hairline dividers and semantic-tinted chips (`Turns on`, `Turns off`, `Configuration data`, `Skipped invalid values`), and an integrated footer bar placing `"You can undo the import afterwards."` opposite the `Cancel` / primary `Import` buttons.'] }, { version: "0.2.311", date: null, notes: ["**Redesign Import Settings Confirmation Modal to Match Update Toast Aesthetics (`Settings`, `Backup`)**:", '  - **Structured Hero Summary & Diff Cards**: Replace the plain paragraph wall in the `"Import settings?"` modal with a changelog-toast-aligned layout featuring a top summary card (`exported YYYY-MM-DD` monospace badge + metric pills for plugins, themes, Quick CSS, and plugin data), semantic diff rows with glowing status dots (`Turns on`, `Turns off`, `Plugin settings`, `Configuration data`, and warning-accented `Skipped invalid values`), monospace inline-code chips (`+N more` overflow), a divided undo hint footer, and a filled primary `Import` action button.'] }, { version: "0.2.310", date: null, notes: ["**Reduce Startup Hydration Overhead on Legacy Angular & Long Conversations (`TaskThinking`, `MessageTimestamps`)**:", '  - **Defer `TaskThinking` DOM Observer & Stop Legacy Polling Early**: Wait for `DOMContentLoaded` (`document.body`) before attaching `TaskThinking`\'s `MutationObserver` instead of scanning every `<script>`/`<style>`/`<link>` node during `readyState === "loading"`, fast-skip leaf text/SVG/code nodes before calling `matches()`/`querySelector()`, and stop the `50ms` bridge poll and `100ms` Relay submenu poll immediately once Legacy Angular UI (`input-area-v2` / `.ql-editor` without `[data-chat-island-root]`) is detected.', "  - **Avoid Per-Turn `offsetWidth` Reflows in `MessageTimestamps` Settled Guard**: Check `offsetWidth` on a single representative turn instead of every `model-response` every 2 seconds while still verifying missing live `--ggpp-ts-start` inline styles across all turns."] }, { version: "0.2.309", date: null, notes: ["**Fix Post-Send Composer Freeze After Sending Messages With Images on Legacy Angular UI (`Gemini Core`, `AutoConnectors`, `CustomInstructions`)**:", '  - **Ignore Cloned `uploader-file-preview` Inside `[data-ggpp-silent-mask]`**: `composerHasStagedAttachments()` previously called `scope.querySelector("uploader-file-preview, ...")` without filtering out `[data-ggpp-silent-mask]` clones mounted inside `input-container` during `beginSilentComposer("send")`. Even after Gemini cleared the real attachment preview, `hasResidualAttachments()` stayed stuck at `true`, stalling post-send acceptance/unmask loops for 2.4s–8s+ (and risking rollback/re-injection of the draft text).', "  - **Exclude Image Edit/Annotate Buttons in `clearComposerStagedAttachments()`**: Add `edit`, `annotate`, `draw`, `crop`, and `preview` patterns to `ATTACHMENT_EXCLUDE_ACTION_RE` so residual attachment cleanup only clicks remove/cancel buttons."] }, { version: "0.2.308", date: null, notes: ["**Preserve Multiline Line Breaks When Appending Text After Mention Chips in Legacy Angular Quill Composer (`Gemini Core`, `AutoConnectors`)**:", "  - **Emit Separate `<p>` Blocks Instead of `<br>` Inside `lastPara`**: When `setEditorElementText()` falls back to DOM insertion on Legacy Angular's `.ql-editor` after native `@Connector` chips, Quill's MutationObserver strips `<br>` elements inside non-empty `<p>` blocks, collapsing multiline messages onto a single line without spaces. Now emit separate `<p>` paragraphs for every newline boundary (preserving leading newlines and blank lines as `<p><br></p>`) while keeping single-line inline appends inside `lastPara`.", '  - **Prefer Native `ClipboardEvent("paste")` for Multiline Quill Writes**: Dispatch `text/plain` `ClipboardEvent("paste")` before `execCommand("insertText")` for multiline writes on `.ql-editor` (unless `skipPaste` is set), allowing Quill\'s native Clipboard module to convert every `\\n` directly into proper paragraph blocks.'] }, { version: "0.2.307", date: null, notes: ["**Fix Misaligned Timestamps When Angular Clears Inline Styles or Resizes Without Window Resize (`MessageTimestamps`)**:", '  - **Replace `v0.2.306` With Live Inline-Style & Layout-Drift Verification**: In `setStyleVar()`, check `el.style.getPropertyValue(prop)` before trusting `styleCache` so Angular/React re-renders that wipe `style=""` cannot leave `--ggpp-ts-start` stuck at `0px`. In `computeAnchorAlignment()` and the settled `setInterval` guard, bypass cached entries whenever a thinking block has a stale `0px` offset, a host element\'s `offsetWidth` changed (e.g. sidebar toggle without `window.resize`), or `--ggpp-ts-start` is missing from live inline styles.', "  - **Align Centered Legacy Angular `<spark-thinking-steps>`**: Check centered `<spark-thinking-steps>` / `.thinking-header` before full-width `.markdown` wrappers in `resolveModelTimestampStart()` and include `spark-thinking-steps` in `THINKING_HEADER_LABEL_ANCESTOR_SEL`."] }, { version: "0.2.305", date: null, notes: ["**Prevent Legacy Angular UI From Reverting the Selected Model After Inline Edit Submit (`TaskThinking`, `BetterModeSelect`)**:", "  - **Replace `v0.2.304` With Pre-Submit Immutable Model Snapshot (`TaskThinking`)**: Live client-side tracing showed Legacy Angular UI sends stale `field 15` (`modeCategory`) on edit-resend AND mutates `bard-mode-menu-button` back to the edited turn's original model ~200ms after clicking Update (without waiting for any server response). Capture an immutable snapshot of the composer's selected model on `pointerdown`/`click`/`Ctrl+Enter` of the inline edit submit button (before Angular's revert) and reconcile `x-goog-ext-525001261-bin` (`field 15` & `field 5`) strictly against that snapshot across `ProcessSession` and `StreamGenerate`, leaving normal sends and \"Redo with different model\" untouched.", "  - **Restore Composer Picker If Angular Reverts It Post-Edit (`BetterModeSelect`)**: Watch `bard-mode-switcher` for 2.5s after an inline edit submit on Legacy Angular UI; if Angular flips the picker away from the model the user selected before submitting, silently restore it via `pickModelAndThinkingImpl()` (cancelled immediately if the user manually clicks the picker or a pinned chip)."] }, { version: "0.2.303", date: null, notes: ["**Align Legacy Angular Task Thinking Level Submenu 1:1 With Native `gem-menu` Styling (`TaskThinking`)**:", '  - **Match Native Typography, Geometry & Left-Aligned Checkmarks**: Apply `"Google Sans Flex", "Google Sans", "Helvetica Neue", Roboto, sans-serif` (`13px / 17px`, weight `400`) across the trigger row, badge, and submenu options; align the `Thinking level` trigger row with a `20px` leading spacer, `36px` height, `12px` radius, and zero border; style the flyout `<gem-menu>` with `20px` border-radius, `8px` padding, borderless surface inherited from the parent `<gem-menu>`, left-side `20px` checkmark column (`52px` row height), and transparent selected background matching Gemini\'s native Chat-mode thinking submenu.'] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.338", date: null, notes: ["[Fixed] **Real-Time Cross-Tab Sidebar Conversation Status Synchronization (`ChatListStatus`, `ChatStateFavicons`, `Gemini`)**: Synchronize `live` spinners, `flag` user-action prompts, `error` indicators, `done` unread blue dots, and `idle` read states across all open Gemini tabs in real time over a dual `BroadcastChannel` + `localStorage` status bus with in-place Neon Island Relay `ClientConversation` store commits, outer `[data-base-ui-tooltip-trigger]` and StyleX unread-dot badge suppression, a `12s` user-action transition shield against lagging background polls, hidden-tab authority demotion so fresh prompts preempt stale leases, monotonic `readAt` watermarks, and a reload boot-freshness guard that preserves brand-new server statuses over older stored resting snapshots.", '[Fixed] **Suppress Premature Completion Chimes & Toasts on Subagent Wakeup Turns (`Gemini`, `ResponseNotification`, `CompleteToast`)**: Absorb hidden `<Automated subagent execution update>` turns (`WAITING_FOR_SUBAGENTS` and settled thinking-only wakeup turns) without unbinding the subagent-launching turn, scan back across the active user exchange to detect `[data-testid="subagents-status-row"]` across multi-wave wakeups, hold `awaitingSynthesis` when Neon Island mounts `ChatResponseActionBar` at `"All subagents completed"` before the final synthesis reply streams, filter internal subagent conversation streams out of `net:stream-start`, and coordinate `awaitingSynthesis` leases across tabs so background peer tabs never chime prematurely during post-subagent synthesis gaps.'] }, { version: "0.2.337", date: null, notes: ['[Improved] **Auto-Attach `@Connectors` & Custom Instructions on Quick-Confirm `↪ Yes` & Elicitation Replies (`AutoConnectors`, `CustomInstructions`, `BetterQueue`, `Gemini`)**: Extract the underlying `query` / `prompt` payload from Neon Island `FollowUpNodeView` and `ElicitationsNodeView` (`[data-testid="elicitation"]` single `↪ Yes`, binary, multiple, and compact chips) as well as Legacy Angular `<follow-up>` and `<reply-chip>` buttons across isolated-world Xray/React Fiber and Relay store states, automatically bind per-conversation `@Connector` mention chips and custom instruction presets while stashing and restoring any unsent composer draft, support queuing quick-reply clicks via `BetterQueue` while generating or on `Alt+Click`, and start `ResponseTimer` / `MessageTimestamps` cleanly without duplicate `onSend` dispatches.'] }, { version: "0.2.336", date: null, notes: ['[Fixed] **Eliminate Premature & Duplicate Subagent Completion Chimes (`Gemini`, `ResponseNotification`, `CompleteToast`)**: Exempt Neon Island subagent and thinking status rows inside `[data-model-response-turn-id]` and `<message-content>` from markdown-body exclusion, hold full-workflow completion across React `<section>` replacements, `client:`-to-server ID promotions, and `>20s` synthesis prefill gaps after `"All subagents completed"`, suppress cross-tab `notif:complete` audio relays while the active tab\'s subagent workflow is still running or awaiting synthesis, and unify deduplication keys across `gemini:reply-turn-end`, `gemini:response-end`, `gemini:workflow-complete`, and `gemini:response-elsewhere`.', '[Fixed] **Auto-Stop Settled `"Finished thinking"` Timers & Immediate Next-Turn Timer Handoff (`ResponseTimer`)**: Finalize settled `"Finished thinking"` responses as soon as their action bar mounts without leaking multi-minute live counters across idle gaps, preserve verified completion durations when superseded by follow-up or steered prompts, and immediately mount a fresh `0.0s` live timer inline on pre-response `"Thinking it through..."` indicators.'] }, { version: "0.2.335", date: null, notes: ['[Fixed] **Adapt Hover Hide Buttons to Toggle Switches & Trailing Controls (`SettingsMenuCleaner`, `BetterMentions`)**: Detect native toggle switches (`mat-slide-toggle`, `[role="switch"]`, `menuitemcheckbox`, Base UI `[data-checked]`), keyboard shortcut hints, and submenu chevrons across Legacy Angular and Neon Island menus, dynamically offset `.ggpp-smc-hide-btn` to the left of trailing controls while widening compact Settings popups (`min-width: 272px`), strip switch noise from row label extraction, and ensure light/dark theme hover contrast.', '[Fixed] **Align "Edit Queued Message" & Prompt Editor Typography with Native Gemini Composer (`UI`, `BetterQueue`, `CustomInstructions`)**: Upgrade multiline prompt editors from `13px` monospace to Gemini\'s native `17px / 24px` `"Google Sans Flex"` proportional typography with live computed-style synchronization (excluding inline `@mention` chips), auto-fitted height, and IME composition protection.'] }, { version: "0.2.334", date: null, notes: ["[Improved] **Structured Release Notes & Single-Level Hairline Dividers (`Updates`, `Update UI`)**: Organize changelog entries into clean editorial rows separated by single-level hairline dividers, pairing a sticky underline category tab bar with eyebrow metadata, full-width headlines, and accent-bordered detail lists.", "  - **Underline Category Tab Bar & Single-Plane Item Dividers**: Replace nested card boxes and stacked section borders with an underline tab bar anchored by one header hairline and subtle row dividers between items.", "  - **Three-Tier Item Anatomy**: Separate each note into an eyebrow row (semantic badge + module scopes), a full-width outcome headline, and calm summary prose with left-accented sub-points.", "[Fixed] **Aligned Two-Column Update Toast & Official Brand Sparkle Mark (`Notify`, `Update UI`)**: Replace the neon-green status dot with GG++'s gradient sparkle icon, align toast preview rows on a uniform two-column badge-and-headline grid above a crisp footer divider, and re-emit unmounted first-frame notifications across post-paint frames.", "[Fixed] **Slim Theme-Matched Scrollbar Inside Shadow-DOM Modals (`Modal`, `Styles`)**: Propagate the active light/dark `color-scheme` into `<uspp-ggpp-root>` and render a `3px` translucent pill scrollbar thumb over a transparent track so dark modals never fall back to a thick light-grey native scrollbar."] }, { version: "0.2.331", date: null, notes: ["[New] **Categorized In-App Changelog & Interactive Category Filter (`Updates`, `Settings`)**: Group release notes into industry-standard semantic categories (`New`, `Improved`, `Perf`, `Fixed`, `Removed`, aligned with Keep a Changelog and modern in-app What's New UIs) with high-contrast WCAG-compliant color badges, an interactive category filter bar (`All` / `New` / `Improved` / `Perf` / `Fixed`), and a clickable `GG++ <version>` footer button in the GG++ Settings sidebar to open the changelog anytime.", "[Improved] **Semantic Category Pills in Post-Update Toasts & Structured Sub-Bullet Hierarchy (`Update UI`, `Build`)**: Lead every post-update notification bullet with its localized semantic category pill (`New` / `Improved` / `Perf` / `Fixed`), upgrade the `CHANGELOG.md` build parser to support Keep a Changelog `### Added` / `### Improved` / `### Performance` / `### Fixed` / `### Removed` sections alongside nested sub-bullets (eliminating flattened bodyless headings with trailing colons), and localize all changelog labels across English, Simplified Chinese, and Traditional Chinese."] }, { version: "0.2.330", date: null, notes: ['[Fixed] **Prioritize GM-Backed `Settings.plugins.Settings` State Over Shared Page `localStorage` (`patch-update-ui.mjs`)**: Persist `updateToastShown` and `updateToastFrom` inside authoritative userscript-manager GM storage (`Settings.plugins.Settings`) so cross-world or shared page `localStorage["ggpp:updateToastShown"]` entries can never suppress the post-update changelog toast when Violentmonkey upgrades `lastVersion -> VERSION`.', "[Fixed] **Normalize Rollback Version Watermarks & Gate Mount Acknowledgement on Sustained Foreground Visibility (`patch-update-ui.mjs`)**: Clamp `updateToastShown` down to `VERSION` on downgrades/rollbacks so subsequent upgrades never get swallowed by a stale higher version token, re-verify `<uspp-ggpp-root>` attachment across SPA hydration swaps, and commit `markUpdateToastShown` only after sustained foreground DOM visibility (`600ms`) or explicit user click/dismissal so sub-second `/ -> /app` redirects and rapid reloads never consume the update notification prematurely."] }, { version: "0.2.329", date: null, notes: ["[Fixed] **Seed Fresh Baseline Catalogs with Sentinel Epoch & Self-Heal Bulk-Seeded `firstSeen` Records (`Settings`, `recentSort.ts`)**: Fix `Settings` stamping every pre-existing plugin with `Date.now()` when `firstSeen` was initially empty (which previously caused `fresh` to flip to `false` on the very next page load and display `New` badges in the bottom-right corner of all 60+ baseline plugin cards for 48 hours); seed initial-install catalogs with `BASELINE_SEEN_SENTINEL` (`1`), automatically self-heal existing bulk-seeded initial cohorts (`>= 50%` and `>= 10` plugins sharing the earliest `5s` seed window) back to `1`, and preserve real `firstSeen` timestamps strictly for individual plugins added in later updates."] }, { version: "0.2.328", date: null, notes: ['[Fixed] **Restore Original Accent-Blue Countdown Progress Bar on Update & `SUCCESS` Toasts (`Userscript++ UI Patch`)**: Remove the `.uspp-notify[data-type="SUCCESS"]` green `--uspp-notify-accent` override introduced in `v0.2.325` and restore the default `.7` progress bar opacity so `GG++ updated` and `SUCCESS`/`INFO` notifications render the original accent-blue countdown bar (`var(--uspp-accent)`, `#8ab4f8` in dark mode and `#1a73e8` in light mode, matching `View details ->`) while retaining semantic red and amber countdown bars strictly for `ERROR` and `WARNING` notifications.'] }, { version: "0.2.327", date: null, notes: ['[Fixed] **Snap Padded Action, Attachment & Consent Cards Back to Outer Column Edge (`MessageTimestamps`, `anchor.ts`)**: Expand `snapToLeadingHeaderControl()` to walk up padded block card and top-level Markdown block containers (`.action-card`, `.attachment-container`, `.md-has-block-component`, `[data-test-id="generic-action-card"]`, `[data-testid="vega-consent-bubble"]`, `[data-vega-card-slot]`, `[data-testid="tool-consent-tombstone"]`, `tool-confirmation`, `mcp-tool-confirmation`, `extension-confirmation`, `mat-card`, `details`, `figure`, and padded `:is(.markdown, .markdown-main-panel) > *` blocks while skipping unpadded full-width centering shells), preventing a card\'s internal `20px` padding from shifting `--ggpp-ts-start` to `184px` instead of `164px` (or `20px` instead of `0px` on Neon Island) when `<spark-thinking-steps>` has not mounted yet or on card-first replies without thinking headers.', '[Fixed] **Eliminate `button[aria-expanded]` Anchor-Cache Key Collision & Self-Heal Late Thinking-Header Mounts (`MessageTimestamps`)**: Scope `THOUGHT_TOGGLE_SEL` strictly to thinking and subagent header toggles instead of unscoped `button[aria-expanded]` / `[role="button"][aria-expanded]` controls (which previously matched disclosure/menu buttons inside `.action-card` or `message-actions` before `<spark-thinking-steps>` mounted and collided with `<div class="thinking-header" aria-expanded="false">` afterward, freezing stale `anchorCache` entries permanently), include `hasThinkingContainer`, inner `.ggpp-response-timer` presence, and first-child Markdown block presence in `stateKey`, watch `spark-thinking-steps .thinking-header` directly, and check `stateKey` + element width drift across all turns in the periodic alignment check.', '[Fixed] **Exclude Visually-Hidden Screen-Reader Labels from `@connector` Badge Injection & User Timestamp Bounds (`ConnectorIcons`, `MessageTimestamps`)**: Add `.cdk-visually-hidden`, `.sr-only`, `.visually-hidden`, `[class*="screen-reader" i]`, and `.ggpp-ci-sr` to `UNSAFE_ANCESTOR_SELECTOR` in `ConnectorIcons` so `<h5 class="cdk-visually-hidden screen-reader-user-query-label">` never receives `inline-flex` `.ggpp-ci-badge` nodes that overflow narrow single-word user bubbles (e.g. single-word replies), and filter visually-hidden / `<=2x2` screen-reader nodes out of `user-query` `mediaNodes` bounds in `MessageTimestamps` so `--ggpp-ts-end` stays aligned at `12px` instead of drifting to `0px`.'] }, { version: "0.2.326", date: null, notes: ["[Fixed] **Recover Historical Angular Conversation Timestamps, Prevent Outlier Neighbor Wiping & Align Model Timestamps on Frame 0 Without `visibility: hidden` (`MessageTimestamps`, `ResponseModel`)**:", "  - **Hydrate Authoritative `batchexecute` (`hNvQHb`) `turn[4]` Server Timestamps**: Extract Google's `[seconds, nanos]` server turn timestamps (`turn[4]`) inside `parseConversationModelsPayload()` (`parseModelInfo.ts`) for both `r_<hex>` turn IDs and `rc_<hex>` candidate IDs, persist them in the model metadata cache, and consult them in `MessageTimestamps` `relabel()` whenever React Fiber metadata is absent (Angular `BardChatUi`)—automatically recovering timestamps for turns sent on other devices or during prior startup failures and self-healing cross-day text-hash fallback collisions (`>90s` drift).", "  - **Block Out-of-Order Future Outliers in `neighborVerifiedTimestamps()`**: Ignore contradictory `nextT < prevT - 60_000` future outliers when validating earlier stored timestamps so a single unverified fallback collision further down a conversation can never cascade backward and wipe valid earlier turn timestamps.", '  - **Frame-0 Centered Column Alignment Without `visibility: hidden` CSS**: Roll back `v0.2.325`\'s `visibility: hidden` / `[data-ggpp-ts-ready="1"]` CSS rule so offscreen `content-visibility: auto` and historical turns can never be hidden, write `--ggpp-ts-start` inline CSS variables strictly before `data-ggpp-ts`, and pre-seed `--ggpp-ts-start` on unlaid-out Frame-0 `<model-response>` hosts from either `lastAlignedColumn` or the paired `<user-query>` centered column offset (`uBox.left - box.left`).', "[Fixed] **Eliminate Ghost Queued Messages Across Page Reloads, Async Attachment Writes & Multi-Tab Sync (`BetterQueue`)**:", "  - **Serialize IndexedDB Attachment Persistence with Synchronous Deletion Tombstones**: Serialize all `ggpp_better_queue_files_v1` IndexedDB operations in `fileStore.ts` through a FIFO operation queue (`enqueueOp`) with synchronous `markQueueAttachmentIdsDeleted()` tombstones and `clearGeneration` invalidation so in-flight `File.arrayBuffer()` / `put()` tasks abort cleanly if an item is sent, removed (`×`), or cleared (`Clear queue`) before the write commits.", "  - **Persist Authoritative `queueAttachmentIds` Manifest & Canonicalize Conversation Keys**: Canonicalize `c_<id>` / `<id>` queue keys across `sanitizeQueues()`, `list()`, `setList()`, and `persistQueuesNow()`, persist an authoritative `queueAttachmentIds` manifest in `ctx.data` to purge orphan IndexedDB attachment records on cold reload and prevent cross-tab `data:changed` listeners from resurrecting deleted or sent attachment items, advance the queue immediately upon `started === true` in `sendItem()`, and reconcile interrupted mid-send reloads via an in-flight send journal (`UserscriptPP:ggpp:betterQueue:inflight_v1`)."] }, { version: "0.2.325", date: null, notes: ["**Eliminate Startup `ReferenceError` Crashes & Enforce Repository-Wide Undeclared/TDZ Identifier Checks (`Gemini Core`, `ChatListStatus`, `ChatStateFavicons`, `ResponseMenuCleaner`, `BetterQueue`, `CustomInstructions`)**:", "  - **Fix `turnRestartedAt` Startup `ReferenceError` & Hoist `Gemini Core` State Bindings**: Replace the undeclared `turnRestartedAt` identifier introduced in `v0.2.324` (`computeGeneratingState()` / `checkGenerating()`) with `lastTurnRestartAt`, update `isGeneratingState()` so `genStateDirty` and `cachedGenAt` are committed only after `computeGeneratingState()` succeeds, hoist `sentAt`, `lastSentConvId`, `lastTurnRestartAt`, `pendingInlineEditCandidate`, `lastInteractedModelEl`, `emitTurnRestartHook`, and `away` to the top of `gemini.start(ctx)`, and convert `responseId` and `findConversationRow` to hoisted function declarations so `ChatListStatus`, `ChatStateFavicons`, `MessageTimestamps`, and `AutoConnectors` never hit an undeclared identifier or Temporal Dead Zone (`TDZ`) crash.", "  - **Eliminate Three Latent Runtime `ReferenceError` Paths Discovered by Full `tsc` Audit**: Replace undeclared `findMoreButton(bar)` calls in `ResponseMenuCleaner` (`syncInlineBar` / `syncInlineButtons`) with `findBarMoreTrigger(bar)`, replace undeclared `normalizeText()` in `BetterQueue` chip-drain verification with `normEditorText()`, and import `isVisible` in `CustomInstructions` for `document.body` `Enter` modal checks.", "  - **Add Automated TypeScript `TS2304`/`TS2552`/`TS2448`/`TS2454` & Live `gemini.start()` Test Gates**: Add a programmatic TypeScript compiler test gate verifying zero undeclared identifiers and zero block-scoped TDZ accesses across all runtime source files alongside a direct `gemini.start(ctx)` + `isGenerating()` / `isReplyStreaming()` / `isAwaitingSubagentSynthesis()` execution test.", "**Fix `AutoConnectors` & `CustomInstructions` Dropping on Send Clicks & `Cmd+Enter` Dead Zones (`AutoConnectors`, `CustomInstructions`, `Gemini Core`)**:", "  - **Eliminate `Cmd+Enter` / `Ctrl+Enter` No-Op Swallowing & Premature Send-Click Focus Theft**: Remove the duplicate `!preSendRewriteNeeded` block inside `Gemini Core`'s `document`-capture `Cmd+Enter` live-steer/submit fallback (which runs strictly after `window`-capture rewrite plugins and previously swallowed un-intercepted `Cmd+Enter` presses), guard `Gemini Core`'s `document`-capture Send-button `click` and bare-`Enter` handlers with `isPreSendRewritePending()` so `onSend()` and `scheduleBlurWhenComposerClears()` never fire prematurely while `AutoConnectors` / `CustomInstructions` are binding `@connector` chips, forward `{ altKey, ctrlKey, metaKey }` in `suppressSpeculativeSendPointer` so `Cmd/Ctrl+Click` blocks speculative pre-send before rewrite, and unlock `inFlight` immediately after send settlement (or new user keystrokes) so rapid back-to-back submissions never bypass connector injection.", "**Harmonize Semantic Countdown Progress Bar Colors on Error, Warning & Success Toasts (`Userscript++ UI Patch`)**:", "  - **Match Toast Countdown Bar & Hover Border to Semantic Status Tokens**: Add light/dark MD3 semantic tokens (`--uspp-fg-warning` and `--uspp-fg-success`) and drive `.uspp-notify-progress` and semantic icon/hover-border rules via `--uspp-notify-accent` so `ERROR` notifications render a cohesive danger-red countdown bar (`var(--uspp-fg-danger)` at `.85` opacity) instead of clashing accent blue, while `WARNING`/`WARN` and `SUCCESS` toasts use amber and green respectively."] }, { version: "0.2.324", date: null, notes: ["**Fix False Active Generation State & Runaway Response Timer on Completed Multi-Agent Conversations (`Gemini Core`, `ChatListStatus`, `ResponseTimer`)**:", '  - **Ignore Completed Legacy Angular `<spark-thinking-steps>` History Drawers**: Exclude `.step-row.is-history`, `.thinking-collapsible.collapsed`, `[inert]`, and `<spark-thinking-steps>` blocks whose `.thinking-header` is marked `.done` inside `hasRunningSubagents()` and `hasActiveThinkingOrToolCall()`, preventing past thinking step labels such as `"Running tasks in parallel"` on an earlier subagent turn from latching completed conversations in `isGenerating() === true` and `ChatListStatus` `Replying…` spinner state.', "  - **Gate Sidebar Row Spinner Signals on Finalized Active Transcripts**: Require `!tailRespFinalized` before letting a lagging native sidebar row spinner drive `rawActive`, `syncSubagentWorkflowState()`, `isAwaitingSubagentSynthesis()`, or foreground `ChatListStatus.getResolvedStatus()`, and automatically purge stale `ggpp:gemini:active-starts:v1` entries when an idle foreground transcript's latest reply is already finalized.", "  - **Prevent Runaway `ResponseTimer` Badges on Settled Historical Replies**: Mark `.thinking-header.done` placement anchors as `isThinking: false` in `findThinkingAnchor()`, reject finalized and `>6h`-old historical replies in `pickLiveTargetResponse()` / `startTimer()` / `tick()` (`isSettledHistoricalResponse`) instead of falling back to `Date.now()`, and self-heal stale `ggpp:rt:conv-state:v1` running entries without overwriting historical timestamps or durations."] }, { version: "0.2.323", date: null, notes: ["**Eliminate Blink `:has()` Subtree Style-Invalidation Cascade & Restore Native DOM Text Setters (#3) (`ThinkingPanel`, `ChatListStatus`, `BetterSidebar`, `NoStarters`, `HideAgentEntry`, `Cleaner`, `BetterNavigator`, `CompleteToast`, `Oneko`, `StreamerMode`, `Starry`, `Settings`, `NoDictation`, `ResponseMenuCleaner`, `SettingsMenuCleaner`, `NoShareLink`, `NoSidebarIdentity`, `BetterComposer`, `BetterModeSelect`, `SlimScrollbar`, `WiderChat`, `MessageStars`, `BetterMentions`, `ChatBar`, `CleanTabTitle`, `ConnectorIcons`, `Gemini Core`)**:", '  - **Replace All Broad Descendant & Root `:has()` Selectors**: Eliminate every `body:has(...)` / `html:has(...)` rule and every `:has(...)` selector followed by a universal, bare-tag, or attribute-only terminal subject (which forced Blink\'s shared `RuleInvalidationData` `:has()` set to mark ~95–97% of the page `whole_subtree_invalid` on every DOM insertion and `aria-expanded` toggle), replacing them with targeted JS-synced state attributes and body classes (`[data-ggpp-tp-expanded="1"]` / `[data-ggpp-tp-collapsed="1"]`, `[data-ggpp-cls-slot="1"]` / `[data-ggpp-cls-direct="1"]` / `[data-ggpp-cls-has-menu="1"]` / `[data-ggpp-cls-row-menu-open="1"]` / `[data-ggpp-cls-has-btn="1"]`, `[data-ggpp-zero-state="1"]`, `body.ggpp-overlay-open`, `body.ggpp-snackbar-open`, and `.ggpp-bm-has-default`).', "  - **Eliminate Bare-Tag `:has()` Wrapper Rules**: Replace all remaining bare `div`/`span`/`li`/`p` `:has()` host rules across `BetterSidebar`, `Cleaner`, `NoDictation`, `ResponseMenuCleaner`, `SettingsMenuCleaner`, `NoShareLink`, `NoSidebarIdentity`, `BetterComposer`, `BetterModeSelect`, `SlimScrollbar`, `WiderChat`, and `Settings` (`settings.css`) with direct wrapper attributes/classes, cutting live DOM insertion + style-recalc latency on `gemini.google.com` by ~10x (`13.2 ms -> 1.3 ms` per insertion; `147.1 ms -> 14.5 ms` across 60 streaming token + timer updates) and adding an automated static CSS `:has()` invalidation guard to `perfOptimizations.test.ts`.", "  - **Scope `CleanTabTitle` Descriptors Strictly to `<title>` Instances & Optimize `ConnectorIcons` Card Scans**: Stop wrapping global `Node.prototype.textContent` and `CharacterData.prototype.data` on prototypes in `CleanTabTitle`—preserving native Blink/V8 C++ DOM text setters across Lexical typing, streaming Markdown tokens, and 10 Hz `ResponseTimer` ticks while keeping synchronous own-property descriptors on `<title>` and its single `Text` child—and replace the $O(N^2)$ nested row scan in `ConnectorIcons` `syncCardInnerToolIcons()` with a single $O(N)$ reverse-order pass."] }, { version: "0.2.322", date: null, notes: ["**Eliminate Background-Tab Title Suffix Flickering (`CleanTabTitle`)**:", "  - Intercept `Document.prototype.title`, `HTMLTitleElement.prototype.text`, `Node.prototype.textContent` (`<title>`), and `CharacterData.prototype.data` (`<title>` text node) synchronously in MAIN world (`unsafeWindow` / `wrappedJSObject` + `exportFunction`) and mutate single `Text` child `.data` in-place so repeated background-tab RxJS `Title.setTitle` and React 19 `<title>` updates are absorbed with zero intermediate `- Google Gemini` IPC title updates and zero React `Text` fiber destruction.", "**Render Message Timestamps & Response Timers Simultaneously & Eliminate Multi-Step Drift (`MessageTimestamps`, `ResponseTimer`, `Gemini Core`)**:", "  - Emit synchronous `ggpp:timer-before-place` before mounting or restoring `.ggpp-response-timer` badges (deferring cold-loaded completed badges briefly while `MessageTimestamps` IndexedDB hydration is still pending and refusing `Date.now()` synthesis on historical `server-e2e` turns), switch live watcher/send/route relabels from 60ms/120ms timers to 0ms macrotask/synchronous `relabel()` passes, mirror recent timestamps to `localStorage` (`400` entries) alongside `sessionStorage` (`600` entries) for `0ms` new-tab cold hydration, and raise `15m`/`30m` live auto-stamp cutoffs to `6 hours` (`MAX_RESPONSE_DURATION_MS`) so `1h+` multi-subagent replies never display a timer pill before their timestamp.", "  - Eliminate multi-step MCP/subagent timestamp-vs-timer split-brain (`00:17` timestamp vs `10m 0s` active thinking timer at `00:33`) by rejecting shared parent `TurnContext.timestampMs` on `subIndex > 0` continuation replies in `MessageTimestamps` `relabel()` Loop 1, unlatching `ResponseTimer` `postThinking` / `postThinkingFloorByConv` and restoring `turnStartAt` whenever active `Thinking it through...` resumes without an official duration header, extending unfinalized same-turn unsettled resume windows beyond `10m` (`600_000ms`) up to `MAX_RUNNING_AGE_MS`, and tightening bidirectional `ggpp:response-start-sync` alignment to `2s`.", "**Ensure `Cmd+Enter` / `Ctrl+Enter` Sends or Live-Steers Immediately Instead of Queueing (`BetterQueue`, `AutoConnectors`, `CustomInstructions`, `Gemini Core`)**:", "  - Exclude `ctrlKey` / `metaKey` submissions from `BetterQueue` interception (`shouldInterceptSubmit`, `keydown`, and `Cmd/Ctrl+Click`), forward modifier flags across `AutoConnectors`, `CustomInstructions`, and `Gemini Core`, and fix the unguarded `editorText()` `ReferenceError` (`extractEditorText(editor())`) inside `Gemini Core`'s `Enter` / `Cmd+Enter` bridge so bare `Enter` during generation continues queueing into `BetterQueue` while `Cmd+Enter` / `Ctrl+Enter` immediately sends or Live-Steers with `@Connector` chips and custom instructions attached (or preserves the composer draft intact when Send/Steer is disabled)."] }, { version: "0.2.321", date: null, notes: ["**New Plugin — `CleanTabTitle` (`CleanTabTitle`)**:", "  - Automatically strip the trailing `- Google Gemini` / `- Gemini` branding suffix from browser tab titles (`document.title`) across navigation and React `<title>` replacements while preserving internal hyphens and falling back safely on untitled `/app` home tabs.", "**Fix Missing Update Changelog Toast & Background-Tab Consumption (`Update UI`, `Settings`)**:", '  - Defer update changelog toast checks until a Gemini tab is actively visible (`document.visibilityState !== "hidden"`), pass `{ interactive: true }` to `ensureRoot()` so the notification host mounts reliably, pause auto-close timers while tabs are hidden, and commit `ggpp:updateToastShown` only after the toast card physically mounts in the DOM (with cross-reload baseline recovery via `ggpp:updateToastFrom`).', "**Fix `Cmd+Enter` / `Ctrl+Enter` Draft Swallowing, Mid-Generation Queueing & `@Connector` Chip Binding (`AutoConnectors`, `BetterQueue`, `CustomInstructions`, `Gemini Core`, `InputHistory`, `ResponseTimer`)**:", "  - Route `Cmd+Enter` and `Ctrl+Enter` consistently through `BetterQueue` during active generation, prevent `hasSendBeenAccepted()` from self-triggering when rollback clears unsent editor text in `AutoConnectors` and `CustomInstructions` (restoring the user's original draft intact on send timeouts), type punctuation-free leading tokens first when filtering `#at-mentions-v2-panel` for multi-word MCP connectors such as `Ego (Lite) Mcp`, and honor `paused` and `c_<id>` key normalization across conversation lookups.", "**Restore `MessageTimestamps` & Refresh Timestamps + `ResponseTimer` on Inline Prompt Edits & Model Redo (`Gemini Core`, `MessageTimestamps`, `ResponseTimer`, `ResponseModel`)**:", "  - Eliminate the `v0.2.320` Temporal Dead Zone startup crash in `checkGenerating()` on pre-rendered conversation tabs by hoisting turn-restart state declarations above initial generation probes, and emit unified `gemini:turn-restart` events across inline prompt `Edit -> Update` and model `Redo` / `Regenerate` actions so edited user prompts, regenerated replies, and `ResponseTimer` restart cleanly from `0.0s`.", "**Fix MCP Share-Info Confirmation Card Connector Icons (`ConnectorIcons`)**:", "  - Recognize Gemini's share-info / sensitive-action MCP consent prompts (`Allow Gemini to share...`) and two-button `Allow` / `Don't allow` cards across long command payloads (`<= 32 KB`), prepend the resolved connector icon to the card header, and replace generic inner tool-row plug icons with the card's resolved connector icon."] }, { version: "0.2.319", date: null, notes: ["**Align Tooltip Placement & Surface Geometry With Native Gemini Action Bars Across Legacy Angular & Neon Island (`UI`, `MessageStars`, `ResponseModel`, `CompleteToast`, `RecentTopics`)**:", '  - Switch all model reply and user turn action-bar controls—`.ggpp-star-btn`, `.ggpp-fallback-like-btn`, `.ggpp-fallback-dislike-btn`, `.ggpp-fallback-copy-btn`, and the `.ggpp-reply-model` pill—from `"above"` to `"below"` tooltip placement (`8px` gap with automatic viewport bottom-edge flip to `"above"`), eliminating reply-text collisions and matching adjacent native `Good response`, `Bad response`, `Copy`, `Copy prompt`, and `Edit prompt` buttons 1-to-1.', '  - Upgrade `resolvePreferredPlacement()` to inherit explicit `mattooltipposition` / `data-mat-tooltip-position` / `data-side` from sibling native buttons and auto-resolve `"below"` across model response action bars (`message-actions`, `.response-container-footer`, `.actions-container-v2`, `.buttons-container-v2`, `.response-actions`, `[data-testid="chat-response-action-bar"]`, `.ggpp-fallback-action-bar`), user turn action bars (`user-query .luminous-actions-container`, `user-query .query-content-actions`, `[data-testid="user-turn-actions"]`), top sidenav headers, and top-right completion toast stacks (`.ggpp-ct-stack`).', "  - Align `#ggpp-layer .ggpp-mat-tooltip` surface metrics with Gemini's live `.mdc-tooltip__surface` specification (`padding: 8px 16px`, `border-radius: 12px`, `13px/17px` typography, `min-height: 24px`, `box-shadow: none`).", '  - Clear stale `data-ggpp-tooltip-pos` attributes when `ui.tooltip(el, text)` is called without an explicit placement, live-refresh active tooltips on in-place `ui.tooltip()` updates, dismiss open tooltips on window `resize`, migrate `RecentTopics` status badges from slow OS `title` attributes to instant `data-ggpp-tooltip`, place `CompleteToast`\'s `.ggpp-ct-mode-chip` tooltip `"below"` so it never covers top-right header controls, and unify Legacy Angular `top-bar-actions` `.ggpp-stars-wrap .ggpp-star-btn` to `36px × 36px` with `8px`-gap / `0px`-reset `.ggpp-stars-list` popover positioning.'] }, { version: "0.2.318", date: null, notes: ["**Restore Missing Response Action Bars Across Legacy Angular LR26 & Multi-Turn Streaming (`ResponseModel`, `MessageStars`, `ResponseMenuCleaner`)**:", "  - Scope Legacy Angular `<model-response>` generation gating strictly to the latest active transcript reply (`!hasFollowingTranscriptTurn && !isLatestTranscriptMessage`) so historical turns whose native `<message-actions>` were unmounted by Gemini's LR26 `.enable-lr26-response-chrome-updates` / `.message-actions-hover-boundary` never lose their `.ggpp-fallback-action-bar` while a subsequent reply or subagent is generating.", "  - Mount `.ggpp-fallback-action-bar` directly inside `.response-container-footer` on Legacy Angular `<model-response>` (matching native `<message-actions>` geometry 1-to-1), require `>= 1` visible native action button before letting an empty `<message-actions>` shell suppress `.ggpp-fallback-action-bar`, expand `RICH_REPLY_CONTENT_SEL` to cover thinking-only, subagent-status, consent-card, `<inline-preview>`, and error turns, resolve multi-response `.conversation-container` action-bar ownership via `compareDocumentPosition`, and stop propagating `legacyConfirmedEmptySig` across unrelated sibling overflow menus.", "**Fix Intermittent `AutoConnectors` Failures Across `CustomInstructions`, `BetterQueue`, `BetterMentions` & Cold Popups (`AutoConnectors`, `CustomInstructions`, `BetterQueue`)**:", "  - Compose `AutoConnectors` missing `@Connector` chip binding directly inside `CustomInstructions` and `BetterQueue` (`bindLexicalConnectors` + `ggppAcSending` guard) so active preset rewrites and queued sends never drop `@Connector` chips regardless of capture-listener order.", '  - Skip hidden `BetterMentions` native rows (`hidden` / `data-ggpp-bm-hidden="1"` / `.ggpp-bm-hidden`) in `findMentionItemForConnector()` so pinned `.ggpp-bm-proxy-row` items click cleanly, prevent `boundViaLegacyText` false positives on Neon Island Lexical when typed filter text did not convert into a `[data-at-mention-chip]` node, extend cold `@` popup/search waits (`1500ms` / `900ms`), ignore unrelated generic `[role="menu"]` overlays on `Enter` unless `@` is active in the draft, use `isCurrentTurnGenerating()` to avoid dropping `Enter` during post-reply settle timers, and preserve in-flight sends plus `assigned.new` across `/app -> /app/<id>` route promotion.', "**Align Fallback Action Bars & Fallback Response Timer Rows Flush-Left With Centered Conversation Columns (`ResponseModel`, `ResponseTimer`)**:", "  - Stretch `.ggpp-fallback-action-bar` (`width: 100%; align-self: stretch; justify-content: flex-start`) so external sibling fallback bars mounted after subagent or rich-content turns (`All subagents completed`) never shrink-center ~200–300px to the right in Neon Island flex columns, and compute idempotent `--ggpp-fb-start` / `--ggpp-fb-optical` column offsets (with RTL guard) so the first visible button glyph aligns flush-left with the centered reply column.", "  - Stretch `.ggpp-timer-fallback-row` (`width: 100%; align-self: stretch; justify-content: flex-start; padding-inline-start: var(--ggpp-rt-slot-start, var(--ggpp-ts-start, 0px))`) and batch rAF geometric fallback column offsets on resize and `WiderChat` layout updates.", "**Eliminate `+36px` Timestamp Indent on `Finished thinking` Headers, Subagent Rows & Code/Table-First Replies (`MessageTimestamps`)**:", '  - Preserve visible `<span aria-hidden="true">Finished thinking</span>` labels inside Neon Island `structured-thinking-card(-toggle)`, `chat-turn-thinking`, `subagents-status-row`, and `spark-acknowledgement-row` headers while rejecting `height: 0; overflow: hidden` collapsed step lists up to 10 ancestor levels deep so anchor measurement never skips into `+36px` indented step items.', "  - Snap pure-StyleX `thinking-dots-animation` / `[data-thinking-variant]` / `[data-snowflake-stage]` spinners, `subagents-status-row` leading checkmarks, and first-child `code-block` / `table` containers back to the outer column edge, clamp indented text starts within `<= 64px` of a visible centered thinking header container, invalidate `anchorCache` when leading thinking dots unmount after subagent runs, and self-heal cleared user `--ggpp-ts-end` / `--ggpp-ts-top` properties.", "**Widen Sub-Components Uniformly & Broadcast Live Layout Reflows (`WiderChat`, `BetterNavigator`, `CustomGreeting`)**:", "  - Expand `WiderChat` CSS and read/write-batched ancestor widening across thinking cards (`spark-thinking-steps`, `structured-thinking-card`), subagent status rows, native and fallback action bars, disclaimers, and all Neon Island / Legacy Angular MCP confirmation cards (including turn-level siblings), emit `widerChat:layout` on widen/settings/cleanup so `MessageTimestamps`, `ResponseModel`, `ResponseTimer`, and `BetterNavigator` realign immediately, and inherit native `textAlign` plus `width: 100%` on `CustomGreeting`."] }, { version: "0.2.317", date: null, notes: ["**Cut Startup & Conversation Style-Recalculation Lag Across Gemini Web (`ThinkingPanel`, `Settings`, `NoStarters`, `ChatListStatus`, `ChatBar`, `Cleaner`, `NoSidebarIdentity`, `CustomSidebarIdentity`, `PreferTask`, `CompactRightSidebar`, `CustomGreeting`, `ConnectorIcons`, `Gemini Core`)**:", '  - **Eliminate High-Cost `:has(...)` & Substring Universal CSS Rules**: Strip `[class*="..." i]` pseudo-element rules and nested `:has(...)` expansions from `ThinkingPanel`, lazy-load the 481-line `settings.css` modal stylesheet on first open while booting with a lightweight `:has()`-free sidenav launcher sheet, replace `body:has(.ggpp-cls-native-menu)` and `form > div:has(.ggpp-chatbar:not(:empty))` with direct class/attribute toggles (`body.ggpp-cls-menu-open`, `[data-ggpp-has-chatbar="1"]`), replace `:has()` sidebar footer selectors in `NoSidebarIdentity` and `CustomSidebarIdentity` (skipping `CustomSidebarIdentity` entirely at default settings), and scope `NoStarters` (`media="not all"` outside zero-state) and `Cleaner` promo rules.', '  - **Remove Hot-Path Reflows & Redundant Watcher Queries**: Batch `gemini.watch` scans by unique selector while gating `:has()` user-turn probes behind `:has()`-free fast checks, add a direct `[jslog^="370080;"]` fast path and avoid `.innerText` reflows on icon buttons in `PreferTask`, pre-filter DOM signals before `getBoundingClientRect()` in `CompactRightSidebar`, and cache `CustomGreeting` computed typography.', "**Fix Text-Only Queue Persistence Across Reloads & Prevent Sudden Queue Panel Disappearance (`BetterQueue`, `BetterNavigator`, `Gemini Core`, `DOM`)**:", "  - **Immediate Queue Persistence & Cold-Reload Guard**: Add `.flush()` / `.pending()` to `debounce()`, persist queue updates synchronously on `setList` and `new -> <id>` conversation adoption, flush pending queue writes on `pagehide` / `beforeunload` / cleanup, and guard cold-restored text-only items against premature auto-send draining during initial page-load hydration.", '  - **Stop Offscreen or In-Stream Inline Previews From Hiding `.ggpp-q`**: Require positive dimensions and active viewport intersection in `chipLooksOpenFromDom()` so scrolled-off historical `<inline-preview>` / `<immersive-entry-chip>` cards never lock `body.ggpp-immersive-open` on, re-sync immersive state on scroll in `BetterNavigator`, keep `.ggpp-q` visible whenever the chat composer is uncovered (`[data-ggpp-composer-clear="1"]`), and self-heal `visibility: hidden` composer transitions in `BetterQueue`.', "**Clear Staged Image Previews Cleanly After `Enter` Submit on Neon Island & Legacy Angular UI (`Gemini Core`, `AutoConnectors`, `CustomInstructions`)**:", '  - Prioritize explicit remove labels and `<mat-icon>` `fonticon` / `data-mat-icon-name` (`close` / `cancel`) before add/upload/attach/preview exclusions so buttons like `"Remove attachment"`, `"Cancel upload"`, localized CJK remove-attachment labels, and icon-only `<uploader-file-preview>` / `.attachment-preview-wrapper` close controls are never skipped, clear residual staged attachments after `1650ms` even when the composer retains focus (`postSendUserReengaged`), and tolerate `new -> <id>` route promotion across post-send attachment cleanup timers.', "**Render Connector Icons on Legacy Angular UI MCP Confirmation Cards (`ConnectorIcons`)**:", '  - Upgrade `collectConfirmationCards()` ancestor resolution from inner prompt/button wrappers to the outer card container holding the connector header (e.g. `Tabbit MCP`), expand explicit consent-card and `[role="button"]` selectors plus `MutationObserver` fast-peeks, tolerate decorative inline wrapper children and hidden `0x0` placeholder images in `findConfirmationCardTitleTarget()`, and retry once when Angular binds the card header title one tick after action buttons.', "**Align Model `MessageTimestamps` With Centered Thinking Headers Without Top-Left Drift (`MessageTimestamps`)**:", '  - Filter StyleX and Angular visually-hidden screen-reader ancestor wrappers (`clip: rect(0,0,0,0)`, `clip-path: inset(50%)`, `<= 2px` `overflow: hidden`, `[class*="screen-reader" i]`) in `resolveFirstVisibleTextStart()`, expand centered thinking-column anchors across `structured-thinking-card`, `spark-thinking-steps`, `chat-turn-thinking`, and `model-thoughts`, batch layout reads before `data-ggpp-ts` writes in `relabel()`, watch thinking-card mounts and scroller width resizes, and self-heal cleared or `0px` `--ggpp-ts-start` values in the settled guard.'] }, { version: "0.2.316", date: null, notes: ["**Redesign Import Settings Modal Around Material 3 Tonal Elevation & Zero-Slop Hierarchy (`Settings`, `Backup`)**:", "  - **Single Unified Tonal Card**: Combine the backup snapshot overview (`Backup snapshot` + `YYYY-MM-DD` recessed badge + readable metadata line) and all diff sections (`Turns on`, `Turns off`, `Plugin settings`, `Configuration data`, `Skipped invalid values`) inside ONE elevated `var(--ggpp-surface)` container with hairline dividers, eliminating both the flat unstyled look of `v0.2.315` and the multi-box KPI/dot clutter of `v0.2.312`.", "  - **Crisp M3 Dialog Proportions & Accessible Contrast**: Use a `24px` Material 3 dialog radius, `600 18px/24px` headline (overriding the oversized thin default), flush-left recessed `var(--ggpp-bg)` monospace tokens (`8px` radius), and WCAG-legible `>= 12px` typography throughout."] }, { version: "0.2.315", date: null, notes: ["**Rewrite Import Settings Modal With Clean Hairline Key-Value Layout (`Settings`, `Backup`)**:", "  - **Revert Dashboard Cards & Rewrite Directly on Modal Surface**: Replace the nested KPI grid and decorated cards from `v0.2.312`–`v0.2.314` with an understated, changelog-toast-aligned layout: a single summary lead with an inline monospace date pill (`2026-12-29`) and dot-separated metadata line, a crisp 2-column hairline key-value diff list (`Turns on`, `Turns off`, `Plugin settings`, `Config data`, `Skipped invalid`) using neutral inline monospace code tokens (`.ggpp-import-code`), and a clean hairline-divided footer with vertically centered undo hint and primary `Import` action."] }, { version: "0.2.314", date: null, notes: ["**Refine Import Settings Modal Metrics Alignment & Flush-Left Diff Sheet (`Settings`, `Backup`)**:", "  - **Label-Top Inline-Unit Metric Strip**: Put each metric's label on top with its tabular number and inline unit on a single clean baseline (`Plugins`: `16 / 69`, `Settings`: `0 unchanged` / `45 changed`, `Themes`: `0` / `+ Quick CSS`), and give `Plugin data` its own 4th column (`11 stored`) instead of squeezing it under `Themes`.", "  - **Flush-Left Chips & Clean Status Dots**: Remove the radio-button-like halo on status dots and remove the left indent gutter on `.ggpp-import-chips` so chips align flush-left with section headers; vertically center the footer undo hint with the `Cancel` and `Import` buttons."] }, { version: "0.2.313", date: null, notes: ["**Preserve Multiline Line Breaks Without Duplication in Legacy Angular Quill Composer (`Gemini Core`)**:", '  - **Emit Canonical `<p>` Blocks Directly for Multiline Quill Writes**: Skip `execCommand("insertText")` whenever writing multiline text (`\\n`) into `.ql-editor` and build separate `<p>` paragraphs synchronously (`ed.append(...paragraphs)` after mention chips, `ed.replaceChildren(...paragraphs)` on full replacement, `<p><br></p>` for blank lines). This eliminates both Chrome `execCommand` `<br>`-stripping (which collapsed newlines) and async `paste` races (which duplicated the prompt body).', "**Eliminate `:has()` Selectors on Import Settings Modal (`Settings`)**:", "  - Replace the 6 `.ggpp-modal:has([data-ggpp-import-preview])` CSS rules with a direct `.ggpp-modal.ggpp-import-modal` class added on modal creation, removing unnecessary style-recalculation invalidation overhead on page load."] }, { version: "0.2.312", date: null, notes: ["**Fix Duplicate Message Body on Send in Legacy Angular Quill Composer (`Gemini Core`, `AutoConnectors`)**:", '  - **Keep Quill Multiline Writes Strictly Synchronous**: Remove the `v0.2.308` async `ClipboardEvent("paste")` dispatch on `.ql-editor` (which raced with `AutoConnectors`\'s `waitUntil` retry loop and caused the message body to be appended twice), relying solely on synchronous `execCommand("insertText")` plus the fixed separate-`<p>` fallback (which still preserves all newlines and blank lines).', "  - **Prevent Duplicate Append on Retry (`AutoConnectors`)**: Before firing the `skipPaste: true` retry in `bindLexicalConnectors()`, verify the editor does not already contain the message body so a slow or whitespace-normalized first write can never duplicate the prompt.", "**Overhaul Import Settings Confirmation Modal Layout & Visual Polish (`Settings`, `Backup`)**:", '  - **Segmented 3-Column KPI Bar & Unified Grouped Sheet**: Replace stacked boxes with a 3-column metric strip (`Plugins`, `Settings`, `Themes` with tabular monospace numbers), a single scrollable grouped changes sheet with `1px` hairline dividers and semantic-tinted chips (`Turns on`, `Turns off`, `Configuration data`, `Skipped invalid values`), and an integrated footer bar placing `"You can undo the import afterwards."` opposite the `Cancel` / primary `Import` buttons.'] }, { version: "0.2.311", date: null, notes: ["**Redesign Import Settings Confirmation Modal to Match Update Toast Aesthetics (`Settings`, `Backup`)**:", '  - **Structured Hero Summary & Diff Cards**: Replace the plain paragraph wall in the `"Import settings?"` modal with a changelog-toast-aligned layout featuring a top summary card (`exported YYYY-MM-DD` monospace badge + metric pills for plugins, themes, Quick CSS, and plugin data), semantic diff rows with glowing status dots (`Turns on`, `Turns off`, `Plugin settings`, `Configuration data`, and warning-accented `Skipped invalid values`), monospace inline-code chips (`+N more` overflow), a divided undo hint footer, and a filled primary `Import` action button.'] }, { version: "0.2.310", date: null, notes: ["**Reduce Startup Hydration Overhead on Legacy Angular & Long Conversations (`TaskThinking`, `MessageTimestamps`)**:", '  - **Defer `TaskThinking` DOM Observer & Stop Legacy Polling Early**: Wait for `DOMContentLoaded` (`document.body`) before attaching `TaskThinking`\'s `MutationObserver` instead of scanning every `<script>`/`<style>`/`<link>` node during `readyState === "loading"`, fast-skip leaf text/SVG/code nodes before calling `matches()`/`querySelector()`, and stop the `50ms` bridge poll and `100ms` Relay submenu poll immediately once Legacy Angular UI (`input-area-v2` / `.ql-editor` without `[data-chat-island-root]`) is detected.', "  - **Avoid Per-Turn `offsetWidth` Reflows in `MessageTimestamps` Settled Guard**: Check `offsetWidth` on a single representative turn instead of every `model-response` every 2 seconds while still verifying missing live `--ggpp-ts-start` inline styles across all turns."] }, { version: "0.2.309", date: null, notes: ["**Fix Post-Send Composer Freeze After Sending Messages With Images on Legacy Angular UI (`Gemini Core`, `AutoConnectors`, `CustomInstructions`)**:", '  - **Ignore Cloned `uploader-file-preview` Inside `[data-ggpp-silent-mask]`**: `composerHasStagedAttachments()` previously called `scope.querySelector("uploader-file-preview, ...")` without filtering out `[data-ggpp-silent-mask]` clones mounted inside `input-container` during `beginSilentComposer("send")`. Even after Gemini cleared the real attachment preview, `hasResidualAttachments()` stayed stuck at `true`, stalling post-send acceptance/unmask loops for 2.4s–8s+ (and risking rollback/re-injection of the draft text).', "  - **Exclude Image Edit/Annotate Buttons in `clearComposerStagedAttachments()`**: Add `edit`, `annotate`, `draw`, `crop`, and `preview` patterns to `ATTACHMENT_EXCLUDE_ACTION_RE` so residual attachment cleanup only clicks remove/cancel buttons."] }, { version: "0.2.308", date: null, notes: ["**Preserve Multiline Line Breaks When Appending Text After Mention Chips in Legacy Angular Quill Composer (`Gemini Core`, `AutoConnectors`)**:", "  - **Emit Separate `<p>` Blocks Instead of `<br>` Inside `lastPara`**: When `setEditorElementText()` falls back to DOM insertion on Legacy Angular's `.ql-editor` after native `@Connector` chips, Quill's MutationObserver strips `<br>` elements inside non-empty `<p>` blocks, collapsing multiline messages onto a single line without spaces. Now emit separate `<p>` paragraphs for every newline boundary (preserving leading newlines and blank lines as `<p><br></p>`) while keeping single-line inline appends inside `lastPara`.", '  - **Prefer Native `ClipboardEvent("paste")` for Multiline Quill Writes**: Dispatch `text/plain` `ClipboardEvent("paste")` before `execCommand("insertText")` for multiline writes on `.ql-editor` (unless `skipPaste` is set), allowing Quill\'s native Clipboard module to convert every `\\n` directly into proper paragraph blocks.'] }, { version: "0.2.307", date: null, notes: ["**Fix Misaligned Timestamps When Angular Clears Inline Styles or Resizes Without Window Resize (`MessageTimestamps`)**:", '  - **Replace `v0.2.306` With Live Inline-Style & Layout-Drift Verification**: In `setStyleVar()`, check `el.style.getPropertyValue(prop)` before trusting `styleCache` so Angular/React re-renders that wipe `style=""` cannot leave `--ggpp-ts-start` stuck at `0px`. In `computeAnchorAlignment()` and the settled `setInterval` guard, bypass cached entries whenever a thinking block has a stale `0px` offset, a host element\'s `offsetWidth` changed (e.g. sidebar toggle without `window.resize`), or `--ggpp-ts-start` is missing from live inline styles.', "  - **Align Centered Legacy Angular `<spark-thinking-steps>`**: Check centered `<spark-thinking-steps>` / `.thinking-header` before full-width `.markdown` wrappers in `resolveModelTimestampStart()` and include `spark-thinking-steps` in `THINKING_HEADER_LABEL_ANCESTOR_SEL`."] }, { version: "0.2.305", date: null, notes: ["**Prevent Legacy Angular UI From Reverting the Selected Model After Inline Edit Submit (`TaskThinking`, `BetterModeSelect`)**:", "  - **Replace `v0.2.304` With Pre-Submit Immutable Model Snapshot (`TaskThinking`)**: Live client-side tracing showed Legacy Angular UI sends stale `field 15` (`modeCategory`) on edit-resend AND mutates `bard-mode-menu-button` back to the edited turn's original model ~200ms after clicking Update (without waiting for any server response). Capture an immutable snapshot of the composer's selected model on `pointerdown`/`click`/`Ctrl+Enter` of the inline edit submit button (before Angular's revert) and reconcile `x-goog-ext-525001261-bin` (`field 15` & `field 5`) strictly against that snapshot across `ProcessSession` and `StreamGenerate`, leaving normal sends and \"Redo with different model\" untouched.", "  - **Restore Composer Picker If Angular Reverts It Post-Edit (`BetterModeSelect`)**: Watch `bard-mode-switcher` for 2.5s after an inline edit submit on Legacy Angular UI; if Angular flips the picker away from the model the user selected before submitting, silently restore it via `pickModelAndThinkingImpl()` (cancelled immediately if the user manually clicks the picker or a pinned chip)."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1740,7 +1740,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.337" : "0.0.0";
+  var VERSION = true ? "0.2.338" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -8030,6 +8030,41 @@ Public License instead of this License.  But first, please read
   var ACTIVE_THINKING_TEXT_RE = /^(?:thinking(?:\s+it\s+through|\s+about\b.*)?(?:\.\.\.|…)|正在思考.*|思考中.*)$/i;
   var ACTIVE_THINKING_PREFIX_RE = /^(?:thinking(?:\s+it\s+through|\s+about\b[^\n]{0,40})?\s*(?:\.\.\.|…)|正在思考|思考中)/i;
   var FINISHED_THINKING_LABEL_RE = /^(?:finished\s+thinking|thought\s+for\b|已完成思考|完成思考|思考完成|思考完[毕畢]|思考了\b)/i;
+  var SUBAGENT_WAIT_SENTINEL_RE = /^WAITING[_ ]FOR[_ ]SUBAGENTS?[.!]?$/i;
+  var THINKING_DURATION_CHEVRON_PREFIX_RE = /^(?:(?:[>›»]|chevron_right|keyboard_arrow_(?:right|down|up)|expand_(?:more|less)|(?:\d+h\s*)?(?:\d+m\s*)?\d+(?:\.\d+)?s)(?:\s+|$))+/i;
+  function isSubagentWaitSentinelText(raw2) {
+    let txt = String(raw2 ?? "").replace(/\s+/g, " ").trim();
+    if (!txt) return false;
+    if (SUBAGENT_WAIT_SENTINEL_RE.test(txt)) return true;
+    if (FINISHED_THINKING_LABEL_RE.test(txt)) {
+      txt = txt.replace(FINISHED_THINKING_LABEL_RE, "").trim();
+      txt = txt.replace(THINKING_DURATION_CHEVRON_PREFIX_RE, "").trim();
+      if (SUBAGENT_WAIT_SENTINEL_RE.test(txt)) return true;
+    }
+    return false;
+  }
+  function resolveCurrentExchangeModelStartIdx(root2, responses, userSel = "user-query, [data-test-id='user-query'], [data-testid='user-query']", hasPromptContent, maxLookback = 8) {
+    if (responses.length <= 1) return 0;
+    const unanchoredStart = Math.max(0, responses.length - 2);
+    const anchoredFloor = Math.max(0, responses.length - maxLookback);
+    try {
+      const users = [...root2.querySelectorAll(userSel)];
+      for (let ui = users.length - 1; ui >= 0; ui--) {
+        const u3 = users[ui];
+        const contentful = hasPromptContent ? hasPromptContent(u3) : (u3.textContent ?? "").replace(/\s+/g, " ").trim().length > 0;
+        if (!contentful || typeof u3.compareDocumentPosition !== "function") continue;
+        for (let ri = 0; ri < responses.length; ri++) {
+          const r3 = responses[ri];
+          if (typeof r3.compareDocumentPosition === "function" && (u3.compareDocumentPosition(r3) & 4) !== 0) {
+            return Math.max(anchoredFloor, ri);
+          }
+        }
+        return responses.length;
+      }
+    } catch {
+    }
+    return unanchoredStart;
+  }
   var ISLAND_MAX_ACTIVE_TURN_AGE_MS = 6 * 60 * 6e4;
   function readIslandTurnFiberActivity(lastResp) {
     const snap = readIslandElementTurnSnapshot(lastResp);
@@ -8443,7 +8478,13 @@ Public License instead of this License.  But first, please read
       seen.add(node);
       scopes2.push({ node, settled: settled2 });
     };
-    const startIdx = Math.max(0, responses.length - 2);
+    const startIdx = resolveCurrentExchangeModelStartIdx(
+      root2,
+      responses,
+      opts.userSel,
+      opts.hasPromptContent,
+      8
+    );
     let chatSession;
     const isChatSessionBusy = () => {
       if (chatSession === void 0) {
@@ -8517,19 +8558,64 @@ Public License instead of this License.  But first, please read
   function isPureThinkingOrSubagentStatusText(raw2) {
     const txt = raw2.replace(/\s+/g, " ").trim();
     if (!txt) return true;
-    if (textIndicatesSubagentsCompleted(txt) || textIndicatesSubagentsRunning(txt) || textIndicatesActiveThinking(txt)) {
+    if (isSubagentWaitSentinelText(txt) || textIndicatesSubagentsCompleted(txt) || textIndicatesSubagentsRunning(txt) || textIndicatesActiveThinking(txt)) {
       return true;
     }
     if (FINISHED_THINKING_LABEL_RE.test(txt)) {
       const rest = txt.replace(FINISHED_THINKING_LABEL_RE, "").trim();
       if (!rest) return true;
-      if (/^(?:[>›»]|chevron_right|keyboard_arrow_(?:right|down|up)|expand_(?:more|less)|(?:\d+h\s*)?(?:\d+m\s*)?\d+(?:\.\d+)?s)(?:\s+(?:[>›»]|chevron_right|keyboard_arrow_(?:right|down|up)|expand_(?:more|less)|(?:\d+h\s*)?(?:\d+m\s*)?\d+(?:\.\d+)?s))*$/i.test(
-        rest
-      )) {
-        return true;
-      }
+      if (isSubagentWaitSentinelText(rest)) return true;
+      const strippedRest = rest.replace(THINKING_DURATION_CHEVRON_PREFIX_RE, "").trim();
+      if (!strippedRest || isSubagentWaitSentinelText(strippedRest)) return true;
     }
     return false;
+  }
+  var RICH_ARTIFACT_BODY_SEL = "img, video, audio, canvas, iframe, [data-testid*='immersive' i], [data-test-id*='immersive' i], [data-testid*='canvas' i], [data-test-id*='canvas' i], [data-testid*='generated-image' i], [data-test-id*='generated-image' i], .attachment-card";
+  function isSubagentWaitSentinelResponse(respEl) {
+    if (!respEl) return false;
+    try {
+      if (typeof respEl.querySelectorAll === "function") {
+        const bodyNodes = [
+          ...respEl.querySelectorAll("message-content, .markdown, .model-response-text, [data-model-response-turn-id]")
+        ].filter((n2) => !(typeof n2.closest === "function" && n2.closest(NON_BODY_EXCLUDED_SEL)));
+        if (bodyNodes.length > 0) {
+          let sawSentinel = false;
+          for (const node of bodyNodes) {
+            const txt = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+            if (!txt) continue;
+            if (isSubagentWaitSentinelText(txt)) {
+              sawSentinel = true;
+              continue;
+            }
+            if (!isPureThinkingOrSubagentStatusText(txt)) return false;
+          }
+          if (sawSentinel) return true;
+        }
+      }
+      let ownText = (respEl.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (typeof respEl.querySelectorAll === "function") {
+        for (const ex of respEl.querySelectorAll(NON_BODY_EXCLUDED_SEL)) {
+          const exTxt = (ex.textContent ?? "").replace(/\s+/g, " ").trim();
+          if (exTxt) ownText = ownText.replace(exTxt, " ").replace(/\s+/g, " ").trim();
+        }
+      }
+      return isSubagentWaitSentinelText(ownText);
+    } catch {
+      return false;
+    }
+  }
+  function isSubagentIntermediateWakeupResponse(respEl, opts = {}) {
+    if (!respEl) return false;
+    if (isSubagentWaitSentinelResponse(respEl)) return true;
+    if (!opts.inSubagentExchange) return false;
+    if (responseHasSubstantiveBody(respEl)) return false;
+    try {
+      if (typeof respEl.querySelector === "function" && respEl.querySelector(RICH_ARTIFACT_BODY_SEL)) {
+        return false;
+      }
+    } catch {
+    }
+    return true;
   }
   function responseHasSubstantiveBody(respEl) {
     if (!respEl || typeof respEl.querySelectorAll !== "function") return false;
@@ -8577,10 +8663,14 @@ Public License instead of this License.  But first, please read
     const {
       modelSel = "model-response",
       turnSel = ".conversation-container",
+      userSel,
+      hasPromptContent,
       actionsSel = "message-actions",
       errorSel = ".error-message",
       subagentLaunchResp = null,
       launchModelCount = 0,
+      absorbedModelCount = 0,
+      awaitingSynthesis = false,
       recentTransition = false,
       explicitlyStopped = false,
       rowHasNativeSpinner = false,
@@ -8600,29 +8690,48 @@ Public License instead of this License.  But first, please read
     }
     const lastResp = responses[responses.length - 1];
     if (!lastResp) return false;
-    let scope = lastResp;
-    try {
-      const turnContainer = typeof lastResp.closest === "function" ? lastResp.closest(turnSel) : null;
-      if (turnContainer) scope = turnContainer;
-    } catch {
-    }
-    if (!scopeHasCompletedSubagentsBanner(scope)) return false;
-    let hasFinalChrome = false;
     try {
       if (lastResp.querySelector(errorSel) || lastResp.querySelector(".info-content")) {
         return false;
       }
+    } catch {
+    }
+    const exchangeStartIdx = resolveCurrentExchangeModelStartIdx(root2, responses, userSel, hasPromptContent, 8);
+    let bannerIdx = -1;
+    for (let i3 = responses.length - 1; i3 >= exchangeStartIdx; i3--) {
+      const cand = responses[i3];
+      let candScope = cand;
+      try {
+        const tc = typeof cand.closest === "function" ? cand.closest(turnSel) : null;
+        if (tc) candScope = tc;
+      } catch {
+      }
+      if (scopeHasCompletedSubagentsBanner(candScope)) {
+        bannerIdx = i3;
+        break;
+      }
+    }
+    if (bannerIdx < 0 && !awaitingSynthesis) return false;
+    const effectiveLaunchFloor = Math.max(
+      bannerIdx >= 0 ? bannerIdx + 1 : 0,
+      launchModelCount,
+      absorbedModelCount
+    );
+    let hasFinalChrome = false;
+    try {
       hasFinalChrome = responseHasFinalChrome(lastResp, actionsSel, "", turnSel);
     } catch {
       hasFinalChrome = false;
     }
+    if (isSubagentIntermediateWakeupResponse(lastResp, { inSubagentExchange: true })) {
+      return true;
+    }
     const hasBody = responseHasSubstantiveBody(lastResp);
     if (!hasFinalChrome || !hasBody) return true;
-    const mountedNewResponseAfterLaunch = launchModelCount > 0 ? responses.length > launchModelCount : Boolean(subagentLaunchResp && subagentLaunchResp.isConnected && lastResp !== subagentLaunchResp);
-    if (subagentLaunchResp && lastResp === subagentLaunchResp || recentTransition) {
-      if (!(mountedNewResponseAfterLaunch && hasFinalChrome)) {
-        return true;
-      }
+    const hasLiveWorkflowContext = awaitingSynthesis || recentTransition || effectiveLaunchFloor > 0 && (launchModelCount > 0 || absorbedModelCount > 0) || Boolean(subagentLaunchResp && subagentLaunchResp.isConnected);
+    const mountedNewSynthesisAfterLaunch = effectiveLaunchFloor > 0 ? responses.length > effectiveLaunchFloor : Boolean(subagentLaunchResp && subagentLaunchResp.isConnected && lastResp !== subagentLaunchResp);
+    if (subagentLaunchResp && lastResp === subagentLaunchResp || hasLiveWorkflowContext && !mountedNewSynthesisAfterLaunch) {
+      return true;
     }
     if (rowHasNativeSpinner) return true;
     return false;
@@ -8687,11 +8796,14 @@ Public License instead of this License.  But first, please read
     if (snap?.isActivelyStreaming || snap?.isHandedOff || snap?.suppressCompleteForSubagents === true) {
       return false;
     }
-    if (responseHasFinalChrome(resp, actionsSel, errorSel, turnSel)) {
-      return true;
-    }
     const domStatus = (resp.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
     if (domStatus === "failed" || domStatus === "cancelled" || domStatus === "stopped" || snap?.isFailed === true || snap?.isStopped === true) {
+      return true;
+    }
+    if (isSubagentWaitSentinelResponse(resp)) {
+      return false;
+    }
+    if (responseHasFinalChrome(resp, actionsSel, errorSel, turnSel)) {
       return true;
     }
     if (domStatus === "settled" || snap?.isSettled === true) {
@@ -10915,6 +11027,785 @@ Public License instead of this License.  But first, please read
       out.push(item);
     }
     return { items: changed ? out : [...items], changed };
+  }
+
+  var MULTI_TAB_NOTIFY_CHANNEL = "ggpp:multi-tab-notify:v1";
+  var MULTI_TAB_BUS_STORAGE_KEY = "ggpp:ct:bus:v1";
+  var MULTI_TAB_PENDING_TOASTS_KEY = "ggpp:ct:pending:v1";
+  var PENDING_TOAST_TTL_MS = 10 * 60 * 1e3;
+  var DEDUP_MSG_RING_LIMIT = 200;
+  var MAX_PENDING_TOASTS = 10;
+  var FOCUSED_TAB_YIELD_MS = 40;
+  function createMultiTabId() {
+    try {
+      if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+        return crypto.randomUUID();
+      }
+    } catch {
+    }
+    return `tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  }
+  function isCurrentTabVisible(doc = typeof document !== "undefined" ? document : void 0) {
+    if (!doc) return false;
+    if (doc.hidden === true) return false;
+    const vs = doc.visibilityState;
+    if (typeof vs === "string" && vs === "hidden") return false;
+    return true;
+  }
+  function isCurrentTabFocused(doc = typeof document !== "undefined" ? document : void 0) {
+    if (!isCurrentTabVisible(doc)) return false;
+    if (typeof doc?.hasFocus === "function") {
+      try {
+        return Boolean(doc.hasFocus());
+      } catch {
+        return true;
+      }
+    }
+    return true;
+  }
+  function resolveLocalStorage() {
+    try {
+      if (typeof window !== "undefined" && window.localStorage) {
+        return window.localStorage;
+      }
+      if (typeof localStorage !== "undefined") return localStorage;
+    } catch {
+    }
+    return null;
+  }
+  function resolveBroadcastChannelCtor() {
+    try {
+      const winBc = typeof window !== "undefined" ? window.BroadcastChannel : void 0;
+      if (typeof winBc === "function") return winBc;
+      const hasHttpLocation = typeof location !== "undefined" && typeof location?.href === "string" && /^https?:/i.test(location.href);
+      if (hasHttpLocation && typeof BroadcastChannel === "function") {
+        return BroadcastChannel;
+      }
+    } catch {
+    }
+    return null;
+  }
+  function createMultiTabNotifyBus(opts) {
+    const tabId = opts.tabId ?? createMultiTabId();
+    const channelName = opts.channelName ?? MULTI_TAB_NOTIFY_CHANNEL;
+    const seenMsgIds = /* @__PURE__ */ new Set();
+    let bc = null;
+    let closed = false;
+    let seq4 = 0;
+    const rememberMsgId = (id) => {
+      if (seenMsgIds.has(id)) return false;
+      if (seenMsgIds.size >= DEDUP_MSG_RING_LIMIT) {
+        const oldest = seenMsgIds.values().next().value;
+        if (oldest !== void 0) seenMsgIds.delete(oldest);
+      }
+      seenMsgIds.add(id);
+      return true;
+    };
+    const handleRawEnvelope = (raw2) => {
+      if (closed || opts.signal?.aborted) return;
+      let parsed = null;
+      try {
+        if (typeof raw2 === "string") {
+          parsed = JSON.parse(raw2);
+        } else if (raw2 && typeof raw2 === "object") {
+          parsed = raw2;
+        }
+      } catch {
+        return;
+      }
+      if (!parsed || parsed.v !== 1 || typeof parsed.msgId !== "string" || typeof parsed.sourceTabId !== "string" || parsed.sourceTabId === tabId || typeof parsed.type !== "string") {
+        return;
+      }
+      if (!rememberMsgId(parsed.msgId)) return;
+      try {
+        opts.onMessage(parsed);
+      } catch {
+      }
+    };
+    const openBc = () => {
+      if (closed || opts.signal?.aborted || bc) return;
+      const Ctor = resolveBroadcastChannelCtor();
+      if (!Ctor) return;
+      try {
+        const ch = new Ctor(channelName);
+        ch.unref?.();
+        ch.onmessage = (ev) => handleRawEnvelope(ev?.data);
+        bc = ch;
+      } catch {
+        bc = null;
+      }
+    };
+    const closeBc = () => {
+      if (!bc) return;
+      try {
+        bc.onmessage = null;
+        bc.close();
+      } catch {
+      }
+      bc = null;
+    };
+    openBc();
+    const onStorage = (ev) => {
+      if (closed || opts.signal?.aborted) return;
+      if (ev?.key !== MULTI_TAB_BUS_STORAGE_KEY || !ev.newValue) return;
+      handleRawEnvelope(ev.newValue);
+    };
+    const onPageHide = () => {
+      closeBc();
+    };
+    const onPageShow = (ev) => {
+      if (closed || opts.signal?.aborted) return;
+      if (ev?.persisted || !bc) openBc();
+    };
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      try {
+        window.addEventListener("storage", onStorage);
+        window.addEventListener("pagehide", onPageHide);
+        window.addEventListener("pageshow", onPageShow);
+      } catch {
+      }
+    }
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      closeBc();
+      if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+        try {
+          window.removeEventListener("storage", onStorage);
+          window.removeEventListener("pagehide", onPageHide);
+          window.removeEventListener("pageshow", onPageShow);
+        } catch {
+        }
+      }
+      seenMsgIds.clear();
+    };
+    if (typeof opts.signal?.addEventListener === "function") {
+      try {
+        opts.signal.addEventListener("abort", close, { once: true });
+      } catch {
+      }
+    }
+    return {
+      tabId,
+      publish(payload) {
+        if (closed || opts.signal?.aborted) return null;
+        const msg = {
+          ...payload,
+          v: 1,
+          msgId: `${tabId}:${++seq4}:${Date.now().toString(36)}`,
+          sourceTabId: tabId,
+          ts: Date.now()
+        };
+        rememberMsgId(msg.msgId);
+        let serialized = "";
+        try {
+          serialized = JSON.stringify(msg);
+        } catch {
+          return null;
+        }
+        let sentOverBc = false;
+        if (!bc) openBc();
+        if (bc) {
+          try {
+            bc.postMessage(serialized);
+            sentOverBc = true;
+          } catch {
+            closeBc();
+          }
+        }
+        const st = resolveLocalStorage();
+        if (st && (!sentOverBc || typeof window !== "undefined")) {
+          try {
+            st.setItem(MULTI_TAB_BUS_STORAGE_KEY, serialized);
+          } catch {
+          }
+        }
+        return msg;
+      },
+      close
+    };
+  }
+  function readPendingCrossTabToasts(nowMs = Date.now()) {
+    const st = resolveLocalStorage();
+    if (!st) return [];
+    try {
+      const raw2 = st.getItem(MULTI_TAB_PENDING_TOASTS_KEY);
+      if (!raw2) return [];
+      const parsed = JSON.parse(raw2);
+      if (!Array.isArray(parsed)) {
+        st.removeItem(MULTI_TAB_PENDING_TOASTS_KEY);
+        return [];
+      }
+      const valid = parsed.filter(
+        (it) => Boolean(
+          it && typeof it === "object" && typeof it.toastId === "string" && typeof it.conversationId === "string" && typeof it.title === "string" && typeof it.text === "string" && (it.mode === "full" || it.mode === "turn") && typeof it.originTabId === "string" && typeof it.createdAt === "number" && Number.isFinite(it.createdAt) && it.createdAt <= nowMs + 6e4 && nowMs - it.createdAt <= PENDING_TOAST_TTL_MS
+        )
+      );
+      if (valid.length !== parsed.length) {
+        writePendingCrossTabToasts(valid);
+      }
+      return valid;
+    } catch {
+      return [];
+    }
+  }
+  function writePendingCrossTabToasts(list2) {
+    const st = resolveLocalStorage();
+    if (!st) return;
+    try {
+      if (list2.length === 0) {
+        st.removeItem(MULTI_TAB_PENDING_TOASTS_KEY);
+      } else {
+        st.setItem(MULTI_TAB_PENDING_TOASTS_KEY, JSON.stringify(list2.slice(-MAX_PENDING_TOASTS)));
+      }
+    } catch {
+    }
+  }
+  function upsertPendingCrossTabToast(record2, nowMs = Date.now()) {
+    const normCid = normalizeConversationId(record2.conversationId) ?? record2.conversationId.trim();
+    if (!normCid) return;
+    const list2 = readPendingCrossTabToasts(nowMs).filter(
+      (it) => it.toastId !== record2.toastId && (normalizeConversationId(it.conversationId) ?? it.conversationId) !== normCid
+    );
+    list2.push({
+      ...record2,
+      conversationId: normCid,
+      title: record2.title.slice(0, 120),
+      text: record2.text.slice(0, 280)
+    });
+    writePendingCrossTabToasts(list2);
+  }
+  function removePendingCrossTabToast(opts, nowMs = Date.now()) {
+    const normCid = opts.conversationId ? normalizeConversationId(opts.conversationId) ?? opts.conversationId.trim() : null;
+    const tid = opts.toastId?.trim() || null;
+    if (!normCid && !tid) return;
+    const cur = readPendingCrossTabToasts(nowMs);
+    const next = cur.filter((it) => {
+      if (tid && it.toastId === tid) return false;
+      if (normCid && (normalizeConversationId(it.conversationId) ?? it.conversationId) === normCid) return false;
+      return true;
+    });
+    if (next.length !== cur.length) {
+      writePendingCrossTabToasts(next);
+    }
+  }
+  function clearAllPendingCrossTabToasts() {
+    const st = resolveLocalStorage();
+    if (!st) return;
+    try {
+      st.removeItem(MULTI_TAB_PENDING_TOASTS_KEY);
+    } catch {
+    }
+  }
+
+  var CHAT_STATUS_XTAB_CHANNEL = "ggpp:cls:bus:v1";
+  var CHAT_STATUS_XTAB_STORAGE_KEY = "ggpp:cls:xtab:v1";
+  var CHAT_STATUS_XTAB_MSG_STORAGE_KEY = "ggpp:cls:bus-msg:v1";
+  var LIVE_STATUS_LEASE_MS = 22e3;
+  var LIVE_STATUS_HEARTBEAT_MS = 4e3;
+  var RESTING_STATUS_TTL_MS = 30 * 6e4;
+  var FOREGROUND_AUTHORITY_SHIELD_MS = 4500;
+  var ACTION_TRANSITION_SHIELD_MS = 12e3;
+  var BOOT_RESTING_OVERRIDE_MAX_AGE_MS = 15e3;
+  var MAX_STORED_CONVERSATIONS = 48;
+  var MAX_SEEN_MSG_IDS = 160;
+  var MAX_FUTURE_SKEW_MS = 6e4;
+  function authorityRank(a3) {
+    if (a3 === "foreground") return 3;
+    if (a3 === "away-owner") return 2;
+    return 1;
+  }
+  function isValidResolvedStatus(v3) {
+    return v3 === "live" || v3 === "flag" || v3 === "error" || v3 === "done" || v3 === "idle";
+  }
+  function isValidAuthority(v3) {
+    return v3 === "foreground" || v3 === "away-owner" || v3 === "relay";
+  }
+  function resolveLocalStorage2() {
+    try {
+      const st = typeof window !== "undefined" ? window.localStorage : typeof localStorage !== "undefined" ? localStorage : null;
+      if (!st || typeof st.getItem !== "function" || typeof st.setItem !== "function") return null;
+      return st;
+    } catch {
+      return null;
+    }
+  }
+  function resolveBroadcastChannelCtor2() {
+    try {
+      const winCtor = typeof window !== "undefined" ? window.BroadcastChannel : void 0;
+      if (typeof winCtor === "function") return winCtor;
+      const hasHttpLocation = typeof location !== "undefined" && typeof location?.href === "string" && /^https?:/i.test(location.href);
+      if (hasHttpLocation && typeof BroadcastChannel === "function") {
+        return BroadcastChannel;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+  function sanitizeCrossTabRecord(raw2, nowMs = Date.now()) {
+    if (!raw2 || typeof raw2 !== "object") return null;
+    const r3 = raw2;
+    const convId = normalizeConversationId(typeof r3.convId === "string" ? r3.convId : null);
+    if (!convId || convId === "home") return null;
+    if (!isValidResolvedStatus(r3.state) || !isValidAuthority(r3.authority)) return null;
+    if (typeof r3.sourceTabId !== "string" || !r3.sourceTabId) return null;
+    if (typeof r3.seq !== "number" || !Number.isFinite(r3.seq)) return null;
+    if (typeof r3.updatedAt !== "number" || !Number.isFinite(r3.updatedAt) || r3.updatedAt > nowMs + MAX_FUTURE_SKEW_MS) {
+      return null;
+    }
+    if (typeof r3.leaseUntil !== "number" || !Number.isFinite(r3.leaseUntil) || r3.leaseUntil <= nowMs) {
+      return null;
+    }
+    const actionShieldUntil = typeof r3.actionShieldUntil === "number" && Number.isFinite(r3.actionShieldUntil) && r3.actionShieldUntil > 0 ? Math.min(r3.actionShieldUntil, nowMs + MAX_FUTURE_SKEW_MS) : void 0;
+    const readAt = typeof r3.readAt === "number" && Number.isFinite(r3.readAt) && r3.readAt > 0 ? Math.min(r3.readAt, nowMs + MAX_FUTURE_SKEW_MS) : void 0;
+    return {
+      convId,
+      state: r3.state,
+      unread: Boolean(r3.unread),
+      authority: r3.authority,
+      ...r3.awaitingSynthesis === true ? { awaitingSynthesis: true } : {},
+      ...actionShieldUntil !== void 0 ? { actionShieldUntil } : {},
+      ...readAt !== void 0 ? { readAt } : {},
+      sourceTabId: r3.sourceTabId,
+      seq: r3.seq,
+      updatedAt: r3.updatedAt,
+      leaseUntil: r3.leaseUntil
+    };
+  }
+  function stripTransientFieldsForWire(rec) {
+    if (!rec.hydratedAtBoot) return rec;
+    const { hydratedAtBoot: _omit, ...rest } = rec;
+    return rest;
+  }
+  function shouldAcceptCrossTabRecord(prev, next, nowMs = Date.now()) {
+    if (next.leaseUntil <= nowMs || next.updatedAt > nowMs + MAX_FUTURE_SKEW_MS) return false;
+    if (!prev || prev.leaseUntil <= nowMs) return true;
+    if (next.state === "done" && next.unread && typeof prev.readAt === "number" && prev.readAt > 0 && next.updatedAt <= prev.readAt + 250) {
+      return false;
+    }
+    if (prev.sourceTabId === next.sourceTabId) {
+      if (next.seq !== prev.seq) return next.seq > prev.seq;
+      return next.updatedAt >= prev.updatedAt;
+    }
+    const prevRank = authorityRank(prev.authority);
+    const nextRank = authorityRank(next.authority);
+    const prevShieldUntil = Math.max(
+      prev.actionShieldUntil ?? 0,
+      prev.updatedAt + FOREGROUND_AUTHORITY_SHIELD_MS
+    );
+    if (prevRank > nextRank && next.authority === "relay" && next.updatedAt < prevShieldUntil) {
+      return false;
+    }
+    if (nextRank > prevRank && prev.updatedAt - next.updatedAt < FOREGROUND_AUTHORITY_SHIELD_MS) {
+      return true;
+    }
+    if (Math.abs(next.updatedAt - prev.updatedAt) <= 350 && nextRank !== prevRank) {
+      return nextRank > prevRank;
+    }
+    return next.updatedAt >= prev.updatedAt;
+  }
+  function isCrossTabRecordEligibleAgainstServer(rec, opts) {
+    if (!rec) return false;
+    const nowMs = opts.nowMs ?? Date.now();
+    if (rec.leaseUntil <= nowMs) return false;
+    if (rec.state === "live") return true;
+    if (opts.hasPrevServerSample) return true;
+    if (!rec.hydratedAtBoot && rec.updatedAt >= opts.tabBootAt - 500) return true;
+    if ((rec.actionShieldUntil ?? 0) > nowMs) return true;
+    return opts.tabBootAt - rec.updatedAt <= BOOT_RESTING_OVERRIDE_MAX_AGE_MS;
+  }
+  var activeBusInstances = /* @__PURE__ */ new Set();
+  function readCrossTabConvStatusSnapshot(convId, nowMs = Date.now()) {
+    const norm3 = normalizeConversationId(convId);
+    if (!norm3 || norm3 === "home") return null;
+    for (const bus of activeBusInstances) {
+      const hit = bus.get(norm3, nowMs);
+      if (hit) return hit;
+    }
+    const st = resolveLocalStorage2();
+    if (!st) return null;
+    try {
+      const raw2 = st.getItem(CHAT_STATUS_XTAB_STORAGE_KEY);
+      if (!raw2) return null;
+      const parsed = JSON.parse(raw2);
+      if (!Array.isArray(parsed)) return null;
+      let best;
+      for (const item of parsed) {
+        const clean = sanitizeCrossTabRecord(item, nowMs);
+        if (!clean || clean.convId !== norm3) continue;
+        if (shouldAcceptCrossTabRecord(best, clean, nowMs)) {
+          best = clean;
+        }
+      }
+      return best ?? null;
+    } catch {
+      return null;
+    }
+  }
+  function createCrossTabChatStatusBus(opts) {
+    const tabId = opts.tabId ?? createMultiTabId();
+    const bootedAt = opts.bootedAt ?? Date.now();
+    const channelName = opts.channelName ?? CHAT_STATUS_XTAB_CHANNEL;
+    const records2 = /* @__PURE__ */ new Map();
+    const seenMsgIds = /* @__PURE__ */ new Set();
+    let bc = null;
+    let closed = false;
+    let seq4 = 0;
+    const mergeReadWatermark = (prev, next) => {
+      const prevReadAt = prev?.readAt ?? 0;
+      const nextReadAt = next.readAt ?? 0;
+      const maxReadAt = Math.max(prevReadAt, nextReadAt);
+      if (maxReadAt > 0 && maxReadAt !== next.readAt) {
+        return { ...next, readAt: maxReadAt };
+      }
+      return next;
+    };
+    const rememberMsgId = (id) => {
+      if (seenMsgIds.has(id)) return false;
+      if (seenMsgIds.size >= MAX_SEEN_MSG_IDS) {
+        const oldest = seenMsgIds.values().next().value;
+        if (oldest !== void 0) seenMsgIds.delete(oldest);
+      }
+      seenMsgIds.add(id);
+      return true;
+    };
+    const readStoredSnapshot = (nowMs = Date.now()) => {
+      const st = resolveLocalStorage2();
+      if (!st) return [];
+      try {
+        const raw2 = st.getItem(CHAT_STATUS_XTAB_STORAGE_KEY);
+        if (!raw2) return [];
+        const parsed = JSON.parse(raw2);
+        if (!Array.isArray(parsed)) return [];
+        const out = [];
+        for (const item of parsed) {
+          const clean = sanitizeCrossTabRecord(item, nowMs);
+          if (clean) out.push(clean);
+        }
+        return out;
+      } catch {
+        return [];
+      }
+    };
+    const persistSnapshot = (upserts, nowMs = Date.now()) => {
+      const st = resolveLocalStorage2();
+      if (!st) return;
+      try {
+        const merged = /* @__PURE__ */ new Map();
+        for (const item of readStoredSnapshot(nowMs)) {
+          merged.set(item.convId, item);
+        }
+        for (const [k4, v3] of records2) {
+          if (v3.leaseUntil <= nowMs) continue;
+          const cur = merged.get(k4);
+          const cleanV = stripTransientFieldsForWire(v3);
+          if (shouldAcceptCrossTabRecord(cur, cleanV, nowMs)) {
+            merged.set(k4, mergeReadWatermark(cur, cleanV));
+          } else if (cur && shouldAcceptCrossTabRecord(cleanV, cur, nowMs)) {
+            records2.set(k4, mergeReadWatermark(v3, cur));
+          }
+        }
+        for (const up of upserts) {
+          if (up.leaseUntil <= nowMs) continue;
+          const cur = merged.get(up.convId);
+          const cleanUp = stripTransientFieldsForWire(up);
+          if (shouldAcceptCrossTabRecord(cur, cleanUp, nowMs)) {
+            merged.set(up.convId, mergeReadWatermark(cur, cleanUp));
+          }
+        }
+        const sorted = [...merged.values()].filter((r3) => r3.leaseUntil > nowMs).sort((a3, b3) => a3.updatedAt - b3.updatedAt).slice(-MAX_STORED_CONVERSATIONS);
+        if (sorted.length === 0) {
+          st.removeItem(CHAT_STATUS_XTAB_STORAGE_KEY);
+        } else {
+          st.setItem(CHAT_STATUS_XTAB_STORAGE_KEY, JSON.stringify(sorted));
+        }
+      } catch {
+      }
+    };
+    const ingestRemoteRecords = (incomingList, nowMs = Date.now()) => {
+      if (closed || opts.signal?.aborted) return;
+      const accepted = [];
+      for (const rawItem of incomingList) {
+        const next = sanitizeCrossTabRecord(rawItem, nowMs);
+        if (!next || next.sourceTabId === tabId) continue;
+        const prev = records2.get(next.convId);
+        if (shouldAcceptCrossTabRecord(prev, next, nowMs)) {
+          const merged = mergeReadWatermark(prev, next);
+          records2.set(next.convId, merged);
+          accepted.push(merged);
+        }
+      }
+      if (accepted.length > 0) {
+        try {
+          opts.onRemoteUpdate?.(accepted);
+        } catch {
+        }
+      }
+    };
+    const handleRawEnvelope = (raw2) => {
+      if (closed || opts.signal?.aborted) return;
+      let parsed = null;
+      try {
+        if (typeof raw2 === "string") {
+          parsed = JSON.parse(raw2);
+        } else if (raw2 && typeof raw2 === "object") {
+          parsed = raw2;
+        }
+      } catch {
+        return;
+      }
+      if (!parsed || parsed.v !== 1 || parsed.type !== "cls:upsert" || typeof parsed.msgId !== "string" || typeof parsed.sourceTabId !== "string" || parsed.sourceTabId === tabId || !Array.isArray(parsed.records)) {
+        return;
+      }
+      if (!rememberMsgId(parsed.msgId)) return;
+      ingestRemoteRecords(parsed.records);
+    };
+    const openBc = () => {
+      if (closed || opts.signal?.aborted || bc) return;
+      const Ctor = resolveBroadcastChannelCtor2();
+      if (!Ctor) return;
+      try {
+        const ch = new Ctor(channelName);
+        ch.unref?.();
+        ch.onmessage = (ev) => handleRawEnvelope(ev?.data);
+        bc = ch;
+      } catch {
+        bc = null;
+      }
+    };
+    const closeBc = () => {
+      if (!bc) return;
+      try {
+        bc.onmessage = null;
+        bc.close();
+      } catch {
+      }
+      bc = null;
+    };
+    for (const item of readStoredSnapshot(bootedAt)) {
+      const prev = records2.get(item.convId);
+      if (shouldAcceptCrossTabRecord(prev, item, bootedAt)) {
+        records2.set(item.convId, mergeReadWatermark(prev, { ...item, hydratedAtBoot: true }));
+      }
+    }
+    openBc();
+    const onStorage = (ev) => {
+      if (closed || opts.signal?.aborted) return;
+      if (ev?.key === CHAT_STATUS_XTAB_MSG_STORAGE_KEY && ev.newValue) {
+        handleRawEnvelope(ev.newValue);
+        return;
+      }
+      if (ev?.key === CHAT_STATUS_XTAB_STORAGE_KEY && ev.newValue) {
+        try {
+          const parsed = JSON.parse(ev.newValue);
+          if (Array.isArray(parsed)) ingestRemoteRecords(parsed);
+        } catch {
+        }
+      }
+    };
+    const onPageHide = () => closeBc();
+    const onPageShow = (ev) => {
+      if (closed || opts.signal?.aborted) return;
+      if (ev?.persisted || !bc) openBc();
+      ingestRemoteRecords(readStoredSnapshot());
+    };
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      try {
+        window.addEventListener("storage", onStorage);
+        window.addEventListener("pagehide", onPageHide);
+        window.addEventListener("pageshow", onPageShow);
+      } catch {
+      }
+    }
+    const sendRecords = (batch, nowMs) => {
+      if (batch.length === 0 || closed || opts.signal?.aborted) return;
+      const wireBatch = batch.map(stripTransientFieldsForWire);
+      persistSnapshot(wireBatch, nowMs);
+      const env = {
+        v: 1,
+        msgId: `${tabId}:${++seq4}:${nowMs.toString(36)}`,
+        type: "cls:upsert",
+        sourceTabId: tabId,
+        records: wireBatch
+      };
+      rememberMsgId(env.msgId);
+      let serialized = "";
+      try {
+        serialized = JSON.stringify(env);
+      } catch {
+        return;
+      }
+      let sentOverBc = false;
+      if (!bc) openBc();
+      if (bc) {
+        try {
+          bc.postMessage(serialized);
+          sentOverBc = true;
+        } catch {
+          closeBc();
+        }
+      }
+      const st = resolveLocalStorage2();
+      if (st && (!sentOverBc || typeof window !== "undefined")) {
+        try {
+          st.setItem(CHAT_STATUS_XTAB_MSG_STORAGE_KEY, serialized);
+        } catch {
+        }
+      }
+    };
+    let busInstance = null;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      if (busInstance) activeBusInstances.delete(busInstance);
+      closeBc();
+      if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+        try {
+          window.removeEventListener("storage", onStorage);
+          window.removeEventListener("pagehide", onPageHide);
+          window.removeEventListener("pageshow", onPageShow);
+        } catch {
+        }
+      }
+      seenMsgIds.clear();
+    };
+    if (typeof opts.signal?.addEventListener === "function") {
+      try {
+        opts.signal.addEventListener("abort", close, { once: true });
+      } catch {
+      }
+    }
+    busInstance = {
+      tabId,
+      bootedAt,
+      get(convId, nowMs = Date.now()) {
+        const k4 = normalizeConversationId(convId);
+        if (!k4 || k4 === "home") return null;
+        const rec = records2.get(k4);
+        if (!rec) return null;
+        if (rec.leaseUntil <= nowMs) {
+          records2.delete(k4);
+          try {
+            opts.onLeaseExpired?.([rec]);
+          } catch {
+          }
+          return null;
+        }
+        return rec;
+      },
+      getAll(nowMs = Date.now()) {
+        const out = [];
+        const expired = [];
+        for (const [k4, rec] of records2) {
+          if (rec.leaseUntil <= nowMs) {
+            records2.delete(k4);
+            expired.push(rec);
+          } else {
+            out.push(rec);
+          }
+        }
+        if (expired.length > 0) {
+          try {
+            opts.onLeaseExpired?.(expired);
+          } catch {
+          }
+        }
+        return out;
+      },
+      publish(input) {
+        if (closed || opts.signal?.aborted) return null;
+        const convId = normalizeConversationId(input.convId);
+        if (!convId || convId === "home") return null;
+        const nowMs = input.nowMs ?? Date.now();
+        const unread = input.unread ?? input.state === "done";
+        const awaitingSynthesis = input.state === "live" && input.awaitingSynthesis === true;
+        const prev = records2.get(convId);
+        const isActionTransition = input.actionTransition === true || input.authority === "foreground" && (prev && prev.state === "flag" && input.state === "live" || prev && prev.state === "done" && input.state === "idle" && !unread);
+        if (!input.force && !isActionTransition && prev && prev.leaseUntil > nowMs && prev.state === input.state && prev.unread === unread && Boolean(prev.awaitingSynthesis) === awaitingSynthesis && (prev.sourceTabId === tabId || authorityRank(prev.authority) >= authorityRank(input.authority))) {
+          if (input.state !== "live" || prev.sourceTabId !== tabId || nowMs - prev.updatedAt < LIVE_STATUS_HEARTBEAT_MS - 250) {
+            return prev;
+          }
+        }
+        const nextActionShieldUntil = isActionTransition ? nowMs + ACTION_TRANSITION_SHIELD_MS : prev && (prev.actionShieldUntil ?? 0) > nowMs && prev.state === input.state ? prev.actionShieldUntil : void 0;
+        const nextReadAt = input.markRead || input.state === "idle" && !unread && input.authority === "foreground" ? Math.max(nowMs, prev?.readAt ?? 0) : prev?.readAt;
+        const next = {
+          convId,
+          state: input.state,
+          unread,
+          authority: input.authority,
+          ...awaitingSynthesis ? { awaitingSynthesis: true } : {},
+          ...nextActionShieldUntil !== void 0 ? { actionShieldUntil: nextActionShieldUntil } : {},
+          ...nextReadAt !== void 0 && nextReadAt > 0 ? { readAt: nextReadAt } : {},
+          sourceTabId: tabId,
+          seq: ++seq4,
+          updatedAt: nowMs,
+          leaseUntil: nowMs + (input.state === "live" ? LIVE_STATUS_LEASE_MS : RESTING_STATUS_TTL_MS)
+        };
+        if (prev && prev.leaseUntil > nowMs && !shouldAcceptCrossTabRecord(prev, next, nowMs)) {
+          return prev;
+        }
+        const merged = mergeReadWatermark(prev, next);
+        records2.set(convId, merged);
+        sendRecords([merged], nowMs);
+        return merged;
+      },
+      heartbeatLive(items, nowMs = Date.now()) {
+        if (closed || opts.signal?.aborted || items.length === 0) return [];
+        const renewed = [];
+        for (const item of items) {
+          const convId = normalizeConversationId(item.convId);
+          if (!convId || convId === "home") continue;
+          const prev = records2.get(convId);
+          const awaitingSynthesis = item.awaitingSynthesis === true;
+          if (prev && prev.sourceTabId === tabId && prev.state === "live" && Boolean(prev.awaitingSynthesis) === awaitingSynthesis && prev.leaseUntil > nowMs && nowMs - prev.updatedAt < LIVE_STATUS_HEARTBEAT_MS - 250) {
+            continue;
+          }
+          const next = {
+            convId,
+            state: "live",
+            unread: false,
+            authority: item.authority,
+            ...awaitingSynthesis ? { awaitingSynthesis: true } : {},
+            ...prev && (prev.actionShieldUntil ?? 0) > nowMs ? { actionShieldUntil: prev.actionShieldUntil } : {},
+            ...prev?.readAt ? { readAt: prev.readAt } : {},
+            sourceTabId: tabId,
+            seq: ++seq4,
+            updatedAt: nowMs,
+            leaseUntil: nowMs + LIVE_STATUS_LEASE_MS
+          };
+          if (prev && prev.leaseUntil > nowMs && !shouldAcceptCrossTabRecord(prev, next, nowMs)) {
+            continue;
+          }
+          const merged = mergeReadWatermark(prev, next);
+          records2.set(convId, merged);
+          renewed.push(merged);
+        }
+        if (renewed.length > 0) {
+          sendRecords(renewed, nowMs);
+        }
+        return renewed;
+      },
+      pruneExpired(nowMs = Date.now()) {
+        const expired = [];
+        for (const [k4, rec] of records2) {
+          if (rec.leaseUntil <= nowMs) {
+            records2.delete(k4);
+            expired.push(rec);
+          }
+        }
+        if (expired.length > 0) {
+          try {
+            opts.onLeaseExpired?.(expired);
+          } catch {
+          }
+        }
+        return expired.map((e3) => e3.convId);
+      },
+      close
+    };
+    activeBusInstances.add(busInstance);
+    return busInstance;
   }
 
   var EXPLICIT_QUOTE_BANNER_SEL = "[data-testid='composer-quote-banner'], [data-test-id='composer-quote-banner']";
@@ -13887,12 +14778,13 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
         const lastResp = responses[responses.length - 1] ?? null;
         let entry = subagentWorkflowByConv.get(wKey) ?? null;
         if (rawSubagentsRunning) {
-          if (!entry || entry.completedSeenAt > 0 && lastResp && entry.launchRespEl && lastResp !== entry.launchRespEl) {
+          if (!entry || entry.completedSeenAt > 0 && !entry.awaitingSynthesis && lastResp && entry.launchRespEl && lastResp !== entry.launchRespEl) {
             entry = {
               sawRunning: true,
               launchRespEl: lastResp,
               launchRespId: lastResp ? responseId(lastResp) : null,
               launchModelCount: responses.length,
+              absorbedModelCount: responses.length,
               lastRunningAt: nowMs,
               completedSeenAt: 0,
               bodyLenAtComplete: 0,
@@ -13907,9 +14799,16 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
             entry.awaitingSynthesis = true;
             entry.holdReleasedEmitted = false;
             if (!entry.launchRespEl || !entry.launchRespEl.isConnected) {
-              entry.launchRespEl = lastResp;
-              entry.launchRespId = lastResp ? responseId(lastResp) : entry.launchRespId;
-              if (responses.length > 0) entry.launchModelCount = responses.length;
+              const launchIdx = Math.max(0, Math.min(responses.length - 1, (entry.launchModelCount || 1) - 1));
+              const reboundLaunch = responses[launchIdx] ?? lastResp;
+              entry.launchRespEl = reboundLaunch;
+              entry.launchRespId = reboundLaunch ? responseId(reboundLaunch) : entry.launchRespId;
+              if (entry.launchModelCount <= 0 && responses.length > 0) {
+                entry.launchModelCount = responses.length;
+              }
+            }
+            if (responses.length > entry.absorbedModelCount && lastResp && isSubagentIntermediateWakeupResponse(lastResp, { inSubagentExchange: true })) {
+              entry.absorbedModelCount = responses.length;
             }
           }
           return entry;
@@ -13928,6 +14827,7 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
               launchRespEl: lastResp,
               launchRespId: responseId(lastResp),
               launchModelCount: responses.length,
+              absorbedModelCount: responses.length,
               lastRunningAt: nowMs,
               completedSeenAt: nowMs,
               bodyLenAtComplete: messageText(lastResp, "model").trim().length,
@@ -13948,21 +14848,36 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
             subagentWorkflowByConv.delete(wKey);
             return null;
           }
+          if (responses.length > entry.absorbedModelCount && isSubagentIntermediateWakeupResponse(lastResp, { inSubagentExchange: true })) {
+            entry.absorbedModelCount = responses.length;
+            entry.lastRunningAt = nowMs;
+            return entry;
+          }
+          const launchIdx = Math.max(0, Math.min(responses.length - 1, (entry.launchModelCount || 1) - 1));
+          const launchSlotResp = responses[launchIdx] ?? null;
           const hasCompletedBannerOnLast = responseHasCompletedSubagentsBanner(lastResp, SEL.conversationTurn);
-          if (entry.completedSeenAt === 0 && (hasCompletedBannerOnLast || entry.sawRunning && nowMs - entry.lastRunningAt >= 250)) {
+          const hasCompletedBannerOnLaunchSlot = Boolean(
+            launchSlotResp && responseHasCompletedSubagentsBanner(launchSlotResp, SEL.conversationTurn)
+          );
+          if (entry.completedSeenAt === 0 && (hasCompletedBannerOnLast || hasCompletedBannerOnLaunchSlot || entry.sawRunning && nowMs - entry.lastRunningAt >= 250)) {
             entry.completedSeenAt = nowMs;
-            entry.bodyLenAtComplete = lastText.trim().length;
+            const anchorEl = entry.launchRespEl && entry.launchRespEl.isConnected ? entry.launchRespEl : launchSlotResp ?? lastResp;
+            entry.bodyLenAtComplete = messageText(anchorEl, "model").trim().length;
           }
           const curRespId = responseId(lastResp);
+          const isSameLaunchNode = !!entry.launchRespEl?.isConnected && lastResp === entry.launchRespEl || entry.launchModelCount > 0 && responses.length === entry.launchModelCount && hasCompletedBannerOnLast;
           const curBodyLen = lastText.trim().length;
-          const grewSubstantialInPlace = entry.completedSeenAt > 0 && (entry.bodyLenAtComplete > 0 && curBodyLen >= entry.bodyLenAtComplete + 60 || entry.bodyLenAtComplete === 0 && !hasCompletedBannerOnLast && responseHasSubstantiveBody(lastResp));
-          if (entry.launchModelCount > 0 && responses.length === entry.launchModelCount && hasCompletedBannerOnLast && !grewSubstantialInPlace) {
-            entry.launchRespEl = lastResp;
-            if (curRespId) entry.launchRespId = curRespId;
+          const grewSubstantialInPlace = isSameLaunchNode && entry.completedSeenAt > 0 && (entry.bodyLenAtComplete > 0 && curBodyLen >= entry.bodyLenAtComplete + 60 || entry.bodyLenAtComplete === 0 && !hasCompletedBannerOnLast && responseHasSubstantiveBody(lastResp));
+          if (entry.launchModelCount > 0 && launchSlotResp && hasCompletedBannerOnLaunchSlot && !(launchSlotResp === lastResp && grewSubstantialInPlace)) {
+            entry.launchRespEl = launchSlotResp;
+            const slotId = responseId(launchSlotResp);
+            if (slotId) entry.launchRespId = slotId;
+            if (sawSubagentsInTurn) subagentLaunchResp = launchSlotResp;
           }
-          const isNewSynthesisTurn = entry.launchModelCount > 0 && responses.length > entry.launchModelCount || !hasCompletedBannerOnLast && (!!entry.launchRespEl?.isConnected && lastResp !== entry.launchRespEl || !!entry.launchRespId && !!curRespId && curRespId !== entry.launchRespId);
+          const effectiveFloor = Math.max(entry.launchModelCount, entry.absorbedModelCount);
+          const isNewSynthesisTurn = !isSubagentIntermediateWakeupResponse(lastResp, { inSubagentExchange: true }) && (effectiveFloor > 0 && responses.length > effectiveFloor || effectiveFloor === 0 && !hasCompletedBannerOnLast && (!!entry.launchRespEl?.isConnected && lastResp !== entry.launchRespEl || !!entry.launchRespId && !!curRespId && curRespId !== entry.launchRespId));
           if ((isNewSynthesisTurn || grewSubstantialInPlace) && !rawActive) {
-            const synthesisHasFinal = responseIsTrulyFinalized(
+            const synthesisHasFinal = responseHasSubstantiveBody(lastResp) && responseIsTrulyFinalized(
               lastResp,
               SEL.responseActions,
               SEL.error,
@@ -14011,10 +14926,14 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
         const completedAwaiting = !subagentsRunning && hasCompletedSubagentsAwaitingReply(document, {
           modelSel: SEL.modelResponse,
           turnSel: SEL.conversationTurn,
+          userSel: SEL.userQuery,
+          hasPromptContent: hasUserPromptContent,
           actionsSel: SEL.responseActions,
           errorSel: SEL.error,
-          subagentLaunchResp,
+          subagentLaunchResp: activeWfEntry?.launchRespEl?.isConnected ? activeWfEntry.launchRespEl : subagentLaunchResp,
           launchModelCount: activeWfEntry?.launchModelCount ?? 0,
+          absorbedModelCount: activeWfEntry?.absorbedModelCount ?? 0,
+          awaitingSynthesis: Boolean(activeWfEntry?.awaitingSynthesis),
           recentTransition: recentSubagentTransition,
           rowHasNativeSpinner: effectiveRowSpinnerForSubagents,
           completedSeenAt: subagentCompletedSeenAt || void 0,
@@ -14095,7 +15014,8 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
         const anchor = entry.completedSeenAt > 0 ? entry.completedSeenAt : entry.lastRunningAt;
         const allSynthResponses = qa(SEL.modelResponse);
         const curTailForSynth = allSynthResponses[allSynthResponses.length - 1] ?? null;
-        const tailStillOnLaunchTurn = !!curTailForSynth && (curTailForSynth === entry.launchRespEl || entry.launchModelCount > 0 && allSynthResponses.length <= entry.launchModelCount && responseHasCompletedSubagentsBanner(curTailForSynth, SEL.conversationTurn));
+        const effectiveFloorForSynth = Math.max(entry.launchModelCount, entry.absorbedModelCount);
+        const tailStillOnLaunchTurn = !!curTailForSynth && (curTailForSynth === entry.launchRespEl || isSubagentIntermediateWakeupResponse(curTailForSynth, { inSubagentExchange: true }) || effectiveFloorForSynth > 0 && allSynthResponses.length <= effectiveFloorForSynth);
         const curTailFinalizedForSynth = !!curTailForSynth && !tailStillOnLaunchTurn && responseIsTrulyFinalized(curTailForSynth, SEL.responseActions, SEL.error, SEL.conversationTurn);
         const activeRowSpinner = !curTailFinalizedForSynth && !!route.conversationId && rowShowsGeneratingActivity(findConversationRow(route.conversationId), route.conversationId);
         const relayRunning = activeRowSpinner || !!route.conversationId && readRelayConversationState(findConversationRow(route.conversationId), route.conversationId) === "running" || Boolean(
@@ -14401,6 +15321,15 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
         const nowTurnEnd = Date.now();
         const curWKey = unsettledKeyOf(route.conversationId);
         const targetResp = targetRespOverride ?? lastReplyTurnRespEl ?? qa(SEL.modelResponse).pop() ?? null;
+        const inSubagentHold = Boolean(subagentWorkflowByConv.get(curWKey)?.awaitingSynthesis) || sawSubagentsInTurn;
+        if (targetResp && isSubagentIntermediateWakeupResponse(targetResp, { inSubagentExchange: inSubagentHold })) {
+          if (!targetResp || unfinalizedReplyRespEl === targetResp) {
+            unfinalizedReplyRespEl = null;
+            unfinalizedReplyMeta = null;
+          }
+          replyTurnStartedAt = 0;
+          return;
+        }
         const targetFt = targetResp ? readIslandTurnFiberActivity(targetResp) : null;
         const validFallbackGenStart = generatingSince > 0 && !(typeof targetFt?.timestampMs === "number" && targetFt.timestampMs > 0 && targetFt.timestampMs - generatingSince > 15e3) ? generatingSince : 0;
         const elemStart = targetResp && targetResp !== preSendTailRespEl ? replyElementStartedAt.get(targetResp) : void 0;
@@ -14549,7 +15478,14 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
             emitReplyTurnEndNow(endedRespSnapshot);
           }, 260);
         } else if (!replyStreaming && replyEndTimer === void 0 && unfinalizedReplyRespEl && unfinalizedReplyRespEl.isConnected && readIslandElementTurnSnapshot(unfinalizedReplyRespEl)?.isTerminal === true) {
-          emitReplyTurnEndNow(unfinalizedReplyRespEl);
+          const wfNow = subagentWorkflowByConv.get(curWKey);
+          const isAlreadyEmittedLaunchTurn = Boolean(wfNow?.awaitingSynthesis) && (unfinalizedReplyRespEl === wfNow?.launchRespEl || emittedReplyTurnRecords.get(curWKey)?.respEl === unfinalizedReplyRespEl);
+          if (isAlreadyEmittedLaunchTurn) {
+            unfinalizedReplyRespEl = null;
+            unfinalizedReplyMeta = null;
+          } else {
+            emitReplyTurnEndNow(unfinalizedReplyRespEl);
+          }
         }
         prevReplyStreaming = replyStreaming;
         if (prevRawActive && !rawActive) {
@@ -14762,10 +15698,14 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
         const armedCompletedAwaiting = hasCompletedSubagentsAwaitingReply(document, {
           modelSel: SEL.modelResponse,
           turnSel: SEL.conversationTurn,
+          userSel: SEL.userQuery,
+          hasPromptContent: hasUserPromptContent,
           actionsSel: SEL.responseActions,
           errorSel: SEL.error,
-          subagentLaunchResp,
+          subagentLaunchResp: armedWfEntry?.launchRespEl?.isConnected ? armedWfEntry.launchRespEl : subagentLaunchResp,
           launchModelCount: armedWfEntry?.launchModelCount ?? 0,
+          absorbedModelCount: armedWfEntry?.absorbedModelCount ?? 0,
+          awaitingSynthesis: Boolean(armedWfEntry?.awaitingSynthesis),
           recentTransition: sawSubagentsInTurn || lastSubagentsRunningAt > 0 && Date.now() - lastSubagentsRunningAt <= 2e4,
           rowHasNativeSpinner: armedRowSpinner,
           completedSeenAt: subagentCompletedSeenAt || void 0,
@@ -14858,7 +15798,7 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
         subagentCompletedResp = null;
         lastSubagentsRunningAt = 0;
         if (route.conversationId) startedAtByConv.delete(route.conversationId);
-        if (isRouteFlicker) return;
+        if (isRouteFlicker || isSubagentWaitSentinelText(lastText)) return;
         const uKey = unsettledKeyOf(route.conversationId);
         const hadFinalChrome = !!last2 && responseIsTrulyFinalized(last2, SEL.responseActions, SEL.error, SEL.conversationTurn);
         if (!hadFinalChrome && !error && !interrupted && generatingSince > 0) {
@@ -15429,11 +16369,14 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
           }
           const inFlight = hasInFlightFor(id);
           const row = findConversationRow(id);
+          const peerXtab = readCrossTabConvStatusSnapshot(id, now2);
+          const peerStillLive = Boolean(peerXtab && (peerXtab.state === "live" || peerXtab.awaitingSynthesis));
+          const holdingLocalSynth = isAwaitingSubagentSynthesis(id);
           const decision = evaluateAwayCompletion({
             entry: a3,
             now: now2,
-            inFlight,
-            rowHasNativeSpinner: rowShowsGeneratingActivity(row, id),
+            inFlight: inFlight || peerStillLive || holdingLocalSynth,
+            rowHasNativeSpinner: rowShowsGeneratingActivity(row, id) || peerStillLive,
             lastAnyData,
             lastAnyStart,
             confirmMs: CONFIRM_MS,
@@ -15443,6 +16386,11 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
           });
           if (decision === "wait") continue;
           away.delete(id);
+          if (decision === "emit" && peerXtab && peerXtab.authority === "foreground" && peerXtab.state === "idle" && !peerXtab.unread && typeof peerXtab.readAt === "number" && peerXtab.readAt >= a3.leftAt) {
+            startedAtByConv.delete(id);
+            workflowStartedAtByConv.delete(unsettledKeyOf(id));
+            continue;
+          }
           const wfKey = unsettledKeyOf(id);
           const startedAt = startedAtByConv.get(id);
           const wfStartedAt = workflowStartedAtByConv.get(wfKey) ?? lastWorkflowStartedAtByConv.get(wfKey) ?? startedAt;
@@ -16059,6 +17007,9 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
         const matchedAwayEntry = findAwayEntry(e3.conversationId);
         const isTrackedAway = !!matchedAwayEntry;
         if (!isTrackedAway && now2 - sentAt > 5e3 && !generating) return;
+        if (!isTrackedAway && e3.conversationId && route.conversationId && !sameConversationId(e3.conversationId, route.conversationId) && !(now2 - sentAt <= 8e3 && lastSentConvId && sameConversationId(e3.conversationId, lastSentConvId))) {
+          return;
+        }
         const rawId = e3.conversationId ?? route.conversationId ?? "new";
         const canonicalActive = rawId !== "new" && route.conversationId && sameConversationId(rawId, route.conversationId) ? route.conversationId : rawId;
         const awayKey = canonicalActive !== "new" ? [...away.keys()].find((k4) => sameConversationId(k4, canonicalActive)) ?? canonicalActive : "new";
@@ -33392,13 +34343,14 @@ ${body}` : quoted;
     if (!color) return false;
     const c3 = color.trim().toLowerCase();
     if (!c3) return false;
-    if (/^#(?:ea4335|d93025|f28b82|f2b8b5|ef4444|dc2626|e53935|f44336|ff5252)$/i.test(c3)) return true;
+    if (/^#(?:ea4335|d93025|f28b82|f2b8b5|ef4444|dc2626|e53935|f44336|ff5252|fa7b17|f9ab00|e37400|fb8c00|f57c00|ff6d00|ff9100)$/i.test(c3)) return true;
     const m3 = c3.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
     if (!m3) return false;
     const r3 = Number(m3[1]);
     const g5 = Number(m3[2]);
     const b3 = Number(m3[3]);
-    return r3 >= 180 && g5 <= 130 && b3 <= 130 && r3 - Math.max(g5, b3) >= 60;
+    if (r3 >= 180 && g5 <= 130 && b3 <= 130 && r3 - Math.max(g5, b3) >= 60) return true;
+    return r3 >= 185 && g5 >= 85 && g5 <= 180 && b3 <= 85 && r3 - b3 >= 110 && r3 - g5 >= 35;
   }
   function hasRedFlagTint(el) {
     try {
@@ -33610,7 +34562,9 @@ ${body}` : quoted;
       ${gemini.SEL.conversationRow}[data-ggpp-cls-has-menu="1"]${ROW_ENGAGED_PSEUDO_CSS} :is(remy-goal-status-badge, .hovered-trailing-content) .ggpp-cls { display: none !important; opacity: 0 !important; pointer-events: none !important; }
       [data-ggpp-cls-active="1"]:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [aria-busy='true'], [data-test-id*='spinner' i], [data-testid*='spinner' i], [data-test-id*='loading' i], [data-testid*='loading' i], [data-test-id*='progress' i], [data-testid*='progress' i], [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon)) .ggpp-cls { display: none !important; }
       [data-ggpp-cls-active="1"]:has([data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i]:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [aria-label*='旗']:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [data-testid*='unread' i], [aria-label*='未读']:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [aria-label*='未讀']:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)) .ggpp-cls:not([data-s="live"]) { display: none !important; }
-      [data-ggpp-cls-live="1"] :is([data-ggpp-cls-stale-flag="1"], [data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i], [aria-label*='旗'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [data-testid*='unread' i], [aria-label*='未读'], [aria-label*='未讀'], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)):not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']):not(button):not([role='button']):not([data-ggpp-cls-has-btn='1']):not([data-test-id='conversation-title']):not([data-testid='conversation-title']):not(a) { display: none !important; }
+      :is([data-ggpp-cls-live="1"], [data-ggpp-cls-xtab-no-flag="1"]) :is([data-ggpp-cls-stale-flag="1"], [data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i], [aria-label*='旗']):not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']):not(button):not([role='button']):not([data-ggpp-cls-has-btn='1']):not([data-test-id='conversation-title']):not([data-testid='conversation-title']):not(a),
+      :is([data-ggpp-cls-live="1"], [data-ggpp-cls-xtab-no-dot="1"]) :is([data-ggpp-cls-stale-dot="1"], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [data-testid*='unread' i], [aria-label*='未读'], [aria-label*='未讀'], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)):not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']):not(button):not([role='button']):not([data-ggpp-cls-has-btn='1']):not([data-test-id='conversation-title']):not([data-testid='conversation-title']):not(a),
+      [data-ggpp-cls-xtab-no-spinner="1"] :is([data-ggpp-cls-stale-spinner="1"], circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [aria-busy='true'], [data-test-id*='spinner' i], [data-testid*='spinner' i], [data-test-id*='loading' i], [data-testid*='loading' i], [data-test-id*='progress' i], [data-testid*='progress' i], [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon)):not(.ggpp-cls):not(.ggpp-cls-icon):not(button):not(a) { display: none !important; }
     `);
       const createNativeProgressIcon = () => {
         const el = document.createElement("span");
@@ -33647,6 +34601,98 @@ ${body}` : quoted;
       const staticChromeCache = /* @__PURE__ */ new WeakMap();
       const rowFiberEnvCache = /* @__PURE__ */ new WeakMap();
       let lastRelayEnv = null;
+      const patchedRelayByConv = /* @__PURE__ */ new Map();
+      const lastServerRelayByConv = /* @__PURE__ */ new Map();
+      const relayConversationStateForResolved = (st) => {
+        if (st === "live") return "CLIENT_CONVERSATION_STATE_RUNNING";
+        if (st === "flag") return "CLIENT_CONVERSATION_STATE_WAITING_FOR_USER";
+        if (st === "error") return "CLIENT_CONVERSATION_STATE_FAILED";
+        if (st === "done") return "CLIENT_CONVERSATION_STATE_COMPLETED";
+        return "CLIENT_CONVERSATION_STATE_IDLE";
+      };
+      const syncRelayRecordFromCrossTab = (normId, xtab, rowHint) => {
+        if (!normId || normId === "home") return false;
+        if (!lastRelayEnv && rowHint) {
+          readIslandRowRelayState(rowHint);
+        }
+        if (!lastRelayEnv) {
+          for (const r3 of gemini.qa(gemini.SEL.conversationRow)) {
+            readIslandRowRelayState(r3);
+            if (lastRelayEnv) break;
+          }
+        }
+        const env = lastRelayEnv;
+        if (!env) return false;
+        const targetState = relayConversationStateForResolved(xtab.state);
+        const targetUnreadCount = xtab.unread ? "1" : "0";
+        const shouldTouchUnread = !xtab.unread || xtab.state === "done";
+        try {
+          const source = env.getStore?.()?.getSource?.();
+          const recKeyC = `client:assistant_lamda_ClientConversation:c_${normId}`;
+          const recKeyBare = `client:assistant_lamda_ClientConversation:${normId}`;
+          const rec = source?.get?.(recKeyC) ?? source?.get?.(recKeyBare) ?? source?.get?.(`c_${normId}`) ?? source?.get?.(normId) ?? null;
+          if (!rec || typeof rec !== "object") return false;
+          const curState = rec.conversationState ?? rec.clientConversationState ?? null;
+          const curPending = rec.clientIsPending === true;
+          const uMeta = rec.unreadMetadata;
+          const uRec = uMeta && typeof uMeta === "object" && typeof uMeta.__ref === "string" && source ? source.get?.(uMeta.__ref) : uMeta;
+          const curUnreadNum = Number(uRec?.unreadTurnCount ?? uRec?.unreadCount ?? (rec.isUnread ? 1 : 0)) || 0;
+          const unreadNeedsSync = shouldTouchUnread && (xtab.unread ? curUnreadNum <= 0 : curUnreadNum > 0 || rec.isUnread === true);
+          const pendingNeedsClear = xtab.state !== "live" && curPending;
+          if (curState === targetState && !unreadNeedsSync && !pendingNeedsClear) {
+            patchedRelayByConv.set(normId, {
+              conversationState: targetState,
+              unreadTurnCount: shouldTouchUnread ? targetUnreadCount : null,
+              state: xtab.state,
+              updatedAt: xtab.updatedAt
+            });
+            return false;
+          }
+          const pageWin = getPageWindow2();
+          let committed = false;
+          if (typeof env.commitUpdate === "function") {
+            env.commitUpdate(
+              toPageCallback((store) => {
+                const r3 = store.get?.(recKeyC) ?? store.get?.(recKeyBare) ?? store.get?.(`c_${normId}`) ?? store.get?.(normId);
+                if (!r3) return;
+                committed = true;
+                r3.setValue?.(targetState, "conversationState");
+                if (xtab.state !== "live" && r3.getValue?.("clientIsPending") === true) {
+                  r3.setValue?.(false, "clientIsPending");
+                }
+                if (shouldTouchUnread) {
+                  const um = r3.getLinkedRecord?.("unreadMetadata") ?? (xtab.unread ? r3.getOrCreateLinkedRecord?.("unreadMetadata", "assistant_lamda_UnreadMetadata") : null);
+                  const prevVal = um?.getValue?.("unreadTurnCount");
+                  const typedUnread = typeof prevVal === "number" ? xtab.unread ? 1 : 0 : targetUnreadCount;
+                  um?.setValue?.(typedUnread, "unreadTurnCount");
+                }
+              }, pageWin)
+            );
+          } else {
+            committed = true;
+            rec.conversationState = targetState;
+            if (xtab.state !== "live" && rec.clientIsPending === true) rec.clientIsPending = false;
+            if (shouldTouchUnread) {
+              rec.isUnread = xtab.unread;
+              if (uRec && typeof uRec === "object") {
+                uRec.unreadTurnCount = typeof uRec.unreadTurnCount === "number" ? xtab.unread ? 1 : 0 : targetUnreadCount;
+              } else if (xtab.unread) {
+                rec.unreadMetadata = { unreadTurnCount: targetUnreadCount };
+              }
+            }
+          }
+          if (!committed) return false;
+          patchedRelayByConv.set(normId, {
+            conversationState: targetState,
+            unreadTurnCount: shouldTouchUnread ? targetUnreadCount : null,
+            state: xtab.state,
+            updatedAt: xtab.updatedAt
+          });
+          return true;
+        } catch {
+          return false;
+        }
+      };
       const classifyRelayConversationRecord = (rec, source, isPendingProp = false) => {
         if (!rec || typeof rec !== "object") return isPendingProp ? "running" : null;
         const state3 = rec.conversationState ?? rec.clientConversationState;
@@ -34213,6 +35259,7 @@ ${body}` : quoted;
                   pageWin
                 )
               );
+              publishCrossTabStatus(normId, nextUnread ? "done" : "idle", "foreground", nextUnread, true);
               schedulePaint();
               return;
             } catch {
@@ -34235,6 +35282,11 @@ ${body}` : quoted;
           } catch {
             if (rec && typeof rec === "object") rec.isUnread = nextUnread;
           }
+          publishCrossTabStatus(normId, nextUnread ? "done" : "idle", "foreground", nextUnread, {
+            force: true,
+            actionTransition: true,
+            markRead: !nextUnread
+          });
           schedulePaint();
         };
         const sbCheck = row.querySelector?.(".ggpp-sb-check");
@@ -34555,14 +35607,294 @@ ${body}` : quoted;
           dismissConcealedRowBadgeTooltip(row);
         }
       };
+      const resolveOuterNativeBadgeTarget = (el, row) => {
+        let cur = el;
+        let outer = null;
+        for (let d3 = 0; cur && cur !== row && d3 < 5; cur = cur.parentElement, d3++) {
+          if (cur.matches?.("a, button, [role='button'], [data-ggpp-cls-has-btn='1'], .ggpp-cls, .ggpp-cls-menu-btn") || cur.querySelector?.(
+            "a, button, [data-test-id='conversation-title'], [data-testid='conversation-title'], .ggpp-cls, .ggpp-cls-menu-btn"
+          ) || isPinIconHost(cur)) {
+            break;
+          }
+          if (cur.hasAttribute?.("data-base-ui-tooltip-trigger") || cur.getAttribute?.("aria-hidden") === "true" || cur.parentElement?.matches?.("[style*='--x-width'], .hovered-trailing-content, remy-goal-status-badge")) {
+            outer = cur;
+          }
+        }
+        return outer;
+      };
       const clearStaleFlagMarks = (row) => {
         if (row.hasAttribute?.("data-ggpp-cls-live")) row.removeAttribute?.("data-ggpp-cls-live");
+        const hadNoFlag = Boolean(row.hasAttribute?.("data-ggpp-cls-xtab-no-flag"));
+        const hadNoDot = Boolean(row.hasAttribute?.("data-ggpp-cls-xtab-no-dot"));
+        const hadNoSpinner = Boolean(row.hasAttribute?.("data-ggpp-cls-xtab-no-spinner"));
+        if (hadNoFlag) row.removeAttribute?.("data-ggpp-cls-xtab-no-flag");
+        if (hadNoDot) row.removeAttribute?.("data-ggpp-cls-xtab-no-dot");
+        if (hadNoSpinner) row.removeAttribute?.("data-ggpp-cls-xtab-no-spinner");
         try {
           for (const f3 of row.querySelectorAll?.("[data-ggpp-cls-stale-flag]") ?? []) {
             f3.removeAttribute?.("data-ggpp-cls-stale-flag");
           }
+          if (hadNoDot) {
+            for (const d3 of row.querySelectorAll?.("[data-ggpp-cls-stale-dot]") ?? []) {
+              d3.removeAttribute?.("data-ggpp-cls-stale-dot");
+            }
+          }
+          if (hadNoSpinner) {
+            for (const sp of row.querySelectorAll?.("[data-ggpp-cls-stale-spinner]") ?? []) {
+              sp.removeAttribute?.("data-ggpp-cls-stale-spinner");
+            }
+          }
         } catch {
         }
+      };
+      const markStaleFlagNodes = (row) => {
+        try {
+          for (const el of row.querySelectorAll?.("svg, mat-icon, .google-symbols, .lumi-symbols, span[style*='font-variation-settings']") ?? []) {
+            if (el.closest?.(".ggpp-cls") || isPinChrome(el) || isMenuChrome(el)) continue;
+            if (isExplicitFlagNode(el)) {
+              if (el.getAttribute?.("data-ggpp-cls-stale-flag") !== "1") {
+                el.setAttribute?.("data-ggpp-cls-stale-flag", "1");
+              }
+              const outer = resolveOuterNativeBadgeTarget(el, row);
+              if (outer && outer.getAttribute?.("data-ggpp-cls-stale-flag") !== "1") {
+                outer.setAttribute?.("data-ggpp-cls-stale-flag", "1");
+              }
+            }
+          }
+        } catch {
+        }
+      };
+      const markStaleDotNodes = (row) => {
+        try {
+          for (const el of row.querySelectorAll?.(NATIVE_SIDEBAR_DOT_SEL) ?? []) {
+            if (el.closest?.(".ggpp-cls") || isPinOnlyChrome(el) || isMenuChrome(el)) continue;
+            if (el.getAttribute?.("data-ggpp-cls-stale-dot") !== "1") {
+              el.setAttribute?.("data-ggpp-cls-stale-dot", "1");
+            }
+            const outer = resolveOuterNativeBadgeTarget(el, row);
+            if (outer && outer.getAttribute?.("data-ggpp-cls-stale-dot") !== "1") {
+              outer.setAttribute?.("data-ggpp-cls-stale-dot", "1");
+            }
+          }
+          const box = typeof row.getBoundingClientRect === "function" ? row.getBoundingClientRect() : null;
+          if (!box) return;
+          for (const el of row.querySelectorAll?.(TRAILING_RING_SEL) ?? []) {
+            if (el.closest?.(".ggpp-cls") || isPinOnlyChrome(el) || isMenuChrome(el) || containsGgppMark(el)) continue;
+            const tag = (el.tagName || "").toUpperCase();
+            if (tag === "INPUT" || tag === "BUTTON" || tag === "A") continue;
+            if (!isTrailingDotBox(el, box)) continue;
+            const r3 = el.getBoundingClientRect();
+            if (isSolidDotStyle(el, Math.min(r3.width, r3.height))) {
+              if (el.getAttribute?.("data-ggpp-cls-stale-dot") !== "1") {
+                el.setAttribute?.("data-ggpp-cls-stale-dot", "1");
+              }
+              const outer = resolveOuterNativeBadgeTarget(el, row);
+              if (outer && outer.getAttribute?.("data-ggpp-cls-stale-dot") !== "1") {
+                outer.setAttribute?.("data-ggpp-cls-stale-dot", "1");
+              }
+            }
+          }
+        } catch {
+        }
+      };
+      const markStaleSpinnerNodes = (row) => {
+        try {
+          for (const el of row.querySelectorAll?.("svg, mat-icon, .google-symbols, .lumi-symbols, span[style*='font-variation-settings'], [role='progressbar'], circular-progress, mat-progress-spinner, mat-spinner") ?? []) {
+            if (el.closest?.(".ggpp-cls") || isPinOnlyChrome(el) || isMenuChrome(el)) continue;
+            if (looksLikeNamedSpinner(el) || isCircularSpinStyle(el)) {
+              if (el.getAttribute?.("data-ggpp-cls-stale-spinner") !== "1") {
+                el.setAttribute?.("data-ggpp-cls-stale-spinner", "1");
+              }
+              const outer = resolveOuterNativeBadgeTarget(el, row);
+              if (outer && outer.getAttribute?.("data-ggpp-cls-stale-spinner") !== "1") {
+                outer.setAttribute?.("data-ggpp-cls-stale-spinner", "1");
+              }
+            }
+          }
+        } catch {
+        }
+      };
+      const applyCrossTabSuppressionAttrs = (row, suppress) => {
+        toggleFlagAttr(row, "data-ggpp-cls-xtab-no-flag", suppress.noFlag);
+        toggleFlagAttr(row, "data-ggpp-cls-xtab-no-dot", suppress.noDot);
+        toggleFlagAttr(row, "data-ggpp-cls-xtab-no-spinner", suppress.noSpinner);
+        if (suppress.noFlag) {
+          markStaleFlagNodes(row);
+        } else {
+          try {
+            for (const f3 of row.querySelectorAll?.("[data-ggpp-cls-stale-flag]") ?? []) {
+              if (!row.hasAttribute?.("data-ggpp-cls-live")) f3.removeAttribute?.("data-ggpp-cls-stale-flag");
+            }
+          } catch {
+          }
+        }
+        if (suppress.noDot) {
+          markStaleDotNodes(row);
+        } else {
+          try {
+            for (const d3 of row.querySelectorAll?.("[data-ggpp-cls-stale-dot]") ?? []) {
+              if (!row.hasAttribute?.("data-ggpp-cls-live")) d3.removeAttribute?.("data-ggpp-cls-stale-dot");
+            }
+          } catch {
+          }
+        }
+        if (suppress.noSpinner) {
+          markStaleSpinnerNodes(row);
+        } else {
+          try {
+            for (const sp of row.querySelectorAll?.("[data-ggpp-cls-stale-spinner]") ?? []) {
+              sp.removeAttribute?.("data-ggpp-cls-stale-spinner");
+            }
+          } catch {
+          }
+        }
+      };
+      const isActiveTailTrulyFinalized = () => {
+        const activeTail = gemini.qa(gemini.SEL.modelResponse).pop() ?? null;
+        if (!activeTail) return false;
+        const activeUsers = gemini.qa(gemini.SEL.userQuery);
+        const activeLastUser = activeUsers[activeUsers.length - 1] ?? null;
+        const activeTailBeforeUser = Boolean(
+          activeLastUser && (activeLastUser.textContent ?? "").trim().length > 0 && typeof activeTail.compareDocumentPosition === "function" && (activeTail.compareDocumentPosition(activeLastUser) & 4) !== 0
+        );
+        if (activeTailBeforeUser) return false;
+        return responseIsTrulyFinalized(
+          activeTail,
+          gemini.SEL.responseActions,
+          gemini.SEL.error,
+          gemini.SEL.conversationTurn
+        );
+      };
+      let applyRemoteUpdatesInFlight = false;
+      const crossTabBus = createCrossTabChatStatusBus({
+        signal: ctx.signal,
+        onRemoteUpdate: (records2) => {
+          applyRemoteUpdatesInFlight = true;
+          try {
+            const activeKey = normalizeConversationId(gemini.route().conversationId);
+            const changed = [];
+            for (const rec of records2) {
+              const row = findSidebarRowForConversation(gemini.qa(gemini.SEL.conversationRow), rec.convId, gemini.SEL.conversationLink);
+              syncRelayRecordFromCrossTab(rec.convId, rec, row);
+              const isFocusedHere = !document.hidden && (typeof document.hasFocus !== "function" || document.hasFocus());
+              if (rec.awaitingSynthesis && rec.state === "live") {
+                awaitingSynthesisConvs.add(rec.convId);
+              } else if (!rec.awaitingSynthesis) {
+                awaitingSynthesisConvs.delete(rec.convId);
+              }
+              if (activeKey && rec.convId === activeKey && isFocusedHere && isActiveBusy()) continue;
+              const prev = status.get(rec.convId);
+              let nextStatus = null;
+              if (rec.state === "live") {
+                seenFlags.delete(rec.convId);
+                nextStatus = "live";
+              } else if (rec.state === "flag") {
+                relayTrackedLive.delete(rec.convId);
+                awaitingSynthesisConvs.delete(rec.convId);
+                seenFlags.add(rec.convId);
+                nextStatus = null;
+              } else if (rec.state === "error") {
+                relayTrackedLive.delete(rec.convId);
+                awaitingSynthesisConvs.delete(rec.convId);
+                seenFlags.delete(rec.convId);
+                nextStatus = "error";
+              } else if (rec.state === "done" && rec.unread) {
+                relayTrackedLive.delete(rec.convId);
+                awaitingSynthesisConvs.delete(rec.convId);
+                seenFlags.delete(rec.convId);
+                nextStatus = "done";
+              } else {
+                relayTrackedLive.delete(rec.convId);
+                awaitingSynthesisConvs.delete(rec.convId);
+                seenFlags.delete(rec.convId);
+                nextStatus = null;
+              }
+              if (nextStatus) status.set(rec.convId, nextStatus);
+              else status.delete(rec.convId);
+              if (prev !== (nextStatus ?? void 0)) {
+                changed.push({ id: rec.convId, next: nextStatus });
+              }
+            }
+            schedulePaint();
+            for (const ch of changed) {
+              ctx.emit?.("chatListStatus:changed", { conversationId: ch.id, status: ch.next });
+            }
+          } finally {
+            applyRemoteUpdatesInFlight = false;
+          }
+        },
+        onLeaseExpired: (expired) => {
+          for (const rec of expired) {
+            const patched = patchedRelayByConv.get(rec.convId);
+            if (patched && patched.state === "live") {
+              patchedRelayByConv.delete(rec.convId);
+              syncRelayRecordFromCrossTab(rec.convId, {
+                ...rec,
+                state: "idle",
+                unread: false,
+                updatedAt: Date.now(),
+                leaseUntil: Date.now() + 1e3
+              });
+              patchedRelayByConv.delete(rec.convId);
+            }
+            if (rec.sourceTabId !== crossTabBus.tabId && status.get(rec.convId) === "live") {
+              status.delete(rec.convId);
+              ctx.emit?.("chatListStatus:changed", { conversationId: rec.convId, status: null });
+            }
+          }
+          schedulePaint();
+        }
+      });
+      ctx.cleanup(() => crossTabBus.close());
+      let lastForegroundUserActionAt = 0;
+      const publishCrossTabStatus = (rawId, resolved, authority, unread, opts) => {
+        if (applyRemoteUpdatesInFlight) return;
+        const k4 = normalizeConversationId(rawId);
+        if (!k4 || k4 === "home") return;
+        const nowMs = Date.now();
+        const recentAction = opts?.actionTransition === true || authority === "foreground" && lastForegroundUserActionAt > 0 && nowMs - lastForegroundUserActionAt <= 2500;
+        crossTabBus.publish({
+          convId: k4,
+          state: resolved,
+          unread: unread ?? resolved === "done",
+          authority,
+          awaitingSynthesis: opts?.awaitingSynthesis ?? (resolved === "live" && isConvHoldingSynthesis(k4)),
+          actionTransition: recentAction,
+          markRead: opts?.markRead,
+          force: opts?.force ?? false,
+          nowMs
+        });
+      };
+      const readEffectiveCrossTabForBgRow = (normId, rawRelayState) => {
+        const nowMs = Date.now();
+        const xtab = crossTabBus.get(normId, nowMs);
+        const patched = patchedRelayByConv.get(normId);
+        const prevServer = lastServerRelayByConv.get(normId);
+        if (rawRelayState) {
+          const wasPatchedSame = patched && (rawRelayState === "running" && patched.state === "live" || rawRelayState === "waiting" && patched.state === "flag" || rawRelayState === "failed" && patched.state === "error" || rawRelayState === "unread" && patched.state === "done" || rawRelayState === "idle" && (patched.state === "idle" || patched.state === "done" && patched.unreadTurnCount === "0"));
+          if (!wasPatchedSame) {
+            lastServerRelayByConv.set(normId, rawRelayState);
+            if (prevServer !== void 0 && prevServer !== rawRelayState) {
+              const mapped = rawRelayState === "running" ? "live" : rawRelayState === "waiting" ? "flag" : rawRelayState === "failed" ? "error" : rawRelayState === "unread" ? "done" : "idle";
+              const shieldUntil = xtab ? Math.max(xtab.actionShieldUntil ?? 0, xtab.updatedAt + FOREGROUND_AUTHORITY_SHIELD_MS) : 0;
+              const readBlocked = mapped === "done" && typeof xtab?.readAt === "number" && xtab.readAt > 0 && nowMs - xtab.readAt < ACTION_TRANSITION_SHIELD_MS;
+              if (!readBlocked && (!xtab || nowMs >= shieldUntil || xtab.authority === "relay")) {
+                patchedRelayByConv.delete(normId);
+                publishCrossTabStatus(normId, mapped, "relay", mapped === "done");
+                return crossTabBus.get(normId, nowMs);
+              }
+            }
+          }
+        }
+        if (!xtab || xtab.sourceTabId === crossTabBus.tabId) return null;
+        if (rawRelayState && !isCrossTabRecordEligibleAgainstServer(xtab, {
+          hasPrevServerSample: prevServer !== void 0,
+          tabBootAt: crossTabBus.bootedAt,
+          nowMs
+        })) {
+          return null;
+        }
+        return xtab;
       };
       function paint() {
         const rows = gemini.qa(gemini.SEL.conversationRow);
@@ -34573,13 +35905,25 @@ ${body}` : quoted;
         for (const row of rows) {
           const id = idOf(row);
           let s3 = id ? status.get(id) : void 0;
+          let suppress = { noFlag: false, noDot: false, noSpinner: false };
           if (id && id === activeConvKey) {
-            const fgRelay = readIslandRowRelayState(row);
-            if (fgRelay === "waiting" || fgRelay === "failed") {
+            const fgRelay = readIslandRowRelayState(row) ?? readRelayConversationStateById(id);
+            const fgConsent = hasForegroundPendingConsent();
+            if (fgConsent || fgRelay === "waiting" || fgRelay === "failed") {
               awaitingSynthesisConvs.delete(id);
             }
-            const rowActiveBusy = fgRelay === "waiting" ? false : activeIsGenerating || isConvHoldingSynthesis(id);
-            if (fgRelay === "waiting" || !rowActiveBusy && rowHasNativeFlag(row)) seenFlags.add(id);
+            const turnModeWithStreamHook = getWaitMode() === "turn" && typeof gemini.isReplyStreaming === "function";
+            const relayBackedForegroundLive = !fgConsent && !turnModeWithStreamHook && fgRelay === "running" && !isActiveTailTrulyFinalized();
+            const isFocusedTab = !document.hidden && (typeof document.hasFocus !== "function" || document.hasFocus());
+            const peerRecord = crossTabBus.get(id);
+            const peerOwnsLiveForActive = Boolean(
+              peerRecord && peerRecord.sourceTabId !== crossTabBus.tabId && peerRecord.state === "live" && !isFocusedTab
+            );
+            const localRowBusy = fgConsent || fgRelay === "waiting" ? false : activeIsGenerating || isConvHoldingSynthesis(id) || relayBackedForegroundLive;
+            const rowActiveBusy = localRowBusy || !fgConsent && fgRelay !== "waiting" && peerOwnsLiveForActive;
+            const fgHasFlag = fgConsent || !rowActiveBusy && (fgRelay === "waiting" || rowHasNativeFlag(row));
+            const prevHadFlag = seenFlags.has(id);
+            if (fgHasFlag) seenFlags.add(id);
             else seenFlags.delete(id);
             if (rowActiveBusy && s3 !== "live") {
               status.set(id, "live");
@@ -34595,75 +35939,114 @@ ${body}` : quoted;
               changedStatuses.push({ id, next: null });
               s3 = void 0;
             }
-          } else if (id) {
-            const relayState = readRelayConversationStateById(id) ?? readIslandRowRelayState(row);
-            if (relayState === "waiting" || relayState === "failed") {
-              awaitingSynthesisConvs.delete(id);
+            if (!peerOwnsLiveForActive && (!document.hidden || localRowBusy || fgHasFlag)) {
+              const fgResolved = localRowBusy ? "live" : fgHasFlag ? "flag" : s3 === "error" || fgRelay === "failed" ? "error" : s3 === "done" ? "done" : "idle";
+              const fgAuthority = document.hidden ? "away-owner" : "foreground";
+              const peerForegroundOverride = peerRecord && peerRecord.sourceTabId !== crossTabBus.tabId && peerRecord.authority === "foreground" && !isFocusedTab && fgResolved === "idle" && peerRecord.state !== "done";
+              if (!peerForegroundOverride) {
+                publishCrossTabStatus(id, fgResolved, fgAuthority, fgResolved === "done" && document.hidden, {
+                  awaitingSynthesis: localRowBusy && isConvHoldingSynthesis(id),
+                  actionTransition: !document.hidden && prevHadFlag && fgResolved === "live",
+                  markRead: !document.hidden && fgResolved === "idle"
+                });
+              }
             }
-            const holdingBgSynthesis = isConvHoldingSynthesis(id);
-            const fastIdleRow = !holdingBgSynthesis && relayState === "idle" && !s3 && Boolean(row.querySelector?.("[data-test-id='actions-menu-button'], [data-testid='actions-menu-button']")) && !row.querySelector?.("remy-goal-status-badge, .hovered-trailing-content");
-            const hasNativeSpinner = fastIdleRow ? false : rowHasNativeGeneratingSpinner(row);
-            const hasNativeDot = !holdingBgSynthesis && !fastIdleRow && !hasNativeSpinner && rowHasNativeDot(row);
-            const hasFlag = relayState === "waiting" || !holdingBgSynthesis && !fastIdleRow && !hasNativeSpinner && s3 !== "live" && rowHasNativeFlag(row);
-            if (hasFlag) seenFlags.add(id);
-            else seenFlags.delete(id);
-            if (holdingBgSynthesis && relayState !== "waiting" && relayState !== "failed") {
-              if (s3 !== "live") {
+          } else if (id) {
+            const rawRelayState = readRelayConversationStateById(id) ?? readIslandRowRelayState(row);
+            const xtab = readEffectiveCrossTabForBgRow(id, rawRelayState);
+            if (xtab) {
+              syncRelayRecordFromCrossTab(id, xtab, row);
+            }
+            const relayState = xtab ? xtab.state === "live" ? "running" : xtab.state === "flag" ? "waiting" : xtab.state === "error" ? "failed" : xtab.state === "done" && xtab.unread ? "unread" : "idle" : rawRelayState;
+            if (xtab) {
+              suppress = {
+                noFlag: xtab.state !== "flag",
+                noDot: xtab.state === "live" || xtab.state === "flag" || xtab.state === "idle" && !xtab.unread,
+                noSpinner: xtab.state !== "live"
+              };
+              const desired = xtab.state === "live" ? "live" : xtab.state === "error" ? "error" : xtab.state === "done" && xtab.unread ? "done" : void 0;
+              if (xtab.state === "flag") seenFlags.add(id);
+              else seenFlags.delete(id);
+              if (desired !== s3) {
+                if (desired) status.set(id, desired);
+                else {
+                  status.delete(id);
+                  relayTrackedLive.delete(id);
+                }
+                changedStatuses.push({ id, next: desired ?? null });
+                s3 = desired;
+              }
+            } else {
+              if (relayState === "waiting" || relayState === "failed") {
+                awaitingSynthesisConvs.delete(id);
+              }
+              const holdingBgSynthesis = isConvHoldingSynthesis(id);
+              const fastIdleRow = !holdingBgSynthesis && relayState === "idle" && !s3 && Boolean(row.querySelector?.("[data-test-id='actions-menu-button'], [data-testid='actions-menu-button']")) && !row.querySelector?.("remy-goal-status-badge, .hovered-trailing-content");
+              const hasNativeSpinner = fastIdleRow ? false : rowHasNativeGeneratingSpinner(row);
+              const hasNativeDot = !holdingBgSynthesis && !fastIdleRow && !hasNativeSpinner && rowHasNativeDot(row);
+              const hasFlag = relayState === "waiting" || !holdingBgSynthesis && !fastIdleRow && !hasNativeSpinner && s3 !== "live" && rowHasNativeFlag(row);
+              if (hasFlag) seenFlags.add(id);
+              else seenFlags.delete(id);
+              if (holdingBgSynthesis && relayState !== "waiting" && relayState !== "failed") {
+                if (s3 !== "live") {
+                  status.set(id, "live");
+                  changedStatuses.push({ id, next: "live" });
+                  s3 = "live";
+                }
+              } else if (hasNativeDot && s3 === "live") {
+                relayTrackedLive.delete(id);
+                status.set(id, "done");
+                changedStatuses.push({ id, next: "done" });
+                s3 = "done";
+              } else if (relayState === "running" && !hasNativeDot && s3 !== "live") {
                 status.set(id, "live");
+                relayTrackedLive.add(id);
                 changedStatuses.push({ id, next: "live" });
                 s3 = "live";
+              } else if (s3 === "live" && relayState === "failed") {
+                relayTrackedLive.delete(id);
+                status.set(id, "error");
+                changedStatuses.push({ id, next: "error" });
+                s3 = "error";
+              } else if (s3 === "live" && relayState === "waiting") {
+                relayTrackedLive.delete(id);
+                status.delete(id);
+                seenFlags.add(id);
+                changedStatuses.push({ id, next: null });
+                s3 = void 0;
+              } else if (s3 === "live" && (relayState === "idle" || relayState === "unread") && !hasNativeSpinner) {
+                relayTrackedLive.delete(id);
+                status.set(id, "done");
+                changedStatuses.push({ id, next: "done" });
+                s3 = "done";
               }
-            } else if (hasNativeDot && s3 === "live") {
-              relayTrackedLive.delete(id);
-              status.set(id, "done");
-              changedStatuses.push({ id, next: "done" });
-              s3 = "done";
-            } else if (relayState === "running" && !hasNativeDot && s3 !== "live") {
-              status.set(id, "live");
-              relayTrackedLive.add(id);
-              changedStatuses.push({ id, next: "live" });
-              s3 = "live";
-            } else if (s3 === "live" && relayState === "failed") {
-              relayTrackedLive.delete(id);
-              status.set(id, "error");
-              changedStatuses.push({ id, next: "error" });
-              s3 = "error";
-            } else if (s3 === "live" && relayState === "waiting") {
-              relayTrackedLive.delete(id);
-              status.delete(id);
-              seenFlags.add(id);
-              changedStatuses.push({ id, next: null });
-              s3 = void 0;
-            } else if (s3 === "live" && (relayState === "idle" || relayState === "unread") && !hasNativeSpinner) {
-              relayTrackedLive.delete(id);
-              status.set(id, "done");
-              changedStatuses.push({ id, next: "done" });
-              s3 = "done";
             }
           }
           const mark = row.querySelector(".ggpp-cls");
           let hide = !s3;
           if (!hide && s3) {
             if (s3 === "done" || s3 === "error") {
-              const sig = chromeSignature(row);
+              const sig = `${chromeSignature(row)}:${suppress.noFlag ? 1 : 0}${suppress.noDot ? 1 : 0}${suppress.noSpinner ? 1 : 0}`;
               const cached = staticChromeCache.get(row);
               if (cached && cached.status === s3 && cached.sig === sig) {
                 hide = cached.hide;
               } else {
-                hide = shouldHideChatListStatus(goalBadgeHasVisibleNativeContent(row)) || rowHasNativeStatusChrome(row);
+                const hasSuppression = suppress.noFlag || suppress.noDot || suppress.noSpinner;
+                const nativeOccupies = hasSuppression ? (suppress.noSpinner ? false : rowHasNativeGeneratingSpinner(row)) || (suppress.noFlag ? false : rowHasNativeFlag(row)) || (suppress.noDot ? false : rowHasNativeDot(row)) : rowHasNativeStatusChrome(row);
+                hide = !hasSuppression && shouldHideChatListStatus(goalBadgeHasVisibleNativeContent(row)) || nativeOccupies;
                 staticChromeCache.set(row, { status: s3, sig, hide });
               }
             } else {
               staticChromeCache.delete(row);
-              hide = rowHasNativeGeneratingSpinner(row);
+              hide = suppress.noSpinner ? false : rowHasNativeGeneratingSpinner(row);
             }
           } else {
             staticChromeCache.delete(row);
           }
-          plans.push({ row, s: s3, mark, hide });
+          plans.push({ row, s: s3, mark, hide, suppress });
         }
         for (const plan of plans) {
-          const { row, s: s3, hide } = plan;
+          const { row, s: s3, hide, suppress } = plan;
           syncRowFallbackMenuButton(row, idOf(row));
           if (hide || !s3) {
             if (row.hasAttribute?.("data-ggpp-cls-active")) row.removeAttribute?.("data-ggpp-cls-active");
@@ -34672,6 +36055,9 @@ ${body}` : quoted;
             if (row.hasAttribute?.("data-ggpp-cls-slot")) row.removeAttribute?.("data-ggpp-cls-slot");
             const prevParent = plan.mark?.parentElement;
             clearStaleFlagMarks(row);
+            if (suppress.noFlag || suppress.noDot || suppress.noSpinner) {
+              applyCrossTabSuppressionAttrs(row, suppress);
+            }
             plan.mark?.remove();
             if (prevParent && !prevParent.querySelector?.(".ggpp-cls")) {
               prevParent.removeAttribute?.("data-ggpp-cls-slot");
@@ -34681,17 +36067,11 @@ ${body}` : quoted;
           if (row.getAttribute?.("data-ggpp-cls-active") !== "1") row.setAttribute?.("data-ggpp-cls-active", "1");
           if (s3 === "live") {
             if (row.getAttribute?.("data-ggpp-cls-live") !== "1") row.setAttribute?.("data-ggpp-cls-live", "1");
-            try {
-              for (const el of row.querySelectorAll?.("svg, mat-icon, .google-symbols, .lumi-symbols, span[style*='font-variation-settings']") ?? []) {
-                if (el.closest?.(".ggpp-cls") || isPinChrome(el) || isMenuChrome(el)) continue;
-                if (isExplicitFlagNode(el) && el.getAttribute?.("data-ggpp-cls-stale-flag") !== "1") {
-                  el.setAttribute?.("data-ggpp-cls-stale-flag", "1");
-                }
-              }
-            } catch {
-            }
+            applyCrossTabSuppressionAttrs(row, { noFlag: true, noDot: true, noSpinner: false });
+            markStaleFlagNodes(row);
           } else {
-            clearStaleFlagMarks(row);
+            if (row.hasAttribute?.("data-ggpp-cls-live")) row.removeAttribute?.("data-ggpp-cls-live");
+            applyCrossTabSuppressionAttrs(row, suppress);
           }
           if (rowHasNativePinIcon(row)) {
             if (row.getAttribute?.("data-ggpp-cls-pinned") !== "1") row.setAttribute?.("data-ggpp-cls-pinned", "1");
@@ -34737,12 +36117,21 @@ ${body}` : quoted;
           paint();
         }
       };
-      const set = (id, s3) => {
+      const set = (id, s3, authority = "foreground") => {
         const k4 = normalizeConversationId(id);
         if (!k4) return;
         const prev = status.get(k4);
         if (s3) status.set(k4, s3);
         else status.delete(k4);
+        const activeKey = normalizeConversationId(gemini.route().conversationId);
+        const effAuth = activeKey && k4 === activeKey ? document.hidden ? "away-owner" : "foreground" : authority;
+        const resolvedForBus = s3 ? s3 : "idle";
+        const prevHadFlag = seenFlags.has(k4);
+        publishCrossTabStatus(k4, resolvedForBus, effAuth, resolvedForBus === "done", {
+          awaitingSynthesis: resolvedForBus === "live" && isConvHoldingSynthesis(k4),
+          actionTransition: effAuth === "foreground" && (prevHadFlag && resolvedForBus === "live" || prev === "done" && resolvedForBus === "idle"),
+          markRead: effAuth === "foreground" && !document.hidden && resolvedForBus === "idle"
+        });
         paint();
         if (prev !== (s3 ?? void 0)) {
           if (s3 === "live" || s3 === "done" || s3 === "error") seenFlags.delete(k4);
@@ -34795,6 +36184,15 @@ ${body}` : quoted;
           if (tracked === "error" || relayState === "failed") return "error";
           if (tracked === "done" && document.hidden) return "done";
           return "idle";
+        }
+        const xtab = crossTabBus.get(k4);
+        if (xtab && xtab.sourceTabId !== crossTabBus.tabId && (!relayState || isCrossTabRecordEligibleAgainstServer(xtab, {
+          hasPrevServerSample: lastServerRelayByConv.has(k4),
+          tabBootAt: crossTabBus.bootedAt
+        }))) {
+          if (xtab.state === "flag") seenFlags.add(k4);
+          else seenFlags.delete(k4);
+          return xtab.state;
         }
         if (relayState === "waiting") {
           seenFlags.add(k4);
@@ -34860,9 +36258,9 @@ ${body}` : quoted;
       ctx.on("gemini:stream-start", (e3) => {
         const curId = gemini.route().conversationId;
         if (!sameConversationId(e3.conversationId, curId)) {
-          set(e3.conversationId, "live");
+          set(e3.conversationId, "live", "away-owner");
         } else if (curId && (isActiveBusy() || isConvHoldingSynthesis(curId))) {
-          set(curId, "live");
+          set(curId, "live", "foreground");
         }
       });
       ctx.on("gemini:response-left", (e3) => {
@@ -34870,16 +36268,20 @@ ${body}` : quoted;
         if (nk && Boolean(gemini.isAwaitingSubagentSynthesis?.(e3.conversationId))) {
           awaitingSynthesisConvs.add(nk);
         }
-        set(e3.conversationId, "live");
+        set(e3.conversationId, "live", "away-owner");
       });
       ctx.on("gemini:response-lost", (e3) => {
         const nk = normalizeConversationId(e3.conversationId);
         if (nk) awaitingSynthesisConvs.delete(nk);
-        if (statusOf(e3.conversationId) === "live") set(e3.conversationId, null);
+        if (statusOf(e3.conversationId) === "live") set(e3.conversationId, null, "away-owner");
       });
       const rowStillSpinning = (id) => {
         if (!id) return false;
         const normId = normalizeConversationId(id) ?? "";
+        const xtab = crossTabBus.get(normId);
+        if (xtab && xtab.sourceTabId !== crossTabBus.tabId) {
+          return xtab.state === "live";
+        }
         const row = findSidebarRowForConversation(gemini.qa(gemini.SEL.conversationRow), id, gemini.SEL.conversationLink);
         if (readRelayConversationStateById(normId) === "running") return true;
         if (!row) return false;
@@ -34894,13 +36296,13 @@ ${body}` : quoted;
           const holdSynthesis = e3.workflowComplete === false || Boolean(gemini.isAwaitingSubagentSynthesis?.(e3.conversationId));
           if (holdSynthesis || isCurrent && isActiveBusy() || rowStillSpinning(e3.conversationId)) {
             if (normTarget && holdSynthesis) awaitingSynthesisConvs.add(normTarget);
-            set(e3.conversationId, "live");
+            set(e3.conversationId, "live", isCurrent ? "foreground" : "away-owner");
             return;
           }
         }
         if (normTarget) awaitingSynthesisConvs.delete(normTarget);
         const open = isCurrent && !document.hidden;
-        set(e3.conversationId, e3.error ? "error" : open ? null : "done");
+        set(e3.conversationId, e3.error ? "error" : open ? null : "done", isCurrent ? "foreground" : "away-owner");
       });
       ctx.on("gemini:response-end", (e3) => {
         const curId = gemini.route().conversationId;
@@ -34972,6 +36374,7 @@ ${body}` : quoted;
         if (!syncActiveGenerating()) paint();
       });
       ctx.on("gemini:send", () => {
+        lastForegroundUserActionAt = Date.now();
         const curId = gemini.route().conversationId;
         const normCur = normalizeConversationId(curId);
         if (normCur) awaitingSynthesisConvs.delete(normCur);
@@ -34984,11 +36387,89 @@ ${body}` : quoted;
       });
       let idlePollTick = 0;
       ctx.setInterval(() => {
+        crossTabBus.pruneExpired();
         if (document.hidden) return;
         idlePollTick = (idlePollTick + 1) % 3;
         if (!syncActiveGenerating() && (idlePollTick === 0 || fallbackMenuRows.size > 0 || status.size > 0)) paint();
       }, 500);
+      ctx.setInterval(() => {
+        const activeKey = normalizeConversationId(gemini.route().conversationId);
+        const liveOwned = [];
+        if (activeKey && activeKey !== "home") {
+          const row = findSidebarRowForConversation(gemini.qa(gemini.SEL.conversationRow), activeKey, gemini.SEL.conversationLink);
+          const fgRelay = (row ? readIslandRowRelayState(row) : null) ?? readRelayConversationStateById(activeKey);
+          const fgConsent = hasForegroundPendingConsent();
+          const turnModeWithStreamHook = getWaitMode() === "turn" && typeof gemini.isReplyStreaming === "function";
+          const relayBackedLive = !fgConsent && !turnModeWithStreamHook && fgRelay === "running" && !isActiveTailTrulyFinalized();
+          const holdingSynth = isConvHoldingSynthesis(activeKey);
+          if (!fgConsent && fgRelay !== "waiting" && (isActiveBusy() || holdingSynth || relayBackedLive)) {
+            liveOwned.push({
+              convId: activeKey,
+              authority: document.hidden ? "away-owner" : "foreground",
+              awaitingSynthesis: holdingSynth
+            });
+          }
+        }
+        for (const [cid, st] of status) {
+          if (st !== "live" || cid === activeKey) continue;
+          const curXtab = crossTabBus.get(cid);
+          if (curXtab && curXtab.sourceTabId === crossTabBus.tabId) {
+            liveOwned.push({
+              convId: cid,
+              authority: curXtab.authority,
+              awaitingSynthesis: isConvHoldingSynthesis(cid) || curXtab.awaitingSynthesis
+            });
+          }
+        }
+        if (liveOwned.length > 0) {
+          crossTabBus.heartbeatLive(liveOwned);
+        }
+      }, LIVE_STATUS_HEARTBEAT_MS);
+      const scheduleActionRechecks = () => {
+        for (const delay of [60, 220, 650, 1400]) {
+          ctx.setTimeout?.(() => {
+            if (!syncActiveGenerating()) paint();
+          }, delay);
+        }
+      };
+      document.addEventListener(
+        "click",
+        (ev) => {
+          const el = eventElement(ev.target);
+          if (!el) return;
+          if (el.closest?.(
+            "vega-consent-bubble, [data-testid*='consent-card' i], [data-test-id*='consent-card' i], [data-testid*='tool-confirmation' i], [data-test-id*='tool-confirmation' i], [data-testid*='dynamo' i], [data-test-id*='dynamo' i], [data-testid*='computer-use' i], [data-test-id*='computer-use' i], main button, [role='dialog'] button"
+          )) {
+            lastForegroundUserActionAt = Date.now();
+            scheduleActionRechecks();
+          }
+        },
+        { capture: true, passive: true, signal: ctx.signal }
+      );
+      for (const hydrated of crossTabBus.getAll()) {
+        if (hydrated.sourceTabId === crossTabBus.tabId) continue;
+        const row = findSidebarRowForConversation(gemini.qa(gemini.SEL.conversationRow), hydrated.convId, gemini.SEL.conversationLink);
+        const initialServerRelay = (row ? readIslandRowRelayState(row) : null) ?? readRelayConversationStateById(hydrated.convId);
+        if (initialServerRelay) {
+          lastServerRelayByConv.set(hydrated.convId, initialServerRelay);
+        }
+        if (initialServerRelay && !isCrossTabRecordEligibleAgainstServer(hydrated, {
+          hasPrevServerSample: false,
+          tabBootAt: crossTabBus.bootedAt
+        })) {
+          continue;
+        }
+        syncRelayRecordFromCrossTab(hydrated.convId, hydrated, row);
+        if (hydrated.awaitingSynthesis && hydrated.state === "live") {
+          awaitingSynthesisConvs.add(hydrated.convId);
+        }
+        if (hydrated.state === "live") status.set(hydrated.convId, "live");
+        else if (hydrated.state === "error") status.set(hydrated.convId, "error");
+        else if (hydrated.state === "done" && hydrated.unread) status.set(hydrated.convId, "done");
+        else if (hydrated.state === "flag") seenFlags.add(hydrated.convId);
+      }
       syncActiveGenerating();
+      paint();
       const onRowHoverGuard = (ev) => {
         const el = eventElement(ev.target);
         const row = el?.closest?.(gemini.SEL.conversationRow);
@@ -35058,11 +36539,16 @@ ${body}` : quoted;
         fallbackMenuRows.clear();
         document.querySelectorAll(".ggpp-cls, .ggpp-cls-menu-btn, .ggpp-cls-fallback-menu").forEach((n2) => n2.remove());
         document.querySelectorAll(
-          "[data-ggpp-cls-active], [data-ggpp-cls-live], [data-ggpp-cls-stale-flag], [data-ggpp-cls-slot], [data-ggpp-cls-direct], [data-ggpp-cls-has-menu], [data-ggpp-cls-has-fallback-menu], [data-ggpp-cls-row-menu-open], [data-ggpp-cls-has-btn], [data-ggpp-cls-editing], [data-ggpp-cls-pinned]"
+          "[data-ggpp-cls-active], [data-ggpp-cls-live], [data-ggpp-cls-stale-flag], [data-ggpp-cls-stale-dot], [data-ggpp-cls-stale-spinner], [data-ggpp-cls-xtab-no-flag], [data-ggpp-cls-xtab-no-dot], [data-ggpp-cls-xtab-no-spinner], [data-ggpp-cls-slot], [data-ggpp-cls-direct], [data-ggpp-cls-has-menu], [data-ggpp-cls-has-fallback-menu], [data-ggpp-cls-row-menu-open], [data-ggpp-cls-has-btn], [data-ggpp-cls-editing], [data-ggpp-cls-pinned]"
         ).forEach((n2) => {
           n2.removeAttribute("data-ggpp-cls-active");
           n2.removeAttribute("data-ggpp-cls-live");
           n2.removeAttribute("data-ggpp-cls-stale-flag");
+          n2.removeAttribute("data-ggpp-cls-stale-dot");
+          n2.removeAttribute("data-ggpp-cls-stale-spinner");
+          n2.removeAttribute("data-ggpp-cls-xtab-no-flag");
+          n2.removeAttribute("data-ggpp-cls-xtab-no-dot");
+          n2.removeAttribute("data-ggpp-cls-xtab-no-spinner");
           n2.removeAttribute("data-ggpp-cls-slot");
           n2.removeAttribute("data-ggpp-cls-direct");
           n2.removeAttribute("data-ggpp-cls-has-menu");
@@ -38445,275 +39931,6 @@ ${body}` : quoted;
     }
   });
 
-  var MULTI_TAB_NOTIFY_CHANNEL = "ggpp:multi-tab-notify:v1";
-  var MULTI_TAB_BUS_STORAGE_KEY = "ggpp:ct:bus:v1";
-  var MULTI_TAB_PENDING_TOASTS_KEY = "ggpp:ct:pending:v1";
-  var PENDING_TOAST_TTL_MS = 10 * 60 * 1e3;
-  var DEDUP_MSG_RING_LIMIT = 200;
-  var MAX_PENDING_TOASTS = 10;
-  var FOCUSED_TAB_YIELD_MS = 40;
-  function createMultiTabId() {
-    try {
-      if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-        return crypto.randomUUID();
-      }
-    } catch {
-    }
-    return `tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-  }
-  function isCurrentTabVisible(doc = typeof document !== "undefined" ? document : void 0) {
-    if (!doc) return false;
-    if (doc.hidden === true) return false;
-    const vs = doc.visibilityState;
-    if (typeof vs === "string" && vs === "hidden") return false;
-    return true;
-  }
-  function isCurrentTabFocused(doc = typeof document !== "undefined" ? document : void 0) {
-    if (!isCurrentTabVisible(doc)) return false;
-    if (typeof doc?.hasFocus === "function") {
-      try {
-        return Boolean(doc.hasFocus());
-      } catch {
-        return true;
-      }
-    }
-    return true;
-  }
-  function resolveLocalStorage() {
-    try {
-      if (typeof window !== "undefined" && window.localStorage) {
-        return window.localStorage;
-      }
-      if (typeof localStorage !== "undefined") return localStorage;
-    } catch {
-    }
-    return null;
-  }
-  function resolveBroadcastChannelCtor() {
-    try {
-      const winBc = typeof window !== "undefined" ? window.BroadcastChannel : void 0;
-      if (typeof winBc === "function") return winBc;
-      const hasHttpLocation = typeof location !== "undefined" && typeof location?.href === "string" && /^https?:/i.test(location.href);
-      if (hasHttpLocation && typeof BroadcastChannel === "function") {
-        return BroadcastChannel;
-      }
-    } catch {
-    }
-    return null;
-  }
-  function createMultiTabNotifyBus(opts) {
-    const tabId = opts.tabId ?? createMultiTabId();
-    const channelName = opts.channelName ?? MULTI_TAB_NOTIFY_CHANNEL;
-    const seenMsgIds = /* @__PURE__ */ new Set();
-    let bc = null;
-    let closed = false;
-    let seq4 = 0;
-    const rememberMsgId = (id) => {
-      if (seenMsgIds.has(id)) return false;
-      if (seenMsgIds.size >= DEDUP_MSG_RING_LIMIT) {
-        const oldest = seenMsgIds.values().next().value;
-        if (oldest !== void 0) seenMsgIds.delete(oldest);
-      }
-      seenMsgIds.add(id);
-      return true;
-    };
-    const handleRawEnvelope = (raw2) => {
-      if (closed || opts.signal?.aborted) return;
-      let parsed = null;
-      try {
-        if (typeof raw2 === "string") {
-          parsed = JSON.parse(raw2);
-        } else if (raw2 && typeof raw2 === "object") {
-          parsed = raw2;
-        }
-      } catch {
-        return;
-      }
-      if (!parsed || parsed.v !== 1 || typeof parsed.msgId !== "string" || typeof parsed.sourceTabId !== "string" || parsed.sourceTabId === tabId || typeof parsed.type !== "string") {
-        return;
-      }
-      if (!rememberMsgId(parsed.msgId)) return;
-      try {
-        opts.onMessage(parsed);
-      } catch {
-      }
-    };
-    const openBc = () => {
-      if (closed || opts.signal?.aborted || bc) return;
-      const Ctor = resolveBroadcastChannelCtor();
-      if (!Ctor) return;
-      try {
-        const ch = new Ctor(channelName);
-        ch.unref?.();
-        ch.onmessage = (ev) => handleRawEnvelope(ev?.data);
-        bc = ch;
-      } catch {
-        bc = null;
-      }
-    };
-    const closeBc = () => {
-      if (!bc) return;
-      try {
-        bc.onmessage = null;
-        bc.close();
-      } catch {
-      }
-      bc = null;
-    };
-    openBc();
-    const onStorage = (ev) => {
-      if (closed || opts.signal?.aborted) return;
-      if (ev?.key !== MULTI_TAB_BUS_STORAGE_KEY || !ev.newValue) return;
-      handleRawEnvelope(ev.newValue);
-    };
-    const onPageHide = () => {
-      closeBc();
-    };
-    const onPageShow = (ev) => {
-      if (closed || opts.signal?.aborted) return;
-      if (ev?.persisted || !bc) openBc();
-    };
-    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-      try {
-        window.addEventListener("storage", onStorage);
-        window.addEventListener("pagehide", onPageHide);
-        window.addEventListener("pageshow", onPageShow);
-      } catch {
-      }
-    }
-    const close = () => {
-      if (closed) return;
-      closed = true;
-      closeBc();
-      if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
-        try {
-          window.removeEventListener("storage", onStorage);
-          window.removeEventListener("pagehide", onPageHide);
-          window.removeEventListener("pageshow", onPageShow);
-        } catch {
-        }
-      }
-      seenMsgIds.clear();
-    };
-    if (typeof opts.signal?.addEventListener === "function") {
-      try {
-        opts.signal.addEventListener("abort", close, { once: true });
-      } catch {
-      }
-    }
-    return {
-      tabId,
-      publish(payload) {
-        if (closed || opts.signal?.aborted) return null;
-        const msg = {
-          ...payload,
-          v: 1,
-          msgId: `${tabId}:${++seq4}:${Date.now().toString(36)}`,
-          sourceTabId: tabId,
-          ts: Date.now()
-        };
-        rememberMsgId(msg.msgId);
-        let serialized = "";
-        try {
-          serialized = JSON.stringify(msg);
-        } catch {
-          return null;
-        }
-        let sentOverBc = false;
-        if (!bc) openBc();
-        if (bc) {
-          try {
-            bc.postMessage(serialized);
-            sentOverBc = true;
-          } catch {
-            closeBc();
-          }
-        }
-        const st = resolveLocalStorage();
-        if (st && (!sentOverBc || typeof window !== "undefined")) {
-          try {
-            st.setItem(MULTI_TAB_BUS_STORAGE_KEY, serialized);
-          } catch {
-          }
-        }
-        return msg;
-      },
-      close
-    };
-  }
-  function readPendingCrossTabToasts(nowMs = Date.now()) {
-    const st = resolveLocalStorage();
-    if (!st) return [];
-    try {
-      const raw2 = st.getItem(MULTI_TAB_PENDING_TOASTS_KEY);
-      if (!raw2) return [];
-      const parsed = JSON.parse(raw2);
-      if (!Array.isArray(parsed)) {
-        st.removeItem(MULTI_TAB_PENDING_TOASTS_KEY);
-        return [];
-      }
-      const valid = parsed.filter(
-        (it) => Boolean(
-          it && typeof it === "object" && typeof it.toastId === "string" && typeof it.conversationId === "string" && typeof it.title === "string" && typeof it.text === "string" && (it.mode === "full" || it.mode === "turn") && typeof it.originTabId === "string" && typeof it.createdAt === "number" && Number.isFinite(it.createdAt) && it.createdAt <= nowMs + 6e4 && nowMs - it.createdAt <= PENDING_TOAST_TTL_MS
-        )
-      );
-      if (valid.length !== parsed.length) {
-        writePendingCrossTabToasts(valid);
-      }
-      return valid;
-    } catch {
-      return [];
-    }
-  }
-  function writePendingCrossTabToasts(list2) {
-    const st = resolveLocalStorage();
-    if (!st) return;
-    try {
-      if (list2.length === 0) {
-        st.removeItem(MULTI_TAB_PENDING_TOASTS_KEY);
-      } else {
-        st.setItem(MULTI_TAB_PENDING_TOASTS_KEY, JSON.stringify(list2.slice(-MAX_PENDING_TOASTS)));
-      }
-    } catch {
-    }
-  }
-  function upsertPendingCrossTabToast(record2, nowMs = Date.now()) {
-    const normCid = normalizeConversationId(record2.conversationId) ?? record2.conversationId.trim();
-    if (!normCid) return;
-    const list2 = readPendingCrossTabToasts(nowMs).filter(
-      (it) => it.toastId !== record2.toastId && (normalizeConversationId(it.conversationId) ?? it.conversationId) !== normCid
-    );
-    list2.push({
-      ...record2,
-      conversationId: normCid,
-      title: record2.title.slice(0, 120),
-      text: record2.text.slice(0, 280)
-    });
-    writePendingCrossTabToasts(list2);
-  }
-  function removePendingCrossTabToast(opts, nowMs = Date.now()) {
-    const normCid = opts.conversationId ? normalizeConversationId(opts.conversationId) ?? opts.conversationId.trim() : null;
-    const tid = opts.toastId?.trim() || null;
-    if (!normCid && !tid) return;
-    const cur = readPendingCrossTabToasts(nowMs);
-    const next = cur.filter((it) => {
-      if (tid && it.toastId === tid) return false;
-      if (normCid && (normalizeConversationId(it.conversationId) ?? it.conversationId) === normCid) return false;
-      return true;
-    });
-    if (next.length !== cur.length) {
-      writePendingCrossTabToasts(next);
-    }
-  }
-  function clearAllPendingCrossTabToasts() {
-    const st = resolveLocalStorage();
-    if (!st) return;
-    try {
-      st.removeItem(MULTI_TAB_PENDING_TOASTS_KEY);
-    } catch {
-    }
-  }
-
   function normalizeToastWaitMode(v3) {
     return v3 === "turn" ? "turn" : "full";
   }
@@ -39505,7 +40722,8 @@ ${body}` : quoted;
           clearPendingRetry(e3.conversationId);
           return true;
         }
-        if ((_rs === "running" || rowShowsGeneratingActivity(_row, e3.conversationId) || Boolean(gemini.isAwaitingSubagentSynthesis?.(e3.conversationId))) && mode === "full") {
+        const _xtab = readCrossTabConvStatusSnapshot(e3.conversationId);
+        if ((_rs === "running" || rowShowsGeneratingActivity(_row, e3.conversationId) || Boolean(gemini.isAwaitingSubagentSynthesis?.(e3.conversationId)) || Boolean(_xtab && (_xtab.state === "live" || _xtab.awaitingSynthesis))) && mode === "full") {
           if (allowRetry) {
             scheduleSpinnerRetry(e3.conversationId, () => tryToastElsewhere(e3, false));
           }
@@ -39560,7 +40778,9 @@ ${body}` : quoted;
           const turnStillStreaming = typeof gemini.isReplyStreaming === "function" ? gemini.isReplyStreaming() : gemini.isGenerating();
           if (active2 && turnStillStreaming) return true;
         }
-        const rowSpinning = !!e3.conversationId && rowShowsGeneratingActivity(findSidebarRow(e3.conversationId), e3.conversationId);
+        if (isSubagentWaitSentinelText((e3.text ?? "").trim())) return true;
+        const peerXtabForEnd = e3.conversationId ? readCrossTabConvStatusSnapshot(e3.conversationId) : null;
+        const rowSpinning = !!e3.conversationId && rowShowsGeneratingActivity(findSidebarRow(e3.conversationId), e3.conversationId) || Boolean(mode === "full" && !active2 && peerXtabForEnd && (peerXtabForEnd.state === "live" || peerXtabForEnd.awaitingSynthesis));
         if (active2 && mode === "full") {
           const subagentsRunning = hasRunningSubagents(document, gemini.SEL?.modelResponse, {
             turnSel: gemini.SEL?.conversationTurn,
@@ -39571,8 +40791,11 @@ ${body}` : quoted;
           const subagentsAwaiting = hasCompletedSubagentsAwaitingReply(document, {
             modelSel: gemini.SEL?.modelResponse,
             turnSel: gemini.SEL?.conversationTurn,
+            userSel: gemini.SEL?.userQuery,
+            hasPromptContent: gemini.hasUserPromptContent,
             actionsSel: gemini.SEL?.responseActions,
             errorSel: gemini.SEL?.error,
+            awaitingSynthesis: Boolean(gemini.isAwaitingSubagentSynthesis?.()),
             rowHasNativeSpinner: rowSpinning
           });
           if (subagentsAwaiting) return true;
@@ -57078,6 +58301,10 @@ message-actions .more-menu-button-container:has(.ggpp-rmc-empty-trigger:not([ari
           if (msg.type === "notif:complete") {
             const curCid = gemini.route().conversationId;
             const isSameActiveConv = Boolean(msg.conversationId && curCid && sameConversationId(msg.conversationId, curCid));
+            const peerXtabForBus = readCrossTabConvStatusSnapshot(msg.conversationId);
+            if (waitMode() === "full" && peerXtabForBus && (peerXtabForBus.state === "live" || peerXtabForBus.awaitingSynthesis)) {
+              return;
+            }
             if (isSameActiveConv) {
               const mode = waitMode();
               const activeBusy = mode === "turn" ? typeof gemini.isReplyStreaming === "function" ? gemini.isReplyStreaming() : gemini.isGenerating() : gemini.isGenerating() || Boolean(gemini.isAwaitingSubagentSynthesis?.()) || hasRunningSubagents(document, gemini.SEL?.modelResponse, {
@@ -57087,8 +58314,11 @@ message-actions .more-menu-button-container:has(.ggpp-rmc-empty-trigger:not([ari
               }) || hasCompletedSubagentsAwaitingReply(document, {
                 modelSel: gemini.SEL?.modelResponse,
                 turnSel: gemini.SEL?.conversationTurn,
+                userSel: gemini.SEL?.userQuery,
+                hasPromptContent: gemini.hasUserPromptContent,
                 actionsSel: gemini.SEL?.responseActions,
-                errorSel: gemini.SEL?.error
+                errorSel: gemini.SEL?.error,
+                awaitingSynthesis: Boolean(gemini.isAwaitingSubagentSynthesis?.())
               });
               if (activeBusy) return;
               if (ctx.settings.onlyWhenHidden && isCurrentTabVisible()) {
@@ -57410,7 +58640,9 @@ message-actions .more-menu-button-container:has(.ggpp-rmc-empty-trigger:not([ari
           if (isActive && turnStreaming) return true;
         }
         const trimmedText = (e3.text ?? "").trim();
-        const rowSpinning = !!e3.conversationId && rowShowsGeneratingActivity(findSidebarRow(e3.conversationId), e3.conversationId);
+        if (isSubagentWaitSentinelText(trimmedText)) return true;
+        const peerXtabForEnd = e3.conversationId ? readCrossTabConvStatusSnapshot(e3.conversationId) : null;
+        const rowSpinning = !!e3.conversationId && rowShowsGeneratingActivity(findSidebarRow(e3.conversationId), e3.conversationId) || Boolean(mode === "full" && !isActive && peerXtabForEnd && (peerXtabForEnd.state === "live" || peerXtabForEnd.awaitingSynthesis));
         if (isActive && mode === "full") {
           const subagentsRunning = hasRunningSubagents(document, gemini.SEL?.modelResponse, {
             turnSel: gemini.SEL?.conversationTurn,
@@ -57421,8 +58653,11 @@ message-actions .more-menu-button-container:has(.ggpp-rmc-empty-trigger:not([ari
           const subagentsAwaiting = hasCompletedSubagentsAwaitingReply(document, {
             modelSel: gemini.SEL?.modelResponse,
             turnSel: gemini.SEL?.conversationTurn,
+            userSel: gemini.SEL?.userQuery,
+            hasPromptContent: gemini.hasUserPromptContent,
             actionsSel: gemini.SEL?.responseActions,
             errorSel: gemini.SEL?.error,
+            awaitingSynthesis: Boolean(gemini.isAwaitingSubagentSynthesis?.()),
             rowHasNativeSpinner: rowSpinning
           });
           if (subagentsAwaiting) return true;
@@ -57489,7 +58724,8 @@ message-actions .more-menu-button-container:has(.ggpp-rmc-empty-trigger:not([ari
           clearPendingRetry(e3.conversationId);
           return true;
         }
-        if ((_rs === "running" || rowShowsGeneratingActivity(_r, e3.conversationId) || Boolean(gemini.isAwaitingSubagentSynthesis?.(e3.conversationId))) && mode === "full") {
+        const _xtab = readCrossTabConvStatusSnapshot(e3.conversationId);
+        if ((_rs === "running" || rowShowsGeneratingActivity(_r, e3.conversationId) || Boolean(gemini.isAwaitingSubagentSynthesis?.(e3.conversationId)) || Boolean(_xtab && (_xtab.state === "live" || _xtab.awaitingSynthesis))) && mode === "full") {
           if (allowRetry) {
             scheduleSpinnerRetry(e3.conversationId, () => tryNotifyElsewhere(e3, false));
           }
