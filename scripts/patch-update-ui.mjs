@@ -173,6 +173,10 @@ export function getUpdateUiStrings(lang) {
       installedBadge: "目前版本",
       allFilter: "全部",
       emptyCategory: "此分類下暫無更新記錄。",
+      expandAll: "展開全部",
+      collapseAll: "收起全部",
+      detailsCount: (n) => (n > 1 ? `${n} 項要點` : "展開詳情"),
+      hideDetails: "收起",
       categories: {
         new: "新增",
         improved: "改進",
@@ -198,6 +202,10 @@ export function getUpdateUiStrings(lang) {
       installedBadge: "当前版本",
       allFilter: "全部",
       emptyCategory: "该分类下暂无更新记录。",
+      expandAll: "展开全部",
+      collapseAll: "收起全部",
+      detailsCount: (n) => (n > 1 ? `${n} 项要点` : "展开详情"),
+      hideDetails: "收起",
       categories: {
         new: "新增",
         improved: "优化",
@@ -221,6 +229,10 @@ export function getUpdateUiStrings(lang) {
     installedBadge: "Installed",
     allFilter: "All",
     emptyCategory: "No entries in this category.",
+    expandAll: "Expand all",
+    collapseAll: "Collapse all",
+    detailsCount: (n) => (n > 1 ? `${n} details` : "Details"),
+    hideDetails: "Hide",
     categories: {
       new: "New",
       improved: "Improved",
@@ -466,39 +478,136 @@ export function decomposeChangelogItem(rawText) {
   return { title: title || null, scopes, body };
 }
 
-function splitTopLevelSemicolonClauses(text) {
+export function splitChangelogDetailPoints(text) {
   const s = String(text ?? "").trim();
-  if (s.length < 180 || !s.includes("; ")) return [];
-  const parts = [];
-  let depthParen = 0;
-  let inCode = false;
-  let start = 0;
-  for (let i = 0; i < s.length; i++) {
-    const ch = s[i];
-    if (ch === "`" && s[i - 1] !== "\\") {
-      inCode = !inCode;
+  if (!s) return [];
+
+  const normalizePoint = (rawSeg) => {
+    const c = String(rawSeg ?? "").replace(/^(?:and|plus)\s+/i, "").trim();
+    if (!c) return "";
+    const first = c[0];
+    const cap = first >= "a" && first <= "z" ? first.toUpperCase() + c.slice(1) : c;
+    return /[.!?`)]$/.test(cap) ? cap : `${cap}.`;
+  };
+
+  const semiParts = [];
+  if (s.includes("; ")) {
+    let depthParen = 0;
+    let depthBracket = 0;
+    let depthBrace = 0;
+    let codeFenceLen = 0;
+    let inQuotes = false;
+    let start = 0;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === "`" && s[i - 1] !== "\\") {
+        let run = 1;
+        while (s[i + run] === "`") run++;
+        if (codeFenceLen === 0) codeFenceLen = run;
+        else if (run === codeFenceLen) codeFenceLen = 0;
+        i += run - 1;
+        continue;
+      }
+      if (codeFenceLen > 0) continue;
+      if (ch === '"' && s[i - 1] !== "\\") {
+        inQuotes = !inQuotes;
+        continue;
+      }
+      if (inQuotes) continue;
+      if (ch === "(") depthParen++;
+      else if (ch === ")" && depthParen > 0) depthParen--;
+      else if (ch === "[") depthBracket++;
+      else if (ch === "]" && depthBracket > 0) depthBracket--;
+      else if (ch === "{") depthBrace++;
+      else if (ch === "}" && depthBrace > 0) depthBrace--;
+      else if (
+        ch === ";" &&
+        depthParen === 0 &&
+        depthBracket === 0 &&
+        depthBrace === 0 &&
+        s[i + 1] === " "
+      ) {
+        const seg = s.slice(start, i).trim();
+        if (seg) semiParts.push(seg);
+        start = i + 2;
+        i++;
+      }
+    }
+    const tail = s.slice(start).trim();
+    if (tail) semiParts.push(tail);
+  }
+  const baseClauses = semiParts.length >= 2 ? semiParts : [s];
+
+  const actionLeadRe =
+    /^(?:(?:and|plus)\s+)?(?:add|align|allow|apply|attach|auto-(?:attach|clear|close|drain|hide|open|scroll|send|stop)|avoid|back\s+up|bind|block|bridge|broadcast|build|bypass|cache|cancel|capture|check|clamp|classify|clean|clear|close|collapse|collect|commit|compute|coordinate|create|debounce|decode|deduplicate|defer|delete|detect|disable|dismiss|dispatch|drop|eliminate|emit|enable|enforce|ensure|escape|evaluate|exclude|exempt|expand|expose|extend|extract|fall\s+back|filter|finalize|fix|flatten|flush|format|freeze|gate|generate|group|guard|handle|heal|hide|hold|hydrate|ignore|include|inject|inspect|install|intercept|introduce|isolate|keep|latch|limit|load|lock|map|mark|match|merge|migrate|mirror|mount|move|mute|navigate|normalize|notify|observe|offset|omit|open|optimize|organize|override|parse|patch|pause|persist|place|poll|populate|prefer|preserve|prevent|prioritize|probe|promote|protect|prune|publish|purge|queue|re-(?:attach|enable|evaluate|render|resolve|run|sync|verify)|read|rebuild|reconcile|record|recover|redirect|reduce|refine|refresh|register|reject|release|reload|remove|render|reopen|repair|replace|report|request|require|rerender|reset|resolve|respect|restore|restrict|retain|retry|return|reuse|revoke|route|run|sanitize|save|scan|schedule|scope|scroll|seal|seed|select|send|separate|serialize|set|shield|show|simplify|skip|sort|split|stabilize|stage|stamp|start|stash|stop|store|stream|strip|structure|style|suppress|survive|swap|switch|sync|synchronize|synthesize|target|tear\s+down|throttle|tighten|toggle|tombstone|track|translate|trigger|trim|truncate|unblock|unify|unlock|unmount|unwrap|update|upgrade|use|validate|verify|wait|walk|watch|widen|wrap|write)\b/i;
+
+  const finalPoints = [];
+  for (const clause of baseClauses) {
+    if (clause.length < 135 || !clause.includes(", ")) {
+      const n = normalizePoint(clause);
+      if (n) finalPoints.push(n);
       continue;
     }
-    if (inCode) continue;
-    if (ch === "(") depthParen++;
-    else if (ch === ")" && depthParen > 0) depthParen--;
-    else if (ch === ";" && depthParen === 0 && s[i + 1] === " ") {
-      const seg = s.slice(start, i).trim();
-      if (seg) parts.push(seg);
-      start = i + 2;
-      i++;
+    let depthParen = 0;
+    let depthBracket = 0;
+    let depthBrace = 0;
+    let codeFenceLen = 0;
+    let inQuotes = false;
+    let segStart = 0;
+    const subParts = [];
+    for (let i = 0; i < clause.length; i++) {
+      const ch = clause[i];
+      if (ch === "`" && clause[i - 1] !== "\\") {
+        let run = 1;
+        while (clause[i + run] === "`") run++;
+        if (codeFenceLen === 0) codeFenceLen = run;
+        else if (run === codeFenceLen) codeFenceLen = 0;
+        i += run - 1;
+        continue;
+      }
+      if (codeFenceLen > 0) continue;
+      if (ch === '"' && clause[i - 1] !== "\\") {
+        inQuotes = !inQuotes;
+        continue;
+      }
+      if (inQuotes) continue;
+      if (ch === "(") depthParen++;
+      else if (ch === ")" && depthParen > 0) depthParen--;
+      else if (ch === "[") depthBracket++;
+      else if (ch === "]" && depthBracket > 0) depthBracket--;
+      else if (ch === "{") depthBrace++;
+      else if (ch === "}" && depthBrace > 0) depthBrace--;
+      else if (
+        ch === "," &&
+        depthParen === 0 &&
+        depthBracket === 0 &&
+        depthBrace === 0 &&
+        clause[i + 1] === " "
+      ) {
+        const leftLen = i - segStart;
+        const rest = clause.slice(i + 2).trimStart();
+        if (leftLen >= 34 && rest.length >= 28 && actionLeadRe.test(rest)) {
+          const leftSeg = clause.slice(segStart, i).trim();
+          if (leftSeg) subParts.push(leftSeg);
+          segStart = clause.length - rest.length;
+          i = segStart - 1;
+        }
+      }
+    }
+    const tailSeg = clause.slice(segStart).trim();
+    if (tailSeg) subParts.push(tailSeg);
+    const chosen = subParts.length >= 2 ? subParts : [clause];
+    for (const sp of chosen) {
+      const n = normalizePoint(sp);
+      if (n) finalPoints.push(n);
     }
   }
-  const tail = s.slice(start).trim();
-  if (tail) parts.push(tail);
-  if (parts.length < 2) return [];
-  return parts.map((p) => {
-    const c = p.replace(/^(?:and|plus)\s+/i, "").trim();
-    if (!c) return c;
-    const first = c[0];
-    const normalized = first >= "a" && first <= "z" ? first.toUpperCase() + c.slice(1) : c;
-    return /[.!?`)]$/.test(normalized) ? normalized : `${normalized}.`;
-  });
+
+  return finalPoints.length >= 2 ? finalPoints : [];
+}
+
+function splitTopLevelSemicolonClauses(text) {
+  return splitChangelogDetailPoints(text);
 }
 
 export function structureChangelogNotes(notes) {
@@ -592,6 +701,7 @@ const CHANGELOG_CATEGORY_HELPER = [
   mapCategoryToken.toString(),
   classifyChangelogNote.toString().replace(/^export\s+/, ""),
   decomposeChangelogItem.toString().replace(/^export\s+/, ""),
+  splitChangelogDetailPoints.toString().replace(/^export\s+/, ""),
   splitTopLevelSemicolonClauses.toString(),
   structureChangelogNotes.toString().replace(/^export\s+/, ""),
   groupChangelogNotes.toString().replace(/^export\s+/, ""),
@@ -1485,8 +1595,26 @@ function renderScopeMeta(scopes) {
     if (!Array.isArray(scopes) || !scopes.length) return null;
     const visible = scopes.slice(0, MAX_VISIBLE_SCOPES);
     const overflow = scopes.length - visible.length;
-    const text = overflow > 0 ? \`\${visible.join(" · ")} +\${overflow}\` : visible.join(" · ");
-    return h("span", { className: "uspp-changelog-scopes" }, text);
+    return h("span", { className: "uspp-changelog-scopes" },
+        visible.map((sc, i) => h("span", { key: i, className: "uspp-changelog-scope" }, sc)),
+        overflow > 0 && h("span", { key: "more", className: "uspp-changelog-scope uspp-changelog-scope-more" }, \`+\${overflow}\`));
+}
+
+function renderChevronIcon() {
+    return h("svg", {
+        className: "uspp-changelog-chevron",
+        viewBox: "0 0 16 16",
+        width: "13",
+        height: "13",
+        fill: "none",
+        "aria-hidden": "true",
+    }, h("path", {
+        d: "M4.5 6.25L8 9.75L11.5 6.25",
+        stroke: "currentColor",
+        "stroke-width": "1.6",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+    }));
 }
 
 function renderSubItemRow(sub, key) {
@@ -1500,24 +1628,92 @@ function renderSubItemRow(sub, key) {
             : h("span", { className: "uspp-changelog-subitem-body" }, renderInlineMd(sub.body || sub.text)));
 }
 
-function renderChangelogItemRow(item, key, cat, t) {
+function resolveChangelogItemModel(item) {
     const hasSubChildren = Array.isArray(item.children) && item.children.length > 0;
-    const useClauseBullets = !hasSubChildren && Array.isArray(item.clauses) && item.clauses.length >= 2;
+    const clauses = Array.isArray(item.clauses) ? item.clauses : [];
+    if (item.title) {
+        const useClauseBullets = !hasSubChildren && clauses.length >= 2;
+        const detailCount = hasSubChildren
+            ? item.children.length
+            : useClauseBullets
+                ? clauses.length
+                : (item.body ? 1 : 0);
+        return {
+            headline: item.title,
+            hasDetails: detailCount > 0,
+            detailCount,
+            hasSubChildren,
+            clauseBullets: useClauseBullets ? clauses : (item.body && !hasSubChildren ? [item.body] : []),
+        };
+    }
+    if (hasSubChildren) {
+        return {
+            headline: item.text,
+            hasDetails: true,
+            detailCount: item.children.length,
+            hasSubChildren: true,
+            clauseBullets: [],
+        };
+    }
+    if (clauses.length >= 2) {
+        return {
+            headline: clauses[0],
+            hasDetails: true,
+            detailCount: clauses.length - 1,
+            hasSubChildren: false,
+            clauseBullets: clauses.slice(1),
+        };
+    }
+    return {
+        headline: item.body || item.text,
+        hasDetails: false,
+        detailCount: 0,
+        hasSubChildren: false,
+        clauseBullets: [],
+    };
+}
+
+function renderChangelogItemRow(item, key, cat, t, expanded, onToggle) {
+    const model = resolveChangelogItemModel(item);
     const catLabel = (t.categories && t.categories[cat]) || cat;
-    return h("article", { key, className: "uspp-changelog-item", "data-cat": cat },
-        h("div", { className: "uspp-changelog-item-meta" },
+    const detailsCountLabel = typeof t.detailsCount === "function" ? t.detailsCount(model.detailCount) : "Details";
+    const toggleLabel = expanded ? (t.hideDetails || "Hide") : detailsCountLabel;
+
+    const headerInner = [
+        h("div", { key: "meta", className: "uspp-changelog-item-meta" },
             h("span", { className: "uspp-changelog-badge", "data-cat": cat }, catLabel),
-            renderScopeMeta(item.scopes)),
-        item.title && h("div", { className: "uspp-changelog-item-title" }, renderInlineMd(item.title)),
-        !useClauseBullets && (item.body || !item.title) && h("div", { className: "uspp-changelog-item-body" }, renderInlineMd(item.body || item.text)),
-        useClauseBullets && h("ul", { className: "uspp-changelog-subitems" },
-            item.clauses.map((clause, cIdx) => renderSubItemRow({ text: clause, title: null, scopes: [], body: clause }, cIdx))),
-        hasSubChildren && h("ul", { className: "uspp-changelog-subitems" },
-            item.children.map((sub, sIdx) => renderSubItemRow(sub, sIdx))));
+            renderScopeMeta(item.scopes),
+            model.hasDetails && h("span", { className: "uspp-changelog-item-toggle" },
+                h("span", { className: "uspp-changelog-item-toggle-text" }, toggleLabel),
+                renderChevronIcon())),
+        model.headline && h("div", { key: "title", className: "uspp-changelog-item-title" }, renderInlineMd(model.headline)),
+    ];
+
+    return h("article", {
+        key,
+        className: "uspp-changelog-item",
+        "data-cat": cat,
+        "data-collapsible": model.hasDetails ? "1" : undefined,
+        "data-expanded": model.hasDetails ? (expanded ? "true" : "false") : undefined,
+    },
+        model.hasDetails
+            ? h("button", {
+                type: "button",
+                className: "uspp-changelog-item-trigger",
+                "aria-expanded": expanded ? "true" : "false",
+                onClick: onToggle,
+            }, headerInner)
+            : h("div", { className: "uspp-changelog-item-static" }, headerInner),
+        model.hasDetails && expanded && h("div", { className: "uspp-changelog-details" },
+            h("ul", { className: "uspp-changelog-subitems" },
+                model.hasSubChildren
+                    ? item.children.map((sub, sIdx) => renderSubItemRow(sub, sIdx))
+                    : model.clauseBullets.map((clause, cIdx) => renderSubItemRow({ text: clause, title: null, scopes: [], body: clause }, cIdx)))));
 }
 
 export function ChangelogList({ entries = CHANGELOG, current = VERSION }) {
     const [activeCat, setActiveCat] = useState("all");
+    const [expandedMap, setExpandedMap] = useState({});
     const t = getUpdateUiStrings();
     if (!entries.length) return h("div", { className: "uspp-empty" }, "No changelog in this build.");
 
@@ -1532,48 +1728,82 @@ export function ChangelogList({ entries = CHANGELOG, current = VERSION }) {
     }
     const presentCats = CHANGELOG_CATEGORIES.filter(c => catCounts[c] > 0);
     const effectiveCat = activeCat !== "all" && !catCounts[activeCat] ? "all" : activeCat;
+    const collapsibleIds = [];
     const filteredEntries = parsedEntries
         .map(e => {
             const visibleGroups = effectiveCat === "all" ? e.groups : e.groups.filter(g => g.category === effectiveCat);
             const flatItems = [];
             for (const g of visibleGroups) {
-                for (const item of g.items) flatItems.push({ category: g.category, item });
+                for (let i = 0; i < g.items.length; i++) {
+                    const item = g.items[i];
+                    const itemId = \`\${e.version}:\${g.category}:\${i}\`;
+                    const model = resolveChangelogItemModel(item);
+                    if (model.hasDetails) collapsibleIds.push(itemId);
+                    flatItems.push({ category: g.category, item, itemId });
+                }
             }
             return { ...e, visibleGroups, flatItems };
         })
         .filter(e => e.flatItems.length > 0 || (effectiveCat === "all" && !e.groups.length));
 
     const hasFilterTabs = presentCats.length >= 2;
+    const hasCollapsible = collapsibleIds.length > 0;
+    const allExpanded = hasCollapsible && collapsibleIds.every(id => Boolean(expandedMap[id]));
+    const toggleAll = () => {
+        if (allExpanded) {
+            setExpandedMap({});
+            return;
+        }
+        const next = { ...expandedMap };
+        for (const id of collapsibleIds) next[id] = true;
+        setExpandedMap(next);
+    };
+    const toggleOne = id => {
+        setExpandedMap(prev => ({ ...prev, [id]: !prev[id] }));
+    };
+
     const hideSingleCurrentHeader =
         entries.length === 1 &&
         filteredEntries.length === 1 &&
         compareVersions(filteredEntries[0].version, current) === 0 &&
         !filteredEntries[0].date;
 
+    const expandAllBtn = hasCollapsible && h("button", {
+        type: "button",
+        className: "uspp-changelog-expand-all",
+        "aria-pressed": allExpanded ? "true" : "false",
+        onClick: toggleAll,
+    }, allExpanded ? (t.collapseAll || "Collapse all") : (t.expandAll || "Expand all"));
+
     return h("div", { className: "uspp-changelog", "data-single-cat": hasFilterTabs ? undefined : "1" },
-        hasFilterTabs && h("div", { className: "uspp-changelog-filters", role: "tablist" },
-            h("button", {
-                type: "button",
-                role: "tab",
-                "aria-selected": effectiveCat === "all",
-                className: "uspp-changelog-filter",
-                "data-cat": "all",
-                "data-active": effectiveCat === "all" ? "true" : undefined,
-                onClick: () => setActiveCat("all"),
-            }, h("span", null, t.allFilter), h("span", { className: "uspp-changelog-filter-count" }, String(totalCount))),
-            presentCats.map(cat => h("button", {
-                key: cat,
-                type: "button",
-                role: "tab",
-                "aria-selected": effectiveCat === cat,
-                className: "uspp-changelog-filter",
-                "data-cat": cat,
-                "data-active": effectiveCat === cat ? "true" : undefined,
-                onClick: () => setActiveCat(cat),
-            },
-            h("span", { className: "uspp-changelog-filter-dot", "aria-hidden": "true" }),
-            h("span", null, t.categories[cat] || cat),
-            h("span", { className: "uspp-changelog-filter-count" }, String(catCounts[cat]))))),
+        hasFilterTabs
+            ? h("div", { className: "uspp-changelog-filters", role: "tablist" },
+                h("button", {
+                    type: "button",
+                    role: "tab",
+                    "aria-selected": effectiveCat === "all",
+                    className: "uspp-changelog-filter",
+                    "data-cat": "all",
+                    "data-active": effectiveCat === "all" ? "true" : undefined,
+                    onClick: () => setActiveCat("all"),
+                }, h("span", null, t.allFilter), h("span", { className: "uspp-changelog-filter-count" }, String(totalCount))),
+                presentCats.map(cat => h("button", {
+                    key: cat,
+                    type: "button",
+                    role: "tab",
+                    "aria-selected": effectiveCat === cat,
+                    className: "uspp-changelog-filter",
+                    "data-cat": cat,
+                    "data-active": effectiveCat === cat ? "true" : undefined,
+                    onClick: () => setActiveCat(cat),
+                },
+                h("span", { className: "uspp-changelog-filter-dot", "aria-hidden": "true" }),
+                h("span", null, t.categories[cat] || cat),
+                h("span", { className: "uspp-changelog-filter-count" }, String(catCounts[cat])))),
+                expandAllBtn)
+            : (hasCollapsible && h("div", { className: "uspp-changelog-topbar" },
+                h("span", { className: "uspp-changelog-topbar-count" }, \`\${totalCount} \${presentCats.length === 1 ? (t.categories[presentCats[0]] || "") : ""}\`.trim()),
+                expandAllBtn)),
         !filteredEntries.length
             ? h("div", { className: "uspp-empty" }, t.emptyCategory)
             : h("div", { className: "uspp-changelog-entries" },
@@ -1584,7 +1814,14 @@ export function ChangelogList({ entries = CHANGELOG, current = VERSION }) {
                             e.date && h("span", { className: "uspp-muted uspp-small" }, \` · \${e.date}\`)),
                         compareVersions(e.version, current) === 0 && h("span", { className: "uspp-changelog-installed" }, t.installedBadge)),
                     e.flatItems.length > 0 && h("div", { className: "uspp-changelog-items" },
-                        e.flatItems.map((row, idx) => renderChangelogItemRow(row.item, idx, row.category, t)))))));
+                        e.flatItems.map(row => renderChangelogItemRow(
+                            row.item,
+                            row.itemId,
+                            row.category,
+                            t,
+                            Boolean(expandedMap[row.itemId]),
+                            () => toggleOne(row.itemId),
+                        )))))));
 }
 
 /** 更新日志弹窗:entries 缺省为全部 */
@@ -1616,9 +1853,9 @@ export function patchUpdatesTab(src) {
 }
 
 const LIGHT_TOKEN_OLD = `--uspp-button-ghost-hover:rgb(0 0 0 / .06);`;
-const LIGHT_TOKEN_NEW = `--uspp-button-ghost-hover:rgb(0 0 0 / .06);--uspp-color-scheme:light;--uspp-accent:#1a73e8;--uspp-fg-warning:#e37400;--uspp-divider:rgb(0 0 0 / .1);--uspp-divider-soft:rgb(0 0 0 / .07);--uspp-tonal-surface:rgb(0 0 0 / .038);--uspp-tonal-chip:rgb(0 0 0 / .05);--uspp-tonal-code:rgb(0 0 0 / .055);--uspp-sb-thumb:rgb(0 0 0 / .18);--uspp-sb-thumb-hover:rgb(0 0 0 / .34);--uspp-cat-new-fg:#15803d;--uspp-cat-new-bg:rgb(21 128 61 / .1);--uspp-cat-new-bd:rgb(21 128 61 / .22);--uspp-cat-improved-fg:#1a73e8;--uspp-cat-improved-bg:rgb(26 115 232 / .1);--uspp-cat-improved-bd:rgb(26 115 232 / .22);--uspp-cat-perf-fg:#7c3aed;--uspp-cat-perf-bg:rgb(124 58 237 / .1);--uspp-cat-perf-bd:rgb(124 58 237 / .22);--uspp-cat-fixed-fg:#b45309;--uspp-cat-fixed-bg:rgb(180 83 9 / .1);--uspp-cat-fixed-bd:rgb(180 83 9 / .24);--uspp-cat-removed-fg:#be123c;--uspp-cat-removed-bg:rgb(190 18 60 / .1);--uspp-cat-removed-bd:rgb(190 18 60 / .22);`;
+const LIGHT_TOKEN_NEW = `--uspp-button-ghost-hover:rgb(0 0 0 / .06);--uspp-color-scheme:light;--uspp-accent:#1a73e8;--uspp-fg-warning:#e37400;--uspp-divider:rgb(0 0 0 / .1);--uspp-divider-soft:rgb(0 0 0 / .07);--uspp-tonal-surface:rgb(0 0 0 / .038);--uspp-tonal-chip:rgb(0 0 0 / .05);--uspp-tonal-code:rgb(0 0 0 / .055);--uspp-scope-fg:#334155;--uspp-scope-bg:rgb(15 23 42 / .06);--uspp-scope-bd:rgb(15 23 42 / .16);--uspp-sb-thumb:rgb(0 0 0 / .18);--uspp-sb-thumb-hover:rgb(0 0 0 / .34);--uspp-cat-new-fg:#15803d;--uspp-cat-new-bg:rgb(21 128 61 / .1);--uspp-cat-new-bd:rgb(21 128 61 / .22);--uspp-cat-improved-fg:#1a73e8;--uspp-cat-improved-bg:rgb(26 115 232 / .1);--uspp-cat-improved-bd:rgb(26 115 232 / .22);--uspp-cat-perf-fg:#7c3aed;--uspp-cat-perf-bg:rgb(124 58 237 / .1);--uspp-cat-perf-bd:rgb(124 58 237 / .22);--uspp-cat-fixed-fg:#b45309;--uspp-cat-fixed-bg:rgb(180 83 9 / .1);--uspp-cat-fixed-bd:rgb(180 83 9 / .24);--uspp-cat-removed-fg:#be123c;--uspp-cat-removed-bg:rgb(190 18 60 / .1);--uspp-cat-removed-bd:rgb(190 18 60 / .22);`;
 const DARK_TOKEN_OLD = `--uspp-button-ghost-hover:rgb(255 255 255 / .08);`;
-const DARK_TOKEN_NEW = `--uspp-button-ghost-hover:rgb(255 255 255 / .08);--uspp-color-scheme:dark;--uspp-accent:#8ab4f8;--uspp-fg-warning:#fdd663;--uspp-divider:rgb(255 255 255 / .1);--uspp-divider-soft:rgb(255 255 255 / .07);--uspp-tonal-surface:rgb(255 255 255 / .045);--uspp-tonal-chip:rgb(255 255 255 / .065);--uspp-tonal-code:rgb(255 255 255 / .068);--uspp-sb-thumb:rgb(255 255 255 / .18);--uspp-sb-thumb-hover:rgb(255 255 255 / .35);--uspp-cat-new-fg:#4ade80;--uspp-cat-new-bg:rgb(74 222 128 / .12);--uspp-cat-new-bd:rgb(74 222 128 / .24);--uspp-cat-improved-fg:#8ab4f8;--uspp-cat-improved-bg:rgb(138 180 248 / .13);--uspp-cat-improved-bd:rgb(138 180 248 / .26);--uspp-cat-perf-fg:#c084fc;--uspp-cat-perf-bg:rgb(192 132 252 / .13);--uspp-cat-perf-bd:rgb(192 132 252 / .26);--uspp-cat-fixed-fg:#fbbf24;--uspp-cat-fixed-bg:rgb(251 191 36 / .12);--uspp-cat-fixed-bd:rgb(251 191 36 / .24);--uspp-cat-removed-fg:#fb7185;--uspp-cat-removed-bg:rgb(251 113 133 / .13);--uspp-cat-removed-bd:rgb(251 113 133 / .26);`;
+const DARK_TOKEN_NEW = `--uspp-button-ghost-hover:rgb(255 255 255 / .08);--uspp-color-scheme:dark;--uspp-accent:#8ab4f8;--uspp-fg-warning:#fdd663;--uspp-divider:rgb(255 255 255 / .1);--uspp-divider-soft:rgb(255 255 255 / .07);--uspp-tonal-surface:rgb(255 255 255 / .045);--uspp-tonal-chip:rgb(255 255 255 / .065);--uspp-tonal-code:rgb(255 255 255 / .068);--uspp-scope-fg:#dce3f2;--uspp-scope-bg:rgb(148 163 184 / .14);--uspp-scope-bd:rgb(148 163 184 / .28);--uspp-sb-thumb:rgb(255 255 255 / .18);--uspp-sb-thumb-hover:rgb(255 255 255 / .35);--uspp-cat-new-fg:#4ade80;--uspp-cat-new-bg:rgb(74 222 128 / .12);--uspp-cat-new-bd:rgb(74 222 128 / .24);--uspp-cat-improved-fg:#8ab4f8;--uspp-cat-improved-bg:rgb(138 180 248 / .13);--uspp-cat-improved-bd:rgb(138 180 248 / .26);--uspp-cat-perf-fg:#c084fc;--uspp-cat-perf-bg:rgb(192 132 252 / .13);--uspp-cat-perf-bd:rgb(192 132 252 / .26);--uspp-cat-fixed-fg:#fbbf24;--uspp-cat-fixed-bg:rgb(251 191 36 / .12);--uspp-cat-fixed-bd:rgb(251 191 36 / .24);--uspp-cat-removed-fg:#fb7185;--uspp-cat-removed-bg:rgb(251 113 133 / .13);--uspp-cat-removed-bd:rgb(251 113 133 / .26);`;
 
 const STYLES_OLD = `.uspp-notify-stack { position: fixed; right: 16px; bottom: 16px; z-index: 2147483600; display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100vw - 32px)); pointer-events: none; }
 .uspp-notify { display: flex; align-items: flex-start; gap: 10px; padding: 10px 8px 10px 14px; border-radius: 14px; background: var(--uspp-surface-l2); color: var(--uspp-fg-primary); border: 1px solid var(--uspp-border-l2); box-shadow: 0 8px 32px rgb(0 0 0 / .3); font-size: 14px; pointer-events: auto; animation: uspp-fade .12s ease-out; }
@@ -1699,15 +1936,20 @@ const CHANGELOG_CSS_NEW = `.uspp-modal-body { overscroll-behavior: contain; padd
 .uspp-changelog-filter[data-active="true"] { color: var(--uspp-fg-primary); font-weight: 600; border-bottom-color: var(--cat-fg); }
 .uspp-changelog-filter[data-cat]:not([data-cat="all"])[data-active="true"] { color: var(--cat-fg); }
 .uspp-changelog-filter-count { font-size: 11px; opacity: .65; font-variant-numeric: tabular-nums; }
-.uspp-changelog-entries { display: flex; flex-direction: column; gap: 18px; padding-top: 2px; }
+.uspp-changelog-topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0 6px; border-bottom: 1px solid var(--uspp-divider-soft); }
+.uspp-changelog-topbar-count { font-size: 12px; font-weight: 500; color: var(--uspp-fg-secondary); font-variant-numeric: tabular-nums; }
+.uspp-changelog-expand-all { margin-left: auto; display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--uspp-divider); background: var(--uspp-tonal-surface); color: var(--uspp-fg-secondary); font: 500 11.75px/1 inherit; cursor: pointer; white-space: nowrap; transition: color .14s, background .14s, border-color .14s; }
+.uspp-changelog-filters .uspp-changelog-expand-all { align-self: center; margin-bottom: 2px; }
+.uspp-changelog-expand-all:hover { color: var(--uspp-fg-primary); background: var(--uspp-button-ghost-hover); border-color: var(--uspp-ring); }
+.uspp-changelog-entries { display: flex; flex-direction: column; gap: 16px; padding-top: 2px; }
 .uspp-changelog-entry { display: flex; flex-direction: column; }
 .uspp-changelog-ver-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 7px 12px; border-radius: 9px; background: var(--uspp-tonal-surface); }
 .uspp-changelog-ver-title { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 2px; min-width: 0; }
 .uspp-changelog-ver-num { font: 600 14px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--uspp-fg-primary); }
 .uspp-changelog-installed { display: inline-flex; align-items: center; height: 19px; padding: 0 8px; border-radius: 9999px; background: color-mix(in srgb, var(--uspp-accent) 14%, transparent); color: var(--uspp-accent); font-size: 11px; font-weight: 600; white-space: nowrap; flex: none; }
 .uspp-changelog-items { display: flex; flex-direction: column; }
-.uspp-changelog-item { --item-accent: var(--uspp-cat-improved-fg); display: flex; flex-direction: column; gap: 6px; padding: 15px 0; }
-.uspp-changelog-item:first-child { padding-top: 14px; }
+.uspp-changelog-item { --item-accent: var(--uspp-cat-improved-fg); display: flex; flex-direction: column; gap: 4px; padding: 10px 0; }
+.uspp-changelog-item:first-child { padding-top: 10px; }
 .uspp-changelog-item:last-child { padding-bottom: 4px; }
 .uspp-changelog-item + .uspp-changelog-item { border-top: 1px solid var(--uspp-divider-soft); }
 .uspp-changelog-item[data-cat="new"] { --item-accent: var(--uspp-cat-new-fg); }
@@ -1715,14 +1957,26 @@ const CHANGELOG_CSS_NEW = `.uspp-modal-body { overscroll-behavior: contain; padd
 .uspp-changelog-item[data-cat="perf"] { --item-accent: var(--uspp-cat-perf-fg); }
 .uspp-changelog-item[data-cat="fixed"] { --item-accent: var(--uspp-cat-fixed-fg); }
 .uspp-changelog-item[data-cat="removed"] { --item-accent: var(--uspp-cat-removed-fg); }
-.uspp-changelog-item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.uspp-changelog-scopes { color: var(--uspp-fg-tertiary); font: 500 11.5px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .01em; }
-.uspp-changelog-item-title { font-size: 14.5px; font-weight: 600; line-height: 1.42; letter-spacing: -0.01em; color: var(--uspp-fg-primary); }
-.uspp-changelog-item-title .uspp-inline-code { padding: 1px 6px; border-radius: 5px; font-size: 13px; font-weight: 600; }
-.uspp-changelog-item-body { font-size: 13.25px; line-height: 1.62; color: var(--uspp-fg-secondary); overflow-wrap: break-word; }
-.uspp-changelog-item-body .uspp-inline-code, .uspp-changelog-subitems .uspp-inline-code { padding: 1px 5px; border-radius: 4px; background: var(--uspp-tonal-code); color: var(--uspp-fg-primary); font-size: 11.75px; }
-.uspp-changelog-subitems { margin: 4px 0 0; padding: 0 0 0 13px; list-style: none; border-left: 2px solid color-mix(in srgb, var(--item-accent) 42%, transparent); display: flex; flex-direction: column; gap: 7px; }
-.uspp-changelog-subitem { font-size: 13px; line-height: 1.58; color: var(--uspp-fg-secondary); overflow-wrap: break-word; }
+.uspp-changelog-item-trigger { appearance: none; -webkit-appearance: none; width: calc(100% + 16px); margin: 0 -8px; padding: 7px 8px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 7px; cursor: pointer; transition: background .14s; }
+.uspp-changelog-item-trigger:hover { background: var(--uspp-button-ghost-hover); }
+.uspp-changelog-item-trigger:focus-visible { outline: 2px solid var(--uspp-accent); outline-offset: -2px; }
+.uspp-changelog-item-static { display: flex; flex-direction: column; gap: 7px; padding: 4px 0; }
+.uspp-changelog-item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; }
+.uspp-changelog-scopes { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
+.uspp-changelog-scope { display: inline-flex; align-items: center; height: 20px; padding: 0 7.5px; border-radius: 5px; background: var(--uspp-scope-bg); border: 1px solid var(--uspp-scope-bd); color: var(--uspp-scope-fg); font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .01em; white-space: nowrap; box-sizing: border-box; }
+.uspp-changelog-scope-more { font-weight: 600; }
+.uspp-changelog-item-toggle { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 6px; border-radius: 5px; color: var(--uspp-fg-secondary); font-size: 11.5px; font-weight: 500; white-space: nowrap; transition: color .14s, background .14s; }
+.uspp-changelog-item-trigger:hover .uspp-changelog-item-toggle { color: var(--uspp-fg-primary); background: var(--uspp-tonal-chip); }
+.uspp-changelog-chevron { flex: none; opacity: .82; transition: transform .16s ease; }
+.uspp-changelog-item[data-expanded="true"] .uspp-changelog-chevron { transform: rotate(180deg); }
+.uspp-changelog-item-title { font-size: 14.25px; font-weight: 600; line-height: 1.44; letter-spacing: -0.01em; color: var(--uspp-fg-primary); }
+.uspp-changelog-item-title .uspp-inline-code { padding: 1px 6px; border-radius: 5px; font-size: 12.75px; font-weight: 600; }
+.uspp-changelog-details { margin: 2px 0 4px; padding: 10px 13px 10px 14px; border-radius: 10px; background: var(--uspp-tonal-surface); border: 1px solid var(--uspp-divider-soft); animation: uspp-fade .12s ease-out; }
+.uspp-changelog-item-body { font-size: 13px; line-height: 1.58; color: var(--uspp-fg-secondary); overflow-wrap: break-word; }
+.uspp-changelog-item-body .uspp-inline-code, .uspp-changelog-subitems .uspp-inline-code { padding: 1px 5px; border-radius: 4px; background: var(--uspp-tonal-code); color: var(--uspp-fg-primary); font-size: 11.5px; }
+.uspp-changelog-subitems { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; }
+.uspp-changelog-subitem { position: relative; padding-left: 14px; font-size: 12.75px; line-height: 1.56; color: var(--uspp-fg-secondary); overflow-wrap: break-word; }
+.uspp-changelog-subitem::before { content: ""; position: absolute; left: 1px; top: 7.5px; width: 5px; height: 5px; border-radius: 50%; background: color-mix(in srgb, var(--item-accent) 72%, var(--uspp-fg-secondary)); }
 .uspp-changelog-subitem-title { font-weight: 600; color: var(--uspp-fg-primary); }
 .uspp-changelog-subitem-sep { color: var(--uspp-fg-tertiary); }
 .uspp-changelog-subitem-body { color: var(--uspp-fg-secondary); }

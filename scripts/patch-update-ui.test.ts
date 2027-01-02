@@ -22,6 +22,7 @@ import {
   renderInlineMdWithH,
   resolvePendingUpdateWithEnv,
   sanitizeChangelogNoteForLocale,
+  splitChangelogDetailPoints,
   structureChangelogNotes,
   UPDATE_BASE_KEY,
   UPDATE_SHOWN_KEY,
@@ -636,5 +637,67 @@ function afterStart() {
     const patchedRoot = patchRootJs(rawRoot);
     expect(patchedRoot).toContain("if (shadow) attachShadowStyles(shadow);");
     expect(patchedRoot).toContain("ensureRoot({ interactive: nextInteractive })");
+  });
+
+  test("v0.2.341: collapses changelog item details by default, splits multi-clause prose into concise atomic points, and styles high-contrast scope chips", () => {
+    const denseProse =
+      'Store the seen-version watermark in a dedicated monotonic GM storage key (`ggpp:updateState:v2`) isolated from routine debounced `ctx.settings` saves; guard against stale tabs booting after a new version has already been seen, skip update-toast evaluation on non-chat paths (`/robots.txt`, `/_/...`, static assets, and iframes), remove `uspp-ggpp-root` from `IMMERSIVE_CHROME_SELECTOR`, and verify real rendered box geometry plus window focus before committing.';
+    const pts = splitChangelogDetailPoints(denseProse);
+    expect(pts.length).toBe(5);
+    expect(pts[0]).toStartWith("Store the seen-version watermark");
+    expect(pts[1]).toStartWith("Guard against stale tabs");
+    expect(pts[2]).toContain("(`/robots.txt`, `/_/...`, static assets, and iframes)");
+    expect(pts[3]).toStartWith("Remove `uspp-ggpp-root`");
+    expect(pts[4]).toStartWith("Verify real rendered box geometry");
+
+    const upstreamPath = resolve(
+      process.env.USPP_DIR || resolve(ROOT, ".build-deps/UserscriptPP"),
+      "core/settings/UpdatesTab.js",
+    );
+    const rawUpdatesTab = existsSync(upstreamPath)
+      ? readFileSync(upstreamPath, "utf8")
+      : [
+          'import { h, useSubscription } from "../ui/react.js";',
+          'const when = t => (t ? new Date(t).toLocaleString() : "never");',
+          "export function ChangelogList({ entries = CHANGELOG, current = VERSION }) {",
+          '    if (!entries.length) return h("div", { className: "uspp-empty" }, "No changelog in this build.");',
+          '    return h("div", { className: "uspp-changelog" }, entries.map(e => h("div", { key: e.version, className: "uspp-section", "data-uspp-changelog-version": e.version },',
+          '        h("div", { className: "uspp-row-title" }, `v${e.version}`, e.date && h("span", { className: "uspp-muted uspp-small" }, ` · ${e.date}`),',
+          '            compareVersions(e.version, current) === 0 && h("span", { className: "uspp-muted uspp-small" }, " · installed")),',
+          '        e.notes.length > 0 && h("ul", { className: "uspp-changelog-notes" }, e.notes.map((n, i) => h("li", { key: i }, n))))));',
+          "}",
+          "",
+          "/** 更新日志弹窗:entries 缺省为全部 */",
+          'export function openChangelog({ entries = CHANGELOG, title = "What\'s new" } = {}) {',
+          '    const key = "uspp-changelog";',
+          "    openModal(() => h(ModalCard, { title, subtitle: `Installed: v${VERSION}`, width: 560, onClose: () => closeModal(key) }, h(ChangelogList, { entries })), { modalKey: key });",
+          "    return key;",
+          "}",
+        ].join("\n");
+    const patchedTab = patchUpdatesTab(rawUpdatesTab);
+    expect(patchedTab).toContain("const [expandedMap, setExpandedMap] = useState({});");
+    expect(patchedTab).toContain("uspp-changelog-item-trigger");
+    expect(patchedTab).toContain("uspp-changelog-expand-all");
+    expect(patchedTab).toContain("uspp-changelog-scope");
+    expect(patchedTab).toContain("uspp-changelog-details");
+
+    const rawCss = [
+      ":root{--uspp-button-ghost-hover:rgb(0 0 0 / .06);}",
+      ".dark{--uspp-button-ghost-hover:rgb(255 255 255 / .08);}",
+      "uspp-root { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; }",
+      ".uspp-notify-stack { position: fixed; right: 16px; bottom: 16px; z-index: 2147483600; display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100vw - 32px)); pointer-events: none; }",
+      ".uspp-notify { display: flex; align-items: flex-start; gap: 10px; padding: 10px 8px 10px 14px; border-radius: 14px; background: var(--uspp-surface-l2); color: var(--uspp-fg-primary); border: 1px solid var(--uspp-border-l2); box-shadow: 0 8px 32px rgb(0 0 0 / .3); font-size: 14px; pointer-events: auto; animation: uspp-fade .12s ease-out; }",
+      ".uspp-notify[data-clickable] { cursor: pointer; }",
+      '.uspp-notify[data-type="ERROR"] { border-color: var(--uspp-fg-danger); }',
+      ".uspp-notify-text { flex: 1; min-width: 0; }",
+      ".uspp-notify-title { font-weight: 600; }",
+      ".uspp-notify-body { color: var(--uspp-fg-secondary); font-size: 13px; margin-top: 2px; word-break: break-word; }",
+      ".uspp-changelog-notes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }",
+    ].join("\n");
+    const cssOut = patchStylesCss(rawCss);
+    expect(cssOut).toContain("--uspp-scope-fg:#334155;");
+    expect(cssOut).toContain("--uspp-scope-fg:#dce3f2;");
+    expect(cssOut).toContain(".uspp-changelog-scope {");
+    expect(cssOut).toContain(".uspp-changelog-details {");
   });
 });
