@@ -944,4 +944,177 @@ console.log(JSON.stringify({
     expect(out.chimesDuringPeerSynthesisGap).toBe(0);
     expect(out.chimesAfterPeerSynthesisDone).toBe(2); // 1 two-note chime after synthesis finishes!
   });
+
+  test("v0.2.340: purges premature full:<cid>:t:<ts> turn dedup keys on net:subagent-launch so final synthesis still chimes once", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESP_NOTIF_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+let chimeOscCount = 0;
+class FakeAudioContext {
+  state = "running";
+  currentTime = 0;
+  destination = {};
+  resume() { return Promise.resolve(); }
+  createOscillator() {
+    chimeOscCount++;
+    return { type: "sine", frequency: { value: 0 }, connect(dst) { return dst; }, start() {}, stop() {} };
+  }
+  createGain() {
+    return {
+      gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
+      connect(dst) { return dst; },
+    };
+  }
+}
+
+const bcPeers = new Map();
+class FakeBroadcastChannel {
+  constructor(name) {
+    this.name = name;
+    this.onmessage = null;
+    if (!bcPeers.has(name)) bcPeers.set(name, new Set());
+    bcPeers.get(name).add(this);
+  }
+  postMessage(data) {
+    for (const peer of bcPeers.get(this.name) ?? []) {
+      if (peer !== this) peer.onmessage?.({ data });
+    }
+  }
+  close() { bcPeers.get(this.name)?.delete(this); }
+}
+
+const ls = new Map();
+const winListeners = new Map();
+globalThis.localStorage = {
+  getItem: (k) => (ls.has(k) ? ls.get(k) : null),
+  setItem: (k, v) => { ls.set(k, String(v)); },
+  removeItem: (k) => { ls.delete(k); },
+};
+globalThis.BroadcastChannel = FakeBroadcastChannel;
+globalThis.AudioContext = FakeAudioContext;
+globalThis.window = {
+  AudioContext: FakeAudioContext,
+  BroadcastChannel: FakeBroadcastChannel,
+  addEventListener(ev, fn) { winListeners.set(ev, fn); },
+  removeEventListener() {},
+  focus() {},
+};
+globalThis.document = {
+  hidden: true,
+  documentElement: { lang: "zh-CN" },
+  querySelectorAll() { return []; },
+  querySelector() { return null; },
+};
+
+let awaitingSynth = false;
+const listeners = new Map();
+const ac = new AbortController();
+const gemini = {
+  SEL: {
+    conversationRow: ".row",
+    conversationLink: "a",
+    modelResponse: "model-response",
+    responseActions: "message-actions",
+    error: ".error-message",
+  },
+  route: () => ({ conversationId: "b7fb282c66704160" }),
+  title: () => "GG++",
+  newChatUrl: () => "https://gemini.google.com/app",
+  navigate() {},
+  isGenerating: () => false,
+  isReplyStreaming: () => false,
+  isAwaitingSubagentSynthesis: () => awaitingSynth,
+  messageText: () => "已完成全部三项修复。",
+  qa: (sel) =>
+    sel === "model-response"
+      ? [{
+          textContent: "已完成全部三项修复。",
+          getAttribute: (k) => (k === "data-turn-status" ? "settled" : null),
+          querySelector: () => ({}),
+        }]
+      : [],
+};
+
+const ctx = {
+  signal: ac.signal,
+  settings: {
+    waitMode: "full",
+    sound: true,
+    soundUrl: "",
+    volume: 50,
+    browserNotification: false,
+    requireInteraction: false,
+    onlyWhenHidden: false,
+  },
+  use: (id) => (id === "gemini" ? gemini : { button: () => ({}) }),
+  tryUse: () => null,
+  provide() {},
+  cleanup() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+};
+
+const busMod = await import(pathToFileURL(resolve(here, "../completeToast/multiTabBus.ts")).href);
+const peerBus = busMod.createMultiTabNotifyBus({ tabId: "tab-premature", onMessage: () => {} });
+
+const mod = await import(pathToFileURL(target).href);
+mod.default.start(ctx);
+winListeners.get("pointerdown")?.();
+
+// Seed a premature notif:complete on the shared cross-tab bus for the same exchange turnStartedAt (audio muted/unplayed)
+peerBus.publish({
+  type: "notif:complete",
+  dedupKey: "full:r_parking:parking",
+  turnKey: "full:b7fb282c66704160:t:1798877434517",
+  conversationId: "b7fb282c66704160",
+  title: "GG++",
+  text: "parking",
+  needsAudio: false,
+});
+
+// Subagent launch signal arrives -> purges premature full:b7fb282c66704160:* turn keys across local + bus!
+awaitingSynth = true;
+listeners.get("net:subagent-launch")({ conversationId: "c_b7fb282c66704160" });
+
+// Final synthesis finishes under the SAME user exchange turnStartedAt -> MUST NOT be swallowed by stale turnKey!
+awaitingSynth = false;
+listeners.get("gemini:workflow-complete")({
+  conversationId: "b7fb282c66704160",
+  title: "GG++",
+  hidden: true,
+  responseId: "r_final_synthesis",
+  turnStartedAt: 1798877434517,
+  text: "已完成全部三项修复。",
+  workflowComplete: true,
+});
+
+peerBus.close();
+ac.abort();
+console.log(JSON.stringify({ chimeOscCount }));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESP_NOTIF_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.chimeOscCount).toBe(2);
+  });
 });

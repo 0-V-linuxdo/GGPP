@@ -70,6 +70,14 @@ export type MultiTabNotifyMessage =
       ts: number;
       dedupKey: string;
       turnKey?: string | null;
+    }
+  | {
+      v: 1;
+      msgId: string;
+      type: "notif:cancel";
+      sourceTabId: string;
+      ts: number;
+      conversationId: string;
     };
 
 export type MultiTabNotifyPayload =
@@ -78,7 +86,8 @@ export type MultiTabNotifyPayload =
   | Omit<Extract<MultiTabNotifyMessage, { type: "toast:dismiss" }>, "v" | "msgId" | "sourceTabId" | "ts">
   | Omit<Extract<MultiTabNotifyMessage, { type: "toast:dismiss-all" }>, "v" | "msgId" | "sourceTabId" | "ts">
   | Omit<Extract<MultiTabNotifyMessage, { type: "notif:complete" }>, "v" | "msgId" | "sourceTabId" | "ts">
-  | Omit<Extract<MultiTabNotifyMessage, { type: "notif:audio-played" }>, "v" | "msgId" | "sourceTabId" | "ts">;
+  | Omit<Extract<MultiTabNotifyMessage, { type: "notif:audio-played" }>, "v" | "msgId" | "sourceTabId" | "ts">
+  | Omit<Extract<MultiTabNotifyMessage, { type: "notif:cancel" }>, "v" | "msgId" | "sourceTabId" | "ts">;
 
 export interface PendingCrossTabToastRecord {
   toastId: string;

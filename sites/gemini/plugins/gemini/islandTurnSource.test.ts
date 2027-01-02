@@ -497,4 +497,76 @@ describe("islandTurnSource webpage-source Neon Island TurnContext & Fiber timing
     expect(snap?.conversationUpdatedTimestampMs).toBe(convEndMs);
     expect(snap?.debugCompletionTimestampMs).toBe(toolCompletedMs + 5000);
   });
+
+  test("v0.2.340: detects hasDispatchedSubagentToolCall from finalToolInvocations and lmPrefixBlocks before ChatTurnExchangeRow counts update", () => {
+    const relayStore = new Map<string, any>([
+      [
+        "assistant_lamda_Turn:c_b7fb282c66704160:r_b858459d004a52b3",
+        {
+          id: "assistant_lamda_Turn:c_b7fb282c66704160:r_b858459d004a52b3",
+          conversationId: "c_b7fb282c66704160",
+          response: {
+            finalResponse: true,
+            finalToolInvocations: [
+              {
+                toolProcessingState: {
+                  state: "STATE_FINISHED",
+                  toolName: "default_api:invoke_subagent",
+                },
+              },
+            ],
+            debugInfo: {
+              lmPrefixBlocks: [
+                {
+                  title: "Turn History",
+                  content:
+                    "Tool response for invoke_subagent:\nCreated internal conversation in channel GEMINI_APP with ID: c_815141333e99bc09",
+                },
+              ],
+            },
+          },
+        },
+      ],
+    ]);
+    const relayEnv = {
+      getStore: () => ({
+        getSource: () => ({
+          get: (id: string) => relayStore.get(id) ?? null,
+        }),
+      }),
+    };
+    const launchEl: any = {
+      getAttribute: (k: string) => (k === "data-turn-status" ? "settled" : null),
+      querySelector: () => null,
+      __reactFiber$neon19: {
+        memoizedProps: {},
+        dependencies: { firstContext: { memoizedValue: { environment: relayEnv }, next: null } },
+        return: {
+          memoizedProps: {
+            value: {
+              turnId: "assistant_lamda_Turn:c_b7fb282c66704160:r_b858459d004a52b3",
+              requestId: "r_b858459d004a52b3",
+              isSettled: true,
+              hasStreamedInMount: true,
+              isLatestTurn: true,
+            },
+          },
+          return: {
+            memoizedProps: {
+              exchangeId: "ex_1",
+              publicTurnId: "pt_1",
+              turnIndex: 0,
+              dispatchedSubagentRunningCount: 0,
+              dispatchedSubagentTotalCount: 0,
+              suppressCompleteForSubagents: false,
+            },
+            return: null,
+          },
+        },
+      },
+    };
+
+    const snap = readIslandElementTurnSnapshot(launchEl);
+    expect(snap?.hasDispatchedSubagentToolCall).toBe(true);
+  });
 });

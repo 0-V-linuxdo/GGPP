@@ -208,6 +208,22 @@ export default definePlugin({
           }
           rememberNotifiedKey(msg.dedupKey);
           rememberNotifiedKey(msg.turnKey);
+          return;
+        }
+        if (msg.type === "notif:cancel") {
+          const normCancel = normalizeConversationId(msg.conversationId) ?? msg.conversationId;
+          if (!normCancel) return;
+          for (const [dk, timer] of [...pendingAudioYieldTimers.entries()]) {
+            if (dk.includes(normCancel)) {
+              clearTimeout(timer);
+              pendingAudioYieldTimers.delete(dk);
+            }
+          }
+          for (const k of [...notified]) {
+            if (k.startsWith(`full:${normCancel}:t:`)) {
+              notified.delete(k);
+            }
+          }
         }
       },
     });
@@ -311,11 +327,40 @@ export default definePlugin({
       for (const t of pendingRetries.values()) clearTimeout(t);
       pendingRetries.clear();
     });
+    const cancelPrematureSubagentNotification = (rawCid: string | null | undefined, broadcast: boolean) => {
+      clearPendingRetry(rawCid);
+      const normCid = normalizeConversationId(rawCid) ?? rawCid;
+      if (!normCid) return;
+      for (const [dk, timer] of [...pendingAudioYieldTimers.entries()]) {
+        if (dk.includes(normCid)) {
+          clearTimeout(timer);
+          pendingAudioYieldTimers.delete(dk);
+        }
+      }
+      for (const k of [...notified]) {
+        if (k.startsWith(`full:${normCid}:t:`)) {
+          notified.delete(k);
+        }
+      }
+      if (broadcast) {
+        multiTabBus.publish({ type: "notif:cancel", conversationId: normCid });
+      }
+    };
     ctx.on("gemini:response-start", (e?: ResponseEvent) => {
       clearPendingRetry(e?.conversationId ?? gemini.route().conversationId);
     });
     ctx.on("gemini:stream-start", (e?: ResponseEvent) => {
       clearPendingRetry(e?.conversationId);
+    });
+    ctx.on("net:subagent-launch", (e?: { conversationId?: string | null }) => {
+      if (waitMode() === "full") {
+        cancelPrematureSubagentNotification(e?.conversationId ?? gemini.route().conversationId, true);
+      }
+    });
+    ctx.on("gemini:generating", (on: boolean) => {
+      if (on && waitMode() === "full" && Boolean(gemini.isAwaitingSubagentSynthesis?.())) {
+        cancelPrematureSubagentNotification(gemini.route().conversationId, true);
+      }
     });
 
     const RETRY_MO_THROTTLE_MS = 180;

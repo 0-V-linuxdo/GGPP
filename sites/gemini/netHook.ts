@@ -36,6 +36,8 @@ const REPLY_URL_RE = /\/processSession\b|StreamGenerate|executeGraphqlStream/i;
 const MODEL_RPC_URL_RE =
   /batchexecute|StreamGenerate|\/processSession\b|\/graphql\/|ExecuteGraphqlHttp|executeGraphqlStream/i;
 const MAX_MODEL_CAPTURE_BYTES = 8_000_000;
+export const SUBAGENT_LAUNCH_WIRE_RE =
+  /Created internal conversation in channel\s+[A-Z0-9_]+\s+with ID:\s*c_[0-9a-f]{12,}|Tool response for (?:default_api:)?invoke_subagent:|\\?"(?:toolId|toolName|functionName)\\?"\s*:\s*\\?"(?:default_api:)?invoke_subagent\\?"|\\?"dispatchedSubagentRunningCount\\?"\s*:\s*[1-9]|\\?"suppressCompleteForSubagents\\?"\s*:\s*true/;
 
 /** Resolve relative request URLs (e.g. `/_/BardChatUi/data/batchexecute`) against the page origin. */
 export function resolveNetHookUrl(raw: string, baseHref?: string): string {
@@ -186,12 +188,31 @@ export function installNetHook() {
     }),
   );
 
+  const replyConvIds = new Map<string, string | null>();
+  const replySubagentEmitted = new Set<string>();
   const onReplyStart = (url: string, body: any) => {
     const requestId = `r${++seq}`;
-    emit({ phase: "start", requestId, conversationId: convOfBody(body), url: short(url) });
+    const conversationId = convOfBody(body);
+    replyConvIds.set(requestId, conversationId);
+    if (replyConvIds.size > 120) {
+      const oldest = replyConvIds.keys().next().value;
+      if (oldest !== undefined) replyConvIds.delete(oldest);
+    }
+    emit({ phase: "start", requestId, conversationId, url: short(url) });
     return requestId;
   };
-  const onReplyEnd = (requestId: string, error = false) => emit({ phase: "end", requestId, error });
+  const onReplyEnd = (requestId: string, error = false) => {
+    replyConvIds.delete(requestId);
+    replySubagentEmitted.delete(requestId);
+    emit({ phase: "end", requestId, error });
+  };
+  const inspectSubagentLaunch = (requestId: string | null, windowText: string, seenIds: string[]) => {
+    if (!requestId || !windowText || replySubagentEmitted.has(requestId)) return;
+    if (!SUBAGENT_LAUNCH_WIRE_RE.test(windowText)) return;
+    replySubagentEmitted.add(requestId);
+    const convId = replyConvIds.get(requestId) ?? seenIds[0] ?? null;
+    emit({ phase: "subagentLaunch", requestId, conversationId: convId });
+  };
   const inspectQuickReplies = (url: string, text: string) => {
     if (!text || !MODEL_RPC.test(url)) return;
     if (!/FollowUp|Elicitation|followUpPrompt/i.test(text)) return;
@@ -255,6 +276,7 @@ export function installNetHook() {
                   (async () => {
                     const decoder = new TextDecoder();
                     let captured = "";
+                    let subagentRollingTail = "";
                     let readError = false;
                     try {
                       for (;;) {
@@ -278,8 +300,16 @@ export function installNetHook() {
                           if (e) e.ids = [...new Set([...e.ids, ...ids])];
                           if (reply) emit({ phase: "chunk", ids, bytes: e?.bytes ?? 0, url: e?.url ?? short(url) });
                         }
+                        if (reply && rid && text) {
+                          const probeWindow = subagentRollingTail + text;
+                          inspectSubagentLaunch(rid, probeWindow, e?.ids ?? ids);
+                          subagentRollingTail = probeWindow.slice(-2048);
+                        }
                       }
                       const tail = decoder.decode();
+                      if (tail && reply && rid) {
+                        inspectSubagentLaunch(rid, subagentRollingTail + tail, e?.ids ?? []);
+                      }
                       if (tail && captureModels && captured.length < MAX_MODEL_CAPTURE_BYTES) captured += tail;
                       if (captureModels && captured) inspectModels(url, captured);
                     } catch {

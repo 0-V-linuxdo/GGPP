@@ -183,6 +183,7 @@ function readIslandComposerAgentBusy(root: ParentNode): boolean {
 }
 
 export const DEFAULT_SETTLE_MS = 200;
+export const PRE_SUBAGENT_ROW_SETTLE_MS = 1250;
 export const THINKING_GAP_SETTLE_MS = 2000;
 export const SUBAGENT_SETTLE_MS = 6000;
 export const COMPLETED_SUBAGENT_MAX_WAIT_MS = 20_000;
@@ -1166,6 +1167,53 @@ export function responseIsTrulyFinalized(
   return false;
 }
 
+export function responseLooksLikePreSubagentParkingReply(
+  resp: Element | null | undefined,
+  turnSel = ".conversation-container",
+): boolean {
+  if (!resp || typeof resp.querySelector !== "function") return false;
+  const snap = readIslandElementTurnSnapshot(resp);
+  if (snap?.isHistoricalColdLoad === true || snap?.hasStreamedInMount === false) return false;
+  if (
+    typeof snap?.dispatchedSubagentTotalCount === "number" &&
+    snap.dispatchedSubagentTotalCount > 0 &&
+    snap.dispatchedSubagentRunningCount === 0
+  ) {
+    return false;
+  }
+  if (snap?.hasDispatchedSubagentToolCall === true) return true;
+  try {
+    const scope: ParentNode =
+      (typeof resp.closest === "function" ? resp.closest(turnSel) : null) ?? resp;
+    if (
+      scope.querySelector(
+        "[data-testid*='subagent' i], [data-test-id*='subagent' i], subagent-status, subagent-card",
+      )
+    ) {
+      return false;
+    }
+    const hasThinkingContainer = Boolean(
+      scope.querySelector(
+        "spark-thinking-steps, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], model-thoughts",
+      ),
+    );
+    if (!hasThinkingContainer) return false;
+    if (typeof resp.querySelectorAll !== "function") return false;
+    const bodyNodes = [
+      ...resp.querySelectorAll("message-content, .markdown, .model-response-text, [data-model-response-turn-id]"),
+    ].filter((n) => !(typeof n.closest === "function" && n.closest(NON_BODY_EXCLUDED_SEL)));
+    if (!bodyNodes.length) return false;
+    let bodyText = "";
+    for (const node of bodyNodes) {
+      const t = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (t && !isPureThinkingOrSubagentStatusText(t)) bodyText += (bodyText ? " " : "") + t;
+    }
+    return bodyText.length > 0 && bodyText.length <= 320;
+  } catch {
+    return false;
+  }
+}
+
 export function computeSettleDelayMs(opts: {
   sawSubagentsInTurn: boolean;
   subagentLaunchResp: Element | null;
@@ -1175,6 +1223,7 @@ export function computeSettleDelayMs(opts: {
   turnSel?: string;
   explicitlyStopped?: boolean;
   settleMs?: number;
+  preSubagentRowSettleMs?: number;
   thinkingGapSettleMs?: number;
   subagentSettleMs?: number;
 }): number {
@@ -1187,6 +1236,7 @@ export function computeSettleDelayMs(opts: {
     turnSel,
     explicitlyStopped = false,
     settleMs = DEFAULT_SETTLE_MS,
+    preSubagentRowSettleMs = PRE_SUBAGENT_ROW_SETTLE_MS,
     thinkingGapSettleMs = THINKING_GAP_SETTLE_MS,
     subagentSettleMs = SUBAGENT_SETTLE_MS,
   } = opts;
@@ -1208,6 +1258,14 @@ export function computeSettleDelayMs(opts: {
   // extend settle window so 200ms isn't pierced before final text streams in.
   if (lastResp && !lastHasFinalChrome && !responseHasSubstantiveBody(lastResp)) {
     return Math.max(settleMs, thinkingGapSettleMs);
+  }
+
+  // Subagent-launching replies often finish streaming a short 1-2 sentence parking note and mount
+  // `[data-testid="chat-response-action-bar"]` 300-1100ms BEFORE Neon Island's subagent status query
+  // mounts `[data-testid="subagents-status-row"]` ("N subagents running"). Hold settle long enough
+  // for the status row to mount so premature completion chimes never leak in that gap.
+  if (lastResp && lastHasFinalChrome && responseLooksLikePreSubagentParkingReply(lastResp, turnSel)) {
+    return Math.max(settleMs, preSubagentRowSettleMs);
   }
 
   return settleMs;

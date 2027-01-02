@@ -623,8 +623,41 @@ const NOTIFY_JS_OLD = `export function notify(opts = {}) {
 
 const NOTIFY_JS_NEW = `export function notify(opts = {}) {
     const duration = opts.duration ?? 5000;
+    const requireFocusToCommit = Boolean(opts.requireFocusToCommit);
     const isDocHidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
-    const n = { id: ++seq, at: Date.now(), type: String(opts.type || "INFO").toUpperCase(), title: opts.title ?? SCRIPT_NAME, body: opts.body ?? "", icon: opts.icon, onClick: opts.onClick, onMounted: opts.onMounted, mountedCalled: false, domMounted: false, mountEl: null, mountTimer: null, plugin: opts.plugin, duration, remaining: duration, startedAt: 0, timer: null, paused: false, hoverPaused: false, visHandler: null };
+    const isDocUnfocused = () =>
+        requireFocusToCommit &&
+        typeof document !== "undefined" &&
+        typeof document.hasFocus === "function" &&
+        !document.hasFocus();
+    const n = { id: ++seq, at: Date.now(), type: String(opts.type || "INFO").toUpperCase(), title: opts.title ?? SCRIPT_NAME, body: opts.body ?? "", icon: opts.icon, onClick: opts.onClick, onMounted: opts.onMounted, mountedCalled: false, domMounted: false, mountEl: null, mountTimer: null, mountRetries: 0, plugin: opts.plugin, duration, remaining: duration, startedAt: 0, timer: null, paused: false, hoverPaused: false, visHandler: null, focusHandler: null };
+    const isMountVisuallyRendered = () => {
+        const el = n.mountEl;
+        if (!el || el.isConnected === false) return false;
+        try {
+            if (typeof getComputedStyle === "function") {
+                const cs = getComputedStyle(el);
+                if (cs.display === "none" || cs.visibility === "hidden") return false;
+                const rootNode = typeof el.getRootNode === "function" ? el.getRootNode() : null;
+                const shadowHost = rootNode && rootNode.host ? rootNode.host : null;
+                if (shadowHost) {
+                    if (shadowHost.isConnected === false) return false;
+                    const hs = getComputedStyle(shadowHost);
+                    if (hs.display === "none" || hs.visibility === "hidden") return false;
+                }
+            }
+            if (
+                typeof el.getBoundingClientRect === "function" &&
+                typeof window !== "undefined" &&
+                Number(window.innerWidth) > 0 &&
+                Number(window.innerHeight) > 0
+            ) {
+                const rect = el.getBoundingClientRect();
+                if (!(rect.width > 0 && rect.height > 0)) return false;
+            }
+        } catch { /* ignore */ }
+        return true;
+    };
     const clearMountTimer = () => {
         if (n.mountTimer) {
             clearTimeout(n.mountTimer);
@@ -637,6 +670,15 @@ const NOTIFY_JS_NEW = `export function notify(opts = {}) {
             try { document.removeEventListener("visibilitychange", n.visHandler); } catch { /* ignore */ }
             n.visHandler = null;
         }
+        if (n.focusHandler && typeof window !== "undefined" && typeof window.removeEventListener === "function") {
+            try {
+                window.removeEventListener("focus", n.focusHandler);
+                window.removeEventListener("blur", n.focusHandler);
+                window.removeEventListener("pointerdown", n.focusHandler, true);
+                window.removeEventListener("keydown", n.focusHandler, true);
+            } catch { /* ignore */ }
+            n.focusHandler = null;
+        }
     };
     const commitMounted = () => {
         clearMountTimer();
@@ -647,14 +689,17 @@ const NOTIFY_JS_NEW = `export function notify(opts = {}) {
         }
     };
     const scheduleMountCommit = () => {
-        if (n.mountedCalled || !n.domMounted || n.mountTimer || isDocHidden() || !shown.includes(n)) return;
+        if (n.mountedCalled || !n.domMounted || n.mountTimer || isDocHidden() || isDocUnfocused() || !shown.includes(n)) return;
         const commitDelay = duration > 0 ? Math.min(600, Math.max(50, Math.floor(duration / 4))) : 600;
         n.mountTimer = setTimeout(() => {
             n.mountTimer = null;
-            if (!shown.includes(n) || isDocHidden()) return;
-            if (n.mountEl && n.mountEl.isConnected === false) {
+            if (!shown.includes(n) || isDocHidden() || isDocUnfocused()) return;
+            if (!isMountVisuallyRendered()) {
                 ensureRoot({ interactive: true });
-                scheduleMountCommit();
+                if (n.mountRetries < 40) {
+                    n.mountRetries++;
+                    scheduleMountCommit();
+                }
                 return;
             }
             commitMounted();
@@ -668,13 +713,13 @@ const NOTIFY_JS_NEW = `export function notify(opts = {}) {
         emit();
     };
     const startTimer = () => {
-        if (duration <= 0 || n.timer || n.paused || !n.domMounted || isDocHidden()) return;
+        if (duration <= 0 || n.timer || n.paused || !n.domMounted || isDocHidden() || isDocUnfocused()) return;
         if (n.remaining <= 0) { close(); return; }
         n.startedAt = Date.now();
         n.timer = setTimeout(close, n.remaining);
     };
     const pauseTimerInternal = () => {
-        if (isDocHidden()) clearMountTimer();
+        if (isDocHidden() || isDocUnfocused()) clearMountTimer();
         if (n.timer) {
             clearTimeout(n.timer);
             n.timer = null;
@@ -686,7 +731,7 @@ const NOTIFY_JS_NEW = `export function notify(opts = {}) {
         }
     };
     const syncTimerState = () => {
-        if (n.hoverPaused || isDocHidden()) {
+        if (n.hoverPaused || isDocHidden() || isDocUnfocused()) {
             pauseTimerInternal();
             return;
         }
@@ -703,6 +748,7 @@ const NOTIFY_JS_NEW = `export function notify(opts = {}) {
     n.commitMounted = commitMounted;
     n.pause = () => {
         n.hoverPaused = true;
+        if (requireFocusToCommit && !n.mountedCalled && isMountVisuallyRendered()) commitMounted();
         pauseTimerInternal();
     };
     n.resume = () => {
@@ -722,7 +768,14 @@ const NOTIFY_JS_NEW = `export function notify(opts = {}) {
     if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
         n.visHandler = () => syncTimerState();
         document.addEventListener("visibilitychange", n.visHandler, { passive: true });
-        if (isDocHidden()) n.paused = true;
+        if (isDocHidden() || isDocUnfocused()) n.paused = true;
+    }
+    if (requireFocusToCommit && typeof window !== "undefined" && typeof window.addEventListener === "function") {
+        n.focusHandler = () => syncTimerState();
+        window.addEventListener("focus", n.focusHandler, { passive: true });
+        window.addEventListener("blur", n.focusHandler, { passive: true });
+        window.addEventListener("pointerdown", n.focusHandler, { capture: true, passive: true });
+        window.addEventListener("keydown", n.focusHandler, { capture: true, passive: true });
     }
     history.unshift(n);
     if (history.length > MAX_HISTORY) history.length = MAX_HISTORY;
@@ -832,6 +885,7 @@ const SETTINGS_AFTER_START_OLD = `function afterStart() {
 
 export const UPDATE_SHOWN_KEY = "ggpp:updateToastShown";
 export const UPDATE_BASE_KEY = "ggpp:updateToastFrom";
+export const UPDATE_STATE_GM_KEY = "ggpp:updateState:v2";
 
 function isValidVersionToken(v) {
   return typeof v === "string" && /^\d+\.\d+/.test(v.trim().replace(/^v/i, ""));
@@ -841,18 +895,72 @@ function normalizeVersionToken(v) {
   return isValidVersionToken(v) ? v.trim().replace(/^v/i, "") : null;
 }
 
+export function isEligibleUpdateToastLocation(loc, isTopFrame = true) {
+  if (!isTopFrame) return false;
+  const pathname = String(loc?.pathname ?? "").trim() || "/";
+  if (/^\/(?:_|auth|signin|ServiceLogin)(?:\/|$)/i.test(pathname)) return false;
+  if (/\.(?:txt|xml|json|js|mjs|css|map|ico|png|jpg|jpeg|gif|svg|webp|woff2?)$/i.test(pathname)) return false;
+  const stripped = pathname.replace(/^\/u\/\d+(?=\/|$)/, "") || "/";
+  return (
+    stripped === "/" ||
+    /^\/(?:app|gem|gems|chat|mystuff|share|scheduled|saved-info|extensions|apps)(?:\/|$)/i.test(stripped)
+  );
+}
+
+function parseDedicatedGmUpdateState(raw) {
+  if (!raw) return null;
+  try {
+    const obj = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (!obj || typeof obj !== "object") return null;
+    return {
+      lastSeenVersion: normalizeVersionToken(obj.lastSeenVersion),
+      shownVersion: normalizeVersionToken(obj.shownVersion),
+      pendingFrom: normalizeVersionToken(obj.pendingFrom),
+      updatedAt: typeof obj.updatedAt === "number" && Number.isFinite(obj.updatedAt) ? obj.updatedAt : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function resolvePendingUpdateWithEnv(env) {
   const {
     version,
     plainSettings,
     settingsProxy,
     storage,
+    gmGet,
+    gmSet,
+    bootAt,
+    now = Date.now(),
     changelog,
     compareVersions: cmp,
     noteRunningVersion: noteVer,
   } = env;
   const current = normalizeVersionToken(String(version ?? ""));
   if (!current) return null;
+
+  const readDedicated = () => {
+    try {
+      return typeof gmGet === "function" ? parseDedicatedGmUpdateState(gmGet(UPDATE_STATE_GM_KEY)) : null;
+    } catch {
+      return null;
+    }
+  };
+  const writeDedicated = (nextState) => {
+    try {
+      if (typeof gmSet === "function") {
+        gmSet(UPDATE_STATE_GM_KEY, {
+          lastSeenVersion: nextState.lastSeenVersion ?? current,
+          shownVersion: nextState.shownVersion ?? null,
+          pendingFrom: nextState.pendingFrom ?? null,
+          updatedAt: typeof nextState.updatedAt === "number" ? nextState.updatedAt : now,
+        });
+      }
+    } catch {
+      /* ignore */
+    }
+  };
 
   const ensureSys = () => {
     try {
@@ -891,16 +999,42 @@ export function resolvePendingUpdateWithEnv(env) {
     }
   };
 
+  const ded = readDedicated();
+  // Stale in-memory older tab waking up AFTER a newer version already booted in another tab:
+  // never treat as a downgrade and never clobber dedicated GM or localStorage update state.
+  if (
+    ded?.lastSeenVersion &&
+    cmp(ded.lastSeenVersion, current) > 0 &&
+    typeof bootAt === "number" &&
+    ded.updatedAt > bootAt
+  ) {
+    return null;
+  }
+
   const plainSys = plainSettings?.plugins?.Settings ?? null;
   const plainPrev = normalizeVersionToken(plainSys?.lastVersion);
-  let gmShown = normalizeVersionToken(plainSys?.updateToastShown);
-  let gmBase = normalizeVersionToken(plainSys?.updateToastFrom);
+  const dedPrev = ded?.lastSeenVersion ?? null;
+  const dedShown = ded?.shownVersion ?? null;
+  const dedBase = ded?.pendingFrom ?? null;
+  const rawSysShown = normalizeVersionToken(plainSys?.updateToastShown);
+  const rawSysBase = normalizeVersionToken(plainSys?.updateToastFrom);
+
+  let gmShown = dedShown ?? rawSysShown;
+  if (dedShown && rawSysShown && cmp(rawSysShown, dedShown) > 0 && (!dedBase || cmp(rawSysShown, dedBase) > 0)) {
+    gmShown = rawSysShown;
+  }
+  let gmBase = dedBase ?? rawSysBase;
+  if (dedBase && rawSysBase && cmp(dedBase, rawSysBase) > 0) {
+    gmBase = rawSysBase;
+  }
   let lsShown = normalizeVersionToken(lsGet(UPDATE_SHOWN_KEY));
   let lsBase = normalizeVersionToken(lsGet(UPDATE_BASE_KEY));
 
   // 1. Downgrade / rollback normalization: clamp any higher `updateToastShown` down to `current`
   // and clear stale `>= current` pending bases so later upgrades are never swallowed.
-  const gmDowngraded = Boolean(plainPrev && cmp(plainPrev, current) > 0);
+  const gmDowngraded = Boolean(
+    (dedPrev && cmp(dedPrev, current) > 0) || (!dedPrev && plainPrev && cmp(plainPrev, current) > 0),
+  );
   if (gmShown && cmp(gmShown, current) > 0) {
     const sys = ensureSys();
     if (sys) sys.updateToastShown = current;
@@ -922,33 +1056,44 @@ export function resolvePendingUpdateWithEnv(env) {
   if (gmDowngraded) {
     const sys = ensureSys();
     if (sys) sys.updateToastShown = current;
+    writeDedicated({ lastSeenVersion: current, shownVersion: current, pendingFrom: null, updatedAt: now });
     lsSet(UPDATE_SHOWN_KEY, current);
     lsDel(UPDATE_BASE_KEY);
     noteVer();
     return null;
   }
 
-  // 2. Authoritative GM upgrade detection: when GM `lastVersion < current`, the userscript
-  // manager itself just upgraded. Shared page `localStorage` (`ggpp:updateToastShown`)
-  // must never suppress the update toast.
-  const gmUpgraded = Boolean(plainPrev && cmp(current, plainPrev) > 0);
-  const hasGmHistory = Boolean(plainPrev || gmShown || gmBase);
+  // 2. Authoritative GM upgrade detection: when dedicated GM or Settings `lastVersion < current`,
+  // the userscript manager itself upgraded. Shared page `localStorage` (`ggpp:updateToastShown`)
+  // or stale-tab `Settings` partition flushes must never suppress the update toast.
+  const gmUpgraded = Boolean(
+    (dedPrev && cmp(current, dedPrev) > 0) || (plainPrev && cmp(current, plainPrev) > 0),
+  );
+  const hasGmHistory = Boolean(dedPrev || plainPrev || gmShown || gmBase);
 
   if (!gmUpgraded) {
-    if (gmShown === current) {
+    if (gmShown === current && !dedBase) {
       if (gmBase) {
         const sys = ensureSys();
         if (sys && "updateToastFrom" in sys) delete sys.updateToastFrom;
       }
+      writeDedicated({ lastSeenVersion: current, shownVersion: current, pendingFrom: null, updatedAt: now });
       lsSet(UPDATE_SHOWN_KEY, current);
       lsDel(UPDATE_BASE_KEY);
       noteVer();
       return null;
     }
-    if (!gmShown && !gmBase && !lsBase && lsShown === current && (!hasGmHistory || plainPrev === current)) {
-      if (plainPrev === current) {
+    if (
+      !gmShown &&
+      !gmBase &&
+      !lsBase &&
+      lsShown === current &&
+      (!hasGmHistory || (dedPrev ?? plainPrev) === current)
+    ) {
+      if ((dedPrev ?? plainPrev) === current) {
         const sys = ensureSys();
         if (sys) sys.updateToastShown = current;
+        writeDedicated({ lastSeenVersion: current, shownVersion: current, pendingFrom: null, updatedAt: now });
       }
       lsDel(UPDATE_BASE_KEY);
       noteVer();
@@ -956,10 +1101,10 @@ export function resolvePendingUpdateWithEnv(env) {
     }
   }
 
-  // 3. Resolve oldest unacknowledged base `< current`, preferring GM-backed `gmShown`/`gmBase`.
+  // 3. Resolve oldest unacknowledged base `< current`, preferring dedicated GM & GM-backed `gmShown`/`gmBase`.
   const effectiveShown = gmShown ?? lsShown;
   const effectiveBase = gmBase ?? (lsBase && (!gmShown || cmp(lsBase, gmShown) >= 0) ? lsBase : null);
-  const candidates = [plainPrev, effectiveBase, effectiveShown]
+  const candidates = [dedPrev, plainPrev, effectiveBase, effectiveShown]
     .filter((v) => v && cmp(current, v) > 0)
     .sort(cmp);
 
@@ -968,6 +1113,7 @@ export function resolvePendingUpdateWithEnv(env) {
     if (!direct) {
       const sys = ensureSys();
       if (sys && !gmShown) sys.updateToastShown = current;
+      writeDedicated({ lastSeenVersion: current, shownVersion: current, pendingFrom: null, updatedAt: now });
       lsSet(UPDATE_SHOWN_KEY, current);
       lsDel(UPDATE_BASE_KEY);
       return null;
@@ -975,6 +1121,12 @@ export function resolvePendingUpdateWithEnv(env) {
     const fromVer = String(direct.from);
     const sys = ensureSys();
     if (sys) sys.updateToastFrom = fromVer;
+    writeDedicated({
+      lastSeenVersion: current,
+      shownVersion: gmShown && cmp(current, gmShown) > 0 ? gmShown : fromVer,
+      pendingFrom: fromVer,
+      updatedAt: now,
+    });
     if (lsShown === current) lsSet(UPDATE_SHOWN_KEY, fromVer);
     lsSet(UPDATE_BASE_KEY, fromVer);
     return direct;
@@ -983,6 +1135,12 @@ export function resolvePendingUpdateWithEnv(env) {
   const baseFrom = candidates[0];
   const sys = ensureSys();
   if (sys) sys.updateToastFrom = baseFrom;
+  writeDedicated({
+    lastSeenVersion: current,
+    shownVersion: gmShown && cmp(current, gmShown) > 0 ? gmShown : baseFrom,
+    pendingFrom: baseFrom,
+    updatedAt: now,
+  });
   if (lsShown === current) lsSet(UPDATE_SHOWN_KEY, baseFrom);
   lsSet(UPDATE_BASE_KEY, baseFrom);
   noteVer();
@@ -995,7 +1153,31 @@ export function resolvePendingUpdateWithEnv(env) {
 export function markUpdateToastShownWithEnv(version, env) {
   const v = normalizeVersionToken(String(version ?? ""));
   if (!v) return;
-  const { plainSettings, settingsProxy, storage } = env;
+  const { plainSettings, settingsProxy, storage, gmGet, gmSet, compareVersions: cmp, now = Date.now() } = env;
+  try {
+    if (typeof gmSet === "function") {
+      const prevDed = typeof gmGet === "function" ? parseDedicatedGmUpdateState(gmGet(UPDATE_STATE_GM_KEY)) : null;
+      const keepNewerSeen =
+        prevDed?.lastSeenVersion && typeof cmp === "function" && cmp(prevDed.lastSeenVersion, v) > 0
+          ? prevDed.lastSeenVersion
+          : v;
+      const keepNewerShown =
+        prevDed?.shownVersion && typeof cmp === "function" && cmp(prevDed.shownVersion, v) > 0
+          ? prevDed.shownVersion
+          : v;
+      gmSet(UPDATE_STATE_GM_KEY, {
+        lastSeenVersion: keepNewerSeen,
+        shownVersion: keepNewerShown,
+        pendingFrom:
+          prevDed?.pendingFrom && typeof cmp === "function" && cmp(prevDed.pendingFrom, v) >= 0
+            ? prevDed.pendingFrom
+            : null,
+        updatedAt: now,
+      });
+    }
+  } catch {
+    /* ignore */
+  }
   try {
     if (plainSettings && typeof plainSettings === "object") {
       plainSettings.plugins ??= {};
@@ -1025,8 +1207,11 @@ export function markUpdateToastShownWithEnv(version, env) {
 const UPDATE_VERSION_STATE_HELPER = [
   `const UPDATE_SHOWN_KEY = ${JSON.stringify(UPDATE_SHOWN_KEY)};`,
   `const UPDATE_BASE_KEY = ${JSON.stringify(UPDATE_BASE_KEY)};`,
+  `const UPDATE_STATE_GM_KEY = ${JSON.stringify(UPDATE_STATE_GM_KEY)};`,
   isValidVersionToken.toString(),
   normalizeVersionToken.toString(),
+  isEligibleUpdateToastLocation.toString().replace(/^export\s+/, ""),
+  parseDedicatedGmUpdateState.toString(),
   resolvePendingUpdateWithEnv.toString().replace(/^export\s+/, ""),
   markUpdateToastShownWithEnv.toString().replace(/^export\s+/, ""),
 ].join("\n\n");
@@ -1097,9 +1282,11 @@ function buildUpdateBody(changed, t) {
             h("span", { className: "uspp-update-link" }, t.viewDetails)));
 }
 
+const UPDATE_BOOT_AT = Date.now();
 let afterStartRan = false;
 let autoCheckRan = false;
 let waitingForVisibleUpdateToast = false;
+let waitingForEligibleRouteToast = false;
 
 function getSafeLocalStorage() {
     try {
@@ -1109,12 +1296,45 @@ function getSafeLocalStorage() {
     }
 }
 
+function isTopUpdateFrame() {
+    try {
+        return typeof window === "undefined" || window.self === window.top;
+    } catch {
+        return false;
+    }
+}
+
+function readGmUpdateValue(key) {
+    try {
+        if (!GM?.get) return null;
+        const val = GM.get(key, null);
+        if (val && typeof val.then === "function") return null;
+        return val ?? null;
+    } catch {
+        return null;
+    }
+}
+
+function writeGmUpdateValue(key, value) {
+    try {
+        if (GM?.set) {
+            const p = GM.set(key, value);
+            if (p && typeof p.catch === "function") p.catch(() => {});
+        }
+    } catch {
+        /* ignore */
+    }
+}
+
 function resolvePendingUpdateInfo() {
     return resolvePendingUpdateWithEnv({
         version: VERSION,
         plainSettings: PlainSettings,
         settingsProxy: Settings,
         storage: getSafeLocalStorage(),
+        gmGet: readGmUpdateValue,
+        gmSet: writeGmUpdateValue,
+        bootAt: UPDATE_BOOT_AT,
         changelog: CHANGELOG,
         compareVersions,
         noteRunningVersion,
@@ -1126,11 +1346,42 @@ function markUpdateToastShown(version) {
         plainSettings: PlainSettings,
         settingsProxy: Settings,
         storage: getSafeLocalStorage(),
+        gmGet: readGmUpdateValue,
+        gmSet: writeGmUpdateValue,
+        compareVersions,
     });
 }
 
 function runForegroundUpdateToast() {
     if (afterStartRan) return;
+    if (!isEligibleUpdateToastLocation(typeof location !== "undefined" ? location : null, isTopUpdateFrame())) {
+        if (!waitingForEligibleRouteToast && typeof window !== "undefined" && typeof window.addEventListener === "function") {
+            waitingForEligibleRouteToast = true;
+            let pollCount = 0;
+            let pollTimer = null;
+            const cleanupRouteWait = () => {
+                waitingForEligibleRouteToast = false;
+                if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+                try {
+                    window.removeEventListener("popstate", checkRouteReady);
+                    window.removeEventListener("hashchange", checkRouteReady);
+                } catch { /* ignore */ }
+            };
+            const checkRouteReady = () => {
+                if (afterStartRan) { cleanupRouteWait(); return; }
+                if (isEligibleUpdateToastLocation(typeof location !== "undefined" ? location : null, isTopUpdateFrame())) {
+                    cleanupRouteWait();
+                    runForegroundUpdateToast();
+                } else if (++pollCount >= 60) {
+                    cleanupRouteWait();
+                }
+            };
+            window.addEventListener("popstate", checkRouteReady, { passive: true });
+            window.addEventListener("hashchange", checkRouteReady, { passive: true });
+            pollTimer = setInterval(checkRouteReady, 1000);
+        }
+        return;
+    }
     if (typeof document !== "undefined" && document.visibilityState === "hidden") {
         if (!waitingForVisibleUpdateToast && typeof document.addEventListener === "function") {
             waitingForVisibleUpdateToast = true;
@@ -1156,6 +1407,7 @@ function runForegroundUpdateToast() {
                 h("span", { className: "uspp-update-ver" }, verLabel)),
             body: buildUpdateBody(changed, t),
             type: "success", duration: 12000,
+            requireFocusToCommit: true,
             onMounted: () => markUpdateToastShown(changed.to),
             onClick: changed.entries.length ? () => openChangelog({ entries: changed.entries, title: t.changelogTitle(changed.from) }) : undefined,
         });
@@ -1497,6 +1749,49 @@ export function patchStylesCss(src) {
     .replace(CHANGELOG_CSS_OLD, CHANGELOG_CSS_NEW);
 }
 
+const ROOT_JS_OLD = `let root = null, host = null, shadow = null, retry = 0;`;
+const ROOT_JS_NEW = `let root = null, host = null, shadow = null, retry = 0, retryInteractive = false;`;
+const ROOT_ENSURE_OLD = `export function ensureRoot({ interactive = false } = {}) {
+    if (interactive) wantUi();
+    if (root) {
+        if (host && !host.isConnected && document.body) document.body.appendChild(host);
+        return true;
+    }
+    const R = getRenderer();
+    if (!R || !document.body) {
+        // 渲染器或 <body> 还没好:稍后自动再试,已登记的弹窗届时显示
+        if (!retry) retry = setTimeout(() => { retry = 0; ensureRoot(); }, 300);
+        return false;
+    }`;
+const ROOT_ENSURE_NEW = `export function ensureRoot({ interactive = false } = {}) {
+    if (interactive) { wantUi(); retryInteractive = true; }
+    if (root) {
+        if (host && !host.isConnected && document.body) {
+            document.body.appendChild(host);
+            if (shadow) attachShadowStyles(shadow);
+        }
+        return true;
+    }
+    const R = getRenderer();
+    if (!R || !document.body) {
+        // 渲染器或 <body> 还没好:稍后自动再试,已登记的弹窗届时显示
+        if (!retry) retry = setTimeout(() => {
+            const nextInteractive = retryInteractive;
+            retry = 0;
+            retryInteractive = false;
+            ensureRoot({ interactive: nextInteractive });
+        }, 300);
+        return false;
+    }
+    retryInteractive = false;`;
+
+export function patchRootJs(src) {
+  if (!src.includes(ROOT_JS_OLD) || !src.includes(ROOT_ENSURE_OLD)) {
+    throw new Error("USPP core/ui/root.js missing ensureRoot() anchor");
+  }
+  return src.replace(ROOT_JS_OLD, () => ROOT_JS_NEW).replace(ROOT_ENSURE_OLD, () => ROOT_ENSURE_NEW);
+}
+
 const TOAST_JS_OLD = `.list{position:fixed;right:16px;bottom:16px;z-index:2147483647;`;
 const TOAST_JS_NEW = `.list{position:fixed;right:16px;bottom:calc(16px + var(--ggpp-notify-stack-offset, 0px));z-index:2147483647;`;
 
@@ -1509,6 +1804,7 @@ export function patchToastJs(src) {
 
 export function applyUpdateUiPatches(usppDir) {
   const files = [
+    [join(usppDir, "core/ui/root.js"), patchRootJs],
     [join(usppDir, "core/ui/notify.js"), patchNotifyJs],
     [join(usppDir, "core/ui/toast.js"), patchToastJs],
     [join(usppDir, "core/settings/index.js"), patchSettingsIndex],

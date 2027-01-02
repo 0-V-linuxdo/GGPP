@@ -39,6 +39,11 @@ export function ensureEarlyNetBridgeInstalled(): void {
         };
         recordModelCapture(capture);
         kernel?.emit("net:models", capture);
+      } else if (d.phase === "subagentLaunch") {
+        kernel?.emit("net:subagent-launch", {
+          conversationId: d.conversationId ?? null,
+          requestId: String(d.requestId ?? ""),
+        });
       } else if (d.phase === "quickReplies") {
         if (Array.isArray(d.entries) && d.entries.length > 0) {
           recordQuickReplyCaptures(d.entries);

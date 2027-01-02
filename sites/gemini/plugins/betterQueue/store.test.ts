@@ -954,3 +954,42 @@ test("v0.2.277 image-attached queue persistence, 300ms self-echo immunity, and w
     (globalThis as Record<string, unknown>).indexedDB = prevIdb;
   }
 });
+
+test("v0.2.340: adopt() promotes originConvKey='new' to target id while refusing to hijack items bound to a foreign concrete conversation", () => {
+  const newChatItem: Item = {
+    id: "q_home_1",
+    text: "follow up on new chat",
+    model: "Pro",
+    at: 1_000,
+    originConvKey: "new",
+    originWriterId: "bqw-tab-a",
+  };
+  const foreignLeakedItem: Item = {
+    id: "q_browser_sessions",
+    text: "问题描述: 目前选择浏览器后,会立即开始Reading...",
+    model: "Pro",
+    at: 1_100,
+    originConvKey: "bef821fda5be3ffe",
+    originWriterId: "bqw-tab-b",
+  };
+  const existingHuixiItem: Item = {
+    id: "q_huixi_existing",
+    text: "核对采购退货单",
+    model: "Pro",
+    at: 900,
+    originConvKey: "0f371bf16d2d0898",
+  };
+
+  const next = adopt(
+    {
+      new: [newChatItem, foreignLeakedItem],
+      "0f371bf16d2d0898": [existingHuixiItem],
+    },
+    "0f371bf16d2d0898",
+  );
+
+  expect(next.new).toBeUndefined();
+  expect(next["0f371bf16d2d0898"]?.map((i) => i.id)).toEqual(["q_huixi_existing", "q_home_1"]);
+  expect(next["0f371bf16d2d0898"]?.[1]?.originConvKey).toBe("0f371bf16d2d0898");
+  expect(next["bef821fda5be3ffe"]?.map((i) => i.id)).toEqual(["q_browser_sessions"]);
+});

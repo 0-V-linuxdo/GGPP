@@ -1134,6 +1134,17 @@ export default definePlugin({
       }
     });
 
+    ctx.on("net:subagent-launch", (e?: { conversationId?: string | null }) => {
+      const cid = e?.conversationId ?? gemini.route().conversationId;
+      clearPendingRetry(cid);
+      if (cid && waitMode() === "full") {
+        dismissForConversation(cid, Boolean(sameConversationId(cid, gemini.route().conversationId)), {
+          broadcast: true,
+          reason: "new-reply-started",
+        });
+      }
+    });
+
     document.addEventListener(
       "visibilitychange",
       () => {

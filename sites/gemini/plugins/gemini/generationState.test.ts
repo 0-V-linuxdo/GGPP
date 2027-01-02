@@ -13,12 +13,14 @@ import {
   hasCompletedSubagentsAwaitingReply,
   hasLiveSteerOrPendingContinuation,
   hasRunningSubagents,
+  PRE_SUBAGENT_ROW_SETTLE_MS,
   probeAndHealStalledIslandTurn,
   readIslandChatSessionActivity,
   readIslandTurnTimestampMs,
   responseHasCompletedSubagentsBanner,
   responseHasFinalChrome,
   responseIsTrulyFinalized,
+  responseLooksLikePreSubagentParkingReply,
   readRelayConversationState,
   resetRelayConversationStateCache,
   rowShowsGeneratingActivity,
@@ -32,6 +34,7 @@ import {
   THINKING_GAP_SETTLE_MS,
   type AwayEntry,
 } from "./generationState";
+import { SUBAGENT_LAUNCH_WIRE_RE } from "../../netHook";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -2306,5 +2309,76 @@ describe("v0.2.247: Neon Island Relay conversation state & premature CompleteToa
         maxWaitMs: FULL_SUBAGENT_SYNTHESIS_WAIT_MS,
       }),
     ).toBe(false);
+  });
+
+  it("v0.2.340: detects invoke_subagent wire launches without matching markdown prose and holds pre-subagent parking replies for PRE_SUBAGENT_ROW_SETTLE_MS", () => {
+    // 1. Wire regex matches real tool responses / structured JSON fields across chunks, NOT markdown mentions
+    expect(
+      SUBAGENT_LAUNCH_WIRE_RE.test(
+        'Created internal conversation in channel GEMINI_APP with ID: c_815141333e99bc09',
+      ),
+    ).toBe(true);
+    expect(
+      SUBAGENT_LAUNCH_WIRE_RE.test(
+        'Tool response for default_api:invoke_subagent:\\n```json\\n{"conversation_id":"c_c6c6f90b970245be"}',
+      ),
+    ).toBe(true);
+    expect(SUBAGENT_LAUNCH_WIRE_RE.test('\\"toolName\\":\\"default_api:invoke_subagent\\"')).toBe(true);
+    expect(SUBAGENT_LAUNCH_WIRE_RE.test('"dispatchedSubagentRunningCount":2')).toBe(true);
+    expect(
+      SUBAGENT_LAUNCH_WIRE_RE.test(
+        "You can call `default_api:invoke_subagent` in your skill when >= 2 independent angles need research.",
+      ),
+    ).toBe(false);
+
+    // 2. Collapsed-thinking + short parking prose + action bar mounted BEFORE subagents-status-row mounts
+    const thinkingNode = { tagName: "DIV", textContent: "Investigated root causes for update log display issues. 2m 46s" };
+    const markdownNode = {
+      tagName: "DIV",
+      textContent: "正在从版本水位与多标签 GM 存储对账链路、Shadow DOM 弹窗挂载与更新日志渲染管线两个维度并行深挖更新日志 Toast。",
+      closest: () => null,
+    };
+    const parkingResp: any = {
+      tagName: "SECTION",
+      isConnected: true,
+      getAttribute: (k: string) => (k === "data-turn-status" ? "settled" : null),
+      closest: () => null,
+      querySelector: (sel: string) => {
+        if (sel.includes("subagent")) return null; // subagents-status-row not mounted yet at t=0ms!
+        if (sel.includes("chat-turn-thinking") || sel.includes("spark-thinking-steps")) return thinkingNode;
+        if (sel.includes("chat-response-action-bar") || sel.includes("message-actions")) return { tagName: "DIV" };
+        return null;
+      },
+      querySelectorAll: (sel: string) => (sel.includes("markdown") ? [markdownNode] : []),
+    };
+
+    expect(responseLooksLikePreSubagentParkingReply(parkingResp)).toBe(true);
+    expect(
+      computeSettleDelayMs({
+        sawSubagentsInTurn: false,
+        subagentLaunchResp: null,
+        lastResp: parkingResp,
+        responseActionsSel: "[data-testid='chat-response-action-bar']",
+      }),
+    ).toBe(PRE_SUBAGENT_ROW_SETTLE_MS);
+    expect(PRE_SUBAGENT_ROW_SETTLE_MS).toBeGreaterThanOrEqual(1200);
+
+    // Long regular replies (> 320 chars) keep normal 200ms DEFAULT_SETTLE_MS so normal chats are never delayed
+    markdownNode.textContent = "详细分析结论：".repeat(60);
+    expect(responseLooksLikePreSubagentParkingReply(parkingResp)).toBe(false);
+    expect(
+      computeSettleDelayMs({
+        sawSubagentsInTurn: false,
+        subagentLaunchResp: null,
+        lastResp: parkingResp,
+        responseActionsSel: "[data-testid='chat-response-action-bar']",
+      }),
+    ).toBe(DEFAULT_SETTLE_MS);
+
+    // Source contract: hidden-tab queueMicrotask 0ms path only fires when delayMs <= SETTLE_MS
+    const geminiIdxSrc = readFileSync(resolve(HERE, "./index.ts"), "utf8");
+    expect(geminiIdxSrc).toContain("delayMs <= SETTLE_MS");
+    expect(geminiIdxSrc).toContain('ctx.on("net:subagent-launch"');
+    expect(geminiIdxSrc).toContain("tailSubSnap?.hasDispatchedSubagentToolCall === true");
   });
 });

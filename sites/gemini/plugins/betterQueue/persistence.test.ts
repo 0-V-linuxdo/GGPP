@@ -256,4 +256,52 @@ describe("v0.2.339 BetterQueue multi-layer browser-restart persistence & zero-de
     expect(bqSrc).toContain("composedPath()");
     expect(bqSrc).toContain("resolveEffectiveComposerDraftText()");
   });
+
+  test("v0.2.340: enforces originConvKey bucket affinity across parse/reconcile, cross-tab queues.new isolation, legacy .338 tombstone bridging, and sendItem route guards", () => {
+    const now = 1_798_878_200_000;
+    const crossLeakedRaw = {
+      schemaVersion: 2,
+      rev: 7,
+      updatedAt: now - 1_000,
+      writerId: "bqw-tab-huixi",
+      queues: {
+        // Mis-bucketed under 汇喜 v3 (`0f371bf16d2d0898`), but stamped with `originConvKey: "bef821fda5be3ffe"` (Browser Sessions)!
+        "0f371bf16d2d0898": [
+          {
+            id: "q-mye54f4o-glypoh",
+            text: "问题描述: 目前选择浏览器后,会立即开始Reading...",
+            model: "Thinking",
+            at: now - 20_000,
+            originConvKey: "c_bef821fda5be3ffe",
+            originWriterId: "bqw-tab-bs",
+          },
+        ],
+      },
+      queueLoops: {},
+      queueAttachmentIds: {},
+      tombstones: {},
+    };
+
+    const parsed = parseQueueEnvelope(crossLeakedRaw, now);
+    expect(parsed?.queues["0f371bf16d2d0898"]).toBeUndefined();
+    expect(parsed?.queues["bef821fda5be3ffe"]?.map((i) => i.id)).toEqual(["q-mye54f4o-glypoh"]);
+
+    const reconciled = reconcileQueueEnvelopes([crossLeakedRaw as any], now);
+    expect(reconciled.queues["0f371bf16d2d0898"]).toBeUndefined();
+    expect(reconciled.queues["bef821fda5be3ffe"]?.map((i) => i.id)).toEqual(["q-mye54f4o-glypoh"]);
+
+    // Verify BetterQueue & Gemini cross-conversation isolation contracts in source
+    const baseDir = dirname(fileURLToPath(import.meta.url));
+    const bqSrc = readFileSync(resolve(baseDir, "./index.ts"), "utf8");
+    const gmSrc = readFileSync(resolve(baseDir, "../gemini/index.ts"), "utf8");
+
+    expect(gmSrc).toContain("isNewPromotion");
+    expect(bqSrc).toContain("originConvKey:");
+    expect(bqSrc).toContain("originWriterId: writerId");
+    expect(bqSrc).toContain("adoptedNewKey = null;");
+    expect(bqSrc).toContain('k === "betterQueue:queues"');
+    expect(bqSrc).toContain("addedLegacyTombstones = true");
+    expect(bqSrc).toContain("const flushPendingSaveOnUnload = () => {\n      if (save.pending()) {");
+    expect(bqSrc).toContain("const isStillTargetRoute = (): boolean =>");
+  });
 });

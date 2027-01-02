@@ -51,6 +51,10 @@ export interface Item {
   loopTotal?: number;
   /** Metadata for local files/images attached in memory (not restorable across page reload). */
   attachments?: AttachmentMeta[];
+  /** Canonical conversation key where this item was originally queued (`"new"` or normalized hex conversation ID). */
+  originConvKey?: string;
+  /** Tab writer identifier (`bqw-...`) that queued this item, used to isolate live `/app` `"new"` queues across tabs. */
+  originWriterId?: string;
 }
 
 export type Queues = Record<string, Item[]>;
@@ -622,11 +626,23 @@ export function stripUnpersistable(
   return out;
 }
 
-/** The first reply in a new chat gives it an id: its queue follows. */
+/** The first reply in a new chat gives it an id: its queue follows (never stealing items bound to a different concrete conversation). */
 export function adopt(q: Queues, id: string): Queues {
   if (!q.new?.length) return q;
   const { new: fresh, ...rest } = q;
-  return { ...rest, [id]: [...(rest[id] ?? []), ...fresh] };
+  const out: Queues = { ...rest };
+  const promoted: Item[] = [];
+  for (const it of fresh) {
+    if (it.originConvKey && it.originConvKey !== "new" && it.originConvKey !== id) {
+      out[it.originConvKey] = [...(out[it.originConvKey] ?? []), it];
+      continue;
+    }
+    promoted.push(it.originConvKey === "new" ? { ...it, originConvKey: id } : it);
+  }
+  if (promoted.length) {
+    out[id] = [...(out[id] ?? []), ...promoted];
+  }
+  return out;
 }
 
 /** Sanitize persisted `QueueLoops`, keeping only conversations that still have queued items. */

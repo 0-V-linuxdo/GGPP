@@ -2823,7 +2823,17 @@ export default definePlugin({
       const normRouteConvId = normalizeConversationId(route.conversationId);
       const wasKnownSidebarConv = !!normRouteConvId && knownSidebarConvIds.has(normRouteConvId);
       refreshKnownSidebarIds();
-      const isNewPromotion = prev.conversationId === null && !!normRouteConvId && !wasKnownSidebarConv;
+      const hasActiveLocalHomeTurn =
+        (sentAt > 0 && lastSentConvId === "__new_chat__" && Date.now() - sentAt <= 120_000) ||
+        (generating && generatingIn === null) ||
+        lastUnsettledFinishByConv.has(NEW_UNSETTLED_KEY) ||
+        subagentWorkflowByConv.has(NEW_UNSETTLED_KEY) ||
+        workflowStartedAtByConv.has(NEW_UNSETTLED_KEY);
+      const isNewPromotion =
+        prev.conversationId === null &&
+        !!normRouteConvId &&
+        !wasKnownSidebarConv &&
+        hasActiveLocalHomeTurn;
       if (isNewPromotion && route.conversationId) {
         const promotedUnsettled = lastUnsettledFinishByConv.get(NEW_UNSETTLED_KEY);
         if (promotedUnsettled) {
@@ -2850,6 +2860,7 @@ export default definePlugin({
         if (generatingIn !== null && !sameConversationId(route.conversationId, generatingIn)) {
           leave();
           if (!isGenerating()) {
+            (endTimer as { _cancel?: () => void } | undefined)?._cancel?.();
             clearTimeout(endTimer);
             endTimer = undefined;
             generating = false;
@@ -2860,6 +2871,7 @@ export default definePlugin({
             ctx.emit("gemini:generating", false);
           }
         } else if (generatingIn === null && !isGenerating()) {
+          (endTimer as { _cancel?: () => void } | undefined)?._cancel?.();
           clearTimeout(endTimer);
           endTimer = undefined;
           generating = false;
@@ -2886,7 +2898,7 @@ export default definePlugin({
       }
       lastRouteChangeAt = Date.now();
       syncZeroStateRoots();
-      ctx.emit("gemini:route", { route, prev });
+      ctx.emit("gemini:route", { route, prev, isNewPromotion });
     }
 
     const isMainComposerEditor = (el: HTMLElement) => !el.closest(NON_MAIN_COMPOSER_ANCESTOR_SEL);
@@ -3267,6 +3279,40 @@ export default definePlugin({
           typeof curTailResp.compareDocumentPosition === "function" &&
           (curTailResp.compareDocumentPosition(latestUserForGen) & 4) !== 0,
       );
+      if (!subagentsRunning && curTailResp && !tailIsBeforeLatestUserForGen) {
+        const tailSubSnap = readIslandElementTurnSnapshot(curTailResp);
+        const wKeyForTail = unsettledKeyOf(route.conversationId);
+        if (
+          tailSubSnap?.hasDispatchedSubagentToolCall === true &&
+          tailSubSnap.isHistoricalColdLoad !== true &&
+          tailSubSnap.hasStreamedInMount !== false &&
+          tailSubSnap.isFailed !== true &&
+          tailSubSnap.isStopped !== true &&
+          !(
+            typeof tailSubSnap.dispatchedSubagentTotalCount === "number" &&
+            tailSubSnap.dispatchedSubagentTotalCount > 0 &&
+            tailSubSnap.dispatchedSubagentRunningCount === 0
+          ) &&
+          !subagentWorkflowByConv.has(wKeyForTail)
+        ) {
+          const allModelsNow = qa(SEL.modelResponse);
+          sawSubagentsInTurn = true;
+          subagentLaunchResp = curTailResp;
+          lastSubagentsRunningAt = nowMs;
+          subagentWorkflowByConv.set(wKeyForTail, {
+            sawRunning: true,
+            launchRespEl: curTailResp,
+            launchRespId: responseId(curTailResp),
+            launchModelCount: allModelsNow.length,
+            absorbedModelCount: allModelsNow.length,
+            lastRunningAt: nowMs,
+            completedSeenAt: 0,
+            bodyLenAtComplete: messageText(curTailResp, "model").trim().length,
+            awaitingSynthesis: true,
+            holdReleasedEmitted: false,
+          });
+        }
+      }
       const hasRecentImmediateSendForGen =
         (sentAt > 0 && nowMs - sentAt <= 8_000) || (lastTurnRestartAt > 0 && nowMs - lastTurnRestartAt <= 8_000);
       const tailRespFinalized =
@@ -4115,6 +4161,7 @@ export default definePlugin({
       if (now) {
         // Same reply resumed (e.g. the button flickered or subagents handed off): keep its start time.
         if (endTimer) {
+          (endTimer as { _cancel?: () => void } | undefined)?._cancel?.();
           clearTimeout(endTimer);
           endTimer = undefined;
           const sentNewTurnDuringDebounce =
@@ -4328,6 +4375,7 @@ export default definePlugin({
       }
       // Leaving a chat often removes the stop button before the URL changes, and subagents have a
       // 1-2s handoff gap before the main agent begins its final synthesis reply. Wait before finishing.
+      (endTimer as { _cancel?: () => void } | undefined)?._cancel?.();
       clearTimeout(endTimer);
       const delayMs = getSettleDelayMs();
       const armedConvId = generatingIn;
@@ -4357,6 +4405,7 @@ export default definePlugin({
       });
       const armedAlreadyFinalized =
         !!armedLast &&
+        delayMs <= SETTLE_MS &&
         responseIsTrulyFinalized(armedLast, SEL.responseActions, SEL.error, SEL.conversationTurn) &&
         (!sawSubagentsInTurn || armedLast !== subagentLaunchResp) &&
         !armedCompletedAwaiting;
@@ -6109,6 +6158,69 @@ export default definePlugin({
       }
       reloadTurnHealer.scheduleForConversation(r.conversationId);
       tryRestoreInterruptedRewriteDraft(r.conversationId);
+    });
+    ctx.on("net:subagent-launch", (e: { conversationId: string | null; requestId: string }) => {
+      checkRoute();
+      const now = Date.now();
+      const mappedOwner = e.requestId ? requests.get(e.requestId) : undefined;
+      const targetId = mappedOwner ?? e.conversationId ?? route.conversationId;
+      const isCurrentActive =
+        targetId === "new"
+          ? route.conversationId === null
+          : Boolean(targetId === null ? route.conversationId === null : sameConversationId(targetId, route.conversationId));
+      if (isCurrentActive) {
+        const responses = qa(SEL.modelResponse);
+        const tailResp = responses[responses.length - 1] ?? null;
+        const wKey = unsettledKeyOf(route.conversationId);
+        const existing = subagentWorkflowByConv.get(wKey);
+        sawSubagentsInTurn = true;
+        lastSubagentsRunningAt = now;
+        if (tailResp) subagentLaunchResp = tailResp;
+        subagentWorkflowByConv.set(wKey, {
+          sawRunning: true,
+          launchRespEl: tailResp ?? (existing?.launchRespEl?.isConnected ? existing.launchRespEl : null),
+          launchRespId: tailResp ? responseId(tailResp) : (existing?.launchRespId ?? null),
+          launchModelCount: Math.max(existing?.launchModelCount ?? 0, responses.length),
+          absorbedModelCount: Math.max(existing?.absorbedModelCount ?? 0, responses.length),
+          lastRunningAt: now,
+          completedSeenAt: 0,
+          bodyLenAtComplete: tailResp ? messageText(tailResp, "model").trim().length : (existing?.bodyLenAtComplete ?? 0),
+          awaitingSynthesis: true,
+          holdReleasedEmitted: false,
+        });
+        if (endTimer) {
+          (endTimer as { _cancel?: () => void } | undefined)?._cancel?.();
+          clearTimeout(endTimer);
+          endTimer = undefined;
+        }
+        genStateDirty = true;
+        if (!generating) {
+          checkGenerating();
+        }
+        return;
+      }
+      if (targetId && targetId !== "new") {
+        const awayEntry = findAwayEntry(targetId);
+        if (awayEntry) {
+          awayEntry.hadSubagents = true;
+          awayEntry.endedAt = 0;
+          awayEntry.lastData = now;
+        }
+        const wKey = unsettledKeyOf(targetId);
+        const existing = subagentWorkflowByConv.get(wKey);
+        subagentWorkflowByConv.set(wKey, {
+          sawRunning: true,
+          launchRespEl: existing?.launchRespEl ?? null,
+          launchRespId: existing?.launchRespId ?? null,
+          launchModelCount: existing?.launchModelCount ?? 0,
+          absorbedModelCount: existing?.absorbedModelCount ?? 0,
+          lastRunningAt: now,
+          completedSeenAt: 0,
+          bodyLenAtComplete: existing?.bodyLenAtComplete ?? 0,
+          awaitingSynthesis: true,
+          holdReleasedEmitted: false,
+        });
+      }
     });
     ctx.on("net:stream-end", (e: { conversationId: string | null; requestId: string; error: boolean }) => {
       checkRoute();

@@ -9,10 +9,12 @@ import {
   flattenChangelogToastItems,
   getUpdateUiStrings,
   groupChangelogNotes,
+  isEligibleUpdateToastLocation,
   markUpdateToastShownWithEnv,
   parseChangelogMarkdown,
   parseInlineMarkdown,
   patchNotifyJs,
+  patchRootJs,
   patchSettingsIndex,
   patchStylesCss,
   patchToastJs,
@@ -23,6 +25,7 @@ import {
   structureChangelogNotes,
   UPDATE_BASE_KEY,
   UPDATE_SHOWN_KEY,
+  UPDATE_STATE_GM_KEY,
 } from "./patch-update-ui.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -514,10 +517,124 @@ function afterStart() {
   });
 
   test("patchers fail fast if upstream anchors disappear", () => {
+    expect(() => patchRootJs("no anchor")).toThrow();
     expect(() => patchNotifyJs("no anchor")).toThrow();
     expect(() => patchToastJs("no anchor")).toThrow();
     expect(() => patchSettingsIndex("no anchor")).toThrow();
     expect(() => patchUpdatesTab("no anchor")).toThrow();
     expect(() => patchStylesCss("no anchor")).toThrow();
+  });
+
+  test("v0.2.340: dedicated GM update state survives stale-tab Settings flushSync clobbers, blocks non-app routes/iframes, and requires visual render + window focus before committing", () => {
+    const compareVersions = (a: string, b: string) => {
+      const na = String(a).replace(/^v/i, "").split(".").map(Number);
+      const nb = String(b).replace(/^v/i, "").split(".").map(Number);
+      for (let i = 0; i < Math.max(na.length, nb.length); i++) {
+        const x = na[i] ?? 0;
+        const y = nb[i] ?? 0;
+        if (x !== y) return x > y ? 1 : -1;
+      }
+      return 0;
+    };
+    const changelog = [
+      { version: "0.2.340", date: null, notes: ["### Fixed", "- Harden post-update changelog toast delivery."] },
+      { version: "0.2.339", date: null, notes: ["### Fixed", "- Durable browser-restart queue persistence."] },
+    ];
+
+    // 1) Route & top-frame eligibility: `/robots.txt`, `/_/bscframe`, static files, and iframes never consume toast
+    expect(isEligibleUpdateToastLocation({ pathname: "/app" }, true)).toBe(true);
+    expect(isEligibleUpdateToastLocation({ pathname: "/app/19ccd96177ff5a78" }, true)).toBe(true);
+    expect(isEligibleUpdateToastLocation({ pathname: "/u/1/app/0f371bf16d2d0898" }, true)).toBe(true);
+    expect(isEligibleUpdateToastLocation({ pathname: "/gems/view" }, true)).toBe(true);
+    expect(isEligibleUpdateToastLocation({ pathname: "/robots.txt" }, true)).toBe(false);
+    expect(isEligibleUpdateToastLocation({ pathname: "/_/bscframe" }, true)).toBe(false);
+    expect(isEligibleUpdateToastLocation({ pathname: "/manifest.json" }, true)).toBe(false);
+    expect(isEligibleUpdateToastLocation({ pathname: "/app" }, false)).toBe(false);
+
+    // 2) Dedicated GM key (`ggpp:updateState:v2`) survives stale-tab `PlainSettings.plugins.Settings` clobber
+    const gmKv = new Map<string, unknown>();
+    const lsMap = new Map<string, string>([[UPDATE_SHOWN_KEY, "0.2.340"]]);
+    const storage = {
+      getItem: (k: string) => (lsMap.has(k) ? lsMap.get(k)! : null),
+      setItem: (k: string, v: string) => { lsMap.set(k, String(v)); },
+      removeItem: (k: string) => { lsMap.delete(k); },
+    };
+    const plainSettings: any = { plugins: { Settings: { lastVersion: "0.2.339", updateToastShown: "0.2.339" } } };
+    const makeEnv = (version: string, bootAt = 1000, now = 1000) => ({
+      version,
+      plainSettings,
+      settingsProxy: plainSettings,
+      storage,
+      gmGet: (k: string) => gmKv.get(k) ?? null,
+      gmSet: (k: string, v: unknown) => { gmKv.set(k, v); },
+      bootAt,
+      now,
+      changelog,
+      compareVersions,
+      noteRunningVersion() {
+        plainSettings.plugins ??= {};
+        const plain = (plainSettings.plugins.Settings ??= {});
+        const prev = typeof plain.lastVersion === "string" ? plain.lastVersion : null;
+        if (prev !== version) plain.lastVersion = version;
+        if (!prev || compareVersions(version, prev) <= 0) return null;
+        return {
+          from: prev,
+          to: version,
+          entries: changelog.filter(
+            (e) => compareVersions(e.version, prev) > 0 && compareVersions(e.version, version) <= 0,
+          ),
+        };
+      },
+    });
+
+    // Tab 1 boots 0.2.340 -> detects 0.2.339 -> 0.2.340, writes dedicated GM pendingFrom = "0.2.339", closes before 600ms
+    const firstBoot = resolvePendingUpdateWithEnv(makeEnv("0.2.340", 1000, 1000));
+    expect(firstBoot?.from).toBe("0.2.339");
+    expect(firstBoot?.to).toBe("0.2.340");
+    expect((gmKv.get(UPDATE_STATE_GM_KEY) as any)?.pendingFrom).toBe("0.2.339");
+
+    // Simulate stale un-reloaded v0.2.339 tab closing and clobbering `PlainSettings.plugins.Settings` (wiping `updateToastFrom`)
+    // AND polluting `localStorage[UPDATE_SHOWN_KEY] = "0.2.340"`:
+    plainSettings.plugins.Settings = { lastVersion: "0.2.340" };
+    lsMap.set(UPDATE_SHOWN_KEY, "0.2.340");
+    lsMap.delete(UPDATE_BASE_KEY);
+
+    // Tab 2 boots 0.2.340 -> STILL pops v0.2.339 -> v0.2.340 thanks to dedicated GM key!
+    const secondBoot = resolvePendingUpdateWithEnv(makeEnv("0.2.340", 2000, 2000));
+    expect(secondBoot?.from).toBe("0.2.339");
+    expect(secondBoot?.to).toBe("0.2.340");
+
+    // Stale old tab (`0.2.339`) booted at t=500 waking up at t=2500 AFTER 0.2.340 already wrote updatedAt=2000 -> no-op, zero clobber!
+    expect(resolvePendingUpdateWithEnv(makeEnv("0.2.339", 500, 2500))).toBeNull();
+    expect((gmKv.get(UPDATE_STATE_GM_KEY) as any)?.lastSeenVersion).toBe("0.2.340");
+    expect((gmKv.get(UPDATE_STATE_GM_KEY) as any)?.pendingFrom).toBe("0.2.339");
+
+    // Commit after visual render + window focus -> marks shown across dedicated GM, Settings, and localStorage
+    markUpdateToastShownWithEnv("0.2.340", makeEnv("0.2.340", 2000, 2600));
+    expect((gmKv.get(UPDATE_STATE_GM_KEY) as any)?.shownVersion).toBe("0.2.340");
+    expect((gmKv.get(UPDATE_STATE_GM_KEY) as any)?.pendingFrom).toBeNull();
+    expect(resolvePendingUpdateWithEnv(makeEnv("0.2.340", 3000, 3000))).toBeNull();
+
+    // 3) patchRootJs preserves interactive across 300ms retry and re-attaches shadow styles on host re-append
+    const rawRoot = [
+      "let root = null, host = null, shadow = null, retry = 0;",
+      "export function ensureRoot({ interactive = false } = {}) {",
+      "    if (interactive) wantUi();",
+      "    if (root) {",
+      "        if (host && !host.isConnected && document.body) document.body.appendChild(host);",
+      "        return true;",
+      "    }",
+      "    const R = getRenderer();",
+      "    if (!R || !document.body) {",
+      "        // 渲染器或 <body> 还没好:稍后自动再试,已登记的弹窗届时显示",
+      "        if (!retry) retry = setTimeout(() => { retry = 0; ensureRoot(); }, 300);",
+      "        return false;",
+      "    }",
+      "    return true;",
+      "}",
+    ].join("\n");
+    const patchedRoot = patchRootJs(rawRoot);
+    expect(patchedRoot).toContain("if (shadow) attachShadowStyles(shadow);");
+    expect(patchedRoot).toContain("ensureRoot({ interactive: nextInteractive })");
   });
 });

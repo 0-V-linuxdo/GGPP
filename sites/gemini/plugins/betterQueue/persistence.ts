@@ -121,15 +121,19 @@ export function parseQueueEnvelope(raw: unknown, now = Date.now()): PersistedQue
   for (const [k, items] of Object.entries(rawQueues)) {
     const ck = canonicalPersistConvKey(k);
     if (!ck || !Array.isArray(items)) continue;
-    const filtered = items.filter((it) => it && typeof it.id === "string" && !(it.id in tombstones));
-    if (!filtered.length) continue;
-    if (!canonQueues[ck]) {
-      canonQueues[ck] = filtered;
-    } else {
-      const seen = new Set(canonQueues[ck].map((x) => x.id));
-      canonQueues[ck] = [...canonQueues[ck], ...filtered.filter((x) => !seen.has(x.id))].sort(
-        (a, b) => (a.at || 0) - (b.at || 0),
-      );
+    for (const it of items) {
+      if (!it || typeof it.id !== "string" || it.id in tombstones) continue;
+      const originCk =
+        typeof it.originConvKey === "string" && it.originConvKey.length > 0
+          ? canonicalPersistConvKey(it.originConvKey)
+          : "";
+      const targetCk = originCk && originCk !== "new" && originCk !== ck ? originCk : ck;
+      const cur = canonQueues[targetCk];
+      if (!cur) {
+        canonQueues[targetCk] = [it];
+      } else if (!cur.some((x) => x.id === it.id)) {
+        canonQueues[targetCk] = [...cur, it].sort((a, b) => (a.at || 0) - (b.at || 0));
+      }
     }
   }
   const queueLoops = pruneQueueLoops(obj.queueLoops, canonQueues, { keepNew: true });
@@ -233,10 +237,15 @@ export function reconcileQueueEnvelopes(
         if (!it?.id || it.id in mergedTombstones) continue;
         if (seenItemGlobal.has(it.id)) continue;
         seenItemGlobal.add(it.id);
-        let bucket = itemByKeyAndId.get(ck);
+        const originCk =
+          typeof it.originConvKey === "string" && it.originConvKey.length > 0
+            ? canonicalPersistConvKey(it.originConvKey)
+            : "";
+        const targetCk = originCk && originCk !== "new" && originCk !== ck ? originCk : ck;
+        let bucket = itemByKeyAndId.get(targetCk);
         if (!bucket) {
           bucket = new Map();
-          itemByKeyAndId.set(ck, bucket);
+          itemByKeyAndId.set(targetCk, bucket);
         }
         bucket.set(it.id, it);
       }

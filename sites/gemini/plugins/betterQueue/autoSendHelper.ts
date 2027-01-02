@@ -167,7 +167,10 @@ export function createAutoSendScheduler(deps: AutoSendSchedulerDeps): AutoSendCo
   };
 
   const onResponseEnd = (event: ResponseEndInput) => {
-    const rawKey = event.conversationId ?? deps.getActiveKey();
+    const activeNow = deps.getActiveKey();
+    const rawKey =
+      event.conversationId ??
+      (activeNow && (activeNow === "new" || deps.resolveKey("new") === activeNow) ? activeNow : null);
     if (!rawKey) return;
     const ak = deps.resolveKey(rawKey);
     if (!ak || !deps.hasItems(ak)) {

@@ -477,4 +477,23 @@ describe("createAutoSendScheduler", () => {
     expect(sent).toHaveLength(2);
     expect(sent[1]?.item).toBe("loop-round-3");
   });
+
+  test("v0.2.340: onResponseEnd with null conversationId never falls back to an existing conversation's queue", () => {
+    const h = createHarness();
+    h.activeKey = "0f371bf16d2d0898";
+    h.queues.set("0f371bf16d2d0898", ["should-stay-queued"]);
+
+    // Late/unscoped response-end with conversationId: null while viewing existing chat 0f371bf16d2d0898
+    h.scheduler.onResponseEnd({ conversationId: null });
+    h.clock.advance(DEFAULT_AUTO_SEND_DELAY_MS * 3);
+    expect(h.sent).toHaveLength(0);
+    expect(h.queues.get("0f371bf16d2d0898")).toEqual(["should-stay-queued"]);
+
+    // Whereas a brand-new home chat ("new") or just-adopted new chat ("new" -> "c_fresh") still drains cleanly
+    h.activeKey = "new";
+    h.queues.set("new", ["home-msg-1"]);
+    h.scheduler.onResponseEnd({ conversationId: null });
+    h.clock.advance(DEFAULT_AUTO_SEND_DELAY_MS);
+    expect(h.sent.map((s) => s.item)).toEqual(["home-msg-1"]);
+  });
 });
