@@ -3320,6 +3320,13 @@ export default definePlugin({
         !tailIsBeforeLatestUserForGen &&
         !hasRecentImmediateSendForGen &&
         responseIsTrulyFinalized(curTailResp, SEL.responseActions, SEL.error, SEL.conversationTurn);
+      const hiddenRelaySettledAfterStreamEnd =
+        document.hidden === true &&
+        tailRespFinalized &&
+        !subagentsRunning &&
+        !hasInFlightFn?.(route.conversationId ?? "") &&
+        ((lastActiveStreamEndAt > 0 && lastActiveStreamEndAt >= (generatingSince || 0)) ||
+          (healedFromStallAt > 0 && healedFromStallAt >= (generatingSince || 0)));
       const effectiveRowSpinnerForSubagents =
         activeRowSpinner && (!tailRespFinalized || (!!subagentLaunchResp && curTailResp === subagentLaunchResp));
       const recentSubagentTransition =
@@ -3396,23 +3403,29 @@ export default definePlugin({
         readRelayConversationState(findConversationRow(route.conversationId), route.conversationId) === "running";
       const peerCrossTabSnap = route.conversationId ? readCrossTabConvStatusSnapshot(route.conversationId, nowMs) : null;
       const peerCrossTabLive = Boolean(peerCrossTabSnap && !tailRespFinalized && peerCrossTabSnap.state === "live");
+      const effectiveHasStop = hasStop && !(hiddenRelaySettledAfterStreamEnd && !completedAwaiting);
+      const effectiveHasSteer = hasSteer && !(hiddenRelaySettledAfterStreamEnd && !completedAwaiting);
+      const effectiveChatSessionBusy =
+        chatSessionBusy &&
+        !(hiddenRelaySettledAfterStreamEnd && !completedAwaiting && chatSessionNow?.hasRunningAgenticTask !== true);
+      const effectiveHasLiveSteer = hasLiveSteer && !(hiddenRelaySettledAfterStreamEnd && !completedAwaiting);
       const replyStreaming =
-        hasStop ||
-        hasSteer ||
-        chatSessionBusy ||
+        effectiveHasStop ||
+        effectiveHasSteer ||
+        effectiveChatSessionBusy ||
         hasActiveThinking ||
-        hasLiveSteer ||
+        effectiveHasLiveSteer ||
         (activeRowSpinner && !tailRespFinalized && !subagentsRunning && !completedAwaiting);
       const rawActive =
-        hasStop ||
-        hasSteer ||
-        chatSessionBusy ||
+        effectiveHasStop ||
+        effectiveHasSteer ||
+        effectiveChatSessionBusy ||
         relayConvRunning ||
         peerCrossTabLive ||
         subagentsRunning ||
         hasActiveThinking ||
         (activeRowSpinner && !tailRespFinalized) ||
-        hasLiveSteer;
+        effectiveHasLiveSteer;
       syncSubagentWorkflowState(nowMs, subagentsRunning, rawActive, activeRowSpinner && !tailRespFinalized);
       const active = rawActive || completedAwaiting;
       if (
@@ -3682,7 +3695,7 @@ export default definePlugin({
         },
       });
 
-      if (res.healedStore) {
+      if (res.healedStore || res.settled) {
         healedFromStallAt = nowTs;
         preHealLastProgressAt = savedProgressBeforeProbe;
         genStateDirty = true;
@@ -4066,7 +4079,7 @@ export default definePlugin({
         }
       } else if (prevReplyStreaming && replyEndTimer === undefined) {
         const endedRespSnapshot = lastReplyTurnRespEl ?? curTailForTurn;
-        replyEndTimer = setTimeout(() => {
+        const runReplyEndFinalize = () => {
           replyEndTimer = undefined;
           if (ctx.signal.aborted) return;
           const curSt = isGeneratingState();
@@ -4079,7 +4092,21 @@ export default definePlugin({
             return;
           }
           emitReplyTurnEndNow(endedRespSnapshot);
-        }, 260);
+        };
+        if (
+          document.hidden &&
+          endedRespSnapshot &&
+          readIslandElementTurnSnapshot(endedRespSnapshot)?.isTerminal === true
+        ) {
+          const microReplySentinel = -1 as unknown as ReturnType<typeof setTimeout>;
+          replyEndTimer = microReplySentinel;
+          queueMicrotask(() => {
+            if (replyEndTimer !== microReplySentinel || ctx.signal.aborted) return;
+            runReplyEndFinalize();
+          });
+        } else {
+          replyEndTimer = setTimeout(runReplyEndFinalize, 260);
+        }
       } else if (
         !replyStreaming &&
         replyEndTimer === undefined &&
@@ -4728,11 +4755,28 @@ export default definePlugin({
     let lastTick = 0;
     let lastHiddenMicroCheck = 0;
     let hiddenMicroQueued = false;
+    let hiddenTrailingChannelQueued = false;
+    const postHiddenImmediate = (fn: () => void) => {
+      if (typeof MessageChannel === "function") {
+        try {
+          const ch = new MessageChannel();
+          ch.port1.onmessage = () => {
+            ch.port1.onmessage = null;
+            fn();
+          };
+          ch.port2.postMessage(0);
+          return;
+        } catch {
+          /* fallback to microtask */
+        }
+      }
+      queueMicrotask(fn);
+    };
     const schedule = (markDirty = true) => {
       if (markDirty) domDirty = true;
       // MutationObserver is NOT throttled in hidden tabs, whereas setTimeout is throttled to 1s-60s.
-      // When a reply is active or tracked in `away`, run a lightweight unthrottled microtask check so
-      // mounting .response-actions or clearing a sidebar spinner is detected immediately.
+      // When a reply is active or tracked in `away`, run a lightweight unthrottled microtask/MessageChannel check
+      // so mounting .response-actions, Relay store settle, or clearing a sidebar spinner is detected immediately.
       if (document.hidden && (generating || endTimer || away.size > 0)) {
         const now = Date.now();
         if (!hiddenMicroQueued && now - lastHiddenMicroCheck >= 120) {
@@ -4740,6 +4784,16 @@ export default definePlugin({
           queueMicrotask(() => {
             hiddenMicroQueued = false;
             if (ctx.signal.aborted) return;
+            lastHiddenMicroCheck = Date.now();
+            checkRoute();
+            checkGenerating();
+            checkAwayFn?.();
+          });
+        } else if (!hiddenTrailingChannelQueued) {
+          hiddenTrailingChannelQueued = true;
+          postHiddenImmediate(() => {
+            hiddenTrailingChannelQueued = false;
+            if (ctx.signal.aborted || !document.hidden) return;
             lastHiddenMicroCheck = Date.now();
             checkRoute();
             checkGenerating();
@@ -6244,10 +6298,38 @@ export default definePlugin({
         }
       }
       if (sameConversationId(id, route.conversationId)) {
+        if (!hasOtherActiveRequests) lastActiveStreamEndAt = Date.now();
         if (!hasOtherActiveRequests) checkGenerating();
         if (!hasOtherActiveRequests) schedule();
         if (!hasOtherActiveRequests) {
-          lastActiveStreamEndAt = Date.now();
+          if (document.hidden && generating) {
+            postHiddenImmediate(() => {
+              if (ctx.signal.aborted || !generating || !sameConversationId(id, route.conversationId)) return;
+              const immediateRes = probeAndHealStalledIslandTurn(
+                document,
+                route.conversationId,
+                SEL.modelResponse,
+                {
+                  idleMs: 0,
+                  streamEnded: true,
+                  responseActionsSel: SEL.responseActions,
+                  errorSel: SEL.error,
+                  turnSel: SEL.conversationTurn,
+                },
+              );
+              if (immediateRes.healedStore || immediateRes.settled) {
+                healedFromStallAt = Date.now();
+                genStateDirty = true;
+                checkGenerating();
+                schedule();
+              }
+            });
+            ctx.setTimeout(() => {
+              if (!ctx.signal.aborted && generating && sameConversationId(id, route.conversationId)) {
+                maybeHealStalledThinkingTurn(true);
+              }
+            }, 1_100);
+          }
           ctx.setTimeout(() => {
             if (!ctx.signal.aborted && generating && sameConversationId(id, route.conversationId)) {
               maybeHealStalledThinkingTurn(true);

@@ -1147,6 +1147,33 @@ export default definePlugin({
     );
     window.addEventListener("resize", () => alignModelMenu(), { passive: true, signal: ctx.signal });
 
+    const postMenuMacroYield = (): Promise<void> =>
+      new Promise<void>((resolve) => {
+        if (typeof MessageChannel === "function") {
+          try {
+            const ch = new MessageChannel();
+            ch.port1.onmessage = () => {
+              ch.port1.onmessage = null;
+              resolve();
+            };
+            ch.port2.postMessage(0);
+            return;
+          } catch {
+            /* fallback below */
+          }
+        }
+        queueMicrotask(resolve);
+      });
+
+    const uiSleep = async (ms: number): Promise<void> => {
+      if (typeof document !== "undefined" && document.hidden === true) {
+        await postMenuMacroYield();
+        await postMenuMacroYield();
+        return;
+      }
+      await sleep(ms);
+    };
+
     let silentQueue: Promise<unknown> = Promise.resolve();
     let silentDepth = 0;
     function silently<T>(fn: () => Promise<T>): Promise<T | undefined> {
@@ -1159,7 +1186,7 @@ export default definePlugin({
           btn.click();
           return await fn();
         } finally {
-          await sleep(30);
+          await uiSleep(30);
           const btnExpanded =
             btn.getAttribute("aria-expanded") === "true" ||
             btn.hasAttribute("data-popup-open") ||
@@ -1173,7 +1200,7 @@ export default definePlugin({
               btn.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
             }
           }
-          await sleep(200);
+          await uiSleep(200);
           silentDepth = Math.max(0, silentDepth - 1);
           if (silentDepth === 0) document.body.classList.remove("ggpp-ms-silent");
         }
@@ -1184,6 +1211,44 @@ export default definePlugin({
     }
 
     async function waitOptions() {
+      const isHidden = typeof document !== "undefined" && document.hidden === true;
+      if (isHidden) {
+        for (let m = 0; m < 4; m++) {
+          const items = findModelMenuOptions(document, trigger());
+          if (items.length) return items;
+          await postMenuMacroYield();
+        }
+        const rootNode = document.documentElement ?? document.body;
+        for (let i = 0; i < 4; i++) {
+          const items = findModelMenuOptions(document, trigger());
+          if (items.length) return items;
+          if (typeof MutationObserver === "function" && typeof Node !== "undefined" && rootNode instanceof Node) {
+            await new Promise<void>((resolve) => {
+              let done = false;
+              let tid: ReturnType<typeof setTimeout> | undefined;
+              const finish = () => {
+                if (done) return;
+                done = true;
+                mo.disconnect();
+                if (tid !== undefined) clearTimeout(tid);
+                resolve();
+              };
+              const mo = new MutationObserver(() => {
+                if (findModelMenuOptions(document, trigger()).length > 0) finish();
+              });
+              try {
+                mo.observe(rootNode, { childList: true, subtree: true, attributes: true });
+              } catch {
+                /* ignore */
+              }
+              tid = setTimeout(finish, 50);
+            });
+          } else {
+            await sleep(50);
+          }
+        }
+        return findModelMenuOptions(document, trigger());
+      }
       for (let i = 0; i < 30; i++) {
         const items = findModelMenuOptions(document, trigger());
         if (items.length) return items;
@@ -1282,10 +1347,10 @@ export default definePlugin({
           matched.click();
           didSwitch = true;
           for (let i = 0; i < 10; i++) {
-            await sleep(45);
+            await uiSleep(45);
             if (stripThinkingLevelSuffix(currentName()).toLowerCase() === targetModelLower) break;
           }
-          await sleep(120);
+          await uiSleep(120);
         }
 
         if (targetLevel && !MODEL_AUTO_NAME_RE.test(targetModelLower)) {
@@ -1323,7 +1388,7 @@ export default definePlugin({
                     /* ignore */
                   }
                   for (let i = 0; i < 6 && !radios.length; i++) {
-                    await sleep(35);
+                    await uiSleep(35);
                     radios = findThinkingSubmenuRadios();
                   }
                 }
@@ -1338,14 +1403,14 @@ export default definePlugin({
                     /* ignore synthetic event constructor absence in test DOM */
                   }
                   for (let i = 0; i < 5 && !radios.length; i++) {
-                    await sleep(40);
+                    await uiSleep(40);
                     radios = findThinkingSubmenuRadios();
                   }
                 }
                 if (!radios.length) {
                   subTrigger.click();
                   for (let i = 0; i < 6 && !radios.length; i++) {
-                    await sleep(45);
+                    await uiSleep(45);
                     radios = findThinkingSubmenuRadios();
                   }
                 }
@@ -1374,7 +1439,7 @@ export default definePlugin({
                   if (chosenRadio && chosenRadio.getAttribute("aria-checked") !== "true") {
                     chosenRadio.click();
                     didSwitch = true;
-                    await sleep(60);
+                    await uiSleep(60);
                   }
                 }
               }

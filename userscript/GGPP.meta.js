@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.342
+// @version      0.2.343
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -25,8 +25,8 @@
 // @grant        GM_setValue
 // @grant        GM_unregisterMenuCommand
 // @grant        GM_xmlhttpRequest
-// @grant        GM.setClipboard
 // @grant        GM.notification
+// @grant        GM.setClipboard
 // @grant        GM.getValue
 // @grant        GM.setValue
 // @grant        GM.deleteValue

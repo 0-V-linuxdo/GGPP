@@ -91,6 +91,82 @@ export default definePlugin({
     let audio: AudioContext | null = null;
     let gestured = false;
     let lastChimeAt = 0;
+    let cachedWavChimeUri: string | null = null;
+    let cachedWavIsObjectUrl = false;
+
+    const hasUserActivation = (): boolean =>
+      Boolean(
+        gestured ||
+          (typeof navigator !== "undefined" &&
+            (navigator as { userActivation?: { hasBeenActive?: boolean } }).userActivation?.hasBeenActive),
+      );
+
+    const isTabInBackground = (): boolean =>
+      Boolean(
+        document.hidden ||
+          (typeof document.hasFocus === "function" && !document.hasFocus()),
+      );
+
+    const getBuiltInChimeWavUri = (): string => {
+      if (cachedWavChimeUri) return cachedWavChimeUri;
+      const sampleRate = 22050;
+      const durationSec = 0.67;
+      const numSamples = Math.floor(sampleRate * durationSec);
+      const buf = new ArrayBuffer(44 + numSamples * 2);
+      const view = new DataView(buf);
+      const writeAscii = (offset: number, str: string) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+      writeAscii(0, "RIFF");
+      view.setUint32(4, 36 + numSamples * 2, true);
+      writeAscii(8, "WAVE");
+      writeAscii(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeAscii(36, "data");
+      view.setUint32(40, numSamples * 2, true);
+      const notes: ReadonlyArray<readonly [number, number]> = [
+        [880, 0],
+        [1318.5, 0.12],
+      ];
+      for (let s = 0; s < numSamples; s++) {
+        const t = s / sampleRate;
+        let sample = 0;
+        for (const [freq, start] of notes) {
+          const dt = t - start;
+          if (dt < 0 || dt > 0.55) continue;
+          const env =
+            dt <= 0.02
+              ? 0.25 * (dt / 0.02)
+              : 0.25 * Math.pow(0.0001 / 0.25, Math.min(1, (dt - 0.02) / 0.48));
+          sample += Math.sin(2 * Math.PI * freq * dt) * env;
+        }
+        const clamped = Math.max(-1, Math.min(1, sample));
+        view.setInt16(44 + s * 2, Math.round(clamped * 32767), true);
+      }
+      // Gemini's production CSP `media-src` allows `blob:` while blocking `data:` media URIs!
+      if (typeof Blob === "function" && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+        try {
+          cachedWavChimeUri = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+          cachedWavIsObjectUrl = true;
+          return cachedWavChimeUri;
+        } catch {
+          /* fall back to data URI in minimal test environments */
+        }
+      }
+      const bytes = new Uint8Array(buf);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 2048) {
+        bin += String.fromCharCode(...bytes.subarray(i, i + 2048));
+      }
+      cachedWavChimeUri = `data:audio/wav;base64,${btoa(bin)}`;
+      return cachedWavChimeUri;
+    };
 
     const unlockAudio = () => {
       if (typeof AudioContext === "undefined") return;
@@ -121,7 +197,12 @@ export default definePlugin({
       notified.add(k);
     };
     const canPlaySoundInCurrentTab = (): boolean =>
-      Boolean(ctx.settings.sound && gestured && (!audio || audio.state !== "suspended"));
+      Boolean(
+        ctx.settings.sound &&
+          hasUserActivation() &&
+          ((!audio && typeof AudioContext !== "undefined" && !document.hidden) ||
+            (audio && audio.state !== "suspended")),
+      );
     const pendingAudioYieldTimers = new Map<string, ReturnType<typeof setTimeout>>();
     const multiTabBus = createMultiTabNotifyBus({
       signal: ctx.signal,
@@ -161,7 +242,7 @@ export default definePlugin({
                     awaitingSynthesis: Boolean(gemini.isAwaitingSubagentSynthesis?.()),
                   }));
             if (activeBusy) return;
-            if (ctx.settings.onlyWhenHidden && isCurrentTabVisible()) {
+            if (ctx.settings.onlyWhenHidden && !isTabInBackground()) {
               rememberNotifiedKey(msg.dedupKey);
               rememberNotifiedKey(msg.turnKey);
               return;
@@ -173,14 +254,17 @@ export default definePlugin({
             rememberNotifiedKey(msg.turnKey);
             return;
           }
-          if (!msg.needsAudio || !ctx.settings.sound || !isCurrentTabVisible() || !gestured) {
+          if (!msg.needsAudio || !ctx.settings.sound || !hasUserActivation()) {
             rememberNotifiedKey(msg.dedupKey);
             rememberNotifiedKey(msg.turnKey);
             return;
           }
+          if (!isCurrentTabVisible()) {
+            return;
+          }
           const deliverRelayAudio = () => {
             pendingAudioYieldTimers.delete(msg.dedupKey);
-            if (ctx.signal?.aborted || !isCurrentTabVisible() || !gestured || !ctx.settings.sound) return;
+            if (ctx.signal?.aborted || !isCurrentTabVisible() || !hasUserActivation() || !ctx.settings.sound) return;
             if (notified.has(msg.dedupKey) || Boolean(msg.turnKey && notified.has(msg.turnKey))) return;
             rememberNotifiedKey(msg.dedupKey);
             rememberNotifiedKey(msg.turnKey);
@@ -232,12 +316,54 @@ export default definePlugin({
       pendingAudioYieldTimers.clear();
       multiTabBus.close();
       void audio?.close();
+      if (cachedWavIsObjectUrl && cachedWavChimeUri && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+        try {
+          URL.revokeObjectURL(cachedWavChimeUri);
+        } catch {
+          /* ignore */
+        }
+      }
+      cachedWavChimeUri = null;
+      cachedWavIsObjectUrl = false;
     });
 
-    function chime() {
+    function playWavChimeFallback(onFallbackFailed?: () => void): boolean {
+      if (typeof Audio !== "function") {
+        onFallbackFailed?.();
+        return false;
+      }
+      const now = Date.now();
+      if (now - lastChimeAt < 1000) return true;
+      try {
+        const el = new Audio(getBuiltInChimeWavUri());
+        el.volume = Math.max(0, Math.min(1, ctx.settings.volume / 100));
+        const p = el.play();
+        if (p && typeof p.then === "function") {
+          lastChimeAt = now;
+          p.catch(() => {
+            if (lastChimeAt === now) lastChimeAt = 0;
+            onFallbackFailed?.();
+          });
+          return true;
+        }
+        lastChimeAt = now;
+        return true;
+      } catch {
+        onFallbackFailed?.();
+        return false;
+      }
+    }
+
+    function chime(onSuspendedBlocked?: () => void): boolean {
       const requestedAt = Date.now();
-      if (requestedAt - lastChimeAt < 1000) return;
-      audio ??= new AudioContext();
+      if (requestedAt - lastChimeAt < 1000) return true;
+      if (typeof AudioContext === "function") {
+        try {
+          audio ??= new AudioContext();
+        } catch {
+          audio = null;
+        }
+      }
       const scheduleNotes = () => {
         if (!audio || ctx.signal.aborted) return;
         // Never fire a stale chime if audio.resume() only resolved later on a chat-switch click.
@@ -262,24 +388,47 @@ export default definePlugin({
           osc.stop(start + 0.55);
         }
       };
-      if (audio.state === "suspended" && typeof audio.resume === "function") {
-        void audio.resume().then(scheduleNotes).catch(() => {});
-      } else {
-        scheduleNotes();
+      if (!audio) {
+        return playWavChimeFallback(onSuspendedBlocked);
       }
+      if (audio.state === "suspended" && typeof audio.resume === "function") {
+        // In hidden background tabs, Chromium blocks WebAudio `AudioContext.resume()` until foregrounded,
+        // whereas `HTMLAudioElement` PCM WAV data-URI playback succeeds immediately even when all tabs are hidden!
+        const wavStarted = playWavChimeFallback(() => {
+          void audio?.resume().then(scheduleNotes).catch(() => {
+            onSuspendedBlocked?.();
+          });
+        });
+        if (!wavStarted) {
+          void audio.resume().then(scheduleNotes).catch(() => {});
+        }
+        return wavStarted;
+      }
+      scheduleNotes();
+      return true;
     }
 
-    function play() {
-      if (!gestured) return;
+    function play(onBlocked?: () => void): boolean {
+      if (!hasUserActivation()) {
+        onBlocked?.();
+        return false;
+      }
       const url = ctx.settings.soundUrl.trim();
-      if (!url) return chime();
+      if (!url) return chime(onBlocked);
+      if (typeof Audio !== "function") return chime(onBlocked);
       const el = new Audio(url);
       el.volume = ctx.settings.volume / 100;
-      el.play().catch(() => chime());
+      const p = el.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          chime(onBlocked);
+        });
+      }
+      return true;
     }
 
     function notify(e: ResponseEvent) {
-      if (!ctx.settings.browserNotification || !("Notification" in window) || Notification.permission !== "granted") return;
+      if (!ctx.settings.browserNotification) return;
       const lang = (document.documentElement?.lang || navigator.language || "").toLowerCase();
       const fallbackBody = /^zh-(?:tw|hk|mo|hant)/.test(lang)
         ? "回覆已完成。"
@@ -289,19 +438,75 @@ export default definePlugin({
       const cleanCid = normalizeConversationId(e.conversationId);
       const normCid = cleanCid ?? e.conversationId ?? "new";
       const cleanBody = sanitizeTopicPreviewText(e.text ?? "", 140) || preview(e.text ?? "", 140) || fallbackBody;
-      const n = new Notification(e.title && e.title !== "Gemini" ? e.title : "Gemini", {
-        body: cleanBody,
-        icon: "https://www.gstatic.com/lamda/images/gemini_sparkle_4g_512_lt_f94943af3be039176192d.png",
-        tag: `ggpp-${normCid}`,
-        ...(ctx.settings.requireInteraction ? { requireInteraction: true } : {}),
-      });
-      n.onclick = () => {
-        window.focus();
+      const notifTitle = e.title && e.title !== "Gemini" ? e.title : "Gemini";
+      const iconUrl = "https://www.gstatic.com/lamda/images/gemini_sparkle_4g_512_lt_f94943af3be039176192d.png";
+      const activateTab = () => {
+        try {
+          window.focus?.();
+        } catch {
+          /* ignore */
+        }
         if (cleanCid && !sameConversationId(cleanCid, gemini.route().conversationId)) {
           gemini.navigate(`${gemini.newChatUrl()}/${cleanCid}`);
         }
-        n.close();
       };
+      if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+        try {
+          const n = new Notification(notifTitle, {
+            body: cleanBody,
+            icon: iconUrl,
+            tag: `ggpp-${normCid}`,
+            ...(ctx.settings.requireInteraction ? { requireInteraction: true } : {}),
+          });
+          n.onclick = () => {
+            activateTab();
+            n.close();
+          };
+          return;
+        } catch {
+          /* fall through to GM_notification fallback */
+        }
+      }
+      const gmGlobal = globalThis as unknown as {
+        GM_notification?: (details: {
+          title?: string;
+          text: string;
+          image?: string;
+          tag?: string;
+          silent?: boolean;
+          onclick?: () => void;
+        }) => void;
+        GM?: {
+          notification?: (details: {
+            title?: string;
+            text: string;
+            image?: string;
+            tag?: string;
+            silent?: boolean;
+            onclick?: () => void;
+          }) => void;
+        };
+      };
+      const gmNotify =
+        typeof gmGlobal.GM_notification === "function"
+          ? gmGlobal.GM_notification
+          : typeof gmGlobal.GM?.notification === "function"
+            ? gmGlobal.GM.notification.bind(gmGlobal.GM)
+            : null;
+      if (gmNotify) {
+        try {
+          gmNotify({
+            title: notifTitle,
+            text: cleanBody,
+            image: iconUrl,
+            tag: `ggpp-${normCid}`,
+            silent: true,
+            onclick: activateTab,
+          });
+        } catch {
+          /* ignore userscript bridge errors */
+        }
+      }
     }
 
     const findSidebarRow = (id: string | null | undefined): Element | null => {
@@ -608,7 +813,7 @@ export default definePlugin({
           : (e.responseId ??
             `${normCid ?? "new"}:${textSample || (anchorTs ? `t:${anchorTs}` : String(Date.now()))}`);
       const key = `${mode}:${rawKey}`;
-      if (ctx.settings.onlyWhenHidden && !document.hidden) return true;
+      if (ctx.settings.onlyWhenHidden && !isTabInBackground()) return true;
       if (
         notified.has(key) ||
         (turnKey && notified.has(turnKey)) ||
@@ -619,17 +824,26 @@ export default definePlugin({
       rememberNotifiedKey(key);
       rememberNotifiedKey(turnKey);
       rememberNotifiedKey(convTextKey);
-      const playedHere = canPlaySoundInCurrentTab();
-      if (ctx.settings.sound) play();
-      multiTabBus.publish({
-        type: "notif:complete",
-        dedupKey: key,
-        turnKey,
-        conversationId: normCid ?? null,
-        title: e.title || "Gemini",
-        text: trimmedText.slice(0, 200),
-        needsAudio: Boolean(ctx.settings.sound && !playedHere),
-      });
+      let relayPublished = false;
+      const publishCompletion = (needsAudio: boolean) => {
+        if (relayPublished && !needsAudio) return;
+        relayPublished = true;
+        multiTabBus.publish({
+          type: "notif:complete",
+          dedupKey: key,
+          turnKey,
+          conversationId: normCid ?? null,
+          title: e.title || "Gemini",
+          text: trimmedText.slice(0, 200),
+          needsAudio,
+        });
+      };
+      if (ctx.settings.sound) {
+        const startedHere = play(() => publishCompletion(true));
+        publishCompletion(!startedHere);
+      } else {
+        publishCompletion(false);
+      }
       notify(e);
       return true;
     };
@@ -668,7 +882,7 @@ export default definePlugin({
         return false;
       }
       clearPendingRetry(e.conversationId);
-      if (ctx.settings.onlyWhenHidden && !document.hidden) return true;
+      if (ctx.settings.onlyWhenHidden && !isTabInBackground()) return true;
       const normCid = normalizeConversationId(e.conversationId) ?? e.conversationId;
       const anchorTs = mode === "full" ? (e.workflowStartedAt ?? e.startedAt) : (e.turnStartedAt ?? e.startedAt);
       const turnKey = normCid && anchorTs ? `${mode}:${normCid}:t:${anchorTs}` : null;
@@ -689,17 +903,26 @@ export default definePlugin({
       rememberNotifiedKey(key);
       rememberNotifiedKey(turnKey);
       rememberNotifiedKey(convTextKey);
-      const playedHere = canPlaySoundInCurrentTab();
-      if (ctx.settings.sound) play();
-      multiTabBus.publish({
-        type: "notif:complete",
-        dedupKey: key,
-        turnKey,
-        conversationId: normCid ?? null,
-        title: e.title || "Gemini",
-        text: (e.text ?? "").trim().slice(0, 200),
-        needsAudio: Boolean(ctx.settings.sound && !playedHere),
-      });
+      let relayPublished = false;
+      const publishCompletion = (needsAudio: boolean) => {
+        if (relayPublished && !needsAudio) return;
+        relayPublished = true;
+        multiTabBus.publish({
+          type: "notif:complete",
+          dedupKey: key,
+          turnKey,
+          conversationId: normCid ?? null,
+          title: e.title || "Gemini",
+          text: (e.text ?? "").trim().slice(0, 200),
+          needsAudio,
+        });
+      };
+      if (ctx.settings.sound) {
+        const startedHere = play(() => publishCompletion(true));
+        publishCompletion(!startedHere);
+      } else {
+        publishCompletion(false);
+      }
       notify(e);
       return true;
     };

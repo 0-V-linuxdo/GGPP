@@ -1117,4 +1117,194 @@ console.log(JSON.stringify({ chimeOscCount }));
     const out = JSON.parse(new TextDecoder().decode(proc.stdout));
     expect(out.chimeOscCount).toBe(2);
   });
+
+  test("v0.2.343: plays synthesized PCM WAV chime when all tabs are hidden and AudioContext is suspended, notifies when window is unfocused, and falls back to GM_notification", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESP_NOTIF_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+let playedAudioUris = [];
+globalThis.Audio = class FakeAudio {
+  constructor(src) {
+    this.src = src;
+    this.volume = 1;
+  }
+  play() {
+    playedAudioUris.push(this.src);
+    return Promise.resolve();
+  }
+};
+
+// Chromium suspends AudioContext in background tabs and never resolves resume() until foregrounded!
+globalThis.AudioContext = class SuspendedBgAudioContext {
+  state = "suspended";
+  currentTime = 0;
+  destination = {};
+  resume() { return new Promise(() => {}); }
+  createOscillator() { throw new Error("should not call oscillator while suspended"); }
+  createGain() { return { gain: {}, connect() {} }; }
+};
+
+let gmNotifications = [];
+globalThis.GM_notification = (details) => {
+  gmNotifications.push(details);
+};
+
+// Web Notification permission is "default" (not granted) -> must fall back to GM_notification!
+class UnpermittedNotification {
+  static permission = "default";
+  static requestPermission() { return Promise.resolve("default"); }
+  constructor() { throw new Error("unpermitted"); }
+}
+globalThis.Notification = UnpermittedNotification;
+globalThis.navigator = {
+  language: "zh-CN",
+  userActivation: { hasBeenActive: true },
+};
+
+let docHidden = true;
+let docFocused = false;
+globalThis.window = {
+  Notification: UnpermittedNotification,
+  addEventListener() {},
+  removeEventListener() {},
+  focus() {},
+};
+globalThis.document = {
+  get hidden() { return docHidden; },
+  get visibilityState() { return docHidden ? "hidden" : "visible"; },
+  hasFocus: () => docFocused,
+  documentElement: { lang: "zh-CN" },
+  querySelectorAll() { return []; },
+  querySelector() { return null; },
+};
+
+const listeners = new Map();
+const ac = new AbortController();
+const gemini = {
+  SEL: {
+    conversationRow: ".row",
+    conversationLink: "a",
+    modelResponse: "model-response",
+    responseActions: "message-actions",
+    error: ".error-message",
+  },
+  route: () => ({ conversationId: "19ccd96177ff5a78" }),
+  title: () => "Arc Match",
+  newChatUrl: () => "https://gemini.google.com/app",
+  navigate() {},
+  isGenerating: () => false,
+  isReplyStreaming: () => false,
+  isAwaitingSubagentSynthesis: () => false,
+  qa: () => [],
+};
+
+const mod = await import(pathToFileURL(target).href);
+mod.default.start({
+  signal: ac.signal,
+  settings: {
+    waitMode: "full",
+    sound: true,
+    soundUrl: "",
+    volume: 60,
+    browserNotification: true,
+    requireInteraction: false,
+    onlyWhenHidden: true,
+  },
+  use: (id) => (id === "gemini" ? gemini : { button: () => ({}) }),
+  tryUse: () => null,
+  provide() {},
+  cleanup() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+});
+
+// 1) Hidden tab with suspended AudioContext + navigator.userActivation.hasBeenActive -> plays WAV chime & GM_notification!
+listeners.get("gemini:response-end")({
+  conversationId: "19ccd96177ff5a78",
+  title: "Arc Match",
+  hidden: true,
+  responseId: "r_bg_wav_1",
+  text: "后台生成完成，提示音与系统通知立即可达。",
+  workflowComplete: true,
+});
+
+const wavCountHidden = playedAudioUris.length;
+const gmCountHidden = gmNotifications.length;
+const wavPrefixOk =
+  typeof playedAudioUris[0] === "string" &&
+  (playedAudioUris[0].startsWith("blob:") || playedAudioUris[0].startsWith("data:audio/wav;base64,UklGR"));
+
+// 2) Occluded/unfocused browser window (document.hidden === false, document.hasFocus() === false) with onlyWhenHidden:true -> STILL notifies!
+const origNow = Date.now;
+Date.now = () => origNow() + 3000;
+docHidden = false;
+docFocused = false;
+listeners.get("gemini:response-end")({
+  conversationId: "0f371bf16d2d0898",
+  title: "汇喜 v3",
+  hidden: false,
+  responseId: "r_unfocused_win_2",
+  text: "窗口失焦在后台时同样触发完成提醒。",
+  workflowComplete: true,
+});
+const wavCountUnfocused = playedAudioUris.length;
+const gmCountUnfocused = gmNotifications.length;
+
+// 3) Focused visible foreground window (document.hidden === false, document.hasFocus() === true) -> suppressed by onlyWhenHidden:true!
+Date.now = () => origNow() + 6000;
+docFocused = true;
+listeners.get("gemini:response-end")({
+  conversationId: "0f371bf16d2d0898",
+  title: "汇喜 v3",
+  hidden: false,
+  responseId: "r_focused_win_3",
+  text: "前台聚焦窗口不打扰。",
+  workflowComplete: true,
+});
+const wavCountFocused = playedAudioUris.length;
+const gmCountFocused = gmNotifications.length;
+
+Date.now = origNow;
+ac.abort();
+console.log(JSON.stringify({
+  wavCountHidden,
+  gmCountHidden,
+  wavPrefixOk,
+  wavCountUnfocused,
+  gmCountUnfocused,
+  wavCountFocused,
+  gmCountFocused,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESP_NOTIF_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.wavCountHidden).toBe(1);
+    expect(out.gmCountHidden).toBe(1);
+    expect(out.wavPrefixOk).toBe(true);
+    expect(out.wavCountUnfocused).toBe(2);
+    expect(out.gmCountUnfocused).toBe(2);
+    expect(out.wavCountFocused).toBe(2);
+    expect(out.gmCountFocused).toBe(2);
+  });
 });

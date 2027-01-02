@@ -1,3 +1,14 @@
+## 0.2.343
+
+### Fixed
+
+- **Unthrottled Background-Tab Completion Detection & Notifications (`Gemini`, `ResponseNotification`)**:
+  - **Live Relay RecordSource Precedence Over Deferred React Renders**: Prefer live Relay `RecordSource` turn and `modelResponses` completion records (`finalResponse`, `STATE_COMPLETE`, and cleared `clientGenerationState`) over uncommitted React 19 Fiber `memoCache` / `TurnContext` props when `document.hidden === true`, and probe Relay settlement immediately via `MessageChannel` upon `net:stream-end` so background tabs never remain stuck in `generating = true` waiting for foreground `requestAnimationFrame` paints.
+  - **Background Chime Playback, Unfocused-Window Coverage & `GM_notification` Fallback**: Synthesize an in-memory `blob:` PCM WAV chime played via `HTMLAudioElement` (compliant with Gemini's `media-src` CSP) whenever Chromium suspends WebAudio `AudioContext` in hidden tabs, treat unfocused or occluded desktop browser windows (`!document.hasFocus()`) as backgrounded for `Only when hidden`, and fall back to `GM_notification` / `GM.notification` when Web `Notification` permission is unavailable.
+- **Unthrottled Background Queue Auto-Send, Countdown Wake-Ups & Anti-False-Pause Recovery (`BetterQueue`, `AutoConnectors`, `BetterModeSelect`)**:
+  - **Zero-Clamp Macrotask & `MutationObserver` Send Pipeline**: Dispatch hidden-tab idle auto-sends via `MessageChannel` instead of `60s`-throttled `setTimeout` delays, drive `until()`, `waitUntil()`, and hidden model-menu switches with `MutationObserver` wake-ups plus a 4-poll floor, and bypass `ColdBootAutoDrainGuard` holds on live post-boot cross-tab queue items.
+  - **Transient Hidden-Tab Retry & Immediate Visibility/Countdown Resume**: Defer transient hidden-tab composer stalls into bounded background retries and instant `visibilitychange` / `focus` resume instead of permanently pausing the queue, paired with exact one-shot countdown wake timers.
+
 ## 0.2.342
 
 ### Fixed

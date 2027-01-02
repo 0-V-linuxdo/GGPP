@@ -435,12 +435,78 @@ export async function bindLexicalConnectors({
   nowFn = Date.now,
   shouldAbort,
 }: LexicalBindOptions): Promise<{ usedChips: boolean; boundCount: number }> {
+  const postMacroYield = (): Promise<void> =>
+    new Promise<void>((resolve) => {
+      if (typeof MessageChannel === "function") {
+        try {
+          const ch = new MessageChannel();
+          ch.port1.onmessage = () => {
+            ch.port1.onmessage = null;
+            resolve();
+          };
+          ch.port2.postMessage(0);
+          return;
+        } catch {
+          /* fallback below */
+        }
+      }
+      queueMicrotask(resolve);
+    });
+
   const waitUntil = async (pred: () => boolean, timeoutMs: number, intervalMs = 30): Promise<boolean> => {
     if (pred()) return true;
+    const useHiddenFastPath =
+      sleepFn === sleep && typeof document !== "undefined" && document.hidden === true;
+    if (useHiddenFastPath) {
+      for (let m = 0; m < 3; m++) {
+        if (shouldAbort?.()) return false;
+        await postMacroYield();
+        if (shouldAbort?.()) return false;
+        if (pred()) return true;
+      }
+    }
+    const minPolls = 4;
+    let polls = 0;
     const deadline = nowFn() + timeoutMs;
-    while (nowFn() < deadline) {
+    const observeTarget: Node | null = (() => {
+      if (!useHiddenFastPath || typeof MutationObserver !== "function" || typeof Node === "undefined") {
+        return null;
+      }
+      const cand = (root as Document)?.documentElement ?? (root as Document)?.body ?? root;
+      return cand instanceof Node ? cand : null;
+    })();
+    while (nowFn() < deadline || polls < minPolls) {
       if (shouldAbort?.()) return false;
-      await sleepFn(intervalMs);
+      polls++;
+      if (observeTarget) {
+        await new Promise<void>((resolve) => {
+          let done = false;
+          let timerId: ReturnType<typeof setTimeout> | undefined;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            mo.disconnect();
+            if (timerId !== undefined) clearTimeout(timerId);
+            resolve();
+          };
+          const mo = new MutationObserver(() => {
+            if (shouldAbort?.() || pred()) finish();
+          });
+          try {
+            mo.observe(observeTarget, {
+              childList: true,
+              subtree: true,
+              attributes: true,
+              characterData: true,
+            });
+          } catch {
+            /* ignore non-DOM stubs */
+          }
+          timerId = setTimeout(finish, intervalMs);
+        });
+      } else {
+        await sleepFn(intervalMs);
+      }
       if (shouldAbort?.()) return false;
       if (pred()) return true;
     }

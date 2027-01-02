@@ -42,6 +42,10 @@ export interface AutoSendSchedulerDeps {
   manualStopWindowMs?: number;
   /** Injectable clock for deterministic tests. Default: `() => Date.now()`. */
   now?: () => number;
+  /** Optional predicate returning true when the tab is hidden in the background so initial idle drain uses an unthrottled macrotask instead of a 60s-clamped `setTimeout`. */
+  isHidden?: () => boolean;
+  /** Injectable unthrottled immediate task scheduler for background-tab sends (defaults to `MessageChannel`). */
+  scheduleImmediateFn?: (fn: () => void) => () => void;
   /** Injectable timer scheduler for deterministic tests. */
   setTimeoutFn?: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
   /** Injectable timer canceller for deterministic tests. */
@@ -91,10 +95,43 @@ export function createAutoSendScheduler(deps: AutoSendSchedulerDeps): AutoSendCo
   const now = deps.now ?? (() => Date.now());
   const setTimeoutFn = deps.setTimeoutFn ?? ((fn, ms) => setTimeout(fn, ms));
   const clearTimeoutFn = deps.clearTimeoutFn ?? ((id) => clearTimeout(id));
+  const scheduleImmediateFn =
+    deps.scheduleImmediateFn ??
+    ((fn: () => void) => {
+      let cancelled = false;
+      if (typeof MessageChannel === "function") {
+        try {
+          const ch = new MessageChannel();
+          ch.port1.onmessage = () => {
+            ch.port1.onmessage = null;
+            if (!cancelled) fn();
+          };
+          ch.port2.postMessage(0);
+          return () => {
+            cancelled = true;
+            ch.port1.onmessage = null;
+          };
+        } catch {
+          /* fallback below */
+        }
+      }
+      queueMicrotask(() => {
+        if (!cancelled) fn();
+      });
+      return () => {
+        cancelled = true;
+      };
+    });
 
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  const immediateCancels = new Map<string, () => void>();
 
   const clearTimerKey = (key: string) => {
+    const cancelImm = immediateCancels.get(key);
+    if (cancelImm !== undefined) {
+      cancelImm();
+      immediateCancels.delete(key);
+    }
     const id = timers.get(key);
     if (id !== undefined) {
       clearTimeoutFn(id);
@@ -113,15 +150,17 @@ export function createAutoSendScheduler(deps: AutoSendSchedulerDeps): AutoSendCo
   };
 
   const cancelAll = () => {
+    for (const cancelImm of immediateCancels.values()) cancelImm();
+    immediateCancels.clear();
     for (const id of timers.values()) clearTimeoutFn(id);
     timers.clear();
   };
 
   const hasPending = (k?: string): boolean => {
-    if (k === undefined) return timers.size > 0;
-    if (timers.has(k)) return true;
+    if (k === undefined) return timers.size > 0 || immediateCancels.size > 0;
+    if (timers.has(k) || immediateCancels.has(k)) return true;
     const rk = deps.resolveKey(k);
-    return !!rk && timers.has(rk);
+    return !!rk && (timers.has(rk) || immediateCancels.has(rk));
   };
 
   const arm = (rawKey: string, delayMs: number, attempt: number) => {
@@ -133,6 +172,33 @@ export function createAutoSendScheduler(deps: AutoSendSchedulerDeps): AutoSendCo
     clearTimerKey(rk);
 
     if (deps.isPaused(rk) || !deps.hasItems(rk) || deps.getActiveKey() !== rk) {
+      return;
+    }
+
+    const useUnthrottledImmediate =
+      Boolean(deps.isHidden?.()) &&
+      attempt === 0 &&
+      delayMs <= defaultDelayMs &&
+      !deps.isSending() &&
+      !deps.isReplying();
+
+    if (useUnthrottledImmediate) {
+      const cancelImm = scheduleImmediateFn(() => {
+        if (immediateCancels.get(rk) === cancelImm) immediateCancels.delete(rk);
+        const ak = deps.resolveKey(rk);
+        if (ak !== rk && immediateCancels.get(ak) === cancelImm) immediateCancels.delete(ak);
+        if (!ak || deps.isPaused(ak) || !deps.hasItems(ak) || deps.getActiveKey() !== ak) {
+          return;
+        }
+        if (deps.isSending() || deps.isReplying()) {
+          if (attempt < maxRetries) {
+            arm(ak, retryDelayMs, attempt + 1);
+          }
+          return;
+        }
+        deps.triggerSend(ak);
+      });
+      immediateCancels.set(rk, cancelImm);
       return;
     }
 
@@ -235,7 +301,7 @@ export function createAutoSendScheduler(deps: AutoSendSchedulerDeps): AutoSendCo
   };
 
   const onRouteChange = (routeKey: string | null, opts?: { adoptedFromNew?: boolean }) => {
-    const hadPendingNew = !!opts?.adoptedFromNew && timers.has("new");
+    const hadPendingNew = !!opts?.adoptedFromNew && (timers.has("new") || immediateCancels.has("new"));
     if (opts?.adoptedFromNew) {
       clearTimerKey("new");
     }

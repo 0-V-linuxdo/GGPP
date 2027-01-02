@@ -612,7 +612,12 @@ export function readIslandElementTurnSnapshot(
     parseGeminiTimestampMs(exchangeProps?.timestamp) ??
     parseGeminiTimestampMicrosToMs(turnPropObj?.requestTimestampMicros ?? relayRec?.requestTimestampMicros);
 
-  const respObj = deref(turnPropObj?.response) ?? deref(relayRec?.response) ?? null;
+  const relayRespObj = deref(relayRec?.response);
+  const propRespObj = deref(turnPropObj?.response);
+  // Always prefer the live Relay RecordSource (`relayRec.response`) over `turnPropObj.response`
+  // from React Fiber's memoCache: in hidden background tabs (`document.hidden === true`), React 19
+  // defers committing Fiber re-renders while Relay's RecordSource already holds the settled response!
+  const respObj = relayRespObj ?? propRespObj ?? null;
   const requestTimestampMs =
     parseGeminiTimestampMicrosToMs(
       respObj?.requestTimestampMicros ?? turnPropObj?.requestTimestampMicros ?? relayRec?.requestTimestampMicros,
@@ -807,23 +812,57 @@ export function readIslandElementTurnSnapshot(
   // (active client MCP tool execution such as `Running script` / `Webcodex` / `Ego(lite) MCP`) to
   // `"settled"` (`data-turn-status="settled"`, `Xo.isSettled = true`) while `finalResponse` is still
   // `false` and `SparkThinkingSteps` keeps rendering `Thinking it through...` + thinking dots!
-  const clientGenState =
-    typeof turnPropObj?.clientGenerationState === "string"
+  const hasRelayGenStateField = Boolean(
+    relayRec && typeof relayRec === "object" && "clientGenerationState" in relayRec,
+  );
+  const clientGenState = hasRelayGenStateField
+    ? typeof relayRec.clientGenerationState === "string"
+      ? relayRec.clientGenerationState.trim().toUpperCase()
+      : undefined
+    : typeof turnPropObj?.clientGenerationState === "string"
       ? turnPropObj.clientGenerationState.trim().toUpperCase()
       : typeof relayRec?.clientGenerationState === "string"
         ? relayRec.clientGenerationState.trim().toUpperCase()
         : undefined;
-  const isExplicitlyFinalResponse =
-    respObj?.finalResponse === true ||
-    respObj?.responseAborted === true ||
-    respObj?.responseFailed === true ||
-    clientGenState === "COMPLETED" ||
-    clientGenState === "FINISHED" ||
-    clientGenState === "DONE";
   const isFrozenColdIdleTranscript =
     xo?.isColdLoadedTurn === true &&
     xo?.hasStreamedInMount === false &&
     transcriptProps?.isBusy === false;
+  const hasActiveSubagentSuppression =
+    !isFrozenColdIdleTranscript &&
+    (exchangeProps?.suppressCompleteForSubagents === true ||
+      (typeof exchangeProps?.dispatchedSubagentRunningCount === "number" &&
+        exchangeProps.dispatchedSubagentRunningCount > 0));
+  const isRelayModelResponseComplete = (() => {
+    if (!respObj || respObj.finalResponse === false) return false;
+    if (
+      clientGenState === "HANDED_OFF" ||
+      clientGenState === "CONNECTING" ||
+      clientGenState === "STREAMING" ||
+      clientGenState === "WATCHING"
+    ) {
+      return false;
+    }
+    const mrs = derefList(respObj.modelResponses);
+    if (!mrs.length) return false;
+    const selectedId = typeof respObj.selectedResponseId === "string" ? respObj.selectedResponseId : "";
+    for (const mr of mrs) {
+      if (!mr || typeof mr !== "object") continue;
+      if (selectedId && typeof mr.responseId === "string" && mr.responseId !== selectedId) continue;
+      const comp = deref(mr.completeness);
+      if (comp?.state === "STATE_COMPLETE") return true;
+    }
+    return false;
+  })();
+  const isExplicitlyFinalResponse =
+    !hasActiveSubagentSuppression &&
+    (respObj?.finalResponse === true ||
+      respObj?.responseAborted === true ||
+      respObj?.responseFailed === true ||
+      isRelayModelResponseComplete ||
+      clientGenState === "COMPLETED" ||
+      clientGenState === "FINISHED" ||
+      clientGenState === "DONE");
   const isHandedOff =
     !isFailed &&
     !isStopped &&
@@ -835,10 +874,7 @@ export function readIslandElementTurnSnapshot(
       clientGenState === "WATCHING" ||
       xo?.isAwaitingTurnPunctualRefresh === true ||
       xo?.deepResearchProgress?.isInProgress === true ||
-      (!isFrozenColdIdleTranscript &&
-        (exchangeProps?.suppressCompleteForSubagents === true ||
-          (typeof exchangeProps?.dispatchedSubagentRunningCount === "number" &&
-            exchangeProps.dispatchedSubagentRunningCount > 0))));
+      hasActiveSubagentSuppression);
 
   const hasLiveProcessingDom =
     !isFailed &&
@@ -890,13 +926,15 @@ export function readIslandElementTurnSnapshot(
 
   const isSettled = activeHandoffOrProcessing
     ? false
-    : typeof xo?.isSettled === "boolean"
-      ? xo.isSettled
-      : domStatus === "settled"
-        ? true
-        : domStatus === "pending" || domStatus === "streaming"
-          ? false
-          : undefined;
+    : isExplicitlyFinalResponse
+      ? true
+      : typeof xo?.isSettled === "boolean"
+        ? xo.isSettled
+        : domStatus === "settled"
+          ? true
+          : domStatus === "pending" || domStatus === "streaming"
+            ? false
+            : undefined;
 
   let turnStatus: NormalizedTurnStatus | null =
     activeHandoffOrProcessing && domStatus === "settled" ? "streaming" : domStatus;

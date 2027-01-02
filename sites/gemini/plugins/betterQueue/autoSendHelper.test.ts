@@ -496,4 +496,84 @@ describe("createAutoSendScheduler", () => {
     h.clock.advance(DEFAULT_AUTO_SEND_DELAY_MS);
     expect(h.sent.map((s) => s.item)).toEqual(["home-msg-1"]);
   });
+
+  test("v0.2.343: hidden background tabs bypass 60s-clamped setTimeout via unthrottled scheduleImmediateFn while still honoring cancel and full-mode synthesis holds", () => {
+    const clock = createFakeClock();
+    const immediateQueue: Array<{ fn: () => void; cancelled: boolean }> = [];
+    const flushImmediates = () => {
+      const batch = immediateQueue.splice(0, immediateQueue.length);
+      for (const task of batch) {
+        if (!task.cancelled) task.fn();
+      }
+    };
+
+    const queues = new Map<string, string[]>([["c_bg", ["bg-msg-1", "bg-msg-2"]]]);
+    const paused = new Set<string>();
+    const sent: string[] = [];
+    let hidden = true;
+    let sending = false;
+    let replying = false;
+    let holdSynth = true;
+
+    const scheduler = createAutoSendScheduler({
+      resolveKey: (k) => k,
+      getActiveKey: () => "c_bg",
+      hasItems: (k) => (queues.get(k)?.length ?? 0) > 0,
+      isPaused: (k) => paused.has(k),
+      isSending: () => sending,
+      isReplying: () => replying,
+      isHidden: () => hidden,
+      shouldHoldResponseEnd: (ev) => ev.workflowComplete === false || holdSynth,
+      scheduleImmediateFn: (fn) => {
+        const entry = { fn, cancelled: false };
+        immediateQueue.push(entry);
+        return () => {
+          entry.cancelled = true;
+        };
+      },
+      // Simulate Chromium Intensive Wake Up Throttling: we do NOT advance `clock` at all!
+      setTimeoutFn: clock.setTimeoutFn,
+      clearTimeoutFn: clock.clearTimeoutFn,
+      now: clock.now,
+      triggerSend: (k) => {
+        const list = queues.get(k) ?? [];
+        const head = list.shift();
+        if (head) sent.push(head);
+      },
+    });
+
+    // 1. Mid-workflow subagent hold while hidden -> does NOT drain
+    scheduler.onResponseEnd({ conversationId: "c_bg", workflowComplete: false });
+    flushImmediates();
+    expect(sent).toEqual([]);
+
+    // 2. Final completion while hidden -> drains immediately via unthrottled macrotask with ZERO setTimeout advance!
+    holdSynth = false;
+    scheduler.onResponseEnd({ conversationId: "c_bg", workflowComplete: true });
+    expect(scheduler.hasPending("c_bg")).toBe(true);
+    flushImmediates();
+    expect(sent).toEqual(["bg-msg-1"]);
+
+    // 3. Cancellation before macrotask flushes cleanly aborts the scheduled send
+    scheduler.onResponseEnd({ conversationId: "c_bg", workflowComplete: true });
+    expect(scheduler.hasPending("c_bg")).toBe(true);
+    replying = true;
+    scheduler.onGeneratingChange(true);
+    expect(scheduler.hasPending("c_bg")).toBe(false);
+    flushImmediates();
+    expect(sent).toEqual(["bg-msg-1"]);
+
+    // 4. Source contract check on betterQueue/index.ts & autoConnectors/index.ts & betterModeSelect/index.ts
+    const fs = require("node:fs");
+    const bqSrc = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    const acSrc = fs.readFileSync(new URL("../autoConnectors/index.ts", import.meta.url), "utf8");
+    const msSrc = fs.readFileSync(new URL("../betterModeSelect/index.ts", import.meta.url), "utf8");
+    expect(bqSrc).toContain("deferOrPauseQueueFailure");
+    expect(bqSrc).toContain("wakeBackgroundQueueOnVisible");
+    expect(bqSrc).toContain("scheduleExactCountdownWake");
+    expect(bqSrc).toContain("const minPolls = 4;");
+    expect(bqSrc).toContain("hasPreBootRestoredItem");
+    expect(acSrc).toContain("const minPolls = 4;");
+    expect(msSrc).toContain("const uiSleep = async");
+  });
 });

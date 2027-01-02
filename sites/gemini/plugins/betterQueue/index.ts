@@ -419,6 +419,12 @@ export default definePlugin({
 
     /** Chats whose queue stopped because a reply was stopped or failed. */
     const paused = new Set<string>();
+    const tabBootAt = Date.now();
+    const COLD_BOOT_HYDRATION_WINDOW_MS = 20_000;
+    const deferredHiddenKeys = new Set<string>();
+    const hiddenRetryCounts = new Map<string, number>();
+    let wakeBackgroundQueueOnVisible: (() => void) | null = null;
+    let scheduleExactCountdownWake: (() => void) | null = null;
     const knownSidebarIds = new Set<string>();
     const refreshSidebarIds = () => {
       for (const id of readSidebarConversations(document, gemini.SEL).byId.keys()) {
@@ -567,6 +573,7 @@ export default definePlugin({
       pruneOrphanFiles();
       persistQueuesNow();
       render();
+      scheduleExactCountdownWake?.();
     };
     const setQueueLoop = (k: string, nextLoop: LoopCount | 1 | undefined) => {
       const ak = canonicalQueueKey(resolveKey(k));
@@ -758,6 +765,14 @@ export default definePlugin({
       "visibilitychange",
       () => {
         if (document.visibilityState === "hidden") flushPendingSaveOnUnload();
+        else wakeBackgroundQueueOnVisible?.();
+      },
+      { signal: ctx.signal },
+    );
+    window.addEventListener(
+      "focus",
+      () => {
+        wakeBackgroundQueueOnVisible?.();
       },
       { signal: ctx.signal },
     );
@@ -793,9 +808,16 @@ export default definePlugin({
       } else {
         delete nextQueues.new;
       }
+      const inColdBootWindow = now - tabBootAt <= COLD_BOOT_HYDRATION_WINDOW_MS;
       for (const rk of Object.keys(nextQueues)) {
         if (rk !== "new" && !prevKeys.has(rk) && !userReleasedColdKeys.has(rk)) {
-          coldBootGuard.addRestoredKeys([rk]);
+          const rkItems = nextQueues[rk] ?? [];
+          const hasPreBootRestoredItem =
+            inColdBootWindow &&
+            rkItems.some((it) => typeof it?.at !== "number" || it.at < tabBootAt - 2_000);
+          if (hasPreBootRestoredItem) {
+            coldBootGuard.addRestoredKeys([rk]);
+          }
         }
       }
       queues = nextQueues;
@@ -809,6 +831,8 @@ export default definePlugin({
       );
       pruneOrphanFiles();
       render();
+      scheduleExactCountdownWake?.();
+      wakeBackgroundQueueOnVisible?.();
     };
 
     window.addEventListener(
@@ -916,14 +940,23 @@ export default definePlugin({
           if (keptLocalNew.length) merged.new = keptLocalNew;
         }
         queues = sanitizeQueues(merged);
+        const inColdBootWindowLegacy = Date.now() - tabBootAt <= COLD_BOOT_HYDRATION_WINDOW_MS;
         for (const rk of Object.keys(queues)) {
           if (rk !== "new" && !prevKeys.has(rk) && !userReleasedColdKeys.has(rk)) {
-            coldBootGuard.addRestoredKeys([rk]);
+            const rkItems = queues[rk] ?? [];
+            const hasPreBootItem =
+              inColdBootWindowLegacy &&
+              rkItems.some((it) => typeof it?.at !== "number" || it.at < tabBootAt - 2_000);
+            if (hasPreBootItem) {
+              coldBootGuard.addRestoredKeys([rk]);
+            }
           }
         }
         pruneOrphanFiles();
         if (addedLegacyTombstones) save();
         render();
+        scheduleExactCountdownWake?.();
+        wakeBackgroundQueueOnVisible?.();
       } else if (k === "betterQueue:queueLoops") {
         const incoming = value && typeof value === "object" ? value : {};
         queueLoops = pruneQueueLoops(
@@ -1701,8 +1734,82 @@ export default definePlugin({
 
     // ---------- sending ----------
 
+    const postQueueMacroYield = (): Promise<void> =>
+      new Promise<void>((resolve) => {
+        if (typeof MessageChannel === "function") {
+          try {
+            const ch = new MessageChannel();
+            ch.port1.onmessage = () => {
+              ch.port1.onmessage = null;
+              resolve();
+            };
+            ch.port2.postMessage(0);
+            return;
+          } catch {
+            /* fallback below */
+          }
+        }
+        queueMicrotask(resolve);
+      });
+
+    const fastQueueYield = async (ms: number): Promise<void> => {
+      if (document.hidden) {
+        await postQueueMacroYield();
+        await postQueueMacroYield();
+        return;
+      }
+      await sleep(ms);
+    };
+
     async function until(test: () => boolean, ms: number) {
-      for (const end = Date.now() + ms; Date.now() < end; await sleep(80)) if (test()) return true;
+      if (test()) return true;
+      if (document.hidden) {
+        for (let m = 0; m < 3; m++) {
+          await postQueueMacroYield();
+          if (test()) return true;
+        }
+      }
+      const end = Date.now() + ms;
+      const minPolls = 4;
+      let polls = 0;
+      const rootTarget: Node | null = (() => {
+        if (typeof MutationObserver !== "function" || typeof Node === "undefined") return null;
+        const cand = document.documentElement ?? document.body;
+        return cand instanceof Node ? cand : null;
+      })();
+      while (Date.now() < end || polls < minPolls) {
+        polls++;
+        if (rootTarget) {
+          await new Promise<void>((resolve) => {
+            let done = false;
+            let tid: ReturnType<typeof setTimeout> | undefined;
+            const finish = () => {
+              if (done) return;
+              done = true;
+              mo.disconnect();
+              if (tid !== undefined) clearTimeout(tid);
+              resolve();
+            };
+            const mo = new MutationObserver(() => {
+              if (test()) finish();
+            });
+            try {
+              mo.observe(rootTarget, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+                characterData: true,
+              });
+            } catch {
+              /* ignore non-DOM test stubs */
+            }
+            tid = setTimeout(finish, 80);
+          });
+        } else {
+          await sleep(80);
+        }
+        if (test()) return true;
+      }
       return test();
     }
 
@@ -1815,15 +1922,39 @@ export default definePlugin({
             done = true;
             resolve();
           };
-          if (typeof requestAnimationFrame === "function" && !document.hidden) {
+          if (document.hidden) {
+            void postQueueMacroYield().then(finish);
+            return;
+          }
+          if (typeof requestAnimationFrame === "function") {
             requestAnimationFrame(() => finish());
           }
           window.setTimeout(finish, 34);
         });
+      const deferOrPauseQueueFailure = (
+        failKey: string,
+        toastOpts: { title: string; body: string },
+      ) => {
+        if (document.hidden && !immediate) {
+          deferredHiddenKeys.add(failKey);
+          const tries = (hiddenRetryCounts.get(failKey) ?? 0) + 1;
+          hiddenRetryCounts.set(failKey, tries);
+          if (tries <= 2) {
+            setTimeout(() => {
+              if (!ctx.signal.aborted && !paused.has(failKey) && list(failKey).length > 0 && !sending && !isReplyingNow()) {
+                autoSend.schedule(failKey, 0);
+              }
+            }, tries === 1 ? 1_500 : 4_500);
+          }
+          return;
+        }
+        paused.add(failKey);
+        ui.toast({ title: toastOpts.title, body: toastOpts.body, icon: I.list });
+      };
       try {
         if (!isReplyingNow() && m && wantedModel) {
           switchedModel = await switchModelAndThinking(wantedModel, wantedLevel);
-          if (switchedModel) await sleep(250);
+          if (switchedModel) await fastQueueYield(250);
         }
         if (!isStillTargetRoute()) return;
         const curItem = list(targetKey).find((x) => x.id === it.id) ?? it;
@@ -1944,7 +2075,7 @@ export default definePlugin({
               bindRes.boundCount >= acMissingForQueue.length &&
               (!expectedBodyText || normEditorText(gemini.editorText()).includes(expectedBodyText));
             if (editorHasExpectedText() || chipsSatisfied) {
-              if (isRichComposerEditor()) await sleep(60);
+              if (isRichComposerEditor()) await fastQueueYield(60);
               return;
             }
           }
@@ -1957,7 +2088,7 @@ export default definePlugin({
           if (!expectedSendText) return;
           gemini.setEditorText(sendText);
           if (await until(editorHasExpectedText, 600)) {
-            if (isRichComposerEditor()) await sleep(60);
+            if (isRichComposerEditor()) await fastQueueYield(60);
             return;
           }
           // Clear any residual/mismatched text or chips before skipPaste fallback so Lexical never double-inserts.
@@ -1967,7 +2098,7 @@ export default definePlugin({
           }
           gemini.setEditorText(sendText, false, { skipPaste: true });
           if ((await until(editorHasExpectedText, 400)) && isRichComposerEditor()) {
-            await sleep(60);
+            await fastQueueYield(60);
           }
         };
 
@@ -1978,8 +2109,10 @@ export default definePlugin({
           }
           await waitPaintFrame();
           releaseSilent();
-          paused.add(targetKey);
-          ui.toast({ title: "Could not re-attach queued file", body: "The queue is paused; press Resume to retry.", icon: I.list });
+          deferOrPauseQueueFailure(targetKey, {
+            title: "Could not re-attach queued file",
+            body: "The queue is paused; press Resume to retry.",
+          });
           return;
         }
         if (!isStillTargetRoute()) {
@@ -2003,8 +2136,10 @@ export default definePlugin({
           }
           await waitPaintFrame();
           releaseSilent();
-          paused.add(targetKey);
-          ui.toast({ title: "Could not re-attach queued file", body: "The queue is paused; press Resume to retry.", icon: I.list });
+          deferOrPauseQueueFailure(targetKey, {
+            title: "Could not re-attach queued file",
+            body: "The queue is paused; press Resume to retry.",
+          });
           return;
         }
         if (!isStillTargetRoute()) {
@@ -2049,7 +2184,7 @@ export default definePlugin({
               normalizeThinkingLevel(curItem.thinkingLevel) ?? DEFAULT_THINKING_LEVEL;
             if (!switchedModel && m && curWantedModel) {
               switchedModel = await switchModelAndThinking(curWantedModel, curWantedLevel);
-              if (switchedModel) await sleep(250);
+              if (switchedModel) await fastQueueYield(250);
             }
             if (key() !== resolveKey(k)) {
               rollbackRestoredQuote();
@@ -2112,8 +2247,10 @@ export default definePlugin({
                 if (files.length) clearComposerAttachments();
                 gemini.setEditorText(draft, false);
               }
-              paused.add(targetKey);
-              ui.toast({ title: "Queued message not sent", body: "Send button did not stay ready. Press Resume to try again.", icon: I.list });
+              deferOrPauseQueueFailure(targetKey, {
+                title: "Queued message not sent",
+                body: "Send button did not stay ready. Press Resume to try again.",
+              });
               return;
             }
           }
@@ -2219,6 +2356,8 @@ export default definePlugin({
         const commitQueueAdvance = () => {
           if (queueAdvanced) return;
           queueAdvanced = true;
+          deferredHiddenKeys.delete(ak);
+          hiddenRetryCounts.delete(ak);
           clearInFlightQueueSend(curItem.id);
           const advanced = advanceQueueAfterSend(list(ak), curItem.id, getQueueLoop(ak), Date.now());
           if (!advanced.keepFiles) {
@@ -2241,8 +2380,10 @@ export default definePlugin({
           }
           await waitPaintFrame();
           releaseSilent();
-          paused.add(ak);
-          ui.toast({ title: "Queued message not sent", body: "Gemini didn't accept it. The queue is paused; press Resume to try again.", icon: I.list });
+          deferOrPauseQueueFailure(ak, {
+            title: "Queued message not sent",
+            body: "Gemini didn't accept it. The queue is paused; press Resume to try again.",
+          });
           return;
         }
         // Immediately dequeue & persist as soon as Gemini accepts the send so no post-send
@@ -2393,6 +2534,7 @@ export default definePlugin({
       isPaused: (k) => paused.has(k),
       isSending: () => sending,
       isReplying: isReplyingNow,
+      isHidden: () => Boolean(document.hidden),
       shouldHoldResponseEnd: (ev) =>
         waitMode() === "full" && (ev.workflowComplete === false || awaitingSubagentSynthesis()),
       pauseKey: (k) => {
@@ -3639,6 +3781,90 @@ export default definePlugin({
       autoSend.onGeneratingChange(isGen);
     });
     let lastObservedBusy = false;
+    let exactCountdownTimer: ReturnType<typeof setTimeout> | undefined;
+    const fireDueCountdownForActiveKey = (now = Date.now()): boolean => {
+      const ak = key();
+      if (!ak || sending) return false;
+      const items = list(ak);
+      if (!items.length) return false;
+      const due = findDueCountdownItem(items, now);
+      if (!due) return false;
+      stoppedAt = 0;
+      paused.delete(ak);
+      deferredHiddenKeys.delete(canonicalQueueKey(resolveKey(ak)));
+      hiddenRetryCounts.delete(canonicalQueueKey(resolveKey(ak)));
+      markColdKeyReleasedByUser(ak);
+      setList(ak, setItemCountdown(list(ak), due.id, undefined));
+      void sendItem(ak, { ...due, sendAt: undefined }, { immediate: true });
+      return true;
+    };
+    scheduleExactCountdownWake = () => {
+      if (exactCountdownTimer !== undefined) {
+        clearTimeout(exactCountdownTimer);
+        exactCountdownTimer = undefined;
+      }
+      const ak = key();
+      if (!ak) return;
+      const items = list(ak);
+      if (!items.length) return;
+      const now = Date.now();
+      let earliestSendAt = Infinity;
+      for (const it of items) {
+        if (typeof it.sendAt === "number" && Number.isFinite(it.sendAt) && it.sendAt < earliestSendAt) {
+          earliestSendAt = it.sendAt;
+        }
+      }
+      if (!Number.isFinite(earliestSendAt)) return;
+      const waitMs = Math.max(0, Math.min(2_147_483_647, earliestSendAt - now));
+      exactCountdownTimer = setTimeout(() => {
+        exactCountdownTimer = undefined;
+        if (ctx.signal.aborted) return;
+        if (!fireDueCountdownForActiveKey(Date.now())) {
+          scheduleExactCountdownWake?.();
+        }
+      }, waitMs);
+    };
+    ctx.cleanup(() => {
+      if (exactCountdownTimer !== undefined) {
+        clearTimeout(exactCountdownTimer);
+        exactCountdownTimer = undefined;
+      }
+    });
+    wakeBackgroundQueueOnVisible = () => {
+      if (ctx.signal.aborted) return;
+      const ak = key();
+      if (!ak) return;
+      reconcileColdInFlightSends(ak);
+      if (fireDueCountdownForActiveKey(Date.now())) return;
+      scheduleExactCountdownWake?.();
+      const ck = canonicalQueueKey(resolveKey(ak));
+      const items = list(ak);
+      if (!items.length || sending) return;
+      const busyNow = isReplyingNow();
+      render();
+      if (busyNow || paused.has(ak) || paused.has(ck)) return;
+      const wasDeferredWhileHidden = deferredHiddenKeys.has(ck) || deferredHiddenKeys.has(ak);
+      const allowColdDrain =
+        wasDeferredWhileHidden ||
+        !coldBootGuard.isHeld(resolveKey(ak)) ||
+        coldBootGuard.shouldAllowAutoDrainOnCompletion(resolveKey(ak), readTranscriptTurnSnapshot());
+      if (!allowColdDrain) return;
+      if (wasDeferredWhileHidden) {
+        deferredHiddenKeys.delete(ck);
+        deferredHiddenKeys.delete(ak);
+        hiddenRetryCounts.delete(ck);
+        hiddenRetryCounts.delete(ak);
+        autoSend.schedule(ak, 60);
+        return;
+      }
+      if (!autoSend.hasPending(ak)) {
+        autoSend.schedule(ak, document.hidden ? 0 : 120);
+      }
+    };
+    ctx.on("net:stream-end", () => {
+      if (fireDueCountdownForActiveKey(Date.now())) return;
+      scheduleExactCountdownWake?.();
+    });
     ctx.setInterval(() => {
       const ak = key();
       if (!ak) return;
@@ -3681,15 +3907,9 @@ export default definePlugin({
           if (textEl && textEl.textContent !== label) textEl.textContent = label;
         }
       }
-      const due = findDueCountdownItem(items, now);
-      if (due) {
-        stoppedAt = 0;
-        paused.delete(ak);
-        markColdKeyReleasedByUser(ak);
-        setList(ak, setItemCountdown(list(ak), due.id, undefined));
-        void sendItem(ak, { ...due, sendAt: undefined }, { immediate: true });
-      }
+      fireDueCountdownForActiveKey(now);
     }, 1000);
+    scheduleExactCountdownWake();
 
     ctx.on("settings:betterQueue", () => {
       save();

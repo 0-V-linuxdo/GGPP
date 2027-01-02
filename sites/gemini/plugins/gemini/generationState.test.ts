@@ -34,6 +34,7 @@ import {
   THINKING_GAP_SETTLE_MS,
   type AwayEntry,
 } from "./generationState";
+import { readIslandElementTurnSnapshot } from "./islandTurnSource";
 import { SUBAGENT_LAUNCH_WIRE_RE } from "../../netHook";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -2380,5 +2381,143 @@ describe("v0.2.247: Neon Island Relay conversation state & premature CompleteToa
     expect(geminiIdxSrc).toContain("delayMs <= SETTLE_MS");
     expect(geminiIdxSrc).toContain('ctx.on("net:subagent-launch"');
     expect(geminiIdxSrc).toContain("tailSubSnap?.hasDispatchedSubagentToolCall === true");
+  });
+
+  it("v0.2.343: resolves background completion from live Relay RecordSource even when React 19 defers Fiber re-render and DOM action-bar paint in a hidden tab", () => {
+    const turnId = "assistant_lamda_Turn:c_19ccd96177ff5a78:r_bg_settled";
+    const relayStoreMap = new Map<string, any>([
+      [
+        turnId,
+        {
+          id: turnId,
+          conversationId: "c_19ccd96177ff5a78",
+          clientGenerationState: null,
+          requestTimestampMicros: 1798883300000000,
+          response: { __ref: "resp:bg_1" },
+        },
+      ],
+      [
+        "resp:bg_1",
+        {
+          finalResponse: undefined,
+          responseTimestampMicros: 1798883312000000,
+          selectedResponseId: "rc_bg_1",
+          modelResponses: { __refs: ["mr:bg_1"] },
+          debugInfo: { toolsDebugOutput: JSON.stringify({ e2eMs: 12000, steps: 1 }) },
+        },
+      ],
+      [
+        "mr:bg_1",
+        {
+          responseId: "rc_bg_1",
+          completeness: { state: "STATE_COMPLETE" },
+        },
+      ],
+    ]);
+    const relayEnv = {
+      getStore: () => ({
+        getSource: () => ({
+          get: (k: string) => relayStoreMap.get(k) ?? null,
+        }),
+      }),
+    };
+
+    // Stale uncommitted React Fiber props/memoCache from BEFORE StreamGenerate ended while hidden:
+    // xo still claims isSettled=false & isAwaitingTurnPunctualRefresh=true, and memoCache turnPropObj
+    // still claims clientGenerationState="STREAMING" with finalResponse=false!
+    const staleXo = {
+      conversationId: "c_19ccd96177ff5a78",
+      turnId,
+      requestId: "r_bg_settled",
+      isSettled: false,
+      isFailed: false,
+      isStopped: false,
+      isAwaitingTurnPunctualRefresh: true,
+      hasStreamedInMount: true,
+      timestampMs: 1798883300000,
+    };
+    const staleTurnPropObj = {
+      id: turnId,
+      clientGenerationState: "STREAMING",
+      requestTimestampMicros: 1798883300000000,
+      response: { finalResponse: false },
+    };
+    const fiberNode = {
+      memoizedProps: { value: staleXo },
+      dependencies: { firstContext: { memoizedValue: { environment: relayEnv }, next: null } },
+      updateQueue: { memoCache: { data: [[staleTurnPropObj]] } },
+      return: null,
+    };
+
+    const markdownBody = {
+      tagName: "DIV",
+      textContent: "后台标签页回复已完成，即使 React 尚未挂载底部按钮也能立即被 Relay Store 识别。",
+      closest: () => null,
+    };
+    const staleDots = {
+      tagName: "DIV",
+      isConnected: true,
+      getAttribute: (k: string) => (k === "data-testid" ? "thinking-dots-animation" : null),
+      hasAttribute: () => false,
+      closest: () => null,
+      getBoundingClientRect: () => ({ width: 16, height: 16 }),
+    };
+    const hiddenResp: any = {
+      tagName: "SECTION",
+      isConnected: true,
+      __reactFiber$bgtest: fiberNode,
+      // DOM data-turn-status is still "streaming" and ChatResponseActionBar has NOT painted yet!
+      getAttribute: (k: string) => (k === "data-turn-status" ? "streaming" : null),
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: (sel: string) => {
+        if (sel.includes("markdown")) return [markdownBody];
+        if (sel.includes("thinking-dots-animation")) return [staleDots];
+        return [];
+      },
+    };
+    const fakeRoot: any = {
+      querySelector: () => null,
+      querySelectorAll: (sel: string) => (sel.includes("model-response") ? [hiddenResp] : []),
+    };
+
+    const snap = readIslandElementTurnSnapshot(hiddenResp);
+    expect(snap).not.toBeNull();
+    expect(snap?.isSettled).toBe(true);
+    expect(snap?.isHandedOff).toBe(false);
+    expect(snap?.isActivelyStreaming).toBe(false);
+    expect(snap?.isTerminal).toBe(true);
+    expect(responseIsTrulyFinalized(hiddenResp, "[data-testid='chat-response-action-bar']")).toBe(true);
+    expect(
+      hasActiveThinkingOrToolCall(
+        fakeRoot,
+        "[data-test-id='model-response']",
+        "[data-testid='chat-response-action-bar']",
+      ),
+    ).toBe(false);
+    // Short Relay-settled non-subagent reply keeps 200ms DEFAULT_SETTLE_MS so hidden 0ms microtask runs!
+    expect(responseLooksLikePreSubagentParkingReply(hiddenResp)).toBe(false);
+    expect(
+      computeSettleDelayMs({
+        sawSubagentsInTurn: false,
+        subagentLaunchResp: null,
+        lastResp: hiddenResp,
+        responseActionsSel: "[data-testid='chat-response-action-bar']",
+      }),
+    ).toBe(DEFAULT_SETTLE_MS);
+
+    // Conversely, if Relay RecordSource ITSELF says HANDED_OFF (active client MCP tool call), it stays live!
+    relayStoreMap.set(turnId, {
+      ...relayStoreMap.get(turnId),
+      clientGenerationState: "HANDED_OFF",
+    });
+    relayStoreMap.set("resp:bg_1", {
+      ...relayStoreMap.get("resp:bg_1"),
+      finalResponse: false,
+    });
+    const handoffSnap = readIslandElementTurnSnapshot(hiddenResp);
+    expect(handoffSnap?.isHandedOff).toBe(true);
+    expect(handoffSnap?.isSettled).toBe(false);
+    expect(responseIsTrulyFinalized(hiddenResp, "[data-testid='chat-response-action-bar']")).toBe(false);
   });
 });

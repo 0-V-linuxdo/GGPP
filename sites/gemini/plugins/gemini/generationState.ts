@@ -471,6 +471,15 @@ export function hasActiveThinkingOrToolCall(
   if ((fiberTurn && (fiberTurn.isFailed || fiberTurn.isStopped)) || snap?.isFailed || snap?.isStopped) {
     return false;
   }
+  if (
+    snap?.isSettled === true &&
+    !snap.isHandedOff &&
+    !snap.isActivelyStreaming &&
+    snap.suppressCompleteForSubagents !== true &&
+    responseHasSubstantiveBody(lastResp)
+  ) {
+    return false;
+  }
   if (turnStatus === "pending" || turnStatus === "streaming" || snap?.isActivelyStreaming) {
     return true;
   }
@@ -1182,6 +1191,16 @@ export function responseLooksLikePreSubagentParkingReply(
     return false;
   }
   if (snap?.hasDispatchedSubagentToolCall === true) return true;
+  if (
+    snap?.hasFiberMeta === true &&
+    snap.isSettled === true &&
+    snap.hasDispatchedSubagentToolCall === false &&
+    (snap.responseTimestampMs !== undefined ||
+      snap.serverE2eMs !== undefined ||
+      snap.rawServerE2eMs !== undefined)
+  ) {
+    return false;
+  }
   try {
     const scope: ParentNode =
       (typeof resp.closest === "function" ? resp.closest(turnSel) : null) ?? resp;
@@ -2181,7 +2200,14 @@ export function probeAndHealStalledIslandTurn(
 
   const idleMs = typeof opts.idleMs === "number" && Number.isFinite(opts.idleMs) ? opts.idleMs : 0;
   const deepResearchActive = turnVal?.deepResearchProgress?.isInProgress === true;
-  const requiredIdleMs = deepResearchActive ? 60_000 : streamInactive ? 6_000 : 18_000;
+  const docHidden = typeof document !== "undefined" && document.hidden === true;
+  const requiredIdleMs = deepResearchActive
+    ? 60_000
+    : streamInactive
+      ? docHidden && opts.streamEnded
+        ? 900
+        : 6_000
+      : 18_000;
   if (idleMs < requiredIdleMs) {
     return { healedStore: false, triggeredNetworkRefetch: false, settled: false, streamInactive };
   }
