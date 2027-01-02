@@ -31,8 +31,8 @@ import {
   type ResponseEvent,
   type Route,
 } from "../gemini";
-import { hasLiveSteerOrPendingContinuation } from "../gemini/generationState";
-import { normalizeConversationId } from "../gemini/generationState";
+import { hasLiveSteerOrPendingContinuation, normalizeConversationId } from "../gemini/generationState";
+import { resolveQuickReplyClick } from "../gemini/quickReplyPrompt";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { UiApi } from "../ui";
 import {
@@ -99,6 +99,7 @@ export { clearComposerNativeQuote, findComposerNativeQuoteEl, readComposerNative
 export interface BetterQueueApi {
   hasPendingAutoSend: (targetConvId?: string | null) => boolean;
   shouldInterceptSubmit: (opts?: { altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }) => boolean;
+  shouldQueueQuickReply?: (opts?: { altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }) => boolean;
 }
 
 /**
@@ -1245,20 +1246,80 @@ export default definePlugin({
     window.addEventListener("mousedown", suppressQueueSendPointer, { capture: true, signal: ctx.signal });
     window.addEventListener("touchstart", suppressQueueSendPointer, { capture: true, signal: ctx.signal });
 
+    function enqueueQuickReplyPrompt(
+      e: Event,
+      quickText: string,
+      opts: { openCountdown?: boolean; openLoop?: boolean } = {},
+    ) {
+      const text = quickText.trim();
+      if (!text) return;
+      if (sending || enqueueingAttachment) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        return;
+      }
+      const k = key();
+      if (!k) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      if (list(k).length >= MAX_ITEMS) {
+        ui.toast({
+          title: "Queue is full",
+          body: `At most ${MAX_ITEMS} messages can wait in one chat.`,
+          icon: I.list,
+        });
+        return;
+      }
+      lastQueuedTextNorm = normQueueText(text);
+      lastQueuedAt = Date.now();
+      const id = uid("q");
+      setList(k, [
+        ...list(k),
+        {
+          id,
+          text: text.slice(0, MAX_TEXT),
+          model: stripThinkingLevelSuffix(models()?.current()),
+          thinkingLevel: resolveEnqueueThinkingLevel(),
+          at: Date.now(),
+        },
+      ]);
+      if (opts.openCountdown) {
+        openCountdownModal(k, id);
+      } else if (opts.openLoop) {
+        openLoopModal(k, id);
+      }
+    }
+
     window.addEventListener(
       "click",
       (e) => {
         if (
+          e.defaultPrevented ||
           bypassSendClick ||
+          ("button" in e && typeof (e as MouseEvent).button === "number" && (e as MouseEvent).button !== 0) ||
           (e as MouseEvent).ctrlKey ||
           (e as MouseEvent).metaKey ||
           document.documentElement.dataset.ggppAcSending === "1" ||
           document.documentElement.dataset.ggppCiSending === "1" ||
-          document.documentElement.dataset.ggppRewriting === "1" ||
-          !isReplyingNow()
+          document.documentElement.dataset.ggppRewriting === "1"
         ) {
           return;
         }
+        const altHeld = Boolean((e as MouseEvent).altKey);
+        const replying = isReplyingNow();
+        if (!altHeld && !replying) return;
+        const quickMatch = resolveQuickReplyClick(e.target);
+        if (quickMatch) {
+          enqueueQuickReplyPrompt(
+            e,
+            quickMatch.query,
+            altHeld ? ((e as MouseEvent).shiftKey ? { openLoop: true } : { openCountdown: true }) : {},
+          );
+          return;
+        }
+        if (!replying) return;
         const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
         if (!btn || !isMainComposerSendButton(btn)) return;
         enqueueComposerDraft(e);
@@ -1932,6 +1993,14 @@ export default definePlugin({
             composerHasAttachments() ||
             readComposerNativeQuote(gemini.composer()),
         );
+      },
+      shouldQueueQuickReply: (opts?: { altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }): boolean => {
+        if (opts?.ctrlKey || opts?.metaKey) return false;
+        if (sending || enqueueingAttachment || bypassEnterKey || bypassSendClick) return false;
+        const ds = document.documentElement?.dataset;
+        if (ds?.ggppAcSending === "1" || ds?.ggppCiSending === "1" || ds?.ggppRewriting === "1") return false;
+        if (!key()) return false;
+        return Boolean(opts?.altKey || isReplyingNow());
       },
     } satisfies BetterQueueApi);
     ctx.cleanup(() => autoSend.cancelAll());

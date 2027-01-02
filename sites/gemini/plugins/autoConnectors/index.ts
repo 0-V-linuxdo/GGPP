@@ -41,6 +41,7 @@ import {
   type GeminiApi,
 } from "../gemini";
 import { normalizeConversationId, readRelayConversationTurnsWindow } from "../gemini/generationState";
+import { isQuickReplyInteractiveTarget, resolveQuickReplyClick } from "../gemini/quickReplyPrompt";
 import { beginPreSendRewriteGuard } from "../gemini/reloadTurnHealer";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { UiApi } from "../ui";
@@ -1570,6 +1571,349 @@ export default definePlugin({
           ?.shouldInterceptSubmit?.(normalizeSubmitMods(opts)),
       );
 
+    const shouldYieldQuickReplyToBetterQueue = (opts: SubmitModOpts | boolean = false): boolean =>
+      Boolean(
+        ctx
+          .tryUse<{ shouldQueueQuickReply?: (opts?: SubmitModOpts) => boolean }>("betterQueue")
+          ?.shouldQueueQuickReply?.(normalizeSubmitMods(opts)),
+      );
+
+    function computePendingQuickReplyRewrite(
+      quickQuery: string,
+      opts: SubmitModOpts | boolean = false,
+    ) {
+      if (paused || bypass || inFlight) return null;
+      if (
+        document.documentElement.dataset.ggppCiSending === "1" ||
+        document.documentElement.dataset.ggppRewriting === "1"
+      ) {
+        return null;
+      }
+      if (shouldYieldQuickReplyToBetterQueue(opts)) return null;
+      const convKey = keyFor();
+      const list = selectedFor(convKey);
+      if (!list.length) return null;
+      const activelyGen = gemini.isCurrentTurnGenerating?.() ?? gemini.isGenerating();
+      if (activelyGen) return null;
+      const trimmedQuery = quickQuery.trim();
+      if (!trimmedQuery) return null;
+      const raw =
+        ctx.tryUse<CustomInstructionsApi>("customInstructions")?.apply(trimmedQuery, convKey) ??
+        trimmedQuery;
+      const missing = list.filter((c) => !hasConnectorMention(raw, c, []));
+      const expanded = applyConnectors(raw, convKey, []);
+      if (expanded === raw || !missing.length) return null;
+      return { rawDraft: trimmedQuery, convKey, raw, existingChips: [] as string[], missing, expanded };
+    }
+
+    function interceptQuickReply(e: Event): boolean {
+      if (e.defaultPrevented || bypass) return false;
+      if ("button" in e && typeof (e as MouseEvent).button === "number" && (e as MouseEvent).button !== 0) {
+        return false;
+      }
+      const quickBtn = isQuickReplyInteractiveTarget(e.target);
+      if (!quickBtn) return false;
+      // Swallow duplicate clicks while a composer/quick-reply rewrite is already in flight
+      // so rapid double-clicks on `↪ Yes` never leak through to native `onSendPrompt` without @connectors.
+      if (
+        inFlight ||
+        document.documentElement.dataset.ggppRewriting === "1" ||
+        document.documentElement.dataset.ggppAcSending === "1" ||
+        document.documentElement.dataset.ggppCiSending === "1"
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        return true;
+      }
+      const match = resolveQuickReplyClick(e.target);
+      if (!match) return false;
+      const modOpts: SubmitModOpts = {
+        altKey: "altKey" in e && Boolean((e as MouseEvent).altKey),
+        ctrlKey: "ctrlKey" in e && Boolean((e as MouseEvent).ctrlKey),
+        metaKey: "metaKey" in e && Boolean((e as MouseEvent).metaKey),
+      };
+      if (shouldYieldQuickReplyToBetterQueue(modOpts)) return false;
+      const edBefore = gemini.editor();
+      if (!edBefore) return false;
+      const compNow = gemini.composer();
+      if (composerHasStagedAttachments(compNow) || findComposerNativeQuoteEl(compNow)) {
+        if (!paused && selectedFor(keyFor()).length > 0) {
+          ui.toast({
+            title: isZhLocale()
+              ? "输入框存在暂存附件或引用"
+              : "Staged attachment or quote in composer",
+            body: isZhLocale()
+              ? "为保护暂存内容不被误发，本次快捷回复按原样发送。"
+              : "Sent quick reply directly to avoid consuming your staged attachment or quote.",
+            icon: I.plug,
+          });
+        }
+        return false;
+      }
+      const plan = computePendingQuickReplyRewrite(match.query, modOpts);
+      if (!plan) return false;
+
+      const { rawDraft, convKey, raw, missing, expanded } = plan;
+      if (convKey === "new") lastNewChatSendAt = Date.now();
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+
+      const stashedUserDraft = gemini.editorText();
+      const stashedUserChips = readEditorChipNames(edBefore);
+      const hadStashedUserDraft =
+        normEditorText(stashedUserDraft).length > 0 || stashedUserChips.length > 0;
+
+      inFlight = true;
+      const mySeq = ++sendSeq;
+      const myInputSeq = userInputSeq;
+      const endSilent = gemini.beginSilentComposer?.("send");
+      const waitPaintFrame = () =>
+        new Promise<void>((resolve) => {
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            resolve();
+          };
+          if (typeof requestAnimationFrame === "function" && !document.hidden) {
+            requestAnimationFrame(() => finish());
+          }
+          window.setTimeout(finish, 34);
+        });
+      document.documentElement.dataset.ggppRewriting = "1";
+      const contentUsers = () =>
+        gemini.qa(gemini.SEL.userQuery).filter((u) => gemini.hasUserPromptContent(u));
+      const prevUsers = contentUsers();
+      const prevUserCount = prevUsers.length;
+      const prevLastUser = prevUsers[prevUsers.length - 1] ?? null;
+      const prevTopRequestId =
+        convKey !== "new"
+          ? (readRelayConversationTurnsWindow(document, convKey, gemini.SEL.modelResponse).find((t) =>
+              Boolean(t.requestId),
+            )?.requestId ?? null)
+          : null;
+      const rewriteGuard = beginPreSendRewriteGuard({
+        convKey,
+        rawDraft: hadStashedUserDraft ? stashedUserDraft : rawDraft,
+        prevTopRequestId,
+        prevUserCount,
+      });
+      const wasGeneratingBefore = gemini.isGenerating();
+      const ed = edBefore;
+      const hasEditorText = () => {
+        const curEd = gemini.editor();
+        return (
+          normEditorText(gemini.editorText()).length > 0 ||
+          readEditorChipNames(curEd).length > 0 ||
+          Boolean(curEd?.querySelector?.(EDITOR_CHIP_SEL))
+        );
+      };
+      const hasNewSubmittedTurn = () => {
+        const curUsers = contentUsers();
+        return (
+          curUsers.length > prevUserCount ||
+          (curUsers.length > 0 && curUsers[curUsers.length - 1] !== prevLastUser)
+        );
+      };
+      let dispatchTriggered = false;
+      let rollingBackEditor = false;
+      const hasSendBeenAccepted = () =>
+        dispatchTriggered &&
+        ((!rollingBackEditor && !hasEditorText()) ||
+          hasNewSubmittedTurn() ||
+          (!wasGeneratingBefore && gemini.isGenerating()));
+      const isSameOrPromotedConv = () => {
+        const nk = keyFor();
+        return nk === convKey || (convKey === "new" && nk !== "new");
+      };
+
+      const restoreStashedDraftIfNeeded = async () => {
+        if (!hadStashedUserDraft || sendSeq !== mySeq || !isSameOrPromotedConv() || userInputSeq !== myInputSeq) {
+          return;
+        }
+        const liveEd = gemini.editor() ?? ed;
+        if (!liveEd) return;
+        if (stashedUserChips.length > 0) {
+          const draftWithChips = formatMessageWithConnectors(
+            stashedUserDraft,
+            stashedUserChips,
+            [],
+            getKnownConnectorPool([...stashedUserChips, ...selectedFor(convKey)]),
+          );
+          await bindLexicalConnectors({
+            editor: liveEd,
+            raw: draftWithChips,
+            missing: stashedUserChips,
+            existingChips: [],
+            knownConnectors: getKnownConnectorPool([...stashedUserChips, ...selectedFor(convKey)]),
+            gemini,
+            shouldAbort: () =>
+              sendSeq !== mySeq || !isSameOrPromotedConv() || userInputSeq !== myInputSeq,
+          });
+        } else if (stashedUserDraft.trim()) {
+          liveEd.focus?.();
+          gemini.setEditorText(stashedUserDraft, false);
+        }
+      };
+
+      void (async () => {
+        try {
+          if (hadStashedUserDraft && hasEditorText()) {
+            gemini.setEditorText("");
+            const clearEnd = Date.now() + 450;
+            while (Date.now() < clearEnd && hasEditorText()) {
+              await sleep(25);
+            }
+          }
+          await bindLexicalConnectors({
+            editor: ed,
+            raw,
+            missing,
+            existingChips: [],
+            knownConnectors: getKnownConnectorPool(selectedFor(convKey)),
+            gemini,
+            shouldAbort: () => sendSeq !== mySeq || !isSameOrPromotedConv(),
+          });
+          await sleep(110);
+          const end = Date.now() + 2000;
+          while (Date.now() < end && !isActionableSendButton(gemini.sendButton())) {
+            await sleep(40);
+          }
+          if (sendSeq !== mySeq || !isSameOrPromotedConv()) {
+            delete document.documentElement.dataset.ggppRewriting;
+            endSilent?.();
+            return;
+          }
+          const rewriteReady = hasEditorText();
+          let clicked = false;
+          let accepted = false;
+          if (rewriteReady) {
+            delete document.documentElement.dataset.ggppRewriting;
+            bypass = true;
+            document.documentElement.dataset.ggppAcSending = "1";
+            clicked = gemini.send();
+            if (clicked) {
+              dispatchTriggered = true;
+              rewriteGuard.markDispatched(expanded, rawDraft);
+              const clickAcceptEnd = Date.now() + 1100;
+              while (Date.now() < clickAcceptEnd && !hasSendBeenAccepted()) {
+                await sleep(30);
+              }
+              accepted = hasSendBeenAccepted();
+            }
+            if (!accepted && ed && (!clicked || isActionableSendButton(gemini.sendButton()))) {
+              dispatchTriggered = true;
+              rewriteGuard.markDispatched(expanded, rawDraft);
+              ed.focus?.();
+              ed.dispatchEvent(
+                new KeyboardEvent("keydown", {
+                  key: "Enter",
+                  code: "Enter",
+                  keyCode: 13,
+                  which: 13,
+                  bubbles: true,
+                  cancelable: true,
+                }),
+              );
+              const enterEnd = Date.now() + 1100;
+              while (Date.now() < enterEnd && !hasSendBeenAccepted()) {
+                await sleep(35);
+              }
+              accepted = hasSendBeenAccepted();
+            }
+            delete document.documentElement.dataset.ggppAcSending;
+            bypass = false;
+          }
+          if (!accepted) {
+            document.documentElement.dataset.ggppRewriting = "1";
+            if (sendSeq === mySeq && keyFor() === convKey && !hasSendBeenAccepted()) {
+              if (hasEditorText()) {
+                rollingBackEditor = true;
+                gemini.setEditorText("");
+                const clearEnd = Date.now() + 500;
+                while (Date.now() < clearEnd && hasEditorText()) {
+                  await sleep(30);
+                }
+              }
+              await restoreStashedDraftIfNeeded();
+            }
+            await waitPaintFrame();
+            endSilent?.();
+            if (!hasSendBeenAccepted()) {
+              ui.toast({
+                title: isZhLocale() ? "自动附带连接器发送失败" : "Couldn't send with auto connectors",
+                body: isZhLocale() ? "发送按钮未在超时前就绪。" : "Send button did not become ready in time.",
+                icon: I.plug,
+              });
+            }
+          } else {
+            const acceptEnd = Date.now() + 950;
+            while (userInputSeq === myInputSeq && Date.now() < acceptEnd && hasEditorText()) {
+              await sleep(25);
+            }
+            if (sendSeq === mySeq && isSameOrPromotedConv() && userInputSeq === myInputSeq && hasEditorText()) {
+              for (
+                let attempt = 0;
+                attempt < 3 &&
+                sendSeq === mySeq &&
+                isSameOrPromotedConv() &&
+                userInputSeq === myInputSeq &&
+                hasEditorText();
+                attempt++
+              ) {
+                gemini.setEditorText("");
+                const wipeEnd = Date.now() + 200;
+                while (Date.now() < wipeEnd && userInputSeq === myInputSeq && hasEditorText()) {
+                  await sleep(25);
+                }
+              }
+            }
+            if (hadStashedUserDraft) {
+              // Allow Neon Island's async `resetAfterSend()` settle window to finish before writing back the stashed user draft.
+              await sleep(160);
+              if (sendSeq === mySeq && isSameOrPromotedConv() && userInputSeq === myInputSeq && hasEditorText()) {
+                gemini.setEditorText("");
+                const settleClearEnd = Date.now() + 160;
+                while (Date.now() < settleClearEnd && userInputSeq === myInputSeq && hasEditorText()) {
+                  await sleep(25);
+                }
+              }
+              if (userInputSeq === myInputSeq && !hasEditorText()) {
+                await restoreStashedDraftIfNeeded();
+              }
+              if (sendSeq === mySeq) inFlight = false;
+              await waitPaintFrame();
+              endSilent?.();
+            } else {
+              if (sendSeq === mySeq) inFlight = false;
+              if (!hasEditorText()) {
+                collapseIslandComposerPill(gemini.editor());
+              }
+              const cEd = gemini.editor() ?? ed;
+              if (userInputSeq === myInputSeq && !hasEditorText()) {
+                syncEmptyComposerPostSend(cEd, keyFor());
+              }
+              gemini.blurComposer?.();
+              await waitPaintFrame();
+              endSilent?.();
+            }
+          }
+        } finally {
+          rewriteGuard.release();
+          endSilent?.();
+          if (sendSeq === mySeq) {
+            delete document.documentElement.dataset.ggppRewriting;
+            delete document.documentElement.dataset.ggppAcSending;
+            bypass = false;
+            inFlight = false;
+          }
+        }
+      })();
+      return true;
+    }
+
     function computePendingRewrite(opts: SubmitModOpts | boolean = false) {
       if (paused || bypass || inFlight) return null;
       if (
@@ -2082,6 +2426,14 @@ export default definePlugin({
     window.addEventListener("pointerdown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
     window.addEventListener("mousedown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
     window.addEventListener("touchstart", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
+
+    window.addEventListener(
+      "click",
+      (e) => {
+        interceptQuickReply(e);
+      },
+      { capture: true, signal: ctx.signal },
+    );
 
     document.addEventListener(
       "click",

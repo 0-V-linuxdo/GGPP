@@ -1,3 +1,9 @@
+## 0.2.337
+
+### Improved
+
+- **Auto-Attach `@Connectors` & Custom Instructions on Quick-Confirm `↪ Yes` & Elicitation Replies (`AutoConnectors`, `CustomInstructions`, `BetterQueue`, `Gemini`)**: Extract the underlying `query` / `prompt` payload from Neon Island `FollowUpNodeView` and `ElicitationsNodeView` (`[data-testid="elicitation"]` single `↪ Yes`, binary, multiple, and compact chips) as well as Legacy Angular `<follow-up>` and `<reply-chip>` buttons across isolated-world Xray/React Fiber and Relay store states, automatically bind per-conversation `@Connector` mention chips and custom instruction presets while stashing and restoring any unsent composer draft, support queuing quick-reply clicks via `BetterQueue` while generating or on `Alt+Click`, and start `ResponseTimer` / `MessageTimestamps` cleanly without duplicate `onSend` dispatches.
+
 ## 0.2.336
 
 ### Fixed

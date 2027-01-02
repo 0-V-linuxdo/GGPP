@@ -35,6 +35,7 @@ import {
   recordRecentSendBreadcrumb,
 } from "./reloadTurnHealer";
 import { readIslandElementTurnSnapshot, resolveLogicalModelGroup } from "./islandTurnSource";
+import { resolveQuickReplyClick } from "./quickReplyPrompt";
 import { extractConversationIdFromHref, readSidebarConversations } from "./sidebarSync";
 import {
   areComposerQuotesSubsetOf,
@@ -5627,12 +5628,15 @@ export default definePlugin({
             ?.shouldInterceptSubmit?.({ altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey }),
         );
         const preSendClickRewriteNeeded = btn ? isPreSendRewritePending(editor()) : false;
+        const dsClick = document.documentElement?.dataset;
+        const isAcOrCiDispatch = dsClick?.ggppAcSending === "1" || dsClick?.ggppCiSending === "1";
         if (
           btn &&
           !e.defaultPrevented &&
           !betterQueueInterceptClick &&
           !preSendClickRewriteNeeded &&
           !isRewritingBeforeSend() &&
+          !isAcOrCiDispatch &&
           !(btn as HTMLButtonElement).disabled &&
           btn.getAttribute("aria-disabled") !== "true" &&
           isMainComposerSendButton(btn)
@@ -5640,11 +5644,22 @@ export default definePlugin({
           snapshotAndRecordSendBreadcrumb();
         }
         if (generating) return;
+        const quickMatch =
+          !btn && !e.defaultPrevented && !isRewritingBeforeSend() && !isAcOrCiDispatch
+            ? resolveQuickReplyClick(targetEl)
+            : null;
+        if (quickMatch) {
+          snapshotAndRecordSendBreadcrumb(quickMatch.query);
+          onSend();
+          ctx.emit("gemini:send");
+          return;
+        }
         if (
           btn &&
           !e.defaultPrevented &&
           !betterQueueInterceptClick &&
           !preSendClickRewriteNeeded &&
+          !isAcOrCiDispatch &&
           !(btn as HTMLButtonElement).disabled &&
           btn.getAttribute("aria-disabled") !== "true" &&
           !/\bsteer\b|引导|引導/i.test(

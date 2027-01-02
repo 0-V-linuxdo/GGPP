@@ -2324,7 +2324,8 @@ export default definePlugin({
             return;
           }
         }
-        if (gemini.SEL?.sendButton) {
+        const dsClick = document.documentElement?.dataset;
+        if (gemini.SEL?.sendButton && dsClick?.ggppAcSending !== "1" && dsClick?.ggppCiSending !== "1") {
           const btn = el.closest?.<HTMLElement>(
             `${gemini.SEL.sendButton}, [data-test-id='send-button-container'] button, [data-testid='send-button-container'] button, button.send-button, button[aria-label*='Send' i], button[aria-label*='Steer' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交']`,
           );

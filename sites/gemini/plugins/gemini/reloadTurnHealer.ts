@@ -274,7 +274,7 @@ export function isBreadcrumbTurnPresent(
 }
 
 export interface PreSendRewriteGuardHandle {
-  markDispatched(expandedPrompt?: string): void;
+  markDispatched(expandedPrompt?: string, dispatchedRawText?: string): void;
   release(): void;
 }
 
@@ -358,14 +358,15 @@ export function beginPreSendRewriteGuard(opts: {
   const safetyTimer = setTimeout(detachAndClearPendingDraft, 15_000);
 
   return {
-    markDispatched(expandedPrompt?: string) {
+    markDispatched(expandedPrompt?: string, dispatchedRawText?: string) {
       if (dispatched) return;
       dispatched = true;
       detachAndClearPendingDraft();
+      const effectiveRaw = dispatchedRawText ?? rawDraft;
       recordRecentSendBreadcrumb({
         convId: convKey,
-        promptText: expandedPrompt ?? rawDraft,
-        rawText: rawDraft,
+        promptText: expandedPrompt ?? effectiveRaw,
+        rawText: effectiveRaw,
         prevTopRequestId: opts.prevTopRequestId,
         prevUserCount: opts.prevUserCount,
         storage: st,
