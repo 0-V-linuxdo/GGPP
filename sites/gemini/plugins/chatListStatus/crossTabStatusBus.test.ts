@@ -222,6 +222,7 @@ describe("crossTabStatusBus & multi-tab ChatListStatus synchronization (v0.2.338
       const freshTabBus = createCrossTabChatStatusBus({
         tabId: "reloaded-tab-4",
         bootedAt: reloadBootAt,
+        isLocalTabOwner: true,
       });
       const hydratedIdle = freshTabBus.get("browsersess111111", reloadBootAt);
       expect(hydratedIdle?.hydratedAtBoot).toBe(true);
@@ -244,6 +245,27 @@ describe("crossTabStatusBus & multi-tab ChatListStatus synchronization (v0.2.338
           nowMs: reloadBootAt,
         }),
       ).toBe(true);
+      // v0.2.344: excludeHydratedBoot filters pre-reload hydrated leases on the newly loaded active conversation,
+      // and excludeOwnTab filters records published by the current tab's own bus instance!
+      expect(
+        readCrossTabConvStatusSnapshot("ggpp222222222222", reloadBootAt, {
+          excludeOwnTab: true,
+          excludeHydratedBoot: true,
+        }),
+      ).toBeNull();
+      freshTabBus.publish({
+        convId: "ownself1111111111",
+        state: "live",
+        authority: "foreground",
+        awaitingSynthesis: true,
+        nowMs: reloadBootAt + 100,
+      });
+      expect(
+        readCrossTabConvStatusSnapshot("ownself1111111111", reloadBootAt + 150, {
+          excludeOwnTab: true,
+        }),
+      ).toBeNull();
+      expect(readCrossTabConvStatusSnapshot("ownself1111111111", reloadBootAt + 150)?.awaitingSynthesis).toBe(true);
       freshTabBus.close();
     } finally {
       (globalThis as any).window = prevWin;

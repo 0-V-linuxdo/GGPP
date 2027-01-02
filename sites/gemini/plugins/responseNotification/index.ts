@@ -212,7 +212,9 @@ export default definePlugin({
           const curCid = gemini.route().conversationId;
           const isSameActiveConv =
             Boolean(msg.conversationId && curCid && sameConversationId(msg.conversationId, curCid));
-            const peerXtabForBus = readCrossTabConvStatusSnapshot(msg.conversationId);
+            const peerXtabForBus = readCrossTabConvStatusSnapshot(msg.conversationId, Date.now(), {
+              excludeOwnTab: true,
+            });
             if (
               waitMode() === "full" &&
               peerXtabForBus &&
@@ -756,7 +758,9 @@ export default definePlugin({
       }
       const trimmedText = (e.text ?? "").trim();
       if (isSubagentWaitSentinelText(trimmedText)) return true;
-      const peerXtabForEnd = e.conversationId ? readCrossTabConvStatusSnapshot(e.conversationId) : null;
+      const peerXtabForEnd = e.conversationId
+        ? readCrossTabConvStatusSnapshot(e.conversationId, Date.now(), { excludeOwnTab: true })
+        : null;
       const rowSpinning =
         (!!e.conversationId && rowShowsGeneratingActivity(findSidebarRow(e.conversationId), e.conversationId)) ||
         Boolean(mode === "full" && !isActive && peerXtabForEnd && (peerXtabForEnd.state === "live" || peerXtabForEnd.awaitingSynthesis));
@@ -868,7 +872,7 @@ export default definePlugin({
         clearPendingRetry(e.conversationId);
         return true;
       }
-      const _xtab = readCrossTabConvStatusSnapshot(e.conversationId);
+      const _xtab = readCrossTabConvStatusSnapshot(e.conversationId, Date.now(), { excludeOwnTab: true });
       if (
         (_rs === "running" ||
           rowShowsGeneratingActivity(_r, e.conversationId) ||

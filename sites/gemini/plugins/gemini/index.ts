@@ -24,7 +24,9 @@ import {
   responseHasCompletedSubagentsBanner,
   responseHasFinalChrome,
   responseHasSubstantiveBody,
+  responseHasTerminalFollowUpChips,
   responseIsTrulyFinalized,
+  responseLooksLikePreSubagentParkingReply,
   rowShowsGeneratingActivity,
   rowShowsNativeSpinner,
   sameConversationId,
@@ -3220,8 +3222,16 @@ export default definePlugin({
               !hasCompletedBannerOnLast &&
               ((!!entry.launchRespEl?.isConnected && lastResp !== entry.launchRespEl) ||
                 (!!entry.launchRespId && !!curRespId && curRespId !== entry.launchRespId))));
+        const hasTerminalFollowUps = responseHasTerminalFollowUpChips(lastResp, SEL.conversationTurn);
+        const lastSubSnap = readIslandElementTurnSnapshot(lastResp);
+        const settledNonSubagentIslandTurn =
+          !hasCompletedBannerOnLast &&
+          lastSubSnap?.hasFiberMeta === true &&
+          lastSubSnap.hasDispatchedSubagentToolCall === false &&
+          lastSubSnap.suppressCompleteForSubagents !== true &&
+          !isSubagentIntermediateWakeupResponse(lastResp, { inSubagentExchange: true });
 
-        if ((isNewSynthesisTurn || grewSubstantialInPlace) && !rawActive) {
+        if ((isNewSynthesisTurn || grewSubstantialInPlace || hasTerminalFollowUps || settledNonSubagentIslandTurn) && !rawActive) {
           const synthesisHasFinal =
             responseHasSubstantiveBody(lastResp) &&
             responseIsTrulyFinalized(
@@ -3282,12 +3292,20 @@ export default definePlugin({
       if (!subagentsRunning && curTailResp && !tailIsBeforeLatestUserForGen) {
         const tailSubSnap = readIslandElementTurnSnapshot(curTailResp);
         const wKeyForTail = unsettledKeyOf(route.conversationId);
+        const alreadyEmittedThisTail =
+          emittedReplyTurnRecords.get(wKeyForTail)?.respEl === curTailResp &&
+          responseIsTrulyFinalized(curTailResp, SEL.responseActions, SEL.error, SEL.conversationTurn) &&
+          !responseLooksLikePreSubagentParkingReply(curTailResp, SEL.conversationTurn) &&
+          tailSubSnap?.suppressCompleteForSubagents !== true &&
+          !(typeof tailSubSnap?.dispatchedSubagentRunningCount === "number" && tailSubSnap.dispatchedSubagentRunningCount > 0);
         if (
           tailSubSnap?.hasDispatchedSubagentToolCall === true &&
           tailSubSnap.isHistoricalColdLoad !== true &&
           tailSubSnap.hasStreamedInMount !== false &&
           tailSubSnap.isFailed !== true &&
           tailSubSnap.isStopped !== true &&
+          !responseHasTerminalFollowUpChips(curTailResp, SEL.conversationTurn) &&
+          !alreadyEmittedThisTail &&
           !(
             typeof tailSubSnap.dispatchedSubagentTotalCount === "number" &&
             tailSubSnap.dispatchedSubagentTotalCount > 0 &&
@@ -3401,7 +3419,12 @@ export default definePlugin({
         !!route.conversationId &&
         !tailRespFinalized &&
         readRelayConversationState(findConversationRow(route.conversationId), route.conversationId) === "running";
-      const peerCrossTabSnap = route.conversationId ? readCrossTabConvStatusSnapshot(route.conversationId, nowMs) : null;
+      const peerCrossTabSnap = route.conversationId
+        ? readCrossTabConvStatusSnapshot(route.conversationId, nowMs, {
+            excludeOwnTab: true,
+            excludeHydratedBoot: true,
+          })
+        : null;
       const peerCrossTabLive = Boolean(peerCrossTabSnap && !tailRespFinalized && peerCrossTabSnap.state === "live");
       const effectiveHasStop = hasStop && !(hiddenRelaySettledAfterStreamEnd && !completedAwaiting);
       const effectiveHasSteer = hasSteer && !(hiddenRelaySettledAfterStreamEnd && !completedAwaiting);
@@ -3471,10 +3494,35 @@ export default definePlugin({
       if (st.rawSubagentsRunning) return true;
       const wKey = unsettledKeyOf(route.conversationId);
       const entry = subagentWorkflowByConv.get(wKey);
+      const nowMs = Date.now();
+      const allSynthResponses = qa(SEL.modelResponse);
+      const curTailForSynth = allSynthResponses[allSynthResponses.length - 1] ?? null;
+      const contentUsersForSynth = qa(SEL.userQuery).filter(hasUserPromptContent);
+      const latestUserForSynth = contentUsersForSynth[contentUsersForSynth.length - 1] ?? null;
+      const tailBeforeLatestUserForSynth = Boolean(
+        curTailForSynth &&
+          latestUserForSynth &&
+          typeof curTailForSynth.compareDocumentPosition === "function" &&
+          (curTailForSynth.compareDocumentPosition(latestUserForSynth) & 4) !== 0,
+      );
+      const hasRecentSendForSynth =
+        (sentAt > 0 && nowMs - sentAt <= 8_000) || (lastTurnRestartAt > 0 && nowMs - lastTurnRestartAt <= 8_000);
+      const localTailSettledNonLaunch =
+        !!curTailForSynth &&
+        !tailBeforeLatestUserForSynth &&
+        !hasRecentSendForSynth &&
+        responseHasSubstantiveBody(curTailForSynth) &&
+        responseIsTrulyFinalized(curTailForSynth, SEL.responseActions, SEL.error, SEL.conversationTurn) &&
+        !isSubagentIntermediateWakeupResponse(curTailForSynth, { inSubagentExchange: true }) &&
+        (!responseHasCompletedSubagentsBanner(curTailForSynth, SEL.conversationTurn) ||
+          responseHasTerminalFollowUpChips(curTailForSynth, SEL.conversationTurn));
       if (!entry || !entry.awaitingSynthesis) {
         if (st.completedAwaiting) return true;
-        if (route.conversationId) {
-          const peerSnap = readCrossTabConvStatusSnapshot(route.conversationId);
+        if (route.conversationId && !localTailSettledNonLaunch) {
+          const peerSnap = readCrossTabConvStatusSnapshot(route.conversationId, nowMs, {
+            excludeOwnTab: true,
+            excludeHydratedBoot: true,
+          });
           if (peerSnap?.awaitingSynthesis) return true;
         }
         return false;
@@ -3484,13 +3532,13 @@ export default definePlugin({
         entry.awaitingSynthesis = false;
         return false;
       }
-      const nowMs = Date.now();
       const anchor = entry.completedSeenAt > 0 ? entry.completedSeenAt : entry.lastRunningAt;
-      const allSynthResponses = qa(SEL.modelResponse);
-      const curTailForSynth = allSynthResponses[allSynthResponses.length - 1] ?? null;
       const effectiveFloorForSynth = Math.max(entry.launchModelCount, entry.absorbedModelCount);
+      const tailHasTerminalFollowUps =
+        !!curTailForSynth && responseHasTerminalFollowUpChips(curTailForSynth, SEL.conversationTurn);
       const tailStillOnLaunchTurn =
         !!curTailForSynth &&
+        !tailHasTerminalFollowUps &&
         (curTailForSynth === entry.launchRespEl ||
           isSubagentIntermediateWakeupResponse(curTailForSynth, { inSubagentExchange: true }) ||
           (effectiveFloorForSynth > 0 && allSynthResponses.length <= effectiveFloorForSynth));
@@ -3498,22 +3546,27 @@ export default definePlugin({
         !!curTailForSynth &&
         !tailStillOnLaunchTurn &&
         responseIsTrulyFinalized(curTailForSynth, SEL.responseActions, SEL.error, SEL.conversationTurn);
+      if (curTailFinalizedForSynth && responseHasSubstantiveBody(curTailForSynth) && !st.replyStreaming) {
+        entry.awaitingSynthesis = false;
+        return false;
+      }
       const activeRowSpinner =
         !curTailFinalizedForSynth &&
         !!route.conversationId &&
         rowShowsGeneratingActivity(findConversationRow(route.conversationId), route.conversationId);
       const relayRunning =
         activeRowSpinner ||
-        (!!route.conversationId &&
+        (!curTailFinalizedForSynth &&
+          !!route.conversationId &&
           readRelayConversationState(findConversationRow(route.conversationId), route.conversationId) === "running") ||
         Boolean(
           chatSession &&
             (chatSession.hasActiveStream ||
               chatSession.isStreaming ||
-              chatSession.hasWatchingTurn ||
+              (!curTailFinalizedForSynth && chatSession.hasWatchingTurn) ||
               chatSession.hasRunningAgenticTask),
         );
-      const maxHoldMs = relayRunning || st.rawActive ? 30 * 60_000 : FULL_SUBAGENT_SYNTHESIS_WAIT_MS;
+      const maxHoldMs = relayRunning || st.replyStreaming ? 30 * 60_000 : FULL_SUBAGENT_SYNTHESIS_WAIT_MS;
       if (anchor > 0 && nowMs - anchor > maxHoldMs) {
         entry.awaitingSynthesis = false;
         return false;
@@ -3737,6 +3790,8 @@ export default definePlugin({
         const stillHolding = isAwaitingSubagentSynthesis();
         if (!stillHolding && !generating && endTimer === undefined) {
           wf.holdReleasedEmitted = true;
+          wf.awaitingSynthesis = false;
+          subagentWorkflowByConv.delete(curWKey);
           const wfStart = workflowStartedAtByConv.get(curWKey) ?? lastWorkflowStartedAtByConv.get(curWKey);
           workflowStartedAtByConv.delete(curWKey);
           if (wfStart) lastWorkflowStartedAtByConv.set(curWKey, wfStart);
@@ -4135,6 +4190,7 @@ export default definePlugin({
       const curWf = subagentWorkflowByConv.get(curWKey);
       if (curWf && !curWf.holdReleasedEmitted && !curWf.awaitingSynthesis && !now && endTimer === undefined) {
         curWf.holdReleasedEmitted = true;
+        subagentWorkflowByConv.delete(curWKey);
         const wfStart = workflowStartedAtByConv.get(curWKey) ?? lastWorkflowStartedAtByConv.get(curWKey);
         workflowStartedAtByConv.delete(curWKey);
         if (wfStart) lastWorkflowStartedAtByConv.set(curWKey, wfStart);
@@ -4631,7 +4687,11 @@ export default definePlugin({
       if (workflowComplete) {
         workflowStartedAtByConv.delete(uKey);
         const wf = subagentWorkflowByConv.get(uKey);
-        if (wf) wf.holdReleasedEmitted = true;
+        if (wf) {
+          wf.awaitingSynthesis = false;
+          wf.holdReleasedEmitted = true;
+        }
+        subagentWorkflowByConv.delete(uKey);
       }
       resetActiveTurnStallState(0);
       ctx.emit("gemini:response-end", {
@@ -5270,7 +5330,7 @@ export default definePlugin({
         }
         const inFlight = hasInFlightFor(id);
         const row = findConversationRow(id);
-        const peerXtab = readCrossTabConvStatusSnapshot(id, now);
+        const peerXtab = readCrossTabConvStatusSnapshot(id, now, { excludeOwnTab: true });
         const peerStillLive = Boolean(peerXtab && (peerXtab.state === "live" || peerXtab.awaitingSynthesis));
         const holdingLocalSynth = isAwaitingSubagentSynthesis(id);
         const decision = evaluateAwayCompletion({
@@ -6227,6 +6287,14 @@ export default definePlugin({
         const tailResp = responses[responses.length - 1] ?? null;
         const wKey = unsettledKeyOf(route.conversationId);
         const existing = subagentWorkflowByConv.get(wKey);
+        if (
+          tailResp &&
+          responseIsTrulyFinalized(tailResp, SEL.responseActions, SEL.error, SEL.conversationTurn) &&
+          (responseHasTerminalFollowUpChips(tailResp, SEL.conversationTurn) ||
+            Boolean(existing && existing.launchModelCount > 0 && responses.length > existing.launchModelCount && responseHasSubstantiveBody(tailResp)))
+        ) {
+          return;
+        }
         sawSubagentsInTurn = true;
         lastSubagentsRunningAt = now;
         if (tailResp) subagentLaunchResp = tailResp;

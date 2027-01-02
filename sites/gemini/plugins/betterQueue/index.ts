@@ -33,9 +33,12 @@ import {
 } from "../gemini";
 import {
   hasLiveSteerOrPendingContinuation,
+  hasRunningSubagents,
   normalizeConversationId,
   readIslandChatSessionActivity,
   readRelayConversationState,
+  responseHasTerminalFollowUpChips,
+  responseIsTrulyFinalized,
 } from "../gemini/generationState";
 import { resolveQuickReplyClick } from "../gemini/quickReplyPrompt";
 import { readSidebarConversations } from "../gemini/sidebarSync";
@@ -1000,7 +1003,10 @@ export default definePlugin({
     const isPeerCrossTabGenerating = (): boolean => {
       const curConvId = normalizeConversationId(gemini.route().conversationId);
       if (!curConvId) return false;
-      const snap = readCrossTabConvStatusSnapshot(curConvId, Date.now());
+      const snap = readCrossTabConvStatusSnapshot(curConvId, Date.now(), {
+        excludeOwnTab: true,
+        excludeHydratedBoot: true,
+      });
       if (snap?.state !== "live") return false;
       return (
         gemini.qa(gemini.SEL.conversationTurn).length > 0 ||
@@ -1039,12 +1045,49 @@ export default definePlugin({
       if (curConvId && readRelayConversationState(document, curConvId) === "running") return true;
       return isPeerCrossTabGenerating();
     };
+    const isTailSettledWithFollowUpChips = (): boolean => {
+      const tailResp = gemini.qa(gemini.SEL.modelResponse).pop() ?? null;
+      if (!tailResp) return false;
+      if (!responseHasTerminalFollowUpChips(tailResp, gemini.SEL.conversationTurn)) return false;
+      if (
+        hasRunningSubagents(document, gemini.SEL.modelResponse, {
+          turnSel: gemini.SEL.conversationTurn,
+          userSel: gemini.SEL.userQuery,
+          hasPromptContent: gemini.hasUserPromptContent,
+        })
+      ) {
+        return false;
+      }
+      const users = gemini.qa(gemini.SEL.userQuery).filter(
+        (u) => (typeof gemini.hasUserPromptContent === "function" ? gemini.hasUserPromptContent(u) : (u.textContent ?? "").trim().length > 0),
+      );
+      const lastUser = users[users.length - 1] ?? null;
+      if (
+        lastUser &&
+        typeof tailResp.compareDocumentPosition === "function" &&
+        (tailResp.compareDocumentPosition(lastUser) & 4) !== 0
+      ) {
+        return false;
+      }
+      return responseIsTrulyFinalized(
+        tailResp,
+        gemini.SEL.responseActions,
+        gemini.SEL.error,
+        gemini.SEL.conversationTurn,
+      );
+    };
     const isHoldingForFullSynthesis = () =>
-      waitMode() === "full" && !isLiveTurnBusyNow() && awaitingSubagentSynthesis();
-    const isReplyingNow = () =>
-      waitMode() === "turn"
-        ? isLiveTurnBusyNow()
-        : replying() || isLiveTurnBusyNow() || awaitingSubagentSynthesis();
+      waitMode() === "full" &&
+      !isLiveTurnBusyNow() &&
+      !isTailSettledWithFollowUpChips() &&
+      awaitingSubagentSynthesis();
+    const isReplyingNow = () => {
+      const liveBusy = isLiveTurnBusyNow();
+      if (waitMode() === "turn") return liveBusy;
+      if (liveBusy) return true;
+      if (isTailSettledWithFollowUpChips()) return false;
+      return replying() || awaitingSubagentSynthesis();
+    };
     let bypassSendClick = false;
     let bypassEnterKey = false;
     const ATTACHMENT_PREVIEW_SEL =

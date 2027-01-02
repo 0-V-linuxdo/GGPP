@@ -658,11 +658,33 @@ export default definePlugin({
       }
       return gemini.isGenerating() || Boolean(gemini.isAwaitingSubagentSynthesis?.());
     };
+    let crossTabBusRef: { tabId: string; get: (cid: string | null | undefined) => { sourceTabId: string; state: string; awaitingSynthesis?: boolean } | null } | null = null;
     const isConvHoldingSynthesis = (rawId: string | null | undefined): boolean => {
       if (getWaitMode() !== "full") return false;
       const k = normalizeConversationId(rawId);
       if (!k) return false;
-      return awaitingSynthesisConvs.has(k) || Boolean(gemini.isAwaitingSubagentSynthesis?.(k));
+      if (typeof gemini.isAwaitingSubagentSynthesis === "function") {
+        const activeKey = normalizeConversationId(gemini.route().conversationId);
+        const geminiHolding = Boolean(gemini.isAwaitingSubagentSynthesis(k));
+        if (geminiHolding) return true;
+        if (k === activeKey) {
+          awaitingSynthesisConvs.delete(k);
+          return false;
+        }
+        const peerRec = crossTabBusRef?.get(k) ?? null;
+        const peerHolds = Boolean(
+          peerRec &&
+            peerRec.sourceTabId !== crossTabBusRef?.tabId &&
+            peerRec.state === "live" &&
+            peerRec.awaitingSynthesis,
+        );
+        if (!peerHolds) {
+          awaitingSynthesisConvs.delete(k);
+          return false;
+        }
+        return true;
+      }
+      return awaitingSynthesisConvs.has(k);
     };
 
     const ROW_MENU_BTN_CSS =
@@ -2147,6 +2169,7 @@ export default definePlugin({
 
     let applyRemoteUpdatesInFlight = false;
     const crossTabBus = createCrossTabChatStatusBus({
+      isLocalTabOwner: true,
       signal: ctx.signal,
       onRemoteUpdate: (records) => {
         applyRemoteUpdatesInFlight = true;
@@ -2157,12 +2180,18 @@ export default definePlugin({
             const row = findSidebarRowForConversation(gemini.qa(gemini.SEL.conversationRow), rec.convId, gemini.SEL.conversationLink);
             syncRelayRecordFromCrossTab(rec.convId, rec, row);
             const isFocusedHere = !document.hidden && (typeof document.hasFocus !== "function" || document.hasFocus());
+            if (activeKey && rec.convId === activeKey && isFocusedHere) {
+              if (isActiveBusy()) continue;
+              if (isActiveTailTrulyFinalized() && !isConvHoldingSynthesis(rec.convId)) {
+                awaitingSynthesisConvs.delete(rec.convId);
+                continue;
+              }
+            }
             if (rec.awaitingSynthesis && rec.state === "live") {
               awaitingSynthesisConvs.add(rec.convId);
             } else if (!rec.awaitingSynthesis) {
               awaitingSynthesisConvs.delete(rec.convId);
             }
-            if (activeKey && rec.convId === activeKey && isFocusedHere && isActiveBusy()) continue;
             const prev = status.get(rec.convId);
             let nextStatus: Status | null = null;
             if (rec.state === "live") {
@@ -2225,7 +2254,11 @@ export default definePlugin({
         schedulePaint();
       },
     });
-    ctx.cleanup(() => crossTabBus.close());
+    crossTabBusRef = crossTabBus;
+    ctx.cleanup(() => {
+      crossTabBusRef = null;
+      crossTabBus.close();
+    });
 
     let lastForegroundUserActionAt = 0;
     const publishCrossTabStatus = (
@@ -2351,7 +2384,8 @@ export default definePlugin({
             peerRecord &&
               peerRecord.sourceTabId !== crossTabBus.tabId &&
               peerRecord.state === "live" &&
-              !isFocusedTab,
+              !isFocusedTab &&
+              !(peerRecord.hydratedAtBoot && isActiveTailTrulyFinalized()),
           );
           const localRowBusy =
             fgConsent || fgRelay === "waiting"
@@ -2948,7 +2982,7 @@ export default definePlugin({
           liveOwned.push({
             convId: cid,
             authority: curXtab.authority,
-            awaitingSynthesis: isConvHoldingSynthesis(cid) || curXtab.awaitingSynthesis,
+            awaitingSynthesis: isConvHoldingSynthesis(cid),
           });
         }
       }

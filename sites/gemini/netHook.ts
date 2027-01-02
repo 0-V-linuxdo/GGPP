@@ -37,7 +37,19 @@ const MODEL_RPC_URL_RE =
   /batchexecute|StreamGenerate|\/processSession\b|\/graphql\/|ExecuteGraphqlHttp|executeGraphqlStream/i;
 const MAX_MODEL_CAPTURE_BYTES = 8_000_000;
 export const SUBAGENT_LAUNCH_WIRE_RE =
-  /Created internal conversation in channel\s+[A-Z0-9_]+\s+with ID:\s*c_[0-9a-f]{12,}|Tool response for (?:default_api:)?invoke_subagent:|\\?"(?:toolId|toolName|functionName)\\?"\s*:\s*\\?"(?:default_api:)?invoke_subagent\\?"|\\?"dispatchedSubagentRunningCount\\?"\s*:\s*[1-9]|\\?"suppressCompleteForSubagents\\?"\s*:\s*true/;
+  /\\?"(?:toolId|toolName|functionName)\\?"\s*:\s*\\?"(?:default_api:)?invoke_subagent\\?"|\\?"dispatchedSubagentRunningCount\\?"\s*:\s*[1-9]|\\?"suppressCompleteForSubagents\\?"\s*:\s*true/;
+
+export function hasLiveSubagentLaunchInWireChunk(windowText: string): boolean {
+  if (!windowText || !SUBAGENT_LAUNCH_WIRE_RE.test(windowText)) return false;
+  if (
+    !/\\?"(?:toolId|toolName|functionName)\\?"\s*:\s*\\?"(?:default_api:)?invoke_subagent\\?"/.test(windowText) &&
+    /\\?"dispatchedSubagentRunningCount\\?"\s*:\s*0\b/.test(windowText) &&
+    /\\?"suppressCompleteForSubagents\\?"\s*:\s*false\b/.test(windowText)
+  ) {
+    return false;
+  }
+  return true;
+}
 
 /** Resolve relative request URLs (e.g. `/_/BardChatUi/data/batchexecute`) against the page origin. */
 export function resolveNetHookUrl(raw: string, baseHref?: string): string {
@@ -208,7 +220,7 @@ export function installNetHook() {
   };
   const inspectSubagentLaunch = (requestId: string | null, windowText: string, seenIds: string[]) => {
     if (!requestId || !windowText || replySubagentEmitted.has(requestId)) return;
-    if (!SUBAGENT_LAUNCH_WIRE_RE.test(windowText)) return;
+    if (!hasLiveSubagentLaunchInWireChunk(windowText)) return;
     replySubagentEmitted.add(requestId);
     const convId = replyConvIds.get(requestId) ?? seenIds[0] ?? null;
     emit({ phase: "subagentLaunch", requestId, conversationId: convId });

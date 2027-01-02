@@ -736,53 +736,41 @@ export function readIslandElementTurnSnapshot(
     );
 
   const SUBAGENT_TOOL_ID_RE = /^(?:default_api:)?invoke_subagent$/i;
-  const SUBAGENT_PREFIX_BLOCK_RE =
-    /Tool response for (?:default_api:)?invoke_subagent:|Created internal conversation in channel\s+[A-Z0-9_]+\s+with ID:\s*c_[0-9a-f]{12,}/;
-  const hasDispatchedSubagentToolCall = Boolean(
-    (typeof exchangeProps?.dispatchedSubagentTotalCount === "number" &&
-      exchangeProps.dispatchedSubagentTotalCount > 0) ||
-      exchangeProps?.suppressCompleteForSubagents === true ||
-      [...derefList(respObj?.finalToolInvocations), ...derefList(respObj?.statusUpdateResponses)].some((u) => {
-        const tp = deref(u?.toolProcessingState);
-        if (tp && typeof tp === "object") {
-          const tid = typeof tp.toolId === "string" ? tp.toolId.trim() : "";
-          const tname = typeof tp.toolName === "string" ? tp.toolName.trim() : "";
-          const fname = typeof tp.functionName === "string" ? tp.functionName.trim() : "";
-          if (SUBAGENT_TOOL_ID_RE.test(tid) || SUBAGENT_TOOL_ID_RE.test(tname) || SUBAGENT_TOOL_ID_RE.test(fname)) {
-            return true;
-          }
-        }
-        const remy = deref(u?.remyProcessingState);
-        if (remy && typeof remy === "object") {
-          if (
-            derefList(remy.toolCalls).some((tc) => {
-              const id = typeof tc?.toolId === "string" ? tc.toolId.trim() : typeof tc?.name === "string" ? tc.name.trim() : "";
-              return SUBAGENT_TOOL_ID_RE.test(id);
-            })
-          ) {
-            return true;
-          }
-        }
-        return false;
-      }) ||
-      (() => {
-        try {
-          const dbgObj = deref(respObj?.debugInfo);
-          const blocks = dbgObj?.lmPrefixBlocks ?? streamedDbgObj?.lmPrefixBlocks;
-          if (!isArrayLikeList(blocks)) return false;
-          const bLen = Math.min(Number(blocks.length) || 0, 128);
-          for (let bi = 0; bi < bLen; bi++) {
-            const content = deref(blocks[bi])?.content;
-            if (typeof content === "string" && content.length > 0 && content.length <= 262_144) {
-              if (SUBAGENT_PREFIX_BLOCK_RE.test(content)) return true;
+  const exchangeSubagentsSettled =
+    typeof exchangeProps?.dispatchedSubagentTotalCount === "number" &&
+    exchangeProps.dispatchedSubagentTotalCount > 0 &&
+    exchangeProps.dispatchedSubagentRunningCount === 0 &&
+    exchangeProps?.suppressCompleteForSubagents !== true;
+  const hasDispatchedSubagentToolCall =
+    !exchangeSubagentsSettled &&
+    Boolean(
+      (typeof exchangeProps?.dispatchedSubagentRunningCount === "number" &&
+        exchangeProps.dispatchedSubagentRunningCount > 0) ||
+        exchangeProps?.suppressCompleteForSubagents === true ||
+        [...derefList(respObj?.finalToolInvocations), ...derefList(respObj?.statusUpdateResponses)].some((u) => {
+          const tp = deref(u?.toolProcessingState);
+          if (tp && typeof tp === "object") {
+            const tid = typeof tp.toolId === "string" ? tp.toolId.trim() : "";
+            const tname = typeof tp.toolName === "string" ? tp.toolName.trim() : "";
+            const fname = typeof tp.functionName === "string" ? tp.functionName.trim() : "";
+            if (SUBAGENT_TOOL_ID_RE.test(tid) || SUBAGENT_TOOL_ID_RE.test(tname) || SUBAGENT_TOOL_ID_RE.test(fname)) {
+              return true;
             }
           }
-        } catch {
-          /* ignore */
-        }
-        return false;
-      })(),
-  );
+          const remy = deref(u?.remyProcessingState);
+          if (remy && typeof remy === "object") {
+            if (
+              derefList(remy.toolCalls).some((tc) => {
+                const id = typeof tc?.toolId === "string" ? tc.toolId.trim() : typeof tc?.name === "string" ? tc.name.trim() : "";
+                return SUBAGENT_TOOL_ID_RE.test(id);
+              })
+            ) {
+              return true;
+            }
+          }
+          return false;
+        }),
+    );
 
   const isMultiStepActuationTurn = Boolean(
     cleanId(xo?.oxygenTurnId) ||

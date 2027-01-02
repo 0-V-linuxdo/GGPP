@@ -1,3 +1,12 @@
+## 0.2.344
+
+### Fixed
+
+- **Eliminate False `Full Completion` Holds, Infinite Sidebar Spinners & Unwanted Quick-Reply Queueing (`Gemini`, `ChatListStatus`, `BetterQueue`, `ResponseNotification`, `CompleteToast`)**:
+  - **Ignore Historical Subagent Echoes in Turn History**: Restrict `SUBAGENT_LAUNCH_WIRE_RE` (`hasLiveSubagentLaunchInWireChunk`) and `hasDispatchedSubagentToolCall` strictly to active current-turn `invoke_subagent` dispatches, positive `dispatchedSubagentRunningCount`, and `suppressCompleteForSubagents: true` instead of matching historical `"Turn History"` / `lmPrefixBlocks` tool-response echoes on final synthesis and follow-up turns.
+  - **Break Self-Reinforcing Cross-Tab `awaitingSynthesis` Loops**: Exclude same-tab and pre-reload hydrated `crossTabBus` snapshots when querying peer status across `gemini`, `betterQueue`, `responseNotification`, and `completeToast`, stop re-heartbeating stale `curXtab.awaitingSynthesis` flags, and immediately purge `awaitingSynthesisConvs` and completed `subagentWorkflowByConv` entries once local synthesis finishes.
+  - **Direct Send for Settled `<follow-up>` & `<elicitations>` Chips**: Recognize finalized tail responses with terminal `<follow-up>` or `<elicitations>` suggestion chips (such as `Yes`) as workflow-complete so clicking quick replies dispatches immediately instead of being intercepted into `BetterQueue`.
+
 ## 0.2.343
 
 ### Fixed

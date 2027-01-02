@@ -954,7 +954,7 @@ export default definePlugin({
       const _row = findSidebarRow(e.conversationId);
       const _rs = readRelayConversationState(_row, e.conversationId);
       if (_rs === "failed") { clearPendingRetry(e.conversationId); return true; }
-      const _xtab = readCrossTabConvStatusSnapshot(e.conversationId);
+      const _xtab = readCrossTabConvStatusSnapshot(e.conversationId, Date.now(), { excludeOwnTab: true });
       if (
         (_rs === "running" ||
           rowShowsGeneratingActivity(_row, e.conversationId) ||
@@ -1023,7 +1023,9 @@ export default definePlugin({
         if (active && turnStillStreaming) return true;
       }
       if (isSubagentWaitSentinelText((e.text ?? "").trim())) return true;
-      const peerXtabForEnd = e.conversationId ? readCrossTabConvStatusSnapshot(e.conversationId) : null;
+      const peerXtabForEnd = e.conversationId
+        ? readCrossTabConvStatusSnapshot(e.conversationId, Date.now(), { excludeOwnTab: true })
+        : null;
       const rowSpinning =
         (!!e.conversationId && rowShowsGeneratingActivity(findSidebarRow(e.conversationId), e.conversationId)) ||
         Boolean(mode === "full" && !active && peerXtabForEnd && (peerXtabForEnd.state === "live" || peerXtabForEnd.awaitingSynthesis));

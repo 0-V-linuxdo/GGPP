@@ -19,6 +19,7 @@ import {
   readIslandTurnTimestampMs,
   responseHasCompletedSubagentsBanner,
   responseHasFinalChrome,
+  responseHasTerminalFollowUpChips,
   responseIsTrulyFinalized,
   responseLooksLikePreSubagentParkingReply,
   readRelayConversationState,
@@ -35,7 +36,7 @@ import {
   type AwayEntry,
 } from "./generationState";
 import { readIslandElementTurnSnapshot } from "./islandTurnSource";
-import { SUBAGENT_LAUNCH_WIRE_RE } from "../../netHook";
+import { hasLiveSubagentLaunchInWireChunk, SUBAGENT_LAUNCH_WIRE_RE } from "../../netHook";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -2312,20 +2313,22 @@ describe("v0.2.247: Neon Island Relay conversation state & premature CompleteToa
     ).toBe(false);
   });
 
-  it("v0.2.340: detects invoke_subagent wire launches without matching markdown prose and holds pre-subagent parking replies for PRE_SUBAGENT_ROW_SETTLE_MS", () => {
-    // 1. Wire regex matches real tool responses / structured JSON fields across chunks, NOT markdown mentions
+  it("v0.2.340/v0.2.344: detects live invoke_subagent wire launches without matching historical Turn History / lmPrefixBlocks echoes or markdown prose and holds pre-subagent parking replies for PRE_SUBAGENT_ROW_SETTLE_MS", () => {
+    // 1. Wire matcher matches active tool dispatches / structured running counts, NOT historical Turn History / lmPrefixBlocks echoes or markdown mentions
+    expect(hasLiveSubagentLaunchInWireChunk('\\"toolName\\":\\"default_api:invoke_subagent\\"')).toBe(true);
+    expect(hasLiveSubagentLaunchInWireChunk('"functionName":"invoke_subagent"')).toBe(true);
+    expect(hasLiveSubagentLaunchInWireChunk('"dispatchedSubagentRunningCount":2')).toBe(true);
+    expect(hasLiveSubagentLaunchInWireChunk('"suppressCompleteForSubagents":true')).toBe(true);
     expect(
-      SUBAGENT_LAUNCH_WIRE_RE.test(
-        'Created internal conversation in channel GEMINI_APP with ID: c_815141333e99bc09',
+      hasLiveSubagentLaunchInWireChunk(
+        '["Turn History","Tool response for default_api:invoke_subagent:\\nCreated internal conversation in channel GEMINI_APP with ID: c_815141333e99bc09"]',
       ),
-    ).toBe(true);
+    ).toBe(false);
     expect(
-      SUBAGENT_LAUNCH_WIRE_RE.test(
-        'Tool response for default_api:invoke_subagent:\\n```json\\n{"conversation_id":"c_c6c6f90b970245be"}',
+      hasLiveSubagentLaunchInWireChunk(
+        '{"dispatchedSubagentTotalCount":2,"dispatchedSubagentRunningCount":0,"suppressCompleteForSubagents":false}',
       ),
-    ).toBe(true);
-    expect(SUBAGENT_LAUNCH_WIRE_RE.test('\\"toolName\\":\\"default_api:invoke_subagent\\"')).toBe(true);
-    expect(SUBAGENT_LAUNCH_WIRE_RE.test('"dispatchedSubagentRunningCount":2')).toBe(true);
+    ).toBe(false);
     expect(
       SUBAGENT_LAUNCH_WIRE_RE.test(
         "You can call `default_api:invoke_subagent` in your skill when >= 2 independent angles need research.",
@@ -2519,5 +2522,46 @@ describe("v0.2.247: Neon Island Relay conversation state & premature CompleteToa
     expect(handoffSnap?.isHandedOff).toBe(true);
     expect(handoffSnap?.isSettled).toBe(false);
     expect(responseIsTrulyFinalized(hiddenResp, "[data-testid='chat-response-action-bar']")).toBe(false);
+  });
+
+  it("v0.2.344: recognizes terminal <follow-up> / <elicitations> chips as settled final replies and excludes own-tab / pre-reload hydrated cross-tab synthesis echoes", () => {
+    const followUpChip = { tagName: "FOLLOW-UP", textContent: "Yes" };
+    const thinkingNode = { tagName: "MODEL-THOUGHTS", textContent: "分析了插件挂载差异 27m 54s" };
+    const shortBody = {
+      tagName: "DIV",
+      textContent: "已定位角标原因，需要一并升级清理逻辑吗？",
+      closest: () => null,
+    };
+    const finalRespWithFollowUp: any = {
+      tagName: "MODEL-RESPONSE",
+      isConnected: true,
+      getAttribute: () => null,
+      closest: () => null,
+      querySelector: (sel: string) => {
+        if (sel.includes("follow-up")) return followUpChip;
+        if (sel.includes("model-thoughts")) return thinkingNode;
+        if (sel.includes("message-actions")) return { tagName: "MESSAGE-ACTIONS" };
+        return null;
+      },
+      querySelectorAll: (sel: string) => (sel.includes("markdown") ? [shortBody] : []),
+    };
+
+    expect(responseHasTerminalFollowUpChips(finalRespWithFollowUp)).toBe(true);
+    expect(responseLooksLikePreSubagentParkingReply(finalRespWithFollowUp)).toBe(false);
+    expect(
+      computeSettleDelayMs({
+        sawSubagentsInTurn: false,
+        subagentLaunchResp: null,
+        lastResp: finalRespWithFollowUp,
+        responseActionsSel: "message-actions",
+      }),
+    ).toBe(DEFAULT_SETTLE_MS);
+
+    const geminiIdxSrc = readFileSync(resolve(HERE, "./index.ts"), "utf8");
+    const bqIdxSrc = readFileSync(resolve(HERE, "../betterQueue/index.ts"), "utf8");
+    expect(geminiIdxSrc).toContain("excludeOwnTab: true");
+    expect(geminiIdxSrc).toContain("excludeHydratedBoot: true");
+    expect(geminiIdxSrc).toContain("subagentWorkflowByConv.delete(uKey)");
+    expect(bqIdxSrc).toContain("isTailSettledWithFollowUpChips()");
   });
 });

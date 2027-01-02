@@ -1176,11 +1176,29 @@ export function responseIsTrulyFinalized(
   return false;
 }
 
+const TERMINAL_FOLLOW_UP_CHIP_SEL =
+  "follow-up, elicitations, [data-testid*='follow-up' i], [data-test-id*='follow-up' i], [data-testid*='elicitation' i], [data-test-id*='elicitation' i]";
+
+export function responseHasTerminalFollowUpChips(
+  resp: Element | null | undefined,
+  turnSel = ".conversation-container",
+): boolean {
+  if (!resp || typeof resp.querySelector !== "function") return false;
+  try {
+    const scope: ParentNode =
+      (typeof resp.closest === "function" ? resp.closest(turnSel) : null) ?? resp;
+    return Boolean(scope.querySelector(TERMINAL_FOLLOW_UP_CHIP_SEL));
+  } catch {
+    return false;
+  }
+}
+
 export function responseLooksLikePreSubagentParkingReply(
   resp: Element | null | undefined,
   turnSel = ".conversation-container",
 ): boolean {
   if (!resp || typeof resp.querySelector !== "function") return false;
+  if (responseHasTerminalFollowUpChips(resp, turnSel)) return false;
   const snap = readIslandElementTurnSnapshot(resp);
   if (snap?.isHistoricalColdLoad === true || snap?.hasStreamedInMount === false) return false;
   if (

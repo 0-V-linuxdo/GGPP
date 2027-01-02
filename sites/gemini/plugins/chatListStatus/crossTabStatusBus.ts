@@ -223,6 +223,7 @@ export interface CrossTabChatStatusBus {
 }
 
 const activeBusInstances = new Set<CrossTabChatStatusBus>();
+const localOwnerBusInstances = new Set<CrossTabChatStatusBus>();
 
 /**
  * Fast O(1) in-memory lookup of cross-tab conversation status for sibling plugins
@@ -231,13 +232,27 @@ const activeBusInstances = new Set<CrossTabChatStatusBus>();
 export function readCrossTabConvStatusSnapshot(
   convId: string | null | undefined,
   nowMs = Date.now(),
+  opts?: { excludeOwnTab?: boolean; excludeHydratedBoot?: boolean; excludeTabId?: string },
 ): CrossTabConvStatusRecord | null {
   const norm = normalizeConversationId(convId);
   if (!norm || norm === "home") return null;
+  const excludeOwnTab = opts?.excludeOwnTab === true;
+  const excludeHydratedBoot = opts?.excludeHydratedBoot === true;
+  const ownTabIds = excludeOwnTab || opts?.excludeTabId ? new Set<string>() : null;
+  if (ownTabIds) {
+    if (excludeOwnTab) {
+      for (const bus of localOwnerBusInstances) ownTabIds.add(bus.tabId);
+    }
+    if (opts?.excludeTabId) ownTabIds.add(opts.excludeTabId);
+  }
   for (const bus of activeBusInstances) {
     const hit = bus.get(norm, nowMs);
-    if (hit) return hit;
+    if (!hit) continue;
+    if (ownTabIds && ownTabIds.has(hit.sourceTabId)) continue;
+    if (excludeHydratedBoot && hit.hydratedAtBoot) continue;
+    return hit;
   }
+  if (excludeHydratedBoot && activeBusInstances.size > 0) return null;
   const st = resolveLocalStorage();
   if (!st) return null;
   try {
@@ -249,6 +264,7 @@ export function readCrossTabConvStatusSnapshot(
     for (const item of parsed) {
       const clean = sanitizeCrossTabRecord(item, nowMs);
       if (!clean || clean.convId !== norm) continue;
+      if (ownTabIds && ownTabIds.has(clean.sourceTabId)) continue;
       if (shouldAcceptCrossTabRecord(best, clean, nowMs)) {
         best = clean;
       }
@@ -263,6 +279,7 @@ export function createCrossTabChatStatusBus(opts: {
   tabId?: string;
   bootedAt?: number;
   channelName?: string;
+  isLocalTabOwner?: boolean;
   signal?: { aborted?: boolean; addEventListener?: (type: string, fn: () => void, opts?: any) => void };
   onRemoteUpdate?: (records: CrossTabConvStatusRecord[]) => void;
   onLeaseExpired?: (expiredRecords: CrossTabConvStatusRecord[]) => void;
@@ -517,7 +534,10 @@ export function createCrossTabChatStatusBus(opts: {
   const close = () => {
     if (closed) return;
     closed = true;
-    if (busInstance) activeBusInstances.delete(busInstance);
+    if (busInstance) {
+      activeBusInstances.delete(busInstance);
+      localOwnerBusInstances.delete(busInstance);
+    }
     closeBc();
     if (typeof window !== "undefined" && typeof window.removeEventListener === "function") {
       try {
@@ -698,5 +718,8 @@ export function createCrossTabChatStatusBus(opts: {
     close,
   };
   activeBusInstances.add(busInstance);
+  if (opts.isLocalTabOwner) {
+    localOwnerBusInstances.add(busInstance);
+  }
   return busInstance;
 }

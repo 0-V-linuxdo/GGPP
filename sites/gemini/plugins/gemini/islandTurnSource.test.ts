@@ -568,5 +568,58 @@ describe("islandTurnSource webpage-source Neon Island TurnContext & Fiber timing
 
     const snap = readIslandElementTurnSnapshot(launchEl);
     expect(snap?.hasDispatchedSubagentToolCall).toBe(true);
+
+    // v0.2.344: Final synthesis Turn C and subsequent follow-up turns still carry historical
+    // "Turn History" in `lmPrefixBlocks` and `dispatchedSubagentTotalCount: 2, dispatchedSubagentRunningCount: 0`
+    // on `ChatTurnExchangeRow` — they MUST NOT report `hasDispatchedSubagentToolCall: true`!
+    relayStore.set("assistant_lamda_Turn:c_b7fb282c66704160:r_final_synthesis", {
+      id: "assistant_lamda_Turn:c_b7fb282c66704160:r_final_synthesis",
+      conversationId: "c_b7fb282c66704160",
+      response: {
+        finalResponse: true,
+        finalToolInvocations: [],
+        debugInfo: {
+          lmPrefixBlocks: [
+            {
+              title: "Turn History",
+              content:
+                "Tool response for default_api:invoke_subagent:\nCreated internal conversation in channel GEMINI_APP with ID: c_815141333e99bc09",
+            },
+          ],
+        },
+      },
+    });
+    const synthesisEl: any = {
+      getAttribute: (k: string) => (k === "data-turn-status" ? "settled" : null),
+      querySelector: () => null,
+      __reactFiber$neon19: {
+        memoizedProps: {},
+        dependencies: { firstContext: { memoizedValue: { environment: relayEnv }, next: null } },
+        return: {
+          memoizedProps: {
+            value: {
+              turnId: "assistant_lamda_Turn:c_b7fb282c66704160:r_final_synthesis",
+              requestId: "r_final_synthesis",
+              isSettled: true,
+              hasStreamedInMount: true,
+              isLatestTurn: true,
+            },
+          },
+          return: {
+            memoizedProps: {
+              exchangeId: "ex_1",
+              publicTurnId: "pt_1",
+              turnIndex: 2,
+              dispatchedSubagentRunningCount: 0,
+              dispatchedSubagentTotalCount: 2,
+              suppressCompleteForSubagents: false,
+            },
+            return: null,
+          },
+        },
+      },
+    };
+    const synthSnap = readIslandElementTurnSnapshot(synthesisEl);
+    expect(synthSnap?.hasDispatchedSubagentToolCall).toBe(false);
   });
 });

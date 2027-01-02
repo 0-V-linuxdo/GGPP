@@ -1860,8 +1860,14 @@ listeners.get("gemini:generating")(false);
 const bgMarkDuringHoldFull = rowB.querySelector(".ggpp-cls")?.dataset.s ?? null;
 const bgResolvedDuringHoldFull = providedApi.getResolvedStatus("bbbb222233334444");
 
-// 3. Final workflow-complete releases both foreground (visible -> cleared/idle) and background (done)
+// 3a. v0.2.344: Even BEFORE gemini:workflow-complete fires (e.g. timeout expiry or local finalized DOM),
+//     once isAwaitingSubagentSynthesis flips false, a normal gemini:generating(false) poll MUST immediately
+//     purge awaitingSynthesisConvs and release the active spinner instead of self-latching in "live"!
 awaitingByConv.set("aaaa111122223333", false);
+listeners.get("gemini:generating")(false);
+const activeMarkAfterSynthFlagCleared = rowA.querySelector(".ggpp-cls")?.dataset.s ?? null;
+
+// 3b. Final workflow-complete releases both foreground (visible -> cleared/idle) and background (done)
 awaitingByConv.set("bbbb222233334444", false);
 listeners.get("gemini:workflow-complete")({ conversationId: "aaaa111122223333", workflowComplete: true });
 listeners.get("gemini:workflow-complete")({ conversationId: "bbbb222233334444", workflowComplete: true });
@@ -1887,6 +1893,7 @@ console.log(JSON.stringify({
   activeResolvedDuringHoldFull,
   bgMarkDuringHoldFull,
   bgResolvedDuringHoldFull,
+  activeMarkAfterSynthFlagCleared,
   activeMarkAfterWfComplete,
   bgMarkAfterWfComplete,
   activeMarkTurnStreaming,
@@ -1909,6 +1916,7 @@ console.log(JSON.stringify({
     expect(out.activeResolvedDuringHoldFull).toBe("live");
     expect(out.bgMarkDuringHoldFull).toBe("live");
     expect(out.bgResolvedDuringHoldFull).toBe("live");
+    expect(out.activeMarkAfterSynthFlagCleared).toBeNull();
     expect(out.activeMarkAfterWfComplete).toBeNull();
     expect(out.bgMarkAfterWfComplete).toBe("done");
     expect(out.activeMarkTurnStreaming).toBe("live");
