@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.338
+// @version      0.2.339
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -844,10 +844,10 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__GGPP_PLUGIN_UPDATED__>
-  var define_GGPP_PLUGIN_UPDATED_default = { accountSwitcher: 1797861291e3, autoCollapse: 1797517858e3, autoConnectConnector: 1798564849e3, autoConnectors: 1798863492e3, autoDismissBreak: 1797861291e3, autoRetry: 1797932986e3, betterComposer: 1798804716e3, betterLinks: 1797871715e3, betterMentions: 1798858458e3, betterModeSelect: 1798804716e3, betterNavigator: 1798804716e3, betterQueue: 1798863492e3, betterQuotes: 1797857235e3, betterSidebar: 1798804716e3, chatListStatus: 1798867074766, chatStateFavicons: 1798445191e3, cleaner: 1798804716e3, cleanTabTitle: 1798804716e3, collapseConnectors: 1797849669e3, compactRightSidebar: 1798711544e3, completeToast: 1798866796847, connectorIcons: 1798813973e3, customGreeting: 179871586e4, customInstructions: 1798863492e3, customSidebarIdentity: 1798711544e3, defaultThinkingIndicator: 1798561937e3, diagnostics: 1797301679e3, editMentions: 1798564849e3, exportChat: 1798562487e3, hideAgentEntry: 1798804716e3, hideAnswerNow: 1797861291e3, hideFooterDisclaimer: 179742013e4, incognito: 1797861291e3, inputHistory: 1798733198e3, messageStars: 1798804716e3, messageTimestamps: 1798863492e3, noDictation: 1798804716e3, noShareLink: 1798804716e3, noSidebarIdentity: 1798804716e3, noStarters: 1798804716e3, oneko: 1798804716e3, preferTask: 1798711544e3, quickCss: 1798429106e3, recentTopics: 179871854e4, responseMenuCleaner: 179880979e4, responseModel: 1798812048e3, responseNotification: 1798866796833, responseTimer: 1798860951e3, settingsFlyout: 1796283642e3, settingsMenuCleaner: 1798858458e3, skillBlocker: 1797857235e3, slimScrollbar: 1798804716e3, starry: 1798804716e3, streamerMode: 1798804716e3, subagentPill: 1798566895e3, taskThinking: 1798639799e3, themes: 1798429106e3, thinkingPanel: 1798804716e3, uiLanguageLock: 1797861291e3, usageDisplay: 1798423807e3, userQuotes: 1797517858e3, widerChat: 1798804716e3 };
+  var define_GGPP_PLUGIN_UPDATED_default = { accountSwitcher: 1797861291e3, autoCollapse: 1797517858e3, autoConnectConnector: 1798564849e3, autoConnectors: 1798863492e3, autoDismissBreak: 1797861291e3, autoRetry: 1797932986e3, betterComposer: 1798804716e3, betterLinks: 1797871715e3, betterMentions: 1798858458e3, betterModeSelect: 1798804716e3, betterNavigator: 1798804716e3, betterQueue: 1798875946515, betterQuotes: 1797857235e3, betterSidebar: 1798804716e3, chatListStatus: 1798867675e3, chatStateFavicons: 1798445191e3, cleaner: 1798804716e3, cleanTabTitle: 1798804716e3, collapseConnectors: 1797849669e3, compactRightSidebar: 1798711544e3, completeToast: 1798867675e3, connectorIcons: 1798813973e3, customGreeting: 179871586e4, customInstructions: 1798863492e3, customSidebarIdentity: 1798711544e3, defaultThinkingIndicator: 1798561937e3, diagnostics: 1797301679e3, editMentions: 1798564849e3, exportChat: 1798562487e3, hideAgentEntry: 1798804716e3, hideAnswerNow: 1797861291e3, hideFooterDisclaimer: 179742013e4, incognito: 1797861291e3, inputHistory: 1798733198e3, messageStars: 1798804716e3, messageTimestamps: 1798863492e3, noDictation: 1798804716e3, noShareLink: 1798804716e3, noSidebarIdentity: 1798804716e3, noStarters: 1798804716e3, oneko: 1798804716e3, preferTask: 1798711544e3, quickCss: 1798429106e3, recentTopics: 179871854e4, responseMenuCleaner: 179880979e4, responseModel: 1798812048e3, responseNotification: 1798867675e3, responseTimer: 1798860951e3, settingsFlyout: 1796283642e3, settingsMenuCleaner: 1798858458e3, skillBlocker: 1797857235e3, slimScrollbar: 1798804716e3, starry: 1798804716e3, streamerMode: 1798804716e3, subagentPill: 1798566895e3, taskThinking: 1798639799e3, themes: 1798429106e3, thinkingPanel: 1798804716e3, uiLanguageLock: 1797861291e3, usageDisplay: 1798423807e3, userQuotes: 1797517858e3, widerChat: 1798804716e3 };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.338", date: null, notes: ["[Fixed] **Real-Time Cross-Tab Sidebar Conversation Status Synchronization (`ChatListStatus`, `ChatStateFavicons`, `Gemini`)**: Synchronize `live` spinners, `flag` user-action prompts, `error` indicators, `done` unread blue dots, and `idle` read states across all open Gemini tabs in real time over a dual `BroadcastChannel` + `localStorage` status bus with in-place Neon Island Relay `ClientConversation` store commits, outer `[data-base-ui-tooltip-trigger]` and StyleX unread-dot badge suppression, a `12s` user-action transition shield against lagging background polls, hidden-tab authority demotion so fresh prompts preempt stale leases, monotonic `readAt` watermarks, and a reload boot-freshness guard that preserves brand-new server statuses over older stored resting snapshots.", '[Fixed] **Suppress Premature Completion Chimes & Toasts on Subagent Wakeup Turns (`Gemini`, `ResponseNotification`, `CompleteToast`)**: Absorb hidden `<Automated subagent execution update>` turns (`WAITING_FOR_SUBAGENTS` and settled thinking-only wakeup turns) without unbinding the subagent-launching turn, scan back across the active user exchange to detect `[data-testid="subagents-status-row"]` across multi-wave wakeups, hold `awaitingSynthesis` when Neon Island mounts `ChatResponseActionBar` at `"All subagents completed"` before the final synthesis reply streams, filter internal subagent conversation streams out of `net:stream-start`, and coordinate `awaitingSynthesis` leases across tabs so background peer tabs never chime prematurely during post-subagent synthesis gaps.'] }, { version: "0.2.337", date: null, notes: ['[Improved] **Auto-Attach `@Connectors` & Custom Instructions on Quick-Confirm `↪ Yes` & Elicitation Replies (`AutoConnectors`, `CustomInstructions`, `BetterQueue`, `Gemini`)**: Extract the underlying `query` / `prompt` payload from Neon Island `FollowUpNodeView` and `ElicitationsNodeView` (`[data-testid="elicitation"]` single `↪ Yes`, binary, multiple, and compact chips) as well as Legacy Angular `<follow-up>` and `<reply-chip>` buttons across isolated-world Xray/React Fiber and Relay store states, automatically bind per-conversation `@Connector` mention chips and custom instruction presets while stashing and restoring any unsent composer draft, support queuing quick-reply clicks via `BetterQueue` while generating or on `Alt+Click`, and start `ResponseTimer` / `MessageTimestamps` cleanly without duplicate `onSend` dispatches.'] }, { version: "0.2.336", date: null, notes: ['[Fixed] **Eliminate Premature & Duplicate Subagent Completion Chimes (`Gemini`, `ResponseNotification`, `CompleteToast`)**: Exempt Neon Island subagent and thinking status rows inside `[data-model-response-turn-id]` and `<message-content>` from markdown-body exclusion, hold full-workflow completion across React `<section>` replacements, `client:`-to-server ID promotions, and `>20s` synthesis prefill gaps after `"All subagents completed"`, suppress cross-tab `notif:complete` audio relays while the active tab\'s subagent workflow is still running or awaiting synthesis, and unify deduplication keys across `gemini:reply-turn-end`, `gemini:response-end`, `gemini:workflow-complete`, and `gemini:response-elsewhere`.', '[Fixed] **Auto-Stop Settled `"Finished thinking"` Timers & Immediate Next-Turn Timer Handoff (`ResponseTimer`)**: Finalize settled `"Finished thinking"` responses as soon as their action bar mounts without leaking multi-minute live counters across idle gaps, preserve verified completion durations when superseded by follow-up or steered prompts, and immediately mount a fresh `0.0s` live timer inline on pre-response `"Thinking it through..."` indicators.'] }, { version: "0.2.335", date: null, notes: ['[Fixed] **Adapt Hover Hide Buttons to Toggle Switches & Trailing Controls (`SettingsMenuCleaner`, `BetterMentions`)**: Detect native toggle switches (`mat-slide-toggle`, `[role="switch"]`, `menuitemcheckbox`, Base UI `[data-checked]`), keyboard shortcut hints, and submenu chevrons across Legacy Angular and Neon Island menus, dynamically offset `.ggpp-smc-hide-btn` to the left of trailing controls while widening compact Settings popups (`min-width: 272px`), strip switch noise from row label extraction, and ensure light/dark theme hover contrast.', '[Fixed] **Align "Edit Queued Message" & Prompt Editor Typography with Native Gemini Composer (`UI`, `BetterQueue`, `CustomInstructions`)**: Upgrade multiline prompt editors from `13px` monospace to Gemini\'s native `17px / 24px` `"Google Sans Flex"` proportional typography with live computed-style synchronization (excluding inline `@mention` chips), auto-fitted height, and IME composition protection.'] }, { version: "0.2.334", date: null, notes: ["[Improved] **Structured Release Notes & Single-Level Hairline Dividers (`Updates`, `Update UI`)**: Organize changelog entries into clean editorial rows separated by single-level hairline dividers, pairing a sticky underline category tab bar with eyebrow metadata, full-width headlines, and accent-bordered detail lists.", "  - **Underline Category Tab Bar & Single-Plane Item Dividers**: Replace nested card boxes and stacked section borders with an underline tab bar anchored by one header hairline and subtle row dividers between items.", "  - **Three-Tier Item Anatomy**: Separate each note into an eyebrow row (semantic badge + module scopes), a full-width outcome headline, and calm summary prose with left-accented sub-points.", "[Fixed] **Aligned Two-Column Update Toast & Official Brand Sparkle Mark (`Notify`, `Update UI`)**: Replace the neon-green status dot with GG++'s gradient sparkle icon, align toast preview rows on a uniform two-column badge-and-headline grid above a crisp footer divider, and re-emit unmounted first-frame notifications across post-paint frames.", "[Fixed] **Slim Theme-Matched Scrollbar Inside Shadow-DOM Modals (`Modal`, `Styles`)**: Propagate the active light/dark `color-scheme` into `<uspp-ggpp-root>` and render a `3px` translucent pill scrollbar thumb over a transparent track so dark modals never fall back to a thick light-grey native scrollbar."] }, { version: "0.2.331", date: null, notes: ["[New] **Categorized In-App Changelog & Interactive Category Filter (`Updates`, `Settings`)**: Group release notes into industry-standard semantic categories (`New`, `Improved`, `Perf`, `Fixed`, `Removed`, aligned with Keep a Changelog and modern in-app What's New UIs) with high-contrast WCAG-compliant color badges, an interactive category filter bar (`All` / `New` / `Improved` / `Perf` / `Fixed`), and a clickable `GG++ <version>` footer button in the GG++ Settings sidebar to open the changelog anytime.", "[Improved] **Semantic Category Pills in Post-Update Toasts & Structured Sub-Bullet Hierarchy (`Update UI`, `Build`)**: Lead every post-update notification bullet with its localized semantic category pill (`New` / `Improved` / `Perf` / `Fixed`), upgrade the `CHANGELOG.md` build parser to support Keep a Changelog `### Added` / `### Improved` / `### Performance` / `### Fixed` / `### Removed` sections alongside nested sub-bullets (eliminating flattened bodyless headings with trailing colons), and localize all changelog labels across English, Simplified Chinese, and Traditional Chinese."] }, { version: "0.2.330", date: null, notes: ['[Fixed] **Prioritize GM-Backed `Settings.plugins.Settings` State Over Shared Page `localStorage` (`patch-update-ui.mjs`)**: Persist `updateToastShown` and `updateToastFrom` inside authoritative userscript-manager GM storage (`Settings.plugins.Settings`) so cross-world or shared page `localStorage["ggpp:updateToastShown"]` entries can never suppress the post-update changelog toast when Violentmonkey upgrades `lastVersion -> VERSION`.', "[Fixed] **Normalize Rollback Version Watermarks & Gate Mount Acknowledgement on Sustained Foreground Visibility (`patch-update-ui.mjs`)**: Clamp `updateToastShown` down to `VERSION` on downgrades/rollbacks so subsequent upgrades never get swallowed by a stale higher version token, re-verify `<uspp-ggpp-root>` attachment across SPA hydration swaps, and commit `markUpdateToastShown` only after sustained foreground DOM visibility (`600ms`) or explicit user click/dismissal so sub-second `/ -> /app` redirects and rapid reloads never consume the update notification prematurely."] }, { version: "0.2.329", date: null, notes: ["[Fixed] **Seed Fresh Baseline Catalogs with Sentinel Epoch & Self-Heal Bulk-Seeded `firstSeen` Records (`Settings`, `recentSort.ts`)**: Fix `Settings` stamping every pre-existing plugin with `Date.now()` when `firstSeen` was initially empty (which previously caused `fresh` to flip to `false` on the very next page load and display `New` badges in the bottom-right corner of all 60+ baseline plugin cards for 48 hours); seed initial-install catalogs with `BASELINE_SEEN_SENTINEL` (`1`), automatically self-heal existing bulk-seeded initial cohorts (`>= 50%` and `>= 10` plugins sharing the earliest `5s` seed window) back to `1`, and preserve real `firstSeen` timestamps strictly for individual plugins added in later updates."] }, { version: "0.2.328", date: null, notes: ['[Fixed] **Restore Original Accent-Blue Countdown Progress Bar on Update & `SUCCESS` Toasts (`Userscript++ UI Patch`)**: Remove the `.uspp-notify[data-type="SUCCESS"]` green `--uspp-notify-accent` override introduced in `v0.2.325` and restore the default `.7` progress bar opacity so `GG++ updated` and `SUCCESS`/`INFO` notifications render the original accent-blue countdown bar (`var(--uspp-accent)`, `#8ab4f8` in dark mode and `#1a73e8` in light mode, matching `View details ->`) while retaining semantic red and amber countdown bars strictly for `ERROR` and `WARNING` notifications.'] }, { version: "0.2.327", date: null, notes: ['[Fixed] **Snap Padded Action, Attachment & Consent Cards Back to Outer Column Edge (`MessageTimestamps`, `anchor.ts`)**: Expand `snapToLeadingHeaderControl()` to walk up padded block card and top-level Markdown block containers (`.action-card`, `.attachment-container`, `.md-has-block-component`, `[data-test-id="generic-action-card"]`, `[data-testid="vega-consent-bubble"]`, `[data-vega-card-slot]`, `[data-testid="tool-consent-tombstone"]`, `tool-confirmation`, `mcp-tool-confirmation`, `extension-confirmation`, `mat-card`, `details`, `figure`, and padded `:is(.markdown, .markdown-main-panel) > *` blocks while skipping unpadded full-width centering shells), preventing a card\'s internal `20px` padding from shifting `--ggpp-ts-start` to `184px` instead of `164px` (or `20px` instead of `0px` on Neon Island) when `<spark-thinking-steps>` has not mounted yet or on card-first replies without thinking headers.', '[Fixed] **Eliminate `button[aria-expanded]` Anchor-Cache Key Collision & Self-Heal Late Thinking-Header Mounts (`MessageTimestamps`)**: Scope `THOUGHT_TOGGLE_SEL` strictly to thinking and subagent header toggles instead of unscoped `button[aria-expanded]` / `[role="button"][aria-expanded]` controls (which previously matched disclosure/menu buttons inside `.action-card` or `message-actions` before `<spark-thinking-steps>` mounted and collided with `<div class="thinking-header" aria-expanded="false">` afterward, freezing stale `anchorCache` entries permanently), include `hasThinkingContainer`, inner `.ggpp-response-timer` presence, and first-child Markdown block presence in `stateKey`, watch `spark-thinking-steps .thinking-header` directly, and check `stateKey` + element width drift across all turns in the periodic alignment check.', '[Fixed] **Exclude Visually-Hidden Screen-Reader Labels from `@connector` Badge Injection & User Timestamp Bounds (`ConnectorIcons`, `MessageTimestamps`)**: Add `.cdk-visually-hidden`, `.sr-only`, `.visually-hidden`, `[class*="screen-reader" i]`, and `.ggpp-ci-sr` to `UNSAFE_ANCESTOR_SELECTOR` in `ConnectorIcons` so `<h5 class="cdk-visually-hidden screen-reader-user-query-label">` never receives `inline-flex` `.ggpp-ci-badge` nodes that overflow narrow single-word user bubbles (e.g. single-word replies), and filter visually-hidden / `<=2x2` screen-reader nodes out of `user-query` `mediaNodes` bounds in `MessageTimestamps` so `--ggpp-ts-end` stays aligned at `12px` instead of drifting to `0px`.'] }, { version: "0.2.326", date: null, notes: ["[Fixed] **Recover Historical Angular Conversation Timestamps, Prevent Outlier Neighbor Wiping & Align Model Timestamps on Frame 0 Without `visibility: hidden` (`MessageTimestamps`, `ResponseModel`)**:", "  - **Hydrate Authoritative `batchexecute` (`hNvQHb`) `turn[4]` Server Timestamps**: Extract Google's `[seconds, nanos]` server turn timestamps (`turn[4]`) inside `parseConversationModelsPayload()` (`parseModelInfo.ts`) for both `r_<hex>` turn IDs and `rc_<hex>` candidate IDs, persist them in the model metadata cache, and consult them in `MessageTimestamps` `relabel()` whenever React Fiber metadata is absent (Angular `BardChatUi`)—automatically recovering timestamps for turns sent on other devices or during prior startup failures and self-healing cross-day text-hash fallback collisions (`>90s` drift).", "  - **Block Out-of-Order Future Outliers in `neighborVerifiedTimestamps()`**: Ignore contradictory `nextT < prevT - 60_000` future outliers when validating earlier stored timestamps so a single unverified fallback collision further down a conversation can never cascade backward and wipe valid earlier turn timestamps.", '  - **Frame-0 Centered Column Alignment Without `visibility: hidden` CSS**: Roll back `v0.2.325`\'s `visibility: hidden` / `[data-ggpp-ts-ready="1"]` CSS rule so offscreen `content-visibility: auto` and historical turns can never be hidden, write `--ggpp-ts-start` inline CSS variables strictly before `data-ggpp-ts`, and pre-seed `--ggpp-ts-start` on unlaid-out Frame-0 `<model-response>` hosts from either `lastAlignedColumn` or the paired `<user-query>` centered column offset (`uBox.left - box.left`).', "[Fixed] **Eliminate Ghost Queued Messages Across Page Reloads, Async Attachment Writes & Multi-Tab Sync (`BetterQueue`)**:", "  - **Serialize IndexedDB Attachment Persistence with Synchronous Deletion Tombstones**: Serialize all `ggpp_better_queue_files_v1` IndexedDB operations in `fileStore.ts` through a FIFO operation queue (`enqueueOp`) with synchronous `markQueueAttachmentIdsDeleted()` tombstones and `clearGeneration` invalidation so in-flight `File.arrayBuffer()` / `put()` tasks abort cleanly if an item is sent, removed (`×`), or cleared (`Clear queue`) before the write commits.", "  - **Persist Authoritative `queueAttachmentIds` Manifest & Canonicalize Conversation Keys**: Canonicalize `c_<id>` / `<id>` queue keys across `sanitizeQueues()`, `list()`, `setList()`, and `persistQueuesNow()`, persist an authoritative `queueAttachmentIds` manifest in `ctx.data` to purge orphan IndexedDB attachment records on cold reload and prevent cross-tab `data:changed` listeners from resurrecting deleted or sent attachment items, advance the queue immediately upon `started === true` in `sendItem()`, and reconcile interrupted mid-send reloads via an in-flight send journal (`UserscriptPP:ggpp:betterQueue:inflight_v1`)."] }, { version: "0.2.325", date: null, notes: ["**Eliminate Startup `ReferenceError` Crashes & Enforce Repository-Wide Undeclared/TDZ Identifier Checks (`Gemini Core`, `ChatListStatus`, `ChatStateFavicons`, `ResponseMenuCleaner`, `BetterQueue`, `CustomInstructions`)**:", "  - **Fix `turnRestartedAt` Startup `ReferenceError` & Hoist `Gemini Core` State Bindings**: Replace the undeclared `turnRestartedAt` identifier introduced in `v0.2.324` (`computeGeneratingState()` / `checkGenerating()`) with `lastTurnRestartAt`, update `isGeneratingState()` so `genStateDirty` and `cachedGenAt` are committed only after `computeGeneratingState()` succeeds, hoist `sentAt`, `lastSentConvId`, `lastTurnRestartAt`, `pendingInlineEditCandidate`, `lastInteractedModelEl`, `emitTurnRestartHook`, and `away` to the top of `gemini.start(ctx)`, and convert `responseId` and `findConversationRow` to hoisted function declarations so `ChatListStatus`, `ChatStateFavicons`, `MessageTimestamps`, and `AutoConnectors` never hit an undeclared identifier or Temporal Dead Zone (`TDZ`) crash.", "  - **Eliminate Three Latent Runtime `ReferenceError` Paths Discovered by Full `tsc` Audit**: Replace undeclared `findMoreButton(bar)` calls in `ResponseMenuCleaner` (`syncInlineBar` / `syncInlineButtons`) with `findBarMoreTrigger(bar)`, replace undeclared `normalizeText()` in `BetterQueue` chip-drain verification with `normEditorText()`, and import `isVisible` in `CustomInstructions` for `document.body` `Enter` modal checks.", "  - **Add Automated TypeScript `TS2304`/`TS2552`/`TS2448`/`TS2454` & Live `gemini.start()` Test Gates**: Add a programmatic TypeScript compiler test gate verifying zero undeclared identifiers and zero block-scoped TDZ accesses across all runtime source files alongside a direct `gemini.start(ctx)` + `isGenerating()` / `isReplyStreaming()` / `isAwaitingSubagentSynthesis()` execution test.", "**Fix `AutoConnectors` & `CustomInstructions` Dropping on Send Clicks & `Cmd+Enter` Dead Zones (`AutoConnectors`, `CustomInstructions`, `Gemini Core`)**:", "  - **Eliminate `Cmd+Enter` / `Ctrl+Enter` No-Op Swallowing & Premature Send-Click Focus Theft**: Remove the duplicate `!preSendRewriteNeeded` block inside `Gemini Core`'s `document`-capture `Cmd+Enter` live-steer/submit fallback (which runs strictly after `window`-capture rewrite plugins and previously swallowed un-intercepted `Cmd+Enter` presses), guard `Gemini Core`'s `document`-capture Send-button `click` and bare-`Enter` handlers with `isPreSendRewritePending()` so `onSend()` and `scheduleBlurWhenComposerClears()` never fire prematurely while `AutoConnectors` / `CustomInstructions` are binding `@connector` chips, forward `{ altKey, ctrlKey, metaKey }` in `suppressSpeculativeSendPointer` so `Cmd/Ctrl+Click` blocks speculative pre-send before rewrite, and unlock `inFlight` immediately after send settlement (or new user keystrokes) so rapid back-to-back submissions never bypass connector injection.", "**Harmonize Semantic Countdown Progress Bar Colors on Error, Warning & Success Toasts (`Userscript++ UI Patch`)**:", "  - **Match Toast Countdown Bar & Hover Border to Semantic Status Tokens**: Add light/dark MD3 semantic tokens (`--uspp-fg-warning` and `--uspp-fg-success`) and drive `.uspp-notify-progress` and semantic icon/hover-border rules via `--uspp-notify-accent` so `ERROR` notifications render a cohesive danger-red countdown bar (`var(--uspp-fg-danger)` at `.85` opacity) instead of clashing accent blue, while `WARNING`/`WARN` and `SUCCESS` toasts use amber and green respectively."] }, { version: "0.2.324", date: null, notes: ["**Fix False Active Generation State & Runaway Response Timer on Completed Multi-Agent Conversations (`Gemini Core`, `ChatListStatus`, `ResponseTimer`)**:", '  - **Ignore Completed Legacy Angular `<spark-thinking-steps>` History Drawers**: Exclude `.step-row.is-history`, `.thinking-collapsible.collapsed`, `[inert]`, and `<spark-thinking-steps>` blocks whose `.thinking-header` is marked `.done` inside `hasRunningSubagents()` and `hasActiveThinkingOrToolCall()`, preventing past thinking step labels such as `"Running tasks in parallel"` on an earlier subagent turn from latching completed conversations in `isGenerating() === true` and `ChatListStatus` `Replying…` spinner state.', "  - **Gate Sidebar Row Spinner Signals on Finalized Active Transcripts**: Require `!tailRespFinalized` before letting a lagging native sidebar row spinner drive `rawActive`, `syncSubagentWorkflowState()`, `isAwaitingSubagentSynthesis()`, or foreground `ChatListStatus.getResolvedStatus()`, and automatically purge stale `ggpp:gemini:active-starts:v1` entries when an idle foreground transcript's latest reply is already finalized.", "  - **Prevent Runaway `ResponseTimer` Badges on Settled Historical Replies**: Mark `.thinking-header.done` placement anchors as `isThinking: false` in `findThinkingAnchor()`, reject finalized and `>6h`-old historical replies in `pickLiveTargetResponse()` / `startTimer()` / `tick()` (`isSettledHistoricalResponse`) instead of falling back to `Date.now()`, and self-heal stale `ggpp:rt:conv-state:v1` running entries without overwriting historical timestamps or durations."] }, { version: "0.2.323", date: null, notes: ["**Eliminate Blink `:has()` Subtree Style-Invalidation Cascade & Restore Native DOM Text Setters (#3) (`ThinkingPanel`, `ChatListStatus`, `BetterSidebar`, `NoStarters`, `HideAgentEntry`, `Cleaner`, `BetterNavigator`, `CompleteToast`, `Oneko`, `StreamerMode`, `Starry`, `Settings`, `NoDictation`, `ResponseMenuCleaner`, `SettingsMenuCleaner`, `NoShareLink`, `NoSidebarIdentity`, `BetterComposer`, `BetterModeSelect`, `SlimScrollbar`, `WiderChat`, `MessageStars`, `BetterMentions`, `ChatBar`, `CleanTabTitle`, `ConnectorIcons`, `Gemini Core`)**:", '  - **Replace All Broad Descendant & Root `:has()` Selectors**: Eliminate every `body:has(...)` / `html:has(...)` rule and every `:has(...)` selector followed by a universal, bare-tag, or attribute-only terminal subject (which forced Blink\'s shared `RuleInvalidationData` `:has()` set to mark ~95–97% of the page `whole_subtree_invalid` on every DOM insertion and `aria-expanded` toggle), replacing them with targeted JS-synced state attributes and body classes (`[data-ggpp-tp-expanded="1"]` / `[data-ggpp-tp-collapsed="1"]`, `[data-ggpp-cls-slot="1"]` / `[data-ggpp-cls-direct="1"]` / `[data-ggpp-cls-has-menu="1"]` / `[data-ggpp-cls-row-menu-open="1"]` / `[data-ggpp-cls-has-btn="1"]`, `[data-ggpp-zero-state="1"]`, `body.ggpp-overlay-open`, `body.ggpp-snackbar-open`, and `.ggpp-bm-has-default`).', "  - **Eliminate Bare-Tag `:has()` Wrapper Rules**: Replace all remaining bare `div`/`span`/`li`/`p` `:has()` host rules across `BetterSidebar`, `Cleaner`, `NoDictation`, `ResponseMenuCleaner`, `SettingsMenuCleaner`, `NoShareLink`, `NoSidebarIdentity`, `BetterComposer`, `BetterModeSelect`, `SlimScrollbar`, `WiderChat`, and `Settings` (`settings.css`) with direct wrapper attributes/classes, cutting live DOM insertion + style-recalc latency on `gemini.google.com` by ~10x (`13.2 ms -> 1.3 ms` per insertion; `147.1 ms -> 14.5 ms` across 60 streaming token + timer updates) and adding an automated static CSS `:has()` invalidation guard to `perfOptimizations.test.ts`.", "  - **Scope `CleanTabTitle` Descriptors Strictly to `<title>` Instances & Optimize `ConnectorIcons` Card Scans**: Stop wrapping global `Node.prototype.textContent` and `CharacterData.prototype.data` on prototypes in `CleanTabTitle`—preserving native Blink/V8 C++ DOM text setters across Lexical typing, streaming Markdown tokens, and 10 Hz `ResponseTimer` ticks while keeping synchronous own-property descriptors on `<title>` and its single `Text` child—and replace the $O(N^2)$ nested row scan in `ConnectorIcons` `syncCardInnerToolIcons()` with a single $O(N)$ reverse-order pass."] }, { version: "0.2.322", date: null, notes: ["**Eliminate Background-Tab Title Suffix Flickering (`CleanTabTitle`)**:", "  - Intercept `Document.prototype.title`, `HTMLTitleElement.prototype.text`, `Node.prototype.textContent` (`<title>`), and `CharacterData.prototype.data` (`<title>` text node) synchronously in MAIN world (`unsafeWindow` / `wrappedJSObject` + `exportFunction`) and mutate single `Text` child `.data` in-place so repeated background-tab RxJS `Title.setTitle` and React 19 `<title>` updates are absorbed with zero intermediate `- Google Gemini` IPC title updates and zero React `Text` fiber destruction.", "**Render Message Timestamps & Response Timers Simultaneously & Eliminate Multi-Step Drift (`MessageTimestamps`, `ResponseTimer`, `Gemini Core`)**:", "  - Emit synchronous `ggpp:timer-before-place` before mounting or restoring `.ggpp-response-timer` badges (deferring cold-loaded completed badges briefly while `MessageTimestamps` IndexedDB hydration is still pending and refusing `Date.now()` synthesis on historical `server-e2e` turns), switch live watcher/send/route relabels from 60ms/120ms timers to 0ms macrotask/synchronous `relabel()` passes, mirror recent timestamps to `localStorage` (`400` entries) alongside `sessionStorage` (`600` entries) for `0ms` new-tab cold hydration, and raise `15m`/`30m` live auto-stamp cutoffs to `6 hours` (`MAX_RESPONSE_DURATION_MS`) so `1h+` multi-subagent replies never display a timer pill before their timestamp.", "  - Eliminate multi-step MCP/subagent timestamp-vs-timer split-brain (`00:17` timestamp vs `10m 0s` active thinking timer at `00:33`) by rejecting shared parent `TurnContext.timestampMs` on `subIndex > 0` continuation replies in `MessageTimestamps` `relabel()` Loop 1, unlatching `ResponseTimer` `postThinking` / `postThinkingFloorByConv` and restoring `turnStartAt` whenever active `Thinking it through...` resumes without an official duration header, extending unfinalized same-turn unsettled resume windows beyond `10m` (`600_000ms`) up to `MAX_RUNNING_AGE_MS`, and tightening bidirectional `ggpp:response-start-sync` alignment to `2s`.", "**Ensure `Cmd+Enter` / `Ctrl+Enter` Sends or Live-Steers Immediately Instead of Queueing (`BetterQueue`, `AutoConnectors`, `CustomInstructions`, `Gemini Core`)**:", "  - Exclude `ctrlKey` / `metaKey` submissions from `BetterQueue` interception (`shouldInterceptSubmit`, `keydown`, and `Cmd/Ctrl+Click`), forward modifier flags across `AutoConnectors`, `CustomInstructions`, and `Gemini Core`, and fix the unguarded `editorText()` `ReferenceError` (`extractEditorText(editor())`) inside `Gemini Core`'s `Enter` / `Cmd+Enter` bridge so bare `Enter` during generation continues queueing into `BetterQueue` while `Cmd+Enter` / `Ctrl+Enter` immediately sends or Live-Steers with `@Connector` chips and custom instructions attached (or preserves the composer draft intact when Send/Steer is disabled)."] }, { version: "0.2.321", date: null, notes: ["**New Plugin — `CleanTabTitle` (`CleanTabTitle`)**:", "  - Automatically strip the trailing `- Google Gemini` / `- Gemini` branding suffix from browser tab titles (`document.title`) across navigation and React `<title>` replacements while preserving internal hyphens and falling back safely on untitled `/app` home tabs.", "**Fix Missing Update Changelog Toast & Background-Tab Consumption (`Update UI`, `Settings`)**:", '  - Defer update changelog toast checks until a Gemini tab is actively visible (`document.visibilityState !== "hidden"`), pass `{ interactive: true }` to `ensureRoot()` so the notification host mounts reliably, pause auto-close timers while tabs are hidden, and commit `ggpp:updateToastShown` only after the toast card physically mounts in the DOM (with cross-reload baseline recovery via `ggpp:updateToastFrom`).', "**Fix `Cmd+Enter` / `Ctrl+Enter` Draft Swallowing, Mid-Generation Queueing & `@Connector` Chip Binding (`AutoConnectors`, `BetterQueue`, `CustomInstructions`, `Gemini Core`, `InputHistory`, `ResponseTimer`)**:", "  - Route `Cmd+Enter` and `Ctrl+Enter` consistently through `BetterQueue` during active generation, prevent `hasSendBeenAccepted()` from self-triggering when rollback clears unsent editor text in `AutoConnectors` and `CustomInstructions` (restoring the user's original draft intact on send timeouts), type punctuation-free leading tokens first when filtering `#at-mentions-v2-panel` for multi-word MCP connectors such as `Ego (Lite) Mcp`, and honor `paused` and `c_<id>` key normalization across conversation lookups.", "**Restore `MessageTimestamps` & Refresh Timestamps + `ResponseTimer` on Inline Prompt Edits & Model Redo (`Gemini Core`, `MessageTimestamps`, `ResponseTimer`, `ResponseModel`)**:", "  - Eliminate the `v0.2.320` Temporal Dead Zone startup crash in `checkGenerating()` on pre-rendered conversation tabs by hoisting turn-restart state declarations above initial generation probes, and emit unified `gemini:turn-restart` events across inline prompt `Edit -> Update` and model `Redo` / `Regenerate` actions so edited user prompts, regenerated replies, and `ResponseTimer` restart cleanly from `0.0s`.", "**Fix MCP Share-Info Confirmation Card Connector Icons (`ConnectorIcons`)**:", "  - Recognize Gemini's share-info / sensitive-action MCP consent prompts (`Allow Gemini to share...`) and two-button `Allow` / `Don't allow` cards across long command payloads (`<= 32 KB`), prepend the resolved connector icon to the card header, and replace generic inner tool-row plug icons with the card's resolved connector icon."] }, { version: "0.2.319", date: null, notes: ["**Align Tooltip Placement & Surface Geometry With Native Gemini Action Bars Across Legacy Angular & Neon Island (`UI`, `MessageStars`, `ResponseModel`, `CompleteToast`, `RecentTopics`)**:", '  - Switch all model reply and user turn action-bar controls—`.ggpp-star-btn`, `.ggpp-fallback-like-btn`, `.ggpp-fallback-dislike-btn`, `.ggpp-fallback-copy-btn`, and the `.ggpp-reply-model` pill—from `"above"` to `"below"` tooltip placement (`8px` gap with automatic viewport bottom-edge flip to `"above"`), eliminating reply-text collisions and matching adjacent native `Good response`, `Bad response`, `Copy`, `Copy prompt`, and `Edit prompt` buttons 1-to-1.', '  - Upgrade `resolvePreferredPlacement()` to inherit explicit `mattooltipposition` / `data-mat-tooltip-position` / `data-side` from sibling native buttons and auto-resolve `"below"` across model response action bars (`message-actions`, `.response-container-footer`, `.actions-container-v2`, `.buttons-container-v2`, `.response-actions`, `[data-testid="chat-response-action-bar"]`, `.ggpp-fallback-action-bar`), user turn action bars (`user-query .luminous-actions-container`, `user-query .query-content-actions`, `[data-testid="user-turn-actions"]`), top sidenav headers, and top-right completion toast stacks (`.ggpp-ct-stack`).', "  - Align `#ggpp-layer .ggpp-mat-tooltip` surface metrics with Gemini's live `.mdc-tooltip__surface` specification (`padding: 8px 16px`, `border-radius: 12px`, `13px/17px` typography, `min-height: 24px`, `box-shadow: none`).", '  - Clear stale `data-ggpp-tooltip-pos` attributes when `ui.tooltip(el, text)` is called without an explicit placement, live-refresh active tooltips on in-place `ui.tooltip()` updates, dismiss open tooltips on window `resize`, migrate `RecentTopics` status badges from slow OS `title` attributes to instant `data-ggpp-tooltip`, place `CompleteToast`\'s `.ggpp-ct-mode-chip` tooltip `"below"` so it never covers top-right header controls, and unify Legacy Angular `top-bar-actions` `.ggpp-stars-wrap .ggpp-star-btn` to `36px × 36px` with `8px`-gap / `0px`-reset `.ggpp-stars-list` popover positioning.'] }, { version: "0.2.318", date: null, notes: ["**Restore Missing Response Action Bars Across Legacy Angular LR26 & Multi-Turn Streaming (`ResponseModel`, `MessageStars`, `ResponseMenuCleaner`)**:", "  - Scope Legacy Angular `<model-response>` generation gating strictly to the latest active transcript reply (`!hasFollowingTranscriptTurn && !isLatestTranscriptMessage`) so historical turns whose native `<message-actions>` were unmounted by Gemini's LR26 `.enable-lr26-response-chrome-updates` / `.message-actions-hover-boundary` never lose their `.ggpp-fallback-action-bar` while a subsequent reply or subagent is generating.", "  - Mount `.ggpp-fallback-action-bar` directly inside `.response-container-footer` on Legacy Angular `<model-response>` (matching native `<message-actions>` geometry 1-to-1), require `>= 1` visible native action button before letting an empty `<message-actions>` shell suppress `.ggpp-fallback-action-bar`, expand `RICH_REPLY_CONTENT_SEL` to cover thinking-only, subagent-status, consent-card, `<inline-preview>`, and error turns, resolve multi-response `.conversation-container` action-bar ownership via `compareDocumentPosition`, and stop propagating `legacyConfirmedEmptySig` across unrelated sibling overflow menus.", "**Fix Intermittent `AutoConnectors` Failures Across `CustomInstructions`, `BetterQueue`, `BetterMentions` & Cold Popups (`AutoConnectors`, `CustomInstructions`, `BetterQueue`)**:", "  - Compose `AutoConnectors` missing `@Connector` chip binding directly inside `CustomInstructions` and `BetterQueue` (`bindLexicalConnectors` + `ggppAcSending` guard) so active preset rewrites and queued sends never drop `@Connector` chips regardless of capture-listener order.", '  - Skip hidden `BetterMentions` native rows (`hidden` / `data-ggpp-bm-hidden="1"` / `.ggpp-bm-hidden`) in `findMentionItemForConnector()` so pinned `.ggpp-bm-proxy-row` items click cleanly, prevent `boundViaLegacyText` false positives on Neon Island Lexical when typed filter text did not convert into a `[data-at-mention-chip]` node, extend cold `@` popup/search waits (`1500ms` / `900ms`), ignore unrelated generic `[role="menu"]` overlays on `Enter` unless `@` is active in the draft, use `isCurrentTurnGenerating()` to avoid dropping `Enter` during post-reply settle timers, and preserve in-flight sends plus `assigned.new` across `/app -> /app/<id>` route promotion.', "**Align Fallback Action Bars & Fallback Response Timer Rows Flush-Left With Centered Conversation Columns (`ResponseModel`, `ResponseTimer`)**:", "  - Stretch `.ggpp-fallback-action-bar` (`width: 100%; align-self: stretch; justify-content: flex-start`) so external sibling fallback bars mounted after subagent or rich-content turns (`All subagents completed`) never shrink-center ~200–300px to the right in Neon Island flex columns, and compute idempotent `--ggpp-fb-start` / `--ggpp-fb-optical` column offsets (with RTL guard) so the first visible button glyph aligns flush-left with the centered reply column.", "  - Stretch `.ggpp-timer-fallback-row` (`width: 100%; align-self: stretch; justify-content: flex-start; padding-inline-start: var(--ggpp-rt-slot-start, var(--ggpp-ts-start, 0px))`) and batch rAF geometric fallback column offsets on resize and `WiderChat` layout updates.", "**Eliminate `+36px` Timestamp Indent on `Finished thinking` Headers, Subagent Rows & Code/Table-First Replies (`MessageTimestamps`)**:", '  - Preserve visible `<span aria-hidden="true">Finished thinking</span>` labels inside Neon Island `structured-thinking-card(-toggle)`, `chat-turn-thinking`, `subagents-status-row`, and `spark-acknowledgement-row` headers while rejecting `height: 0; overflow: hidden` collapsed step lists up to 10 ancestor levels deep so anchor measurement never skips into `+36px` indented step items.', "  - Snap pure-StyleX `thinking-dots-animation` / `[data-thinking-variant]` / `[data-snowflake-stage]` spinners, `subagents-status-row` leading checkmarks, and first-child `code-block` / `table` containers back to the outer column edge, clamp indented text starts within `<= 64px` of a visible centered thinking header container, invalidate `anchorCache` when leading thinking dots unmount after subagent runs, and self-heal cleared user `--ggpp-ts-end` / `--ggpp-ts-top` properties.", "**Widen Sub-Components Uniformly & Broadcast Live Layout Reflows (`WiderChat`, `BetterNavigator`, `CustomGreeting`)**:", "  - Expand `WiderChat` CSS and read/write-batched ancestor widening across thinking cards (`spark-thinking-steps`, `structured-thinking-card`), subagent status rows, native and fallback action bars, disclaimers, and all Neon Island / Legacy Angular MCP confirmation cards (including turn-level siblings), emit `widerChat:layout` on widen/settings/cleanup so `MessageTimestamps`, `ResponseModel`, `ResponseTimer`, and `BetterNavigator` realign immediately, and inherit native `textAlign` plus `width: 100%` on `CustomGreeting`."] }, { version: "0.2.317", date: null, notes: ["**Cut Startup & Conversation Style-Recalculation Lag Across Gemini Web (`ThinkingPanel`, `Settings`, `NoStarters`, `ChatListStatus`, `ChatBar`, `Cleaner`, `NoSidebarIdentity`, `CustomSidebarIdentity`, `PreferTask`, `CompactRightSidebar`, `CustomGreeting`, `ConnectorIcons`, `Gemini Core`)**:", '  - **Eliminate High-Cost `:has(...)` & Substring Universal CSS Rules**: Strip `[class*="..." i]` pseudo-element rules and nested `:has(...)` expansions from `ThinkingPanel`, lazy-load the 481-line `settings.css` modal stylesheet on first open while booting with a lightweight `:has()`-free sidenav launcher sheet, replace `body:has(.ggpp-cls-native-menu)` and `form > div:has(.ggpp-chatbar:not(:empty))` with direct class/attribute toggles (`body.ggpp-cls-menu-open`, `[data-ggpp-has-chatbar="1"]`), replace `:has()` sidebar footer selectors in `NoSidebarIdentity` and `CustomSidebarIdentity` (skipping `CustomSidebarIdentity` entirely at default settings), and scope `NoStarters` (`media="not all"` outside zero-state) and `Cleaner` promo rules.', '  - **Remove Hot-Path Reflows & Redundant Watcher Queries**: Batch `gemini.watch` scans by unique selector while gating `:has()` user-turn probes behind `:has()`-free fast checks, add a direct `[jslog^="370080;"]` fast path and avoid `.innerText` reflows on icon buttons in `PreferTask`, pre-filter DOM signals before `getBoundingClientRect()` in `CompactRightSidebar`, and cache `CustomGreeting` computed typography.', "**Fix Text-Only Queue Persistence Across Reloads & Prevent Sudden Queue Panel Disappearance (`BetterQueue`, `BetterNavigator`, `Gemini Core`, `DOM`)**:", "  - **Immediate Queue Persistence & Cold-Reload Guard**: Add `.flush()` / `.pending()` to `debounce()`, persist queue updates synchronously on `setList` and `new -> <id>` conversation adoption, flush pending queue writes on `pagehide` / `beforeunload` / cleanup, and guard cold-restored text-only items against premature auto-send draining during initial page-load hydration.", '  - **Stop Offscreen or In-Stream Inline Previews From Hiding `.ggpp-q`**: Require positive dimensions and active viewport intersection in `chipLooksOpenFromDom()` so scrolled-off historical `<inline-preview>` / `<immersive-entry-chip>` cards never lock `body.ggpp-immersive-open` on, re-sync immersive state on scroll in `BetterNavigator`, keep `.ggpp-q` visible whenever the chat composer is uncovered (`[data-ggpp-composer-clear="1"]`), and self-heal `visibility: hidden` composer transitions in `BetterQueue`.', "**Clear Staged Image Previews Cleanly After `Enter` Submit on Neon Island & Legacy Angular UI (`Gemini Core`, `AutoConnectors`, `CustomInstructions`)**:", '  - Prioritize explicit remove labels and `<mat-icon>` `fonticon` / `data-mat-icon-name` (`close` / `cancel`) before add/upload/attach/preview exclusions so buttons like `"Remove attachment"`, `"Cancel upload"`, localized CJK remove-attachment labels, and icon-only `<uploader-file-preview>` / `.attachment-preview-wrapper` close controls are never skipped, clear residual staged attachments after `1650ms` even when the composer retains focus (`postSendUserReengaged`), and tolerate `new -> <id>` route promotion across post-send attachment cleanup timers.', "**Render Connector Icons on Legacy Angular UI MCP Confirmation Cards (`ConnectorIcons`)**:", '  - Upgrade `collectConfirmationCards()` ancestor resolution from inner prompt/button wrappers to the outer card container holding the connector header (e.g. `Tabbit MCP`), expand explicit consent-card and `[role="button"]` selectors plus `MutationObserver` fast-peeks, tolerate decorative inline wrapper children and hidden `0x0` placeholder images in `findConfirmationCardTitleTarget()`, and retry once when Angular binds the card header title one tick after action buttons.', "**Align Model `MessageTimestamps` With Centered Thinking Headers Without Top-Left Drift (`MessageTimestamps`)**:", '  - Filter StyleX and Angular visually-hidden screen-reader ancestor wrappers (`clip: rect(0,0,0,0)`, `clip-path: inset(50%)`, `<= 2px` `overflow: hidden`, `[class*="screen-reader" i]`) in `resolveFirstVisibleTextStart()`, expand centered thinking-column anchors across `structured-thinking-card`, `spark-thinking-steps`, `chat-turn-thinking`, and `model-thoughts`, batch layout reads before `data-ggpp-ts` writes in `relabel()`, watch thinking-card mounts and scroller width resizes, and self-heal cleared or `0px` `--ggpp-ts-start` values in the settled guard.'] }, { version: "0.2.316", date: null, notes: ["**Redesign Import Settings Modal Around Material 3 Tonal Elevation & Zero-Slop Hierarchy (`Settings`, `Backup`)**:", "  - **Single Unified Tonal Card**: Combine the backup snapshot overview (`Backup snapshot` + `YYYY-MM-DD` recessed badge + readable metadata line) and all diff sections (`Turns on`, `Turns off`, `Plugin settings`, `Configuration data`, `Skipped invalid values`) inside ONE elevated `var(--ggpp-surface)` container with hairline dividers, eliminating both the flat unstyled look of `v0.2.315` and the multi-box KPI/dot clutter of `v0.2.312`.", "  - **Crisp M3 Dialog Proportions & Accessible Contrast**: Use a `24px` Material 3 dialog radius, `600 18px/24px` headline (overriding the oversized thin default), flush-left recessed `var(--ggpp-bg)` monospace tokens (`8px` radius), and WCAG-legible `>= 12px` typography throughout."] }, { version: "0.2.315", date: null, notes: ["**Rewrite Import Settings Modal With Clean Hairline Key-Value Layout (`Settings`, `Backup`)**:", "  - **Revert Dashboard Cards & Rewrite Directly on Modal Surface**: Replace the nested KPI grid and decorated cards from `v0.2.312`–`v0.2.314` with an understated, changelog-toast-aligned layout: a single summary lead with an inline monospace date pill (`2026-12-29`) and dot-separated metadata line, a crisp 2-column hairline key-value diff list (`Turns on`, `Turns off`, `Plugin settings`, `Config data`, `Skipped invalid`) using neutral inline monospace code tokens (`.ggpp-import-code`), and a clean hairline-divided footer with vertically centered undo hint and primary `Import` action."] }, { version: "0.2.314", date: null, notes: ["**Refine Import Settings Modal Metrics Alignment & Flush-Left Diff Sheet (`Settings`, `Backup`)**:", "  - **Label-Top Inline-Unit Metric Strip**: Put each metric's label on top with its tabular number and inline unit on a single clean baseline (`Plugins`: `16 / 69`, `Settings`: `0 unchanged` / `45 changed`, `Themes`: `0` / `+ Quick CSS`), and give `Plugin data` its own 4th column (`11 stored`) instead of squeezing it under `Themes`.", "  - **Flush-Left Chips & Clean Status Dots**: Remove the radio-button-like halo on status dots and remove the left indent gutter on `.ggpp-import-chips` so chips align flush-left with section headers; vertically center the footer undo hint with the `Cancel` and `Import` buttons."] }, { version: "0.2.313", date: null, notes: ["**Preserve Multiline Line Breaks Without Duplication in Legacy Angular Quill Composer (`Gemini Core`)**:", '  - **Emit Canonical `<p>` Blocks Directly for Multiline Quill Writes**: Skip `execCommand("insertText")` whenever writing multiline text (`\\n`) into `.ql-editor` and build separate `<p>` paragraphs synchronously (`ed.append(...paragraphs)` after mention chips, `ed.replaceChildren(...paragraphs)` on full replacement, `<p><br></p>` for blank lines). This eliminates both Chrome `execCommand` `<br>`-stripping (which collapsed newlines) and async `paste` races (which duplicated the prompt body).', "**Eliminate `:has()` Selectors on Import Settings Modal (`Settings`)**:", "  - Replace the 6 `.ggpp-modal:has([data-ggpp-import-preview])` CSS rules with a direct `.ggpp-modal.ggpp-import-modal` class added on modal creation, removing unnecessary style-recalculation invalidation overhead on page load."] }, { version: "0.2.312", date: null, notes: ["**Fix Duplicate Message Body on Send in Legacy Angular Quill Composer (`Gemini Core`, `AutoConnectors`)**:", '  - **Keep Quill Multiline Writes Strictly Synchronous**: Remove the `v0.2.308` async `ClipboardEvent("paste")` dispatch on `.ql-editor` (which raced with `AutoConnectors`\'s `waitUntil` retry loop and caused the message body to be appended twice), relying solely on synchronous `execCommand("insertText")` plus the fixed separate-`<p>` fallback (which still preserves all newlines and blank lines).', "  - **Prevent Duplicate Append on Retry (`AutoConnectors`)**: Before firing the `skipPaste: true` retry in `bindLexicalConnectors()`, verify the editor does not already contain the message body so a slow or whitespace-normalized first write can never duplicate the prompt.", "**Overhaul Import Settings Confirmation Modal Layout & Visual Polish (`Settings`, `Backup`)**:", '  - **Segmented 3-Column KPI Bar & Unified Grouped Sheet**: Replace stacked boxes with a 3-column metric strip (`Plugins`, `Settings`, `Themes` with tabular monospace numbers), a single scrollable grouped changes sheet with `1px` hairline dividers and semantic-tinted chips (`Turns on`, `Turns off`, `Configuration data`, `Skipped invalid values`), and an integrated footer bar placing `"You can undo the import afterwards."` opposite the `Cancel` / primary `Import` buttons.'] }, { version: "0.2.311", date: null, notes: ["**Redesign Import Settings Confirmation Modal to Match Update Toast Aesthetics (`Settings`, `Backup`)**:", '  - **Structured Hero Summary & Diff Cards**: Replace the plain paragraph wall in the `"Import settings?"` modal with a changelog-toast-aligned layout featuring a top summary card (`exported YYYY-MM-DD` monospace badge + metric pills for plugins, themes, Quick CSS, and plugin data), semantic diff rows with glowing status dots (`Turns on`, `Turns off`, `Plugin settings`, `Configuration data`, and warning-accented `Skipped invalid values`), monospace inline-code chips (`+N more` overflow), a divided undo hint footer, and a filled primary `Import` action button.'] }, { version: "0.2.310", date: null, notes: ["**Reduce Startup Hydration Overhead on Legacy Angular & Long Conversations (`TaskThinking`, `MessageTimestamps`)**:", '  - **Defer `TaskThinking` DOM Observer & Stop Legacy Polling Early**: Wait for `DOMContentLoaded` (`document.body`) before attaching `TaskThinking`\'s `MutationObserver` instead of scanning every `<script>`/`<style>`/`<link>` node during `readyState === "loading"`, fast-skip leaf text/SVG/code nodes before calling `matches()`/`querySelector()`, and stop the `50ms` bridge poll and `100ms` Relay submenu poll immediately once Legacy Angular UI (`input-area-v2` / `.ql-editor` without `[data-chat-island-root]`) is detected.', "  - **Avoid Per-Turn `offsetWidth` Reflows in `MessageTimestamps` Settled Guard**: Check `offsetWidth` on a single representative turn instead of every `model-response` every 2 seconds while still verifying missing live `--ggpp-ts-start` inline styles across all turns."] }, { version: "0.2.309", date: null, notes: ["**Fix Post-Send Composer Freeze After Sending Messages With Images on Legacy Angular UI (`Gemini Core`, `AutoConnectors`, `CustomInstructions`)**:", '  - **Ignore Cloned `uploader-file-preview` Inside `[data-ggpp-silent-mask]`**: `composerHasStagedAttachments()` previously called `scope.querySelector("uploader-file-preview, ...")` without filtering out `[data-ggpp-silent-mask]` clones mounted inside `input-container` during `beginSilentComposer("send")`. Even after Gemini cleared the real attachment preview, `hasResidualAttachments()` stayed stuck at `true`, stalling post-send acceptance/unmask loops for 2.4s–8s+ (and risking rollback/re-injection of the draft text).', "  - **Exclude Image Edit/Annotate Buttons in `clearComposerStagedAttachments()`**: Add `edit`, `annotate`, `draw`, `crop`, and `preview` patterns to `ATTACHMENT_EXCLUDE_ACTION_RE` so residual attachment cleanup only clicks remove/cancel buttons."] }, { version: "0.2.308", date: null, notes: ["**Preserve Multiline Line Breaks When Appending Text After Mention Chips in Legacy Angular Quill Composer (`Gemini Core`, `AutoConnectors`)**:", "  - **Emit Separate `<p>` Blocks Instead of `<br>` Inside `lastPara`**: When `setEditorElementText()` falls back to DOM insertion on Legacy Angular's `.ql-editor` after native `@Connector` chips, Quill's MutationObserver strips `<br>` elements inside non-empty `<p>` blocks, collapsing multiline messages onto a single line without spaces. Now emit separate `<p>` paragraphs for every newline boundary (preserving leading newlines and blank lines as `<p><br></p>`) while keeping single-line inline appends inside `lastPara`.", '  - **Prefer Native `ClipboardEvent("paste")` for Multiline Quill Writes**: Dispatch `text/plain` `ClipboardEvent("paste")` before `execCommand("insertText")` for multiline writes on `.ql-editor` (unless `skipPaste` is set), allowing Quill\'s native Clipboard module to convert every `\\n` directly into proper paragraph blocks.'] }, { version: "0.2.307", date: null, notes: ["**Fix Misaligned Timestamps When Angular Clears Inline Styles or Resizes Without Window Resize (`MessageTimestamps`)**:", '  - **Replace `v0.2.306` With Live Inline-Style & Layout-Drift Verification**: In `setStyleVar()`, check `el.style.getPropertyValue(prop)` before trusting `styleCache` so Angular/React re-renders that wipe `style=""` cannot leave `--ggpp-ts-start` stuck at `0px`. In `computeAnchorAlignment()` and the settled `setInterval` guard, bypass cached entries whenever a thinking block has a stale `0px` offset, a host element\'s `offsetWidth` changed (e.g. sidebar toggle without `window.resize`), or `--ggpp-ts-start` is missing from live inline styles.', "  - **Align Centered Legacy Angular `<spark-thinking-steps>`**: Check centered `<spark-thinking-steps>` / `.thinking-header` before full-width `.markdown` wrappers in `resolveModelTimestampStart()` and include `spark-thinking-steps` in `THINKING_HEADER_LABEL_ANCESTOR_SEL`."] }, { version: "0.2.305", date: null, notes: ["**Prevent Legacy Angular UI From Reverting the Selected Model After Inline Edit Submit (`TaskThinking`, `BetterModeSelect`)**:", "  - **Replace `v0.2.304` With Pre-Submit Immutable Model Snapshot (`TaskThinking`)**: Live client-side tracing showed Legacy Angular UI sends stale `field 15` (`modeCategory`) on edit-resend AND mutates `bard-mode-menu-button` back to the edited turn's original model ~200ms after clicking Update (without waiting for any server response). Capture an immutable snapshot of the composer's selected model on `pointerdown`/`click`/`Ctrl+Enter` of the inline edit submit button (before Angular's revert) and reconcile `x-goog-ext-525001261-bin` (`field 15` & `field 5`) strictly against that snapshot across `ProcessSession` and `StreamGenerate`, leaving normal sends and \"Redo with different model\" untouched.", "  - **Restore Composer Picker If Angular Reverts It Post-Edit (`BetterModeSelect`)**: Watch `bard-mode-switcher` for 2.5s after an inline edit submit on Legacy Angular UI; if Angular flips the picker away from the model the user selected before submitting, silently restore it via `pickModelAndThinkingImpl()` (cancelled immediately if the user manually clicks the picker or a pinned chip)."] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.339", date: null, notes: ['[Fixed] **Multi-Layer Durable Queue Persistence Across Browser Restarts (`BetterQueue`)**: Introduce a three-tier versioned persistence envelope (`PersistedQueueEnvelope` v2) mirroring queued messages, whole-queue/per-item loops, countdown timers, attachment manifests, and 7-day deletion tombstones across extension-owned GM storage (`ctx.data.global` / `GM_getValue` + `GM_setValue`, surviving origin eviction and site-data-on-exit policies), a synchronous Frame-0 `localStorage` mirror flushed immediately on every queue mutation as well as `visibilitychange`, `pagehide`, and `beforeunload`, and `UserscriptPP:ggpp:data` IndexedDB with a `2200ms` `onblocked` startup timeout; back up queued image/file binaries up to `512 KiB` in GM storage alongside `ggpp_better_queue_files_v1` IndexedDB (including `/app` `"new"` drafts via `"__home_new__"`), extend queue retention from `24h` to `30 days`, and replace the fixed `2500ms` boot timer with a signal-grounded `ColdBootAutoDrainGuard` so slow multi-tab browser-restart DOM hydrations never prematurely auto-drain restored queues.', '[Fixed] **Zero-Delay `Enter`-Key Queue Interception & Task/Steer Busy-State Coverage (`Gemini`, `BetterQueue`)**: Promote `BetterQueue` to `StartAt.Init` and hydrate synchronously from the Frame-0 `localStorage` mirror before registering `window`-capture `keydown`/`click` listeners and `ctx.provide("betterQueue")` with zero top-level `await` blocking startup; detect live generation across Task/Agent Stop-to-Steer button swaps (`SEL.steer`), Neon Island `ChatSessionContext` active streams (`readIslandChatSessionActivity`), Relay `conversationState === "RUNNING"`, cross-tab `live` status leases, and `contenteditable="plaintext-only"` editors; inspect `Event.composedPath()` and synthesize `@Connector` chip tokens for chips-only prompts; and release the attachment enqueue lock immediately after item insertion so follow-up `Enter` presses queue without blocking on background preview teardown.', "[Fixed] **Auto-Attach `@Connectors` on Legacy Angular Ivy `↪ Yes` `<FollowUp>` & `<Elicitation>` Replies (`Gemini`, `AutoConnectors`, `CustomInstructions`, `BetterQueue`)**: Install the network bridge at `@run-at document-start` inside `Gemini.start()` (`StartAt.Init`) before initial `batchexecute?rpcids=hNvQHb` conversation loads fire, parse `<FollowUp>` and `<ElicitationsGroup>` / `<Elicitation>` wire tags (paired with `r_<hex>` / `rc_<hex>` response IDs) across `batchexecute`, `StreamGenerate`, `processSession`, and GraphQL payloads into a persisted `sessionStorage`/`localStorage` LRU cache, and resolve Legacy Angular 18/19 production Ivy `<follow-up>` and `<elicitations>` clicks (where `__ngContext__` is a numeric LView ID without `window.ng`) back to their exact underlying `query` prompt so `AutoConnectors` and `CustomInstructions` reliably attach `@Connector` chips.", '[Fixed] **Eliminate Staged Image & File Attachments Getting Stuck in Composer on Queue (`Gemini`, `BetterQueue`)**: Check explicit `getAttribute("type") === "submit"` instead of HTML5\'s missing-attribute IDL default (`button.type === "submit"`) so Legacy Angular `<gem-icon-button class="gem-attachment-close-button"><button>` controls without a `type` attribute are reliably clicked, classify remove vs. sibling `Edit image` buttons by structural icon/class/`jslog`/`ve` tokens first and strip interpolated filenames before multi-locale label matching on Neon Island `AttachmentTray`, deduplicate nested Angular `<uploader-file-preview>` / `.file-preview-container` tiles and `150ms` duplicate file-staging events while rejecting generic `"Remove attachment"` labels as filenames, coordinate delayed post-paste preview mounts (up to `2800ms`) via an epoch-isolated staging tracker with multi-wave async clear verification, synchronize `sendItem` on in-flight post-enqueue attachment teardowns, and cancel pending `ChatDraftStore` debounced saves while purging in-memory `selectedFiles` references after async DOM teardown.'] }, { version: "0.2.338", date: null, notes: ["[Fixed] **Real-Time Cross-Tab Sidebar Conversation Status Synchronization (`ChatListStatus`, `ChatStateFavicons`, `Gemini`)**: Synchronize `live` spinners, `flag` user-action prompts, `error` indicators, `done` unread blue dots, and `idle` read states across all open Gemini tabs in real time over a dual `BroadcastChannel` + `localStorage` status bus with in-place Neon Island Relay `ClientConversation` store commits, outer `[data-base-ui-tooltip-trigger]` and StyleX unread-dot badge suppression, a `12s` user-action transition shield against lagging background polls, hidden-tab authority demotion so fresh prompts preempt stale leases, monotonic `readAt` watermarks, and a reload boot-freshness guard that preserves brand-new server statuses over older stored resting snapshots.", '[Fixed] **Suppress Premature Completion Chimes & Toasts on Subagent Wakeup Turns (`Gemini`, `ResponseNotification`, `CompleteToast`)**: Absorb hidden `<Automated subagent execution update>` turns (`WAITING_FOR_SUBAGENTS` and settled thinking-only wakeup turns) without unbinding the subagent-launching turn, scan back across the active user exchange to detect `[data-testid="subagents-status-row"]` across multi-wave wakeups, hold `awaitingSynthesis` when Neon Island mounts `ChatResponseActionBar` at `"All subagents completed"` before the final synthesis reply streams, filter internal subagent conversation streams out of `net:stream-start`, and coordinate `awaitingSynthesis` leases across tabs so background peer tabs never chime prematurely during post-subagent synthesis gaps.'] }, { version: "0.2.337", date: null, notes: ['[Improved] **Auto-Attach `@Connectors` & Custom Instructions on Quick-Confirm `↪ Yes` & Elicitation Replies (`AutoConnectors`, `CustomInstructions`, `BetterQueue`, `Gemini`)**: Extract the underlying `query` / `prompt` payload from Neon Island `FollowUpNodeView` and `ElicitationsNodeView` (`[data-testid="elicitation"]` single `↪ Yes`, binary, multiple, and compact chips) as well as Legacy Angular `<follow-up>` and `<reply-chip>` buttons across isolated-world Xray/React Fiber and Relay store states, automatically bind per-conversation `@Connector` mention chips and custom instruction presets while stashing and restoring any unsent composer draft, support queuing quick-reply clicks via `BetterQueue` while generating or on `Alt+Click`, and start `ResponseTimer` / `MessageTimestamps` cleanly without duplicate `onSend` dispatches.'] }, { version: "0.2.336", date: null, notes: ['[Fixed] **Eliminate Premature & Duplicate Subagent Completion Chimes (`Gemini`, `ResponseNotification`, `CompleteToast`)**: Exempt Neon Island subagent and thinking status rows inside `[data-model-response-turn-id]` and `<message-content>` from markdown-body exclusion, hold full-workflow completion across React `<section>` replacements, `client:`-to-server ID promotions, and `>20s` synthesis prefill gaps after `"All subagents completed"`, suppress cross-tab `notif:complete` audio relays while the active tab\'s subagent workflow is still running or awaiting synthesis, and unify deduplication keys across `gemini:reply-turn-end`, `gemini:response-end`, `gemini:workflow-complete`, and `gemini:response-elsewhere`.', '[Fixed] **Auto-Stop Settled `"Finished thinking"` Timers & Immediate Next-Turn Timer Handoff (`ResponseTimer`)**: Finalize settled `"Finished thinking"` responses as soon as their action bar mounts without leaking multi-minute live counters across idle gaps, preserve verified completion durations when superseded by follow-up or steered prompts, and immediately mount a fresh `0.0s` live timer inline on pre-response `"Thinking it through..."` indicators.'] }, { version: "0.2.335", date: null, notes: ['[Fixed] **Adapt Hover Hide Buttons to Toggle Switches & Trailing Controls (`SettingsMenuCleaner`, `BetterMentions`)**: Detect native toggle switches (`mat-slide-toggle`, `[role="switch"]`, `menuitemcheckbox`, Base UI `[data-checked]`), keyboard shortcut hints, and submenu chevrons across Legacy Angular and Neon Island menus, dynamically offset `.ggpp-smc-hide-btn` to the left of trailing controls while widening compact Settings popups (`min-width: 272px`), strip switch noise from row label extraction, and ensure light/dark theme hover contrast.', '[Fixed] **Align "Edit Queued Message" & Prompt Editor Typography with Native Gemini Composer (`UI`, `BetterQueue`, `CustomInstructions`)**: Upgrade multiline prompt editors from `13px` monospace to Gemini\'s native `17px / 24px` `"Google Sans Flex"` proportional typography with live computed-style synchronization (excluding inline `@mention` chips), auto-fitted height, and IME composition protection.'] }, { version: "0.2.334", date: null, notes: ["[Improved] **Structured Release Notes & Single-Level Hairline Dividers (`Updates`, `Update UI`)**: Organize changelog entries into clean editorial rows separated by single-level hairline dividers, pairing a sticky underline category tab bar with eyebrow metadata, full-width headlines, and accent-bordered detail lists.", "  - **Underline Category Tab Bar & Single-Plane Item Dividers**: Replace nested card boxes and stacked section borders with an underline tab bar anchored by one header hairline and subtle row dividers between items.", "  - **Three-Tier Item Anatomy**: Separate each note into an eyebrow row (semantic badge + module scopes), a full-width outcome headline, and calm summary prose with left-accented sub-points.", "[Fixed] **Aligned Two-Column Update Toast & Official Brand Sparkle Mark (`Notify`, `Update UI`)**: Replace the neon-green status dot with GG++'s gradient sparkle icon, align toast preview rows on a uniform two-column badge-and-headline grid above a crisp footer divider, and re-emit unmounted first-frame notifications across post-paint frames.", "[Fixed] **Slim Theme-Matched Scrollbar Inside Shadow-DOM Modals (`Modal`, `Styles`)**: Propagate the active light/dark `color-scheme` into `<uspp-ggpp-root>` and render a `3px` translucent pill scrollbar thumb over a transparent track so dark modals never fall back to a thick light-grey native scrollbar."] }, { version: "0.2.331", date: null, notes: ["[New] **Categorized In-App Changelog & Interactive Category Filter (`Updates`, `Settings`)**: Group release notes into industry-standard semantic categories (`New`, `Improved`, `Perf`, `Fixed`, `Removed`, aligned with Keep a Changelog and modern in-app What's New UIs) with high-contrast WCAG-compliant color badges, an interactive category filter bar (`All` / `New` / `Improved` / `Perf` / `Fixed`), and a clickable `GG++ <version>` footer button in the GG++ Settings sidebar to open the changelog anytime.", "[Improved] **Semantic Category Pills in Post-Update Toasts & Structured Sub-Bullet Hierarchy (`Update UI`, `Build`)**: Lead every post-update notification bullet with its localized semantic category pill (`New` / `Improved` / `Perf` / `Fixed`), upgrade the `CHANGELOG.md` build parser to support Keep a Changelog `### Added` / `### Improved` / `### Performance` / `### Fixed` / `### Removed` sections alongside nested sub-bullets (eliminating flattened bodyless headings with trailing colons), and localize all changelog labels across English, Simplified Chinese, and Traditional Chinese."] }, { version: "0.2.330", date: null, notes: ['[Fixed] **Prioritize GM-Backed `Settings.plugins.Settings` State Over Shared Page `localStorage` (`patch-update-ui.mjs`)**: Persist `updateToastShown` and `updateToastFrom` inside authoritative userscript-manager GM storage (`Settings.plugins.Settings`) so cross-world or shared page `localStorage["ggpp:updateToastShown"]` entries can never suppress the post-update changelog toast when Violentmonkey upgrades `lastVersion -> VERSION`.', "[Fixed] **Normalize Rollback Version Watermarks & Gate Mount Acknowledgement on Sustained Foreground Visibility (`patch-update-ui.mjs`)**: Clamp `updateToastShown` down to `VERSION` on downgrades/rollbacks so subsequent upgrades never get swallowed by a stale higher version token, re-verify `<uspp-ggpp-root>` attachment across SPA hydration swaps, and commit `markUpdateToastShown` only after sustained foreground DOM visibility (`600ms`) or explicit user click/dismissal so sub-second `/ -> /app` redirects and rapid reloads never consume the update notification prematurely."] }, { version: "0.2.329", date: null, notes: ["[Fixed] **Seed Fresh Baseline Catalogs with Sentinel Epoch & Self-Heal Bulk-Seeded `firstSeen` Records (`Settings`, `recentSort.ts`)**: Fix `Settings` stamping every pre-existing plugin with `Date.now()` when `firstSeen` was initially empty (which previously caused `fresh` to flip to `false` on the very next page load and display `New` badges in the bottom-right corner of all 60+ baseline plugin cards for 48 hours); seed initial-install catalogs with `BASELINE_SEEN_SENTINEL` (`1`), automatically self-heal existing bulk-seeded initial cohorts (`>= 50%` and `>= 10` plugins sharing the earliest `5s` seed window) back to `1`, and preserve real `firstSeen` timestamps strictly for individual plugins added in later updates."] }, { version: "0.2.328", date: null, notes: ['[Fixed] **Restore Original Accent-Blue Countdown Progress Bar on Update & `SUCCESS` Toasts (`Userscript++ UI Patch`)**: Remove the `.uspp-notify[data-type="SUCCESS"]` green `--uspp-notify-accent` override introduced in `v0.2.325` and restore the default `.7` progress bar opacity so `GG++ updated` and `SUCCESS`/`INFO` notifications render the original accent-blue countdown bar (`var(--uspp-accent)`, `#8ab4f8` in dark mode and `#1a73e8` in light mode, matching `View details ->`) while retaining semantic red and amber countdown bars strictly for `ERROR` and `WARNING` notifications.'] }, { version: "0.2.327", date: null, notes: ['[Fixed] **Snap Padded Action, Attachment & Consent Cards Back to Outer Column Edge (`MessageTimestamps`, `anchor.ts`)**: Expand `snapToLeadingHeaderControl()` to walk up padded block card and top-level Markdown block containers (`.action-card`, `.attachment-container`, `.md-has-block-component`, `[data-test-id="generic-action-card"]`, `[data-testid="vega-consent-bubble"]`, `[data-vega-card-slot]`, `[data-testid="tool-consent-tombstone"]`, `tool-confirmation`, `mcp-tool-confirmation`, `extension-confirmation`, `mat-card`, `details`, `figure`, and padded `:is(.markdown, .markdown-main-panel) > *` blocks while skipping unpadded full-width centering shells), preventing a card\'s internal `20px` padding from shifting `--ggpp-ts-start` to `184px` instead of `164px` (or `20px` instead of `0px` on Neon Island) when `<spark-thinking-steps>` has not mounted yet or on card-first replies without thinking headers.', '[Fixed] **Eliminate `button[aria-expanded]` Anchor-Cache Key Collision & Self-Heal Late Thinking-Header Mounts (`MessageTimestamps`)**: Scope `THOUGHT_TOGGLE_SEL` strictly to thinking and subagent header toggles instead of unscoped `button[aria-expanded]` / `[role="button"][aria-expanded]` controls (which previously matched disclosure/menu buttons inside `.action-card` or `message-actions` before `<spark-thinking-steps>` mounted and collided with `<div class="thinking-header" aria-expanded="false">` afterward, freezing stale `anchorCache` entries permanently), include `hasThinkingContainer`, inner `.ggpp-response-timer` presence, and first-child Markdown block presence in `stateKey`, watch `spark-thinking-steps .thinking-header` directly, and check `stateKey` + element width drift across all turns in the periodic alignment check.', '[Fixed] **Exclude Visually-Hidden Screen-Reader Labels from `@connector` Badge Injection & User Timestamp Bounds (`ConnectorIcons`, `MessageTimestamps`)**: Add `.cdk-visually-hidden`, `.sr-only`, `.visually-hidden`, `[class*="screen-reader" i]`, and `.ggpp-ci-sr` to `UNSAFE_ANCESTOR_SELECTOR` in `ConnectorIcons` so `<h5 class="cdk-visually-hidden screen-reader-user-query-label">` never receives `inline-flex` `.ggpp-ci-badge` nodes that overflow narrow single-word user bubbles (e.g. single-word replies), and filter visually-hidden / `<=2x2` screen-reader nodes out of `user-query` `mediaNodes` bounds in `MessageTimestamps` so `--ggpp-ts-end` stays aligned at `12px` instead of drifting to `0px`.'] }, { version: "0.2.326", date: null, notes: ["[Fixed] **Recover Historical Angular Conversation Timestamps, Prevent Outlier Neighbor Wiping & Align Model Timestamps on Frame 0 Without `visibility: hidden` (`MessageTimestamps`, `ResponseModel`)**:", "  - **Hydrate Authoritative `batchexecute` (`hNvQHb`) `turn[4]` Server Timestamps**: Extract Google's `[seconds, nanos]` server turn timestamps (`turn[4]`) inside `parseConversationModelsPayload()` (`parseModelInfo.ts`) for both `r_<hex>` turn IDs and `rc_<hex>` candidate IDs, persist them in the model metadata cache, and consult them in `MessageTimestamps` `relabel()` whenever React Fiber metadata is absent (Angular `BardChatUi`)—automatically recovering timestamps for turns sent on other devices or during prior startup failures and self-healing cross-day text-hash fallback collisions (`>90s` drift).", "  - **Block Out-of-Order Future Outliers in `neighborVerifiedTimestamps()`**: Ignore contradictory `nextT < prevT - 60_000` future outliers when validating earlier stored timestamps so a single unverified fallback collision further down a conversation can never cascade backward and wipe valid earlier turn timestamps.", '  - **Frame-0 Centered Column Alignment Without `visibility: hidden` CSS**: Roll back `v0.2.325`\'s `visibility: hidden` / `[data-ggpp-ts-ready="1"]` CSS rule so offscreen `content-visibility: auto` and historical turns can never be hidden, write `--ggpp-ts-start` inline CSS variables strictly before `data-ggpp-ts`, and pre-seed `--ggpp-ts-start` on unlaid-out Frame-0 `<model-response>` hosts from either `lastAlignedColumn` or the paired `<user-query>` centered column offset (`uBox.left - box.left`).', "[Fixed] **Eliminate Ghost Queued Messages Across Page Reloads, Async Attachment Writes & Multi-Tab Sync (`BetterQueue`)**:", "  - **Serialize IndexedDB Attachment Persistence with Synchronous Deletion Tombstones**: Serialize all `ggpp_better_queue_files_v1` IndexedDB operations in `fileStore.ts` through a FIFO operation queue (`enqueueOp`) with synchronous `markQueueAttachmentIdsDeleted()` tombstones and `clearGeneration` invalidation so in-flight `File.arrayBuffer()` / `put()` tasks abort cleanly if an item is sent, removed (`×`), or cleared (`Clear queue`) before the write commits.", "  - **Persist Authoritative `queueAttachmentIds` Manifest & Canonicalize Conversation Keys**: Canonicalize `c_<id>` / `<id>` queue keys across `sanitizeQueues()`, `list()`, `setList()`, and `persistQueuesNow()`, persist an authoritative `queueAttachmentIds` manifest in `ctx.data` to purge orphan IndexedDB attachment records on cold reload and prevent cross-tab `data:changed` listeners from resurrecting deleted or sent attachment items, advance the queue immediately upon `started === true` in `sendItem()`, and reconcile interrupted mid-send reloads via an in-flight send journal (`UserscriptPP:ggpp:betterQueue:inflight_v1`)."] }, { version: "0.2.325", date: null, notes: ["**Eliminate Startup `ReferenceError` Crashes & Enforce Repository-Wide Undeclared/TDZ Identifier Checks (`Gemini Core`, `ChatListStatus`, `ChatStateFavicons`, `ResponseMenuCleaner`, `BetterQueue`, `CustomInstructions`)**:", "  - **Fix `turnRestartedAt` Startup `ReferenceError` & Hoist `Gemini Core` State Bindings**: Replace the undeclared `turnRestartedAt` identifier introduced in `v0.2.324` (`computeGeneratingState()` / `checkGenerating()`) with `lastTurnRestartAt`, update `isGeneratingState()` so `genStateDirty` and `cachedGenAt` are committed only after `computeGeneratingState()` succeeds, hoist `sentAt`, `lastSentConvId`, `lastTurnRestartAt`, `pendingInlineEditCandidate`, `lastInteractedModelEl`, `emitTurnRestartHook`, and `away` to the top of `gemini.start(ctx)`, and convert `responseId` and `findConversationRow` to hoisted function declarations so `ChatListStatus`, `ChatStateFavicons`, `MessageTimestamps`, and `AutoConnectors` never hit an undeclared identifier or Temporal Dead Zone (`TDZ`) crash.", "  - **Eliminate Three Latent Runtime `ReferenceError` Paths Discovered by Full `tsc` Audit**: Replace undeclared `findMoreButton(bar)` calls in `ResponseMenuCleaner` (`syncInlineBar` / `syncInlineButtons`) with `findBarMoreTrigger(bar)`, replace undeclared `normalizeText()` in `BetterQueue` chip-drain verification with `normEditorText()`, and import `isVisible` in `CustomInstructions` for `document.body` `Enter` modal checks.", "  - **Add Automated TypeScript `TS2304`/`TS2552`/`TS2448`/`TS2454` & Live `gemini.start()` Test Gates**: Add a programmatic TypeScript compiler test gate verifying zero undeclared identifiers and zero block-scoped TDZ accesses across all runtime source files alongside a direct `gemini.start(ctx)` + `isGenerating()` / `isReplyStreaming()` / `isAwaitingSubagentSynthesis()` execution test.", "**Fix `AutoConnectors` & `CustomInstructions` Dropping on Send Clicks & `Cmd+Enter` Dead Zones (`AutoConnectors`, `CustomInstructions`, `Gemini Core`)**:", "  - **Eliminate `Cmd+Enter` / `Ctrl+Enter` No-Op Swallowing & Premature Send-Click Focus Theft**: Remove the duplicate `!preSendRewriteNeeded` block inside `Gemini Core`'s `document`-capture `Cmd+Enter` live-steer/submit fallback (which runs strictly after `window`-capture rewrite plugins and previously swallowed un-intercepted `Cmd+Enter` presses), guard `Gemini Core`'s `document`-capture Send-button `click` and bare-`Enter` handlers with `isPreSendRewritePending()` so `onSend()` and `scheduleBlurWhenComposerClears()` never fire prematurely while `AutoConnectors` / `CustomInstructions` are binding `@connector` chips, forward `{ altKey, ctrlKey, metaKey }` in `suppressSpeculativeSendPointer` so `Cmd/Ctrl+Click` blocks speculative pre-send before rewrite, and unlock `inFlight` immediately after send settlement (or new user keystrokes) so rapid back-to-back submissions never bypass connector injection.", "**Harmonize Semantic Countdown Progress Bar Colors on Error, Warning & Success Toasts (`Userscript++ UI Patch`)**:", "  - **Match Toast Countdown Bar & Hover Border to Semantic Status Tokens**: Add light/dark MD3 semantic tokens (`--uspp-fg-warning` and `--uspp-fg-success`) and drive `.uspp-notify-progress` and semantic icon/hover-border rules via `--uspp-notify-accent` so `ERROR` notifications render a cohesive danger-red countdown bar (`var(--uspp-fg-danger)` at `.85` opacity) instead of clashing accent blue, while `WARNING`/`WARN` and `SUCCESS` toasts use amber and green respectively."] }, { version: "0.2.324", date: null, notes: ["**Fix False Active Generation State & Runaway Response Timer on Completed Multi-Agent Conversations (`Gemini Core`, `ChatListStatus`, `ResponseTimer`)**:", '  - **Ignore Completed Legacy Angular `<spark-thinking-steps>` History Drawers**: Exclude `.step-row.is-history`, `.thinking-collapsible.collapsed`, `[inert]`, and `<spark-thinking-steps>` blocks whose `.thinking-header` is marked `.done` inside `hasRunningSubagents()` and `hasActiveThinkingOrToolCall()`, preventing past thinking step labels such as `"Running tasks in parallel"` on an earlier subagent turn from latching completed conversations in `isGenerating() === true` and `ChatListStatus` `Replying…` spinner state.', "  - **Gate Sidebar Row Spinner Signals on Finalized Active Transcripts**: Require `!tailRespFinalized` before letting a lagging native sidebar row spinner drive `rawActive`, `syncSubagentWorkflowState()`, `isAwaitingSubagentSynthesis()`, or foreground `ChatListStatus.getResolvedStatus()`, and automatically purge stale `ggpp:gemini:active-starts:v1` entries when an idle foreground transcript's latest reply is already finalized.", "  - **Prevent Runaway `ResponseTimer` Badges on Settled Historical Replies**: Mark `.thinking-header.done` placement anchors as `isThinking: false` in `findThinkingAnchor()`, reject finalized and `>6h`-old historical replies in `pickLiveTargetResponse()` / `startTimer()` / `tick()` (`isSettledHistoricalResponse`) instead of falling back to `Date.now()`, and self-heal stale `ggpp:rt:conv-state:v1` running entries without overwriting historical timestamps or durations."] }, { version: "0.2.323", date: null, notes: ["**Eliminate Blink `:has()` Subtree Style-Invalidation Cascade & Restore Native DOM Text Setters (#3) (`ThinkingPanel`, `ChatListStatus`, `BetterSidebar`, `NoStarters`, `HideAgentEntry`, `Cleaner`, `BetterNavigator`, `CompleteToast`, `Oneko`, `StreamerMode`, `Starry`, `Settings`, `NoDictation`, `ResponseMenuCleaner`, `SettingsMenuCleaner`, `NoShareLink`, `NoSidebarIdentity`, `BetterComposer`, `BetterModeSelect`, `SlimScrollbar`, `WiderChat`, `MessageStars`, `BetterMentions`, `ChatBar`, `CleanTabTitle`, `ConnectorIcons`, `Gemini Core`)**:", '  - **Replace All Broad Descendant & Root `:has()` Selectors**: Eliminate every `body:has(...)` / `html:has(...)` rule and every `:has(...)` selector followed by a universal, bare-tag, or attribute-only terminal subject (which forced Blink\'s shared `RuleInvalidationData` `:has()` set to mark ~95–97% of the page `whole_subtree_invalid` on every DOM insertion and `aria-expanded` toggle), replacing them with targeted JS-synced state attributes and body classes (`[data-ggpp-tp-expanded="1"]` / `[data-ggpp-tp-collapsed="1"]`, `[data-ggpp-cls-slot="1"]` / `[data-ggpp-cls-direct="1"]` / `[data-ggpp-cls-has-menu="1"]` / `[data-ggpp-cls-row-menu-open="1"]` / `[data-ggpp-cls-has-btn="1"]`, `[data-ggpp-zero-state="1"]`, `body.ggpp-overlay-open`, `body.ggpp-snackbar-open`, and `.ggpp-bm-has-default`).', "  - **Eliminate Bare-Tag `:has()` Wrapper Rules**: Replace all remaining bare `div`/`span`/`li`/`p` `:has()` host rules across `BetterSidebar`, `Cleaner`, `NoDictation`, `ResponseMenuCleaner`, `SettingsMenuCleaner`, `NoShareLink`, `NoSidebarIdentity`, `BetterComposer`, `BetterModeSelect`, `SlimScrollbar`, `WiderChat`, and `Settings` (`settings.css`) with direct wrapper attributes/classes, cutting live DOM insertion + style-recalc latency on `gemini.google.com` by ~10x (`13.2 ms -> 1.3 ms` per insertion; `147.1 ms -> 14.5 ms` across 60 streaming token + timer updates) and adding an automated static CSS `:has()` invalidation guard to `perfOptimizations.test.ts`.", "  - **Scope `CleanTabTitle` Descriptors Strictly to `<title>` Instances & Optimize `ConnectorIcons` Card Scans**: Stop wrapping global `Node.prototype.textContent` and `CharacterData.prototype.data` on prototypes in `CleanTabTitle`—preserving native Blink/V8 C++ DOM text setters across Lexical typing, streaming Markdown tokens, and 10 Hz `ResponseTimer` ticks while keeping synchronous own-property descriptors on `<title>` and its single `Text` child—and replace the $O(N^2)$ nested row scan in `ConnectorIcons` `syncCardInnerToolIcons()` with a single $O(N)$ reverse-order pass."] }, { version: "0.2.322", date: null, notes: ["**Eliminate Background-Tab Title Suffix Flickering (`CleanTabTitle`)**:", "  - Intercept `Document.prototype.title`, `HTMLTitleElement.prototype.text`, `Node.prototype.textContent` (`<title>`), and `CharacterData.prototype.data` (`<title>` text node) synchronously in MAIN world (`unsafeWindow` / `wrappedJSObject` + `exportFunction`) and mutate single `Text` child `.data` in-place so repeated background-tab RxJS `Title.setTitle` and React 19 `<title>` updates are absorbed with zero intermediate `- Google Gemini` IPC title updates and zero React `Text` fiber destruction.", "**Render Message Timestamps & Response Timers Simultaneously & Eliminate Multi-Step Drift (`MessageTimestamps`, `ResponseTimer`, `Gemini Core`)**:", "  - Emit synchronous `ggpp:timer-before-place` before mounting or restoring `.ggpp-response-timer` badges (deferring cold-loaded completed badges briefly while `MessageTimestamps` IndexedDB hydration is still pending and refusing `Date.now()` synthesis on historical `server-e2e` turns), switch live watcher/send/route relabels from 60ms/120ms timers to 0ms macrotask/synchronous `relabel()` passes, mirror recent timestamps to `localStorage` (`400` entries) alongside `sessionStorage` (`600` entries) for `0ms` new-tab cold hydration, and raise `15m`/`30m` live auto-stamp cutoffs to `6 hours` (`MAX_RESPONSE_DURATION_MS`) so `1h+` multi-subagent replies never display a timer pill before their timestamp.", "  - Eliminate multi-step MCP/subagent timestamp-vs-timer split-brain (`00:17` timestamp vs `10m 0s` active thinking timer at `00:33`) by rejecting shared parent `TurnContext.timestampMs` on `subIndex > 0` continuation replies in `MessageTimestamps` `relabel()` Loop 1, unlatching `ResponseTimer` `postThinking` / `postThinkingFloorByConv` and restoring `turnStartAt` whenever active `Thinking it through...` resumes without an official duration header, extending unfinalized same-turn unsettled resume windows beyond `10m` (`600_000ms`) up to `MAX_RUNNING_AGE_MS`, and tightening bidirectional `ggpp:response-start-sync` alignment to `2s`.", "**Ensure `Cmd+Enter` / `Ctrl+Enter` Sends or Live-Steers Immediately Instead of Queueing (`BetterQueue`, `AutoConnectors`, `CustomInstructions`, `Gemini Core`)**:", "  - Exclude `ctrlKey` / `metaKey` submissions from `BetterQueue` interception (`shouldInterceptSubmit`, `keydown`, and `Cmd/Ctrl+Click`), forward modifier flags across `AutoConnectors`, `CustomInstructions`, and `Gemini Core`, and fix the unguarded `editorText()` `ReferenceError` (`extractEditorText(editor())`) inside `Gemini Core`'s `Enter` / `Cmd+Enter` bridge so bare `Enter` during generation continues queueing into `BetterQueue` while `Cmd+Enter` / `Ctrl+Enter` immediately sends or Live-Steers with `@Connector` chips and custom instructions attached (or preserves the composer draft intact when Send/Steer is disabled)."] }, { version: "0.2.321", date: null, notes: ["**New Plugin — `CleanTabTitle` (`CleanTabTitle`)**:", "  - Automatically strip the trailing `- Google Gemini` / `- Gemini` branding suffix from browser tab titles (`document.title`) across navigation and React `<title>` replacements while preserving internal hyphens and falling back safely on untitled `/app` home tabs.", "**Fix Missing Update Changelog Toast & Background-Tab Consumption (`Update UI`, `Settings`)**:", '  - Defer update changelog toast checks until a Gemini tab is actively visible (`document.visibilityState !== "hidden"`), pass `{ interactive: true }` to `ensureRoot()` so the notification host mounts reliably, pause auto-close timers while tabs are hidden, and commit `ggpp:updateToastShown` only after the toast card physically mounts in the DOM (with cross-reload baseline recovery via `ggpp:updateToastFrom`).', "**Fix `Cmd+Enter` / `Ctrl+Enter` Draft Swallowing, Mid-Generation Queueing & `@Connector` Chip Binding (`AutoConnectors`, `BetterQueue`, `CustomInstructions`, `Gemini Core`, `InputHistory`, `ResponseTimer`)**:", "  - Route `Cmd+Enter` and `Ctrl+Enter` consistently through `BetterQueue` during active generation, prevent `hasSendBeenAccepted()` from self-triggering when rollback clears unsent editor text in `AutoConnectors` and `CustomInstructions` (restoring the user's original draft intact on send timeouts), type punctuation-free leading tokens first when filtering `#at-mentions-v2-panel` for multi-word MCP connectors such as `Ego (Lite) Mcp`, and honor `paused` and `c_<id>` key normalization across conversation lookups.", "**Restore `MessageTimestamps` & Refresh Timestamps + `ResponseTimer` on Inline Prompt Edits & Model Redo (`Gemini Core`, `MessageTimestamps`, `ResponseTimer`, `ResponseModel`)**:", "  - Eliminate the `v0.2.320` Temporal Dead Zone startup crash in `checkGenerating()` on pre-rendered conversation tabs by hoisting turn-restart state declarations above initial generation probes, and emit unified `gemini:turn-restart` events across inline prompt `Edit -> Update` and model `Redo` / `Regenerate` actions so edited user prompts, regenerated replies, and `ResponseTimer` restart cleanly from `0.0s`.", "**Fix MCP Share-Info Confirmation Card Connector Icons (`ConnectorIcons`)**:", "  - Recognize Gemini's share-info / sensitive-action MCP consent prompts (`Allow Gemini to share...`) and two-button `Allow` / `Don't allow` cards across long command payloads (`<= 32 KB`), prepend the resolved connector icon to the card header, and replace generic inner tool-row plug icons with the card's resolved connector icon."] }, { version: "0.2.319", date: null, notes: ["**Align Tooltip Placement & Surface Geometry With Native Gemini Action Bars Across Legacy Angular & Neon Island (`UI`, `MessageStars`, `ResponseModel`, `CompleteToast`, `RecentTopics`)**:", '  - Switch all model reply and user turn action-bar controls—`.ggpp-star-btn`, `.ggpp-fallback-like-btn`, `.ggpp-fallback-dislike-btn`, `.ggpp-fallback-copy-btn`, and the `.ggpp-reply-model` pill—from `"above"` to `"below"` tooltip placement (`8px` gap with automatic viewport bottom-edge flip to `"above"`), eliminating reply-text collisions and matching adjacent native `Good response`, `Bad response`, `Copy`, `Copy prompt`, and `Edit prompt` buttons 1-to-1.', '  - Upgrade `resolvePreferredPlacement()` to inherit explicit `mattooltipposition` / `data-mat-tooltip-position` / `data-side` from sibling native buttons and auto-resolve `"below"` across model response action bars (`message-actions`, `.response-container-footer`, `.actions-container-v2`, `.buttons-container-v2`, `.response-actions`, `[data-testid="chat-response-action-bar"]`, `.ggpp-fallback-action-bar`), user turn action bars (`user-query .luminous-actions-container`, `user-query .query-content-actions`, `[data-testid="user-turn-actions"]`), top sidenav headers, and top-right completion toast stacks (`.ggpp-ct-stack`).', "  - Align `#ggpp-layer .ggpp-mat-tooltip` surface metrics with Gemini's live `.mdc-tooltip__surface` specification (`padding: 8px 16px`, `border-radius: 12px`, `13px/17px` typography, `min-height: 24px`, `box-shadow: none`).", '  - Clear stale `data-ggpp-tooltip-pos` attributes when `ui.tooltip(el, text)` is called without an explicit placement, live-refresh active tooltips on in-place `ui.tooltip()` updates, dismiss open tooltips on window `resize`, migrate `RecentTopics` status badges from slow OS `title` attributes to instant `data-ggpp-tooltip`, place `CompleteToast`\'s `.ggpp-ct-mode-chip` tooltip `"below"` so it never covers top-right header controls, and unify Legacy Angular `top-bar-actions` `.ggpp-stars-wrap .ggpp-star-btn` to `36px × 36px` with `8px`-gap / `0px`-reset `.ggpp-stars-list` popover positioning.'] }, { version: "0.2.318", date: null, notes: ["**Restore Missing Response Action Bars Across Legacy Angular LR26 & Multi-Turn Streaming (`ResponseModel`, `MessageStars`, `ResponseMenuCleaner`)**:", "  - Scope Legacy Angular `<model-response>` generation gating strictly to the latest active transcript reply (`!hasFollowingTranscriptTurn && !isLatestTranscriptMessage`) so historical turns whose native `<message-actions>` were unmounted by Gemini's LR26 `.enable-lr26-response-chrome-updates` / `.message-actions-hover-boundary` never lose their `.ggpp-fallback-action-bar` while a subsequent reply or subagent is generating.", "  - Mount `.ggpp-fallback-action-bar` directly inside `.response-container-footer` on Legacy Angular `<model-response>` (matching native `<message-actions>` geometry 1-to-1), require `>= 1` visible native action button before letting an empty `<message-actions>` shell suppress `.ggpp-fallback-action-bar`, expand `RICH_REPLY_CONTENT_SEL` to cover thinking-only, subagent-status, consent-card, `<inline-preview>`, and error turns, resolve multi-response `.conversation-container` action-bar ownership via `compareDocumentPosition`, and stop propagating `legacyConfirmedEmptySig` across unrelated sibling overflow menus.", "**Fix Intermittent `AutoConnectors` Failures Across `CustomInstructions`, `BetterQueue`, `BetterMentions` & Cold Popups (`AutoConnectors`, `CustomInstructions`, `BetterQueue`)**:", "  - Compose `AutoConnectors` missing `@Connector` chip binding directly inside `CustomInstructions` and `BetterQueue` (`bindLexicalConnectors` + `ggppAcSending` guard) so active preset rewrites and queued sends never drop `@Connector` chips regardless of capture-listener order.", '  - Skip hidden `BetterMentions` native rows (`hidden` / `data-ggpp-bm-hidden="1"` / `.ggpp-bm-hidden`) in `findMentionItemForConnector()` so pinned `.ggpp-bm-proxy-row` items click cleanly, prevent `boundViaLegacyText` false positives on Neon Island Lexical when typed filter text did not convert into a `[data-at-mention-chip]` node, extend cold `@` popup/search waits (`1500ms` / `900ms`), ignore unrelated generic `[role="menu"]` overlays on `Enter` unless `@` is active in the draft, use `isCurrentTurnGenerating()` to avoid dropping `Enter` during post-reply settle timers, and preserve in-flight sends plus `assigned.new` across `/app -> /app/<id>` route promotion.', "**Align Fallback Action Bars & Fallback Response Timer Rows Flush-Left With Centered Conversation Columns (`ResponseModel`, `ResponseTimer`)**:", "  - Stretch `.ggpp-fallback-action-bar` (`width: 100%; align-self: stretch; justify-content: flex-start`) so external sibling fallback bars mounted after subagent or rich-content turns (`All subagents completed`) never shrink-center ~200–300px to the right in Neon Island flex columns, and compute idempotent `--ggpp-fb-start` / `--ggpp-fb-optical` column offsets (with RTL guard) so the first visible button glyph aligns flush-left with the centered reply column.", "  - Stretch `.ggpp-timer-fallback-row` (`width: 100%; align-self: stretch; justify-content: flex-start; padding-inline-start: var(--ggpp-rt-slot-start, var(--ggpp-ts-start, 0px))`) and batch rAF geometric fallback column offsets on resize and `WiderChat` layout updates.", "**Eliminate `+36px` Timestamp Indent on `Finished thinking` Headers, Subagent Rows & Code/Table-First Replies (`MessageTimestamps`)**:", '  - Preserve visible `<span aria-hidden="true">Finished thinking</span>` labels inside Neon Island `structured-thinking-card(-toggle)`, `chat-turn-thinking`, `subagents-status-row`, and `spark-acknowledgement-row` headers while rejecting `height: 0; overflow: hidden` collapsed step lists up to 10 ancestor levels deep so anchor measurement never skips into `+36px` indented step items.', "  - Snap pure-StyleX `thinking-dots-animation` / `[data-thinking-variant]` / `[data-snowflake-stage]` spinners, `subagents-status-row` leading checkmarks, and first-child `code-block` / `table` containers back to the outer column edge, clamp indented text starts within `<= 64px` of a visible centered thinking header container, invalidate `anchorCache` when leading thinking dots unmount after subagent runs, and self-heal cleared user `--ggpp-ts-end` / `--ggpp-ts-top` properties.", "**Widen Sub-Components Uniformly & Broadcast Live Layout Reflows (`WiderChat`, `BetterNavigator`, `CustomGreeting`)**:", "  - Expand `WiderChat` CSS and read/write-batched ancestor widening across thinking cards (`spark-thinking-steps`, `structured-thinking-card`), subagent status rows, native and fallback action bars, disclaimers, and all Neon Island / Legacy Angular MCP confirmation cards (including turn-level siblings), emit `widerChat:layout` on widen/settings/cleanup so `MessageTimestamps`, `ResponseModel`, `ResponseTimer`, and `BetterNavigator` realign immediately, and inherit native `textAlign` plus `width: 100%` on `CustomGreeting`."] }, { version: "0.2.317", date: null, notes: ["**Cut Startup & Conversation Style-Recalculation Lag Across Gemini Web (`ThinkingPanel`, `Settings`, `NoStarters`, `ChatListStatus`, `ChatBar`, `Cleaner`, `NoSidebarIdentity`, `CustomSidebarIdentity`, `PreferTask`, `CompactRightSidebar`, `CustomGreeting`, `ConnectorIcons`, `Gemini Core`)**:", '  - **Eliminate High-Cost `:has(...)` & Substring Universal CSS Rules**: Strip `[class*="..." i]` pseudo-element rules and nested `:has(...)` expansions from `ThinkingPanel`, lazy-load the 481-line `settings.css` modal stylesheet on first open while booting with a lightweight `:has()`-free sidenav launcher sheet, replace `body:has(.ggpp-cls-native-menu)` and `form > div:has(.ggpp-chatbar:not(:empty))` with direct class/attribute toggles (`body.ggpp-cls-menu-open`, `[data-ggpp-has-chatbar="1"]`), replace `:has()` sidebar footer selectors in `NoSidebarIdentity` and `CustomSidebarIdentity` (skipping `CustomSidebarIdentity` entirely at default settings), and scope `NoStarters` (`media="not all"` outside zero-state) and `Cleaner` promo rules.', '  - **Remove Hot-Path Reflows & Redundant Watcher Queries**: Batch `gemini.watch` scans by unique selector while gating `:has()` user-turn probes behind `:has()`-free fast checks, add a direct `[jslog^="370080;"]` fast path and avoid `.innerText` reflows on icon buttons in `PreferTask`, pre-filter DOM signals before `getBoundingClientRect()` in `CompactRightSidebar`, and cache `CustomGreeting` computed typography.', "**Fix Text-Only Queue Persistence Across Reloads & Prevent Sudden Queue Panel Disappearance (`BetterQueue`, `BetterNavigator`, `Gemini Core`, `DOM`)**:", "  - **Immediate Queue Persistence & Cold-Reload Guard**: Add `.flush()` / `.pending()` to `debounce()`, persist queue updates synchronously on `setList` and `new -> <id>` conversation adoption, flush pending queue writes on `pagehide` / `beforeunload` / cleanup, and guard cold-restored text-only items against premature auto-send draining during initial page-load hydration.", '  - **Stop Offscreen or In-Stream Inline Previews From Hiding `.ggpp-q`**: Require positive dimensions and active viewport intersection in `chipLooksOpenFromDom()` so scrolled-off historical `<inline-preview>` / `<immersive-entry-chip>` cards never lock `body.ggpp-immersive-open` on, re-sync immersive state on scroll in `BetterNavigator`, keep `.ggpp-q` visible whenever the chat composer is uncovered (`[data-ggpp-composer-clear="1"]`), and self-heal `visibility: hidden` composer transitions in `BetterQueue`.', "**Clear Staged Image Previews Cleanly After `Enter` Submit on Neon Island & Legacy Angular UI (`Gemini Core`, `AutoConnectors`, `CustomInstructions`)**:", '  - Prioritize explicit remove labels and `<mat-icon>` `fonticon` / `data-mat-icon-name` (`close` / `cancel`) before add/upload/attach/preview exclusions so buttons like `"Remove attachment"`, `"Cancel upload"`, localized CJK remove-attachment labels, and icon-only `<uploader-file-preview>` / `.attachment-preview-wrapper` close controls are never skipped, clear residual staged attachments after `1650ms` even when the composer retains focus (`postSendUserReengaged`), and tolerate `new -> <id>` route promotion across post-send attachment cleanup timers.', "**Render Connector Icons on Legacy Angular UI MCP Confirmation Cards (`ConnectorIcons`)**:", '  - Upgrade `collectConfirmationCards()` ancestor resolution from inner prompt/button wrappers to the outer card container holding the connector header (e.g. `Tabbit MCP`), expand explicit consent-card and `[role="button"]` selectors plus `MutationObserver` fast-peeks, tolerate decorative inline wrapper children and hidden `0x0` placeholder images in `findConfirmationCardTitleTarget()`, and retry once when Angular binds the card header title one tick after action buttons.', "**Align Model `MessageTimestamps` With Centered Thinking Headers Without Top-Left Drift (`MessageTimestamps`)**:", '  - Filter StyleX and Angular visually-hidden screen-reader ancestor wrappers (`clip: rect(0,0,0,0)`, `clip-path: inset(50%)`, `<= 2px` `overflow: hidden`, `[class*="screen-reader" i]`) in `resolveFirstVisibleTextStart()`, expand centered thinking-column anchors across `structured-thinking-card`, `spark-thinking-steps`, `chat-turn-thinking`, and `model-thoughts`, batch layout reads before `data-ggpp-ts` writes in `relabel()`, watch thinking-card mounts and scroller width resizes, and self-heal cleared or `0px` `--ggpp-ts-start` values in the settled guard.'] }, { version: "0.2.316", date: null, notes: ["**Redesign Import Settings Modal Around Material 3 Tonal Elevation & Zero-Slop Hierarchy (`Settings`, `Backup`)**:", "  - **Single Unified Tonal Card**: Combine the backup snapshot overview (`Backup snapshot` + `YYYY-MM-DD` recessed badge + readable metadata line) and all diff sections (`Turns on`, `Turns off`, `Plugin settings`, `Configuration data`, `Skipped invalid values`) inside ONE elevated `var(--ggpp-surface)` container with hairline dividers, eliminating both the flat unstyled look of `v0.2.315` and the multi-box KPI/dot clutter of `v0.2.312`.", "  - **Crisp M3 Dialog Proportions & Accessible Contrast**: Use a `24px` Material 3 dialog radius, `600 18px/24px` headline (overriding the oversized thin default), flush-left recessed `var(--ggpp-bg)` monospace tokens (`8px` radius), and WCAG-legible `>= 12px` typography throughout."] }, { version: "0.2.315", date: null, notes: ["**Rewrite Import Settings Modal With Clean Hairline Key-Value Layout (`Settings`, `Backup`)**:", "  - **Revert Dashboard Cards & Rewrite Directly on Modal Surface**: Replace the nested KPI grid and decorated cards from `v0.2.312`–`v0.2.314` with an understated, changelog-toast-aligned layout: a single summary lead with an inline monospace date pill (`2026-12-29`) and dot-separated metadata line, a crisp 2-column hairline key-value diff list (`Turns on`, `Turns off`, `Plugin settings`, `Config data`, `Skipped invalid`) using neutral inline monospace code tokens (`.ggpp-import-code`), and a clean hairline-divided footer with vertically centered undo hint and primary `Import` action."] }, { version: "0.2.314", date: null, notes: ["**Refine Import Settings Modal Metrics Alignment & Flush-Left Diff Sheet (`Settings`, `Backup`)**:", "  - **Label-Top Inline-Unit Metric Strip**: Put each metric's label on top with its tabular number and inline unit on a single clean baseline (`Plugins`: `16 / 69`, `Settings`: `0 unchanged` / `45 changed`, `Themes`: `0` / `+ Quick CSS`), and give `Plugin data` its own 4th column (`11 stored`) instead of squeezing it under `Themes`.", "  - **Flush-Left Chips & Clean Status Dots**: Remove the radio-button-like halo on status dots and remove the left indent gutter on `.ggpp-import-chips` so chips align flush-left with section headers; vertically center the footer undo hint with the `Cancel` and `Import` buttons."] }, { version: "0.2.313", date: null, notes: ["**Preserve Multiline Line Breaks Without Duplication in Legacy Angular Quill Composer (`Gemini Core`)**:", '  - **Emit Canonical `<p>` Blocks Directly for Multiline Quill Writes**: Skip `execCommand("insertText")` whenever writing multiline text (`\\n`) into `.ql-editor` and build separate `<p>` paragraphs synchronously (`ed.append(...paragraphs)` after mention chips, `ed.replaceChildren(...paragraphs)` on full replacement, `<p><br></p>` for blank lines). This eliminates both Chrome `execCommand` `<br>`-stripping (which collapsed newlines) and async `paste` races (which duplicated the prompt body).', "**Eliminate `:has()` Selectors on Import Settings Modal (`Settings`)**:", "  - Replace the 6 `.ggpp-modal:has([data-ggpp-import-preview])` CSS rules with a direct `.ggpp-modal.ggpp-import-modal` class added on modal creation, removing unnecessary style-recalculation invalidation overhead on page load."] }, { version: "0.2.312", date: null, notes: ["**Fix Duplicate Message Body on Send in Legacy Angular Quill Composer (`Gemini Core`, `AutoConnectors`)**:", '  - **Keep Quill Multiline Writes Strictly Synchronous**: Remove the `v0.2.308` async `ClipboardEvent("paste")` dispatch on `.ql-editor` (which raced with `AutoConnectors`\'s `waitUntil` retry loop and caused the message body to be appended twice), relying solely on synchronous `execCommand("insertText")` plus the fixed separate-`<p>` fallback (which still preserves all newlines and blank lines).', "  - **Prevent Duplicate Append on Retry (`AutoConnectors`)**: Before firing the `skipPaste: true` retry in `bindLexicalConnectors()`, verify the editor does not already contain the message body so a slow or whitespace-normalized first write can never duplicate the prompt.", "**Overhaul Import Settings Confirmation Modal Layout & Visual Polish (`Settings`, `Backup`)**:", '  - **Segmented 3-Column KPI Bar & Unified Grouped Sheet**: Replace stacked boxes with a 3-column metric strip (`Plugins`, `Settings`, `Themes` with tabular monospace numbers), a single scrollable grouped changes sheet with `1px` hairline dividers and semantic-tinted chips (`Turns on`, `Turns off`, `Configuration data`, `Skipped invalid values`), and an integrated footer bar placing `"You can undo the import afterwards."` opposite the `Cancel` / primary `Import` buttons.'] }, { version: "0.2.311", date: null, notes: ["**Redesign Import Settings Confirmation Modal to Match Update Toast Aesthetics (`Settings`, `Backup`)**:", '  - **Structured Hero Summary & Diff Cards**: Replace the plain paragraph wall in the `"Import settings?"` modal with a changelog-toast-aligned layout featuring a top summary card (`exported YYYY-MM-DD` monospace badge + metric pills for plugins, themes, Quick CSS, and plugin data), semantic diff rows with glowing status dots (`Turns on`, `Turns off`, `Plugin settings`, `Configuration data`, and warning-accented `Skipped invalid values`), monospace inline-code chips (`+N more` overflow), a divided undo hint footer, and a filled primary `Import` action button.'] }, { version: "0.2.310", date: null, notes: ["**Reduce Startup Hydration Overhead on Legacy Angular & Long Conversations (`TaskThinking`, `MessageTimestamps`)**:", '  - **Defer `TaskThinking` DOM Observer & Stop Legacy Polling Early**: Wait for `DOMContentLoaded` (`document.body`) before attaching `TaskThinking`\'s `MutationObserver` instead of scanning every `<script>`/`<style>`/`<link>` node during `readyState === "loading"`, fast-skip leaf text/SVG/code nodes before calling `matches()`/`querySelector()`, and stop the `50ms` bridge poll and `100ms` Relay submenu poll immediately once Legacy Angular UI (`input-area-v2` / `.ql-editor` without `[data-chat-island-root]`) is detected.', "  - **Avoid Per-Turn `offsetWidth` Reflows in `MessageTimestamps` Settled Guard**: Check `offsetWidth` on a single representative turn instead of every `model-response` every 2 seconds while still verifying missing live `--ggpp-ts-start` inline styles across all turns."] }, { version: "0.2.309", date: null, notes: ["**Fix Post-Send Composer Freeze After Sending Messages With Images on Legacy Angular UI (`Gemini Core`, `AutoConnectors`, `CustomInstructions`)**:", '  - **Ignore Cloned `uploader-file-preview` Inside `[data-ggpp-silent-mask]`**: `composerHasStagedAttachments()` previously called `scope.querySelector("uploader-file-preview, ...")` without filtering out `[data-ggpp-silent-mask]` clones mounted inside `input-container` during `beginSilentComposer("send")`. Even after Gemini cleared the real attachment preview, `hasResidualAttachments()` stayed stuck at `true`, stalling post-send acceptance/unmask loops for 2.4s–8s+ (and risking rollback/re-injection of the draft text).', "  - **Exclude Image Edit/Annotate Buttons in `clearComposerStagedAttachments()`**: Add `edit`, `annotate`, `draw`, `crop`, and `preview` patterns to `ATTACHMENT_EXCLUDE_ACTION_RE` so residual attachment cleanup only clicks remove/cancel buttons."] }, { version: "0.2.308", date: null, notes: ["**Preserve Multiline Line Breaks When Appending Text After Mention Chips in Legacy Angular Quill Composer (`Gemini Core`, `AutoConnectors`)**:", "  - **Emit Separate `<p>` Blocks Instead of `<br>` Inside `lastPara`**: When `setEditorElementText()` falls back to DOM insertion on Legacy Angular's `.ql-editor` after native `@Connector` chips, Quill's MutationObserver strips `<br>` elements inside non-empty `<p>` blocks, collapsing multiline messages onto a single line without spaces. Now emit separate `<p>` paragraphs for every newline boundary (preserving leading newlines and blank lines as `<p><br></p>`) while keeping single-line inline appends inside `lastPara`.", '  - **Prefer Native `ClipboardEvent("paste")` for Multiline Quill Writes**: Dispatch `text/plain` `ClipboardEvent("paste")` before `execCommand("insertText")` for multiline writes on `.ql-editor` (unless `skipPaste` is set), allowing Quill\'s native Clipboard module to convert every `\\n` directly into proper paragraph blocks.'] }, { version: "0.2.307", date: null, notes: ["**Fix Misaligned Timestamps When Angular Clears Inline Styles or Resizes Without Window Resize (`MessageTimestamps`)**:", '  - **Replace `v0.2.306` With Live Inline-Style & Layout-Drift Verification**: In `setStyleVar()`, check `el.style.getPropertyValue(prop)` before trusting `styleCache` so Angular/React re-renders that wipe `style=""` cannot leave `--ggpp-ts-start` stuck at `0px`. In `computeAnchorAlignment()` and the settled `setInterval` guard, bypass cached entries whenever a thinking block has a stale `0px` offset, a host element\'s `offsetWidth` changed (e.g. sidebar toggle without `window.resize`), or `--ggpp-ts-start` is missing from live inline styles.', "  - **Align Centered Legacy Angular `<spark-thinking-steps>`**: Check centered `<spark-thinking-steps>` / `.thinking-header` before full-width `.markdown` wrappers in `resolveModelTimestampStart()` and include `spark-thinking-steps` in `THINKING_HEADER_LABEL_ANCESTOR_SEL`."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1740,7 +1740,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.338" : "0.0.0";
+  var VERSION = true ? "0.2.339" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -4209,6 +4209,1904 @@ Public License instead of this License.  But first, please read
     return catalogMap;
   }
 
+  var MIN_VALID_EPOCH_MS = 1e11;
+  var MIN_VALID_EPOCH_MICROS = 1e14;
+  var MAX_VALID_DURATION_MS = 6 * 60 * 6e4;
+  var SINGLE_RPC_SERVER_TOOLS = /* @__PURE__ */ new Set(["google", "google_search", "music_gen", "data_analysis_tool"]);
+  var PROBE_ATTR = "data-ggpp-fiber-probe";
+  function getPageWindow() {
+    try {
+      return (typeof unsafeWindow !== "undefined" ? unsafeWindow : null) ?? globalThis.unsafeWindow ?? (typeof window !== "undefined" ? window.wrappedJSObject : null) ?? null;
+    } catch {
+      return null;
+    }
+  }
+  function toPageCallback(fn2, win = getPageWindow()) {
+    try {
+      const localWin = typeof window !== "undefined" ? window : null;
+      if (typeof exportFunction === "function" && win && win !== localWin) {
+        try {
+          return exportFunction(fn2, win, { allowCrossOriginArguments: true });
+        } catch {
+          return exportFunction(fn2, win);
+        }
+      }
+    } catch {
+    }
+    return fn2;
+  }
+  function toPageData(val, win = getPageWindow()) {
+    try {
+      const localWin = typeof window !== "undefined" ? window : null;
+      if (typeof cloneInto === "function" && win && win !== localWin) {
+        return cloneInto(val, win);
+      }
+    } catch {
+    }
+    return val;
+  }
+  function isArrayLikeList(v3) {
+    if (!v3 || typeof v3 !== "object") return false;
+    if (Array.isArray(v3)) return true;
+    try {
+      if (Object.prototype.toString.call(v3) === "[object Array]") return true;
+    } catch {
+    }
+    try {
+      const len = v3.length;
+      if (typeof len === "number" && Number.isInteger(len) && len >= 0 && len <= 1e5) {
+        if (typeof v3.slice === "function" || typeof v3.map === "function" || len === 0 || 0 in v3) {
+          if (typeof v3.nodeType !== "number" && v3.window !== v3) return true;
+        }
+      }
+    } catch {
+    }
+    return false;
+  }
+  function readOwnKeysCrossRealm(target2) {
+    if (!target2 || typeof target2 !== "object" && typeof target2 !== "function") return [];
+    try {
+      const own = Object.keys(target2);
+      if (own.length > 0) return own;
+    } catch {
+    }
+    try {
+      const pw = getPageWindow();
+      const pageKeys = pw?.Object?.keys?.(target2);
+      if (pageKeys && typeof pageKeys.length === "number") {
+        const out = [];
+        const len = Math.min(Number(pageKeys.length) || 0, 512);
+        for (let i3 = 0; i3 < len; i3++) {
+          const k4 = pageKeys[i3];
+          if (typeof k4 === "string") out.push(k4);
+        }
+        if (out.length > 0) return out;
+      }
+    } catch {
+    }
+    return [];
+  }
+  function readOwnReactFiber(rawEl) {
+    if (!rawEl) return null;
+    try {
+      const candidates2 = rawEl.wrappedJSObject ? [rawEl.wrappedJSObject, rawEl] : [rawEl];
+      for (const target2 of candidates2) {
+        if (!target2 || typeof target2 !== "object" && typeof target2 !== "function") continue;
+        const keys = readOwnKeysCrossRealm(target2);
+        for (let i3 = 0; i3 < keys.length; i3++) {
+          const k4 = keys[i3];
+          if (k4.startsWith("__reactFiber$") || k4.startsWith("__reactInternalInstance$")) {
+            const f3 = target2[k4];
+            if (f3 && typeof f3 === "object") return f3;
+          }
+        }
+      }
+    } catch {
+    }
+    return null;
+  }
+  function findExactReactFiber(el) {
+    if (!el) return null;
+    const direct = readOwnReactFiber(el);
+    if (direct) return direct;
+    try {
+      const pageWin = getPageWindow();
+      const pageDoc = pageWin?.document ?? null;
+      if (!pageDoc || typeof pageDoc.querySelector !== "function") return null;
+      if (typeof el.setAttribute !== "function" || typeof el.removeAttribute !== "function") return null;
+      const token = `p_${Math.random().toString(36).slice(2, 10)}`;
+      el.setAttribute(PROBE_ATTR, token);
+      try {
+        const mirrored = pageDoc.querySelector(`[${PROBE_ATTR}="${token}"]`);
+        if (mirrored) return readOwnReactFiber(mirrored);
+      } finally {
+        el.removeAttribute(PROBE_ATTR);
+      }
+    } catch {
+    }
+    return null;
+  }
+  function parseGeminiTimestampMs(raw2) {
+    if (typeof raw2 === "number") {
+      return Number.isFinite(raw2) && raw2 >= MIN_VALID_EPOCH_MS ? raw2 : void 0;
+    }
+    if (typeof raw2 === "string") {
+      const trimmed = raw2.trim();
+      if (!trimmed) return void 0;
+      if (/^[+-]?\d+(?:\.\d+)?$/.test(trimmed)) {
+        const num = Number(trimmed);
+        if (Number.isFinite(num) && num >= MIN_VALID_EPOCH_MS) return num;
+        return void 0;
+      }
+      const parsed = Date.parse(trimmed);
+      return Number.isFinite(parsed) && parsed >= MIN_VALID_EPOCH_MS ? parsed : void 0;
+    }
+    return void 0;
+  }
+  function parseGeminiTimestampMicrosToMs(raw2) {
+    let num;
+    if (typeof raw2 === "number" && Number.isFinite(raw2)) {
+      num = raw2;
+    } else if (typeof raw2 === "string") {
+      const trimmed = raw2.trim();
+      if (trimmed && /^[+-]?\d+(?:\.\d+)?$/.test(trimmed)) {
+        const parsed = Number(trimmed);
+        if (Number.isFinite(parsed)) num = parsed;
+      }
+    }
+    if (num === void 0 || num <= 0) return void 0;
+    if (num >= MIN_VALID_EPOCH_MICROS) {
+      const ms = Math.round(num / 1e3);
+      return ms >= MIN_VALID_EPOCH_MS ? ms : void 0;
+    }
+    return num >= MIN_VALID_EPOCH_MS && num < MIN_VALID_EPOCH_MICROS ? Math.round(num) : void 0;
+  }
+  var STREAMED_DEBUG_JSON_CACHE = /* @__PURE__ */ new Map();
+  function parseCachedStreamedDebugJson(rawJson) {
+    if (typeof rawJson !== "string" || !rawJson || rawJson.length > 524288) return null;
+    const trimmed = rawJson.trim();
+    if (!trimmed.startsWith("{")) return null;
+    if (STREAMED_DEBUG_JSON_CACHE.has(trimmed)) {
+      return STREAMED_DEBUG_JSON_CACHE.get(trimmed) ?? null;
+    }
+    let result = null;
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === "object" && !isArrayLikeList(parsed)) {
+        result = parsed;
+      }
+    } catch {
+      result = null;
+    }
+    if (STREAMED_DEBUG_JSON_CACHE.size >= 16) {
+      const oldest = STREAMED_DEBUG_JSON_CACHE.keys().next().value;
+      if (oldest !== void 0) STREAMED_DEBUG_JSON_CACHE.delete(oldest);
+    }
+    STREAMED_DEBUG_JSON_CACHE.set(trimmed, result);
+    return result;
+  }
+  function parseServerDebugMetrics(toolsDebugOutput) {
+    if (typeof toolsDebugOutput !== "string" || !toolsDebugOutput || toolsDebugOutput.length > 65536) {
+      return null;
+    }
+    try {
+      const parsed = JSON.parse(toolsDebugOutput);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+      const rawE2e = parsed.e2eMs;
+      const e2eMs = typeof rawE2e === "number" && Number.isFinite(rawE2e) && rawE2e > 0 && rawE2e <= MAX_VALID_DURATION_MS ? Math.round(rawE2e) : void 0;
+      const toolCalls = typeof parsed.toolCalls === "number" && Number.isFinite(parsed.toolCalls) && parsed.toolCalls >= 0 ? Math.trunc(parsed.toolCalls) : void 0;
+      const steps = typeof parsed.steps === "number" && Number.isFinite(parsed.steps) && parsed.steps >= 0 ? Math.trunc(parsed.steps) : void 0;
+      let totalModelCalls;
+      if (Array.isArray(parsed.models)) {
+        let sum = 0;
+        for (let i3 = 0; i3 < Math.min(parsed.models.length, 32); i3++) {
+          const c3 = parsed.models[i3]?.calls;
+          if (typeof c3 === "number" && Number.isFinite(c3) && c3 > 0) sum += Math.trunc(c3);
+        }
+        if (sum > 0) totalModelCalls = sum;
+      }
+      return { e2eMs, toolCalls, steps, totalModelCalls };
+    } catch {
+      return null;
+    }
+  }
+  function isTurnContextValue(v3) {
+    return Boolean(
+      v3 && typeof v3 === "object" && !isArrayLikeList(v3) && ("isSettled" in v3 || "isAwaitingTurnPunctualRefresh" in v3) && ("hasStreamedInMount" in v3 || "isColdLoadedTurn" in v3 || "timestampMs" in v3 || "turnId" in v3 || "requestId" in v3)
+    );
+  }
+  function matchesDomTurnIdentity(cand, domRequestId, domTurnId) {
+    if (!cand || typeof cand !== "object") return false;
+    if (domRequestId) {
+      const candReq = cleanId(cand.requestId ?? cand.currentTurnIdentifiers?.requestId);
+      if (candReq && candReq !== domRequestId) return false;
+    }
+    if (domTurnId && !domTurnId.startsWith("r_")) {
+      const candTurn = cleanId(cand.turnId ?? cand.id);
+      if (candTurn && !candTurn.startsWith("r_") && candTurn !== domTurnId) return false;
+    }
+    return true;
+  }
+  function findTurnContextInMemoCache(fiber, domRequestId, domTurnId) {
+    const data = fiber?.updateQueue?.memoCache?.data;
+    if (!isArrayLikeList(data)) return null;
+    const outerLen = Math.min(Number(data.length) || 0, 256);
+    for (let i3 = 0; i3 < outerLen; i3++) {
+      const row = data[i3];
+      if (!isArrayLikeList(row)) {
+        if (isTurnContextValue(row) && matchesDomTurnIdentity(row, domRequestId, domTurnId)) return row;
+        continue;
+      }
+      const innerLen = Math.min(Number(row.length) || 0, 256);
+      for (let j4 = 0; j4 < innerLen; j4++) {
+        if (isTurnContextValue(row[j4]) && matchesDomTurnIdentity(row[j4], domRequestId, domTurnId)) return row[j4];
+      }
+    }
+    return null;
+  }
+  function isTurnRecordObject(v3) {
+    return Boolean(
+      v3 && typeof v3 === "object" && !isArrayLikeList(v3) && ("parentTurnIdentifiers" in v3 || "requestTimestampMicros" in v3 || "clientGenerationState" in v3) && ("response" in v3 || "currentTurnIdentifiers" in v3 || "timestamp" in v3)
+    );
+  }
+  function findTurnRecordInMemoCache(fiber, domRequestId, domTurnId) {
+    const data = fiber?.updateQueue?.memoCache?.data;
+    if (!isArrayLikeList(data)) return null;
+    const outerLen = Math.min(Number(data.length) || 0, 256);
+    for (let i3 = 0; i3 < outerLen; i3++) {
+      const row = data[i3];
+      if (!isArrayLikeList(row)) {
+        if (isTurnRecordObject(row) && matchesDomTurnIdentity(row, domRequestId, domTurnId)) return row;
+        continue;
+      }
+      const innerLen = Math.min(Number(row.length) || 0, 256);
+      for (let j4 = 0; j4 < innerLen; j4++) {
+        if (isTurnRecordObject(row[j4]) && matchesDomTurnIdentity(row[j4], domRequestId, domTurnId)) return row[j4];
+      }
+    }
+    return null;
+  }
+  function cleanId(raw2) {
+    if (typeof raw2 !== "string") return void 0;
+    const trimmed = raw2.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/i, "").trim();
+    return trimmed || void 0;
+  }
+  function normalizeStatusString(raw2) {
+    const s3 = (raw2 ?? "").trim().toLowerCase();
+    if (!s3) return null;
+    if (s3 === "pending" || s3 === "connecting") return "pending";
+    if (s3 === "streaming" || s3 === "watching" || s3 === "running" || s3 === "generating") return "streaming";
+    if (s3 === "settled" || s3 === "complete" || s3 === "completed" || s3 === "done") return "settled";
+    if (s3 === "failed" || s3 === "error" || s3 === "interrupted") return "failed";
+    if (s3 === "stopped" || s3 === "cancelled" || s3 === "canceled") return "stopped";
+    return null;
+  }
+  function readIslandElementTurnSnapshot(rawEl) {
+    if (!rawEl) return null;
+    const el = (typeof rawEl.closest === "function" ? rawEl.closest(
+      "[data-test-id='model-response'], [data-testid='model-response'], model-response, [data-test-id='user-query'], [data-testid='user-query'], user-query"
+    ) : null) ?? rawEl;
+    const domStatusRaw = el.getAttribute?.("data-turn-status") ?? el.closest?.("[data-turn-status]")?.getAttribute?.("data-turn-status") ?? null;
+    const domStatus = normalizeStatusString(domStatusRaw);
+    const domRequestId = cleanId(
+      el.getAttribute?.("data-model-response-turn-id") ?? el.querySelector?.("[data-model-response-turn-id]")?.getAttribute?.("data-model-response-turn-id") ?? el.getAttribute?.("data-vega-request-id") ?? el.closest?.("[data-vega-request-id]")?.getAttribute?.("data-vega-request-id")
+    );
+    const domTurnId = cleanId(
+      el.getAttribute?.("data-highlight-to-ask-turn-id") ?? el.querySelector?.("[data-highlight-to-ask-turn-id]")?.getAttribute?.("data-highlight-to-ask-turn-id") ?? el.getAttribute?.("data-turn-id") ?? el.closest?.("[data-turn-id]")?.getAttribute?.("data-turn-id") ?? el.getAttribute?.("data-vega-turn-key") ?? el.closest?.("[data-vega-turn-key]")?.getAttribute?.("data-vega-turn-key")
+    );
+    const domResponseId = cleanId(
+      el.getAttribute?.("data-response-id") ?? el.querySelector?.("[data-response-id]")?.getAttribute?.("data-response-id")
+    );
+    const fiber = findExactReactFiber(el);
+    let xo = null;
+    let veMeta = null;
+    let exchangeProps = null;
+    let transcriptProps = null;
+    let turnPropObj = null;
+    let relayEnv = null;
+    if (fiber) {
+      try {
+        let passedExchangeBoundary = false;
+        for (let cur = fiber, d3 = 0; cur && d3 < 28; cur = cur.return, d3++) {
+          if (!relayEnv) {
+            for (let cl = cur.dependencies?.firstContext; cl; cl = cl.next) {
+              const cv = cl.memoizedValue ?? cl.context?._currentValue;
+              const cand = cv?.environment && typeof cv.environment.getStore === "function" ? cv.environment : cv;
+              if (cand && typeof cand.getStore === "function") {
+                relayEnv = cand;
+                break;
+              }
+            }
+          }
+          const mp = cur.memoizedProps;
+          if (mp && typeof mp === "object") {
+            if (!passedExchangeBoundary) {
+              if (!xo && isTurnContextValue(mp.value) && matchesDomTurnIdentity(mp.value, domRequestId, domTurnId)) {
+                xo = mp.value;
+              }
+              if (!veMeta) {
+                const candVe = mp.ve?.metadata ?? mp.veMetadata;
+                if (candVe && typeof candVe === "object" && ("requestId" in candVe || "responseId" in candVe || "clientTurnId" in candVe)) {
+                  veMeta = candVe;
+                }
+              }
+              if (!exchangeProps && ("exchangeId" in mp || "suppressCompleteForSubagents" in mp || "dispatchedSubagentTotalCount" in mp)) {
+                exchangeProps = mp;
+              }
+              if (!turnPropObj && mp.turn && typeof mp.turn === "object" && matchesDomTurnIdentity(mp.turn, domRequestId, domTurnId)) {
+                turnPropObj = mp.turn;
+              }
+            }
+            if (!transcriptProps && "latestTurnStatus" in mp && "isBusy" in mp) {
+              transcriptProps = mp;
+            }
+          }
+          if (!passedExchangeBoundary && !xo) {
+            const cachedXo = findTurnContextInMemoCache(cur, domRequestId, domTurnId);
+            if (cachedXo) xo = cachedXo;
+          }
+          if (!passedExchangeBoundary && !turnPropObj) {
+            const cachedTurn = findTurnRecordInMemoCache(cur, domRequestId, domTurnId);
+            if (cachedTurn) turnPropObj = cachedTurn;
+          }
+          if (mp && typeof mp === "object" && ("exchangeId" in mp || "publicTurnId" in mp)) {
+            passedExchangeBoundary = true;
+          }
+        }
+      } catch {
+      }
+    }
+    const hasFiberMeta = Boolean(xo || exchangeProps || veMeta || turnPropObj);
+    if (!hasFiberMeta && !domStatus && !domRequestId && !domTurnId && !domResponseId) {
+      return null;
+    }
+    try {
+      const resolvedTurnId = cleanId(xo?.turnId ?? turnPropObj?.id ?? domTurnId);
+      let relayRec = null;
+      let storeSrc = null;
+      if (relayEnv && resolvedTurnId) {
+        try {
+          storeSrc = relayEnv.getStore?.()?.getSource?.() ?? null;
+          if (storeSrc && typeof storeSrc.get === "function") {
+            relayRec = storeSrc.get(resolvedTurnId) ?? null;
+          }
+        } catch {
+        }
+      }
+      const deref = (val) => {
+        if (val && typeof val === "object" && typeof val.__ref === "string" && storeSrc && typeof storeSrc.get === "function") {
+          try {
+            return storeSrc.get(val.__ref) ?? val;
+          } catch {
+            return val;
+          }
+        }
+        return val;
+      };
+      const derefList = (val) => {
+        if (isArrayLikeList(val)) {
+          const out = [];
+          const len = Math.min(Number(val.length) || 0, 512);
+          for (let i3 = 0; i3 < len; i3++) {
+            try {
+              const r3 = deref(val[i3]);
+              if (r3) out.push(r3);
+            } catch {
+            }
+          }
+          return out;
+        }
+        if (val && typeof val === "object" && isArrayLikeList(val.__refs) && storeSrc && typeof storeSrc.get === "function") {
+          const out = [];
+          const refs = val.__refs;
+          const len = Math.min(Number(refs.length) || 0, 512);
+          for (let i3 = 0; i3 < len; i3++) {
+            try {
+              const r3 = storeSrc.get(refs[i3]);
+              if (r3) out.push(r3);
+            } catch {
+            }
+          }
+          return out;
+        }
+        return [];
+      };
+      const timestampMs = parseGeminiTimestampMs(xo?.timestampMs) ?? parseGeminiTimestampMs(turnPropObj?.timestamp) ?? parseGeminiTimestampMs(relayRec?.timestamp) ?? parseGeminiTimestampMs(exchangeProps?.timestamp) ?? parseGeminiTimestampMicrosToMs(turnPropObj?.requestTimestampMicros ?? relayRec?.requestTimestampMicros);
+      const respObj = deref(turnPropObj?.response) ?? deref(relayRec?.response) ?? null;
+      const requestTimestampMs = parseGeminiTimestampMicrosToMs(
+        respObj?.requestTimestampMicros ?? turnPropObj?.requestTimestampMicros ?? relayRec?.requestTimestampMicros
+      ) ?? timestampMs;
+      const modelResponseTimestampMs = (() => {
+        const mrs = derefList(respObj?.modelResponses);
+        if (!mrs.length) return void 0;
+        const selectedId = typeof respObj?.selectedResponseId === "string" ? respObj.selectedResponseId : "";
+        for (const mr of mrs) {
+          if (!mr || typeof mr !== "object") continue;
+          if (selectedId && typeof mr.responseId === "string" && mr.responseId !== selectedId) continue;
+          const cand = parseGeminiTimestampMicrosToMs(mr.responseTimestampMicros) ?? parseGeminiTimestampMs(mr.responseTimestamp ?? mr.timestamp ?? mr.createTime);
+          if (cand !== void 0) return cand;
+        }
+        return void 0;
+      })();
+      const responseTimestampMs = parseGeminiTimestampMicrosToMs(
+        respObj?.responseTimestampMicros ?? turnPropObj?.responseTimestampMicros ?? relayRec?.responseTimestampMicros
+      ) ?? parseGeminiTimestampMs(respObj?.responseTimestamp ?? turnPropObj?.responseTimestamp ?? relayRec?.responseTimestamp) ?? modelResponseTimestampMs;
+      const relayWallDurationMs = responseTimestampMs !== void 0 && requestTimestampMs !== void 0 && responseTimestampMs > requestTimestampMs && responseTimestampMs - requestTimestampMs <= MAX_VALID_DURATION_MS ? responseTimestampMs - requestTimestampMs : void 0;
+      const streamedDbgObj = parseCachedStreamedDebugJson(respObj?.clientStreamedDebugInfoJson);
+      const debugText = typeof xo?.toolsDebugOutput === "string" && xo.toolsDebugOutput ? xo.toolsDebugOutput : typeof deref(respObj?.debugInfo)?.toolsDebugOutput === "string" ? deref(respObj.debugInfo).toolsDebugOutput : typeof streamedDbgObj?.toolsDebugOutput === "string" && streamedDbgObj.toolsDebugOutput ? streamedDbgObj.toolsDebugOutput : void 0;
+      const parsedMetrics = parseServerDebugMetrics(debugText);
+      const rawServerE2eMs = parsedMetrics?.e2eMs ?? (typeof xo?.streamTelemetry?.e2eMs === "number" && Number.isFinite(xo.streamTelemetry.e2eMs) && xo.streamTelemetry.e2eMs > 0 && xo.streamTelemetry.e2eMs <= MAX_VALID_DURATION_MS ? Math.round(xo.streamTelemetry.e2eMs) : void 0);
+      const BUILTIN_SINGLE_RPC_TOOL_LABELS_RE = /^(?:google(?:\s+(?:search|maps|flights|hotels|workspace|docs|drive|calendar|keep|tasks|scholar|finance|shopping))?|search|browse|youtube(?:\s+music)?|maps|gmail|code\s+execution|python|data\s+analysis|music(?:\s+generation)?)$/i;
+      const CLIENT_OR_MCP_TOOL_LABEL_RE = /(?:webcodex|ego\s*\(\s*lite\s*\)|\bmcp\b|running\s+script|web[_\s-]*browser[_\s-]*agent|payment[_\s-]*agent|duplex[_\s-]*phone)/i;
+      const hasDomClientMcpStep = (() => {
+        try {
+          if (typeof el.querySelectorAll === "function") {
+            const stepEls = el.querySelectorAll(
+              "[data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card']"
+            );
+            for (const stepsEl2 of Array.from(stepEls)) {
+              const txt2 = stepsEl2?.textContent ?? "";
+              if (txt2 && CLIENT_OR_MCP_TOOL_LABEL_RE.test(txt2)) return true;
+            }
+            return false;
+          }
+          if (typeof el.querySelector !== "function") return false;
+          const stepsEl = el.querySelector(
+            "[data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card']"
+          );
+          const txt = stepsEl?.textContent ?? "";
+          return txt ? CLIENT_OR_MCP_TOOL_LABEL_RE.test(txt) : false;
+        } catch {
+          return false;
+        }
+      })();
+      const hasClientOrActuationToolInvocation = hasDomClientMcpStep || [...derefList(respObj?.finalToolInvocations), ...derefList(respObj?.statusUpdateResponses)].some((u3) => {
+        const tp = deref(u3?.toolProcessingState);
+        if (tp && typeof tp === "object") {
+          if (tp.toolCallType === "CLIENT_TOOL") return true;
+          const tid = typeof tp.toolId === "string" ? tp.toolId.trim() : "";
+          if (tid && !SINGLE_RPC_SERVER_TOOLS.has(tid.toLowerCase()) && (/^(?:custom_mcp|mcp[_:])/i.test(tid) || /^(?:web_browser_agent|payment_agent|duplex_phone_call_agent)(?:[:._]|$)/i.test(tid))) {
+            return true;
+          }
+          const td2 = deref(tp.toolData);
+          const disp = typeof td2?.toolDisplayName === "string" ? td2.toolDisplayName.trim() : "";
+          const hdr = typeof td2?.toolThoughtHeader === "string" ? td2.toolThoughtHeader.trim() : "";
+          if (disp && !BUILTIN_SINGLE_RPC_TOOL_LABELS_RE.test(disp) && CLIENT_OR_MCP_TOOL_LABEL_RE.test(disp) || hdr && CLIENT_OR_MCP_TOOL_LABEL_RE.test(hdr)) {
+            return true;
+          }
+        }
+        const remy = deref(u3?.remyProcessingState);
+        if (remy && typeof remy === "object") {
+          if (derefList(remy.toolCalls).some((tc) => tc?.toolCallType === "CLIENT_TOOL")) {
+            return true;
+          }
+        }
+        return false;
+      }) || derefList(respObj?.mutatingOps).some(
+        (op) => op && typeof op === "object" && (op.expectsResult === true || op.actuateOp != null || op.advancedBrowserOp != null)
+      );
+      const isMultiStepActuationTurn = Boolean(
+        cleanId(xo?.oxygenTurnId) || turnPropObj?.oxygenTurn || turnPropObj?.clientOxygenTurn || turnPropObj?.continuesActuationTurn === true || relayRec?.oxygenTurn || relayRec?.clientOxygenTurn || relayRec?.continuesActuationTurn === true || xo?.isRemyTurn === true || xo?.deepResearchProgress != null || typeof exchangeProps?.dispatchedSubagentTotalCount === "number" && exchangeProps.dispatchedSubagentTotalCount > 0 || hasClientOrActuationToolInvocation || relayWallDurationMs !== void 0 && rawServerE2eMs !== void 0 && relayWallDurationMs > rawServerE2eMs + 5e3
+      );
+      const serverE2eMs = relayWallDurationMs ?? (isMultiStepActuationTurn ? void 0 : rawServerE2eMs);
+      const isFailed = xo?.isFailed === true || domStatus === "failed";
+      const isStopped = xo?.isStopped === true || domStatus === "stopped";
+      const clientGenState = typeof turnPropObj?.clientGenerationState === "string" ? turnPropObj.clientGenerationState.trim().toUpperCase() : typeof relayRec?.clientGenerationState === "string" ? relayRec.clientGenerationState.trim().toUpperCase() : void 0;
+      const isExplicitlyFinalResponse = respObj?.finalResponse === true || respObj?.responseAborted === true || respObj?.responseFailed === true || clientGenState === "COMPLETED" || clientGenState === "FINISHED" || clientGenState === "DONE";
+      const isFrozenColdIdleTranscript = xo?.isColdLoadedTurn === true && xo?.hasStreamedInMount === false && transcriptProps?.isBusy === false;
+      const isHandedOff = !isFailed && !isStopped && !isExplicitlyFinalResponse && (respObj?.finalResponse === false || clientGenState === "HANDED_OFF" || clientGenState === "CONNECTING" || clientGenState === "STREAMING" || clientGenState === "WATCHING" || xo?.isAwaitingTurnPunctualRefresh === true || xo?.deepResearchProgress?.isInProgress === true || !isFrozenColdIdleTranscript && (exchangeProps?.suppressCompleteForSubagents === true || typeof exchangeProps?.dispatchedSubagentRunningCount === "number" && exchangeProps.dispatchedSubagentRunningCount > 0));
+      const hasLiveProcessingDom = !isFailed && !isStopped && !isExplicitlyFinalResponse && (() => {
+        try {
+          if (typeof el.querySelector !== "function") return false;
+          if (el.querySelector(
+            "[data-testid='chat-response-action-bar'], [data-test-id='chat-response-action-bar'], message-actions"
+          )) {
+            return false;
+          }
+          const FINISHED_RE = /^(?:finished\s+thinking|thought\s+for\b|已完成思考|完成思考|思考完成|思考完[毕畢]|思考了\b)/i;
+          if (el.querySelector(
+            "[data-testid='thinking-dots-animation'], [data-test-id='thinking-dots-animation'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [data-testid='optimistic-steering-thinking'], [data-test-id='optimistic-steering-thinking'], [data-testid='subagents-status-row-thinking-indicator'], [data-test-id='subagents-status-row-thinking-indicator'], [data-testid='image-generation-shimmer'], [data-test-id='image-generation-shimmer']"
+          )) {
+            const hdrs = typeof el.querySelectorAll === "function" ? Array.from(
+              el.querySelectorAll(
+                "[data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking']"
+              )
+            ) : [
+              el.querySelector(
+                "[data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking']"
+              )
+            ].filter(Boolean);
+            if (hdrs.length === 0) return true;
+            for (const hdr of hdrs) {
+              const txt = (hdr?.textContent ?? "").replace(/\s+/g, " ").trim();
+              if (!txt || !FINISHED_RE.test(txt)) return true;
+            }
+          }
+        } catch {
+        }
+        return false;
+      })();
+      const isNotExpiredLiveTurn = timestampMs === void 0 || Date.now() - timestampMs <= MAX_VALID_DURATION_MS;
+      const activeHandoffOrProcessing = (isHandedOff || hasLiveProcessingDom) && isNotExpiredLiveTurn;
+      const isSettled = activeHandoffOrProcessing ? false : typeof xo?.isSettled === "boolean" ? xo.isSettled : domStatus === "settled" ? true : domStatus === "pending" || domStatus === "streaming" ? false : void 0;
+      let turnStatus = activeHandoffOrProcessing && domStatus === "settled" ? "streaming" : domStatus;
+      if (!turnStatus) {
+        if (isStopped) turnStatus = "stopped";
+        else if (isFailed) turnStatus = "failed";
+        else if (activeHandoffOrProcessing) turnStatus = "streaming";
+        else if (isSettled === true) turnStatus = "settled";
+        else if (isSettled === false) turnStatus = "streaming";
+      }
+      const hasStreamedInMount = typeof xo?.hasStreamedInMount === "boolean" ? xo.hasStreamedInMount : void 0;
+      const isColdLoadedTurn = typeof xo?.isColdLoadedTurn === "boolean" ? xo.isColdLoadedTurn : void 0;
+      const isPersistedTurn = typeof xo?.isPersistedTurn === "boolean" ? xo.isPersistedTurn : void 0;
+      const isTerminal = turnStatus === "settled" || turnStatus === "failed" || turnStatus === "stopped" || isSettled === true || isFailed || isStopped;
+      const isHistoricalColdLoad = isTerminal && Boolean(
+        isColdLoadedTurn === true || isPersistedTurn === true || hasStreamedInMount === false
+      );
+      const isActivelyStreaming = !isTerminal && Boolean(
+        activeHandoffOrProcessing || turnStatus === "pending" || turnStatus === "streaming" || xo && xo.isSettled === false && isNotExpiredLiveTurn
+      );
+      const resolvedConversationId = cleanId(
+        xo?.conversationId ?? veMeta?.conversationId ?? exchangeProps?.conversationId ?? transcriptProps?.conversationId ?? relayRec?.conversationId ?? /^assistant_lamda_Turn:(c_[^:]+)(?::|$)/i.exec(resolvedTurnId ?? "")?.[1]
+      );
+      let conversationUpdatedTimestampMs;
+      if (isTerminal && !isActivelyStreaming && storeSrc && typeof storeSrc.get === "function" && resolvedConversationId) {
+        try {
+          const normConv = resolvedConversationId.replace(/^c_/i, "");
+          const convRec = storeSrc.get(`client:assistant_lamda_ClientConversation:c_${normConv}`) ?? storeSrc.get(`client:assistant_lamda_ClientConversation:${normConv}`) ?? storeSrc.get(`c_${normConv}`) ?? storeSrc.get(normConv) ?? null;
+          const convState = convRec?.conversationState ?? convRec?.clientConversationState;
+          if (convRec && typeof convRec === "object" && convRec.clientIsPending !== true && convState !== "CLIENT_CONVERSATION_STATE_RUNNING") {
+            const parsedConvTs = parseGeminiTimestampMs(convRec.timestamp);
+            if (parsedConvTs !== void 0 && (requestTimestampMs === void 0 || parsedConvTs > requestTimestampMs && parsedConvTs - requestTimestampMs <= MAX_VALID_DURATION_MS)) {
+              conversationUpdatedTimestampMs = parsedConvTs;
+            }
+          }
+        } catch {
+        }
+      }
+      let debugCompletionTimestampMs;
+      if (isTerminal && !isActivelyStreaming && responseTimestampMs === void 0 && requestTimestampMs !== void 0) {
+        try {
+          const dbgObj = deref(respObj?.debugInfo);
+          const blocks = dbgObj?.lmPrefixBlocks ?? streamedDbgObj?.lmPrefixBlocks;
+          let maxIsoMs = 0;
+          const scanIsoAnchors = (txt) => {
+            const re = /(?:Completed At|The current local time is):\s*(\d{4}-\d{2}-\d{2}T[0-9:.+-]+Z?)/g;
+            let m3;
+            while ((m3 = re.exec(txt)) !== null) {
+              const ts = Date.parse(m3[1]);
+              if (Number.isFinite(ts) && ts >= requestTimestampMs && ts - requestTimestampMs <= MAX_VALID_DURATION_MS) {
+                if (ts > maxIsoMs) maxIsoMs = ts;
+              }
+            }
+          };
+          if (isArrayLikeList(blocks)) {
+            const bLen = Math.min(Number(blocks.length) || 0, 128);
+            for (let bi = 0; bi < bLen; bi++) {
+              const content = deref(blocks[bi])?.content;
+              if (typeof content === "string" && content.length > 0 && content.length <= 262144) {
+                scanIsoAnchors(content);
+              }
+            }
+          }
+          if (maxIsoMs <= 0 && typeof debugText === "string" && debugText.includes("Completed At:")) {
+            scanIsoAnchors(debugText);
+          }
+          if (maxIsoMs > 0) {
+            const tailRpcMs = typeof rawServerE2eMs === "number" && rawServerE2eMs > 0 && rawServerE2eMs <= 3e5 ? rawServerE2eMs : 0;
+            debugCompletionTimestampMs = maxIsoMs + tailRpcMs;
+          }
+        } catch {
+        }
+      }
+      return {
+        conversationId: resolvedConversationId,
+        turnId: resolvedTurnId,
+        requestId: cleanId(xo?.identity?.requestId ?? xo?.requestId ?? veMeta?.requestId ?? exchangeProps?.requestId ?? domRequestId),
+        responseId: cleanId(xo?.identity?.responseId ?? veMeta?.responseId ?? domResponseId),
+        clientTurnId: cleanId(xo?.worldGenClientTurnId ?? veMeta?.clientTurnId ?? turnPropObj?.clientLocalTurnId ?? relayRec?.clientLocalTurnId),
+        oxygenTurnId: cleanId(xo?.oxygenTurnId),
+        exchangeId: cleanId(exchangeProps?.exchangeId),
+        publicTurnId: cleanId(exchangeProps?.publicTurnId),
+        turnIndex: typeof exchangeProps?.turnIndex === "number" ? exchangeProps.turnIndex : void 0,
+        timestampMs,
+        hasStreamedInMount,
+        isColdLoadedTurn,
+        isPersistedTurn,
+        isSettled,
+        isFailed,
+        isStopped,
+        isLatestTurn: typeof xo?.isLatestTurn === "boolean" ? xo.isLatestTurn : exchangeProps?.isLatestExchange,
+        isAwaitingTurnPunctualRefresh: xo?.isAwaitingTurnPunctualRefresh === true,
+        deepResearchInProgress: xo?.deepResearchProgress?.isInProgress === true,
+        dispatchedSubagentRunningCount: typeof exchangeProps?.dispatchedSubagentRunningCount === "number" ? exchangeProps.dispatchedSubagentRunningCount : void 0,
+        dispatchedSubagentTotalCount: typeof exchangeProps?.dispatchedSubagentTotalCount === "number" ? exchangeProps.dispatchedSubagentTotalCount : void 0,
+        suppressCompleteForSubagents: typeof exchangeProps?.suppressCompleteForSubagents === "boolean" ? exchangeProps.suppressCompleteForSubagents : void 0,
+        transcriptIsBusy: typeof transcriptProps?.isBusy === "boolean" ? transcriptProps.isBusy : void 0,
+        latestTurnStatus: typeof transcriptProps?.latestTurnStatus === "string" ? transcriptProps.latestTurnStatus : void 0,
+        serverE2eMs,
+        rawServerE2eMs,
+        requestTimestampMs,
+        responseTimestampMs,
+        relayWallDurationMs,
+        conversationUpdatedTimestampMs,
+        debugCompletionTimestampMs,
+        isMultiStepActuationTurn,
+        isHandedOff,
+        refetchTurn: typeof xo?.refetchTurn === "function" ? xo.refetchTurn : void 0,
+        turnStatus,
+        isActivelyStreaming,
+        isTerminal,
+        isHistoricalColdLoad,
+        hasFiberMeta,
+        relayEnvironment: relayEnv ?? void 0
+      };
+    } catch {
+      return null;
+    }
+  }
+  function resolveLogicalModelGroup(respEl, gemini) {
+    const turnSel = gemini.SEL?.conversationTurn;
+    const turnEl = turnSel ? respEl.closest?.(turnSel) ?? null : null;
+    if (turnEl && typeof turnEl.querySelectorAll === "function") {
+      try {
+        const inTurnModels = Array.from(turnEl.querySelectorAll(gemini.SEL.modelResponse));
+        const inTurnIdx = inTurnModels.indexOf(respEl);
+        if (inTurnModels.length > 1 && inTurnIdx >= 0) {
+          let ownerUser = null;
+          if (gemini.SEL?.userQuery) {
+            const inTurnUsers = Array.from(turnEl.querySelectorAll(gemini.SEL.userQuery));
+            for (let i3 = inTurnUsers.length - 1; i3 >= 0; i3--) {
+              if (typeof gemini.hasUserPromptContent !== "function" || gemini.hasUserPromptContent(inTurnUsers[i3])) {
+                ownerUser = inTurnUsers[i3];
+                break;
+              }
+            }
+          }
+          return { subIndex: inTurnIdx, groupModels: inTurnModels, ownerUserEl: ownerUser };
+        }
+      } catch {
+      }
+    }
+    if (typeof gemini.messages === "function") {
+      try {
+        const msgs = gemini.messages({ includeSynthetic: false });
+        const pos = msgs.findIndex((m3) => m3.el === respEl);
+        if (pos >= 0) {
+          let ownerIdx = -1;
+          for (let i3 = pos - 1; i3 >= 0; i3--) {
+            if (msgs[i3].role === "user") {
+              ownerIdx = i3;
+              break;
+            }
+          }
+          const groupModels = [];
+          for (let i3 = ownerIdx + 1; i3 < msgs.length; i3++) {
+            if (msgs[i3].role === "user") break;
+            groupModels.push(msgs[i3].el);
+          }
+          const subIdx = groupModels.indexOf(respEl);
+          if (subIdx >= 0) {
+            return {
+              subIndex: subIdx,
+              groupModels,
+              ownerUserEl: ownerIdx >= 0 ? msgs[ownerIdx].el : null
+            };
+          }
+        }
+      } catch {
+      }
+    }
+    return { subIndex: 0, groupModels: [respEl], ownerUserEl: null };
+  }
+  function promoteAliasedStorageKeys(store, permanentServerKeys, allCandidateKeys) {
+    let found;
+    for (let i3 = 0; i3 < allCandidateKeys.length; i3++) {
+      const k4 = allCandidateKeys[i3];
+      if (k4 && store[k4] !== void 0) {
+        found = store[k4];
+        break;
+      }
+    }
+    if (found === void 0) return { value: void 0, promoted: false };
+    let promoted = false;
+    for (let i3 = 0; i3 < permanentServerKeys.length; i3++) {
+      const pk = permanentServerKeys[i3];
+      if (pk && store[pk] === void 0) {
+        store[pk] = found;
+        promoted = true;
+      }
+    }
+    return { value: found, promoted };
+  }
+
+  var QUICK_REPLY_STORAGE_KEY = "ggpp:quickReply:cache:v1";
+  var MAX_CAPTURED_QUICK_REPLIES = 240;
+  var capturedQuickReplies = [];
+  var hydratedStorageCache = false;
+  var lastScannedScriptCount = -1;
+  function normalizeQuickReplyLookupText(raw2) {
+    return String(raw2 ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function decodeHtmlEntities(raw2) {
+    if (!raw2 || !raw2.includes("&")) return raw2;
+    return raw2.replace(/&quot;|&#34;|&#x22;/gi, '"').replace(/&apos;|&#39;|&#x27;/gi, "'").replace(/&lt;|&#60;|&#x3c;/gi, "<").replace(/&gt;|&#62;|&#x3e;/gi, ">").replace(/&amp;|&#38;|&#x26;/gi, "&");
+  }
+  function hydrateQuickReplyCacheFromStorage() {
+    if (hydratedStorageCache) return;
+    hydratedStorageCache = true;
+    const loadFrom = (storage) => {
+      if (!storage || typeof storage.getItem !== "function") return;
+      try {
+        const raw2 = storage.getItem(QUICK_REPLY_STORAGE_KEY);
+        if (!raw2) return;
+        const parsed = JSON.parse(raw2);
+        if (!Array.isArray(parsed)) return;
+        for (const item of parsed) {
+          if (item && typeof item === "object" && (item.kind === "followUp" || item.kind === "elicitation") && typeof item.label === "string" && typeof item.query === "string" && item.label.trim() && item.query.trim()) {
+            upsertCapturedQuickReply({
+              kind: item.kind,
+              label: item.label.trim(),
+              query: item.query.trim(),
+              ...typeof item.groupMessage === "string" && item.groupMessage.trim() ? { groupMessage: item.groupMessage.trim() } : {},
+              ...typeof item.queryIntent === "string" && item.queryIntent.trim() ? { queryIntent: item.queryIntent.trim() } : {},
+              ...typeof item.responseId === "string" && item.responseId.trim() ? { responseId: normalizeResponseId(item.responseId) ?? item.responseId.trim() } : {},
+              capturedAt: typeof item.capturedAt === "number" ? item.capturedAt : Date.now()
+            });
+          }
+        }
+      } catch {
+      }
+    };
+    try {
+      if (typeof sessionStorage !== "undefined") loadFrom(sessionStorage);
+    } catch {
+    }
+    try {
+      if (typeof localStorage !== "undefined") loadFrom(localStorage);
+    } catch {
+    }
+  }
+  function persistQuickReplyCacheToStorage() {
+    const payload = JSON.stringify(capturedQuickReplies.slice(-MAX_CAPTURED_QUICK_REPLIES));
+    try {
+      if (typeof sessionStorage !== "undefined" && typeof sessionStorage?.setItem === "function") {
+        sessionStorage.setItem(QUICK_REPLY_STORAGE_KEY, payload);
+      }
+    } catch {
+    }
+    try {
+      if (typeof localStorage !== "undefined" && typeof localStorage?.setItem === "function") {
+        localStorage.setItem(QUICK_REPLY_STORAGE_KEY, payload);
+      }
+    } catch {
+    }
+  }
+  function upsertCapturedQuickReply(entry) {
+    const normLabel = normalizeQuickReplyLookupText(entry.label);
+    const normQuery = entry.query.trim();
+    if (!normLabel || !normQuery) return false;
+    const normRespId = entry.responseId ? normalizeResponseId(entry.responseId) ?? entry.responseId : void 0;
+    const normGroup = entry.groupMessage ? normalizeQuickReplyLookupText(entry.groupMessage) : void 0;
+    const existingIdx = capturedQuickReplies.findIndex(
+      (x4) => x4.kind === entry.kind && normalizeQuickReplyLookupText(x4.label) === normLabel && x4.query.trim() === normQuery && (x4.responseId ?? void 0) === normRespId
+    );
+    const normalized = {
+      kind: entry.kind,
+      label: entry.label.trim(),
+      query: normQuery,
+      ...normGroup ? { groupMessage: normGroup } : {},
+      ...entry.queryIntent ? { queryIntent: entry.queryIntent.trim() } : {},
+      ...normRespId ? { responseId: normRespId } : {},
+      capturedAt: entry.capturedAt || Date.now()
+    };
+    if (existingIdx >= 0) {
+      capturedQuickReplies.splice(existingIdx, 1);
+    }
+    capturedQuickReplies.push(normalized);
+    if (capturedQuickReplies.length > MAX_CAPTURED_QUICK_REPLIES) {
+      capturedQuickReplies.splice(0, capturedQuickReplies.length - MAX_CAPTURED_QUICK_REPLIES);
+    }
+    return true;
+  }
+  function recordQuickReplyCaptures(entries2) {
+    if (!Array.isArray(entries2) || entries2.length === 0) return 0;
+    hydrateQuickReplyCacheFromStorage();
+    let added = 0;
+    for (const entry of entries2) {
+      if (!entry || typeof entry !== "object") continue;
+      if (upsertCapturedQuickReply(entry)) added++;
+    }
+    if (added > 0) {
+      persistQuickReplyCacheToStorage();
+    }
+    return added;
+  }
+  function parseXmlAttributes(attrText) {
+    const attrs = {};
+    const attrRe = /([a-zA-Z_][\w:-]*)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')/g;
+    for (const m3 of attrText.matchAll(attrRe)) {
+      const name = m3[1].toLowerCase();
+      const rawVal = m3[2] ?? m3[3] ?? "";
+      const unescaped = rawVal.replace(/\\"/g, '"').replace(/\\'/g, "'").replace(/\\n/g, "\n").replace(/\\t/g, "	").replace(/\\\\/g, "\\");
+      attrs[name] = decodeHtmlEntities(unescaped).trim();
+    }
+    return attrs;
+  }
+  function extractTagsFromPlainText(text, responseId, now2, out) {
+    if (!text || !text.includes("<FollowUp") && !text.includes("<Elicitation")) return;
+    const followUpRe = /<FollowUp\b([^>]*?)\/?>/gi;
+    for (const m3 of text.matchAll(followUpRe)) {
+      const attrs = parseXmlAttributes(m3[1] ?? "");
+      const label = attrs.label ?? "";
+      const query = attrs.query ?? attrs.prompt ?? "";
+      const queryIntent = attrs.queryintent ?? attrs["query-intent"];
+      if (label && query && !isBlockedQueryIntent(queryIntent)) {
+        out.push({
+          kind: "followUp",
+          label,
+          query,
+          ...queryIntent ? { queryIntent } : {},
+          ...responseId ? { responseId } : {},
+          capturedAt: now2
+        });
+      }
+    }
+    const groupRe = /<ElicitationsGroup\b([^>]*)>([\s\S]*?)<\/ElicitationsGroup>/gi;
+    const consumedSpans = [];
+    for (const gm of text.matchAll(groupRe)) {
+      const start = gm.index ?? -1;
+      if (start >= 0) consumedSpans.push([start, start + gm[0].length]);
+      const groupAttrs = parseXmlAttributes(gm[1] ?? "");
+      const groupMessage = groupAttrs.message ?? groupAttrs.label ?? "";
+      const body = gm[2] ?? "";
+      const itemRe = /<Elicitation\b([^>]*?)\/?>/gi;
+      for (const im of body.matchAll(itemRe)) {
+        const attrs = parseXmlAttributes(im[1] ?? "");
+        const label = attrs.label ?? "";
+        const query = attrs.query ?? attrs.prompt ?? "";
+        const queryIntent = attrs.queryintent ?? attrs["query-intent"];
+        if (label && query && !isBlockedQueryIntent(queryIntent)) {
+          out.push({
+            kind: "elicitation",
+            label,
+            query,
+            ...groupMessage ? { groupMessage } : {},
+            ...queryIntent ? { queryIntent } : {},
+            ...responseId ? { responseId } : {},
+            capturedAt: now2
+          });
+        }
+      }
+    }
+    const singleElicitationRe = /<Elicitation\b([^>]*?)\/?>/gi;
+    for (const im of text.matchAll(singleElicitationRe)) {
+      const idx = im.index ?? -1;
+      if (idx >= 0 && consumedSpans.some(([s3, e3]) => idx >= s3 && idx < e3)) continue;
+      const attrs = parseXmlAttributes(im[1] ?? "");
+      const label = attrs.label ?? "";
+      const query = attrs.query ?? attrs.prompt ?? "";
+      const queryIntent = attrs.queryintent ?? attrs["query-intent"];
+      if (label && query && !isBlockedQueryIntent(queryIntent)) {
+        out.push({
+          kind: "elicitation",
+          label,
+          query,
+          ...queryIntent ? { queryIntent } : {},
+          ...responseId ? { responseId } : {},
+          capturedAt: now2
+        });
+      }
+    }
+  }
+  function unescapeRawWireSlice(raw2) {
+    let s3 = raw2;
+    for (let pass = 0; pass < 3; pass++) {
+      if (!s3.includes("\\")) break;
+      const next = s3.replace(/\\\\u003[cC]/g, "<").replace(/\\u003[cC]/g, "<").replace(/\\\\u003[eE]/g, ">").replace(/\\u003[eE]/g, ">").replace(/\\\\u003[dD]/g, "=").replace(/\\u003[dD]/g, "=").replace(/\\\\u0026/g, "&").replace(/\\u0026/g, "&").replace(/\\\\u0027/g, "'").replace(/\\u0027/g, "'").replace(/\\\\u0022/g, '"').replace(/\\u0022/g, '"').replace(/\\\\"/g, '"').replace(/\\"/g, '"').replace(/\\\\n/g, "\n").replace(/\\n/g, "\n");
+      if (next === s3) break;
+      s3 = next;
+    }
+    return s3;
+  }
+  function parseQuickRepliesFromRpcText(rawText, now2 = Date.now()) {
+    if (!rawText || typeof rawText !== "string" || !/FollowUp|Elicitation|followUpPrompt/i.test(rawText)) {
+      return [];
+    }
+    const out = [];
+    let parsedStructured = false;
+    const walkNode = (node, inheritedRespId, budget) => {
+      if (budget.left <= 0 || node == null) return;
+      budget.left--;
+      if (typeof node === "string") {
+        if (node.includes("<FollowUp") || node.includes("<Elicitation")) {
+          extractTagsFromPlainText(node, inheritedRespId, now2, out);
+        } else if (/\\u003[cC](?:FollowUp|Elicitation)/i.test(node)) {
+          extractTagsFromPlainText(unescapeRawWireSlice(node), inheritedRespId, now2, out);
+        }
+        return;
+      }
+      if (Array.isArray(node)) {
+        let localRespId = inheritedRespId;
+        for (let i3 = 0; i3 < Math.min(node.length, 12); i3++) {
+          const v3 = node[i3];
+          if (typeof v3 === "string" && v3.length <= 96 && /^(?:r|rc)_[0-9a-f]{8,}$/i.test(v3.trim())) {
+            const norm3 = normalizeResponseId(v3);
+            if (norm3?.startsWith("r_")) {
+              localRespId = norm3;
+              break;
+            } else if (norm3 && !localRespId) {
+              localRespId = norm3;
+            }
+          } else if (Array.isArray(v3) && v3.length <= 4 && typeof v3[0] === "string" && /^r_[0-9a-f]{8,}$/i.test(v3[0])) {
+            localRespId = normalizeResponseId(v3[0]) ?? localRespId;
+            break;
+          }
+        }
+        for (let i3 = 0; i3 < node.length && budget.left > 0; i3++) {
+          walkNode(node[i3], localRespId, budget);
+        }
+        return;
+      }
+      if (typeof node === "object") {
+        const obj = node;
+        let localRespId = inheritedRespId;
+        for (const idField of ["responseId", "turnId", "id", "__id"]) {
+          if (typeof obj[idField] === "string") {
+            const cand = normalizeResponseId(obj[idField]);
+            if (cand) {
+              localRespId = cand;
+              break;
+            }
+          }
+        }
+        const fup = extractFollowUpFromObject(obj);
+        if (fup && fup.query && !isBlockedQueryIntent(fup.queryIntent)) {
+          out.push({
+            kind: "followUp",
+            label: fup.label || "Yes",
+            query: fup.query,
+            ...fup.queryIntent ? { queryIntent: fup.queryIntent } : {},
+            ...localRespId ? { responseId: localRespId } : {},
+            capturedAt: now2
+          });
+        }
+        const elics = extractElicitationEntriesFromValue(obj);
+        if (elics) {
+          const groupMsg = typeof obj.message === "string" ? obj.message.trim() : typeof obj.message?.text === "string" ? obj.message.text.trim() : void 0;
+          for (const e3 of elics) {
+            if (e3.label && e3.query && !isBlockedQueryIntent(e3.queryIntent)) {
+              out.push({
+                kind: "elicitation",
+                label: e3.label,
+                query: e3.query,
+                ...groupMsg ? { groupMessage: groupMsg } : {},
+                ...e3.queryIntent ? { queryIntent: e3.queryIntent } : {},
+                ...localRespId ? { responseId: localRespId } : {},
+                capturedAt: now2
+              });
+            }
+          }
+        }
+        for (const val of Object.values(obj)) {
+          if (budget.left <= 0) break;
+          walkNode(val, localRespId, budget);
+        }
+      }
+    };
+    const wrbPayloads = extractWrbPayloads(rawText);
+    if (wrbPayloads.length > 0) {
+      const budget = { left: 35e3 };
+      for (const p3 of wrbPayloads) {
+        try {
+          const inner = JSON.parse(p3.raw);
+          parsedStructured = true;
+          walkNode(inner, void 0, budget);
+        } catch {
+        }
+      }
+    } else {
+      const trimmed = rawText.replace(/^\)\]\}'\s*/, "").trim();
+      if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+        const budget = { left: 35e3 };
+        for (const line of trimmed.split(/\r?\n/)) {
+          const l3 = line.trim();
+          if (!l3.startsWith("{") && !l3.startsWith("[")) continue;
+          try {
+            const parsed = JSON.parse(l3);
+            parsedStructured = true;
+            walkNode(parsed, void 0, budget);
+          } catch {
+          }
+        }
+      }
+    }
+    if (!parsedStructured || out.length === 0) {
+      const tagHitRe = /(?:\\+u003[cC]|<)(?:FollowUp|ElicitationsGroup|Elicitation)\b/gi;
+      for (const hit of rawText.matchAll(tagHitRe)) {
+        const idx = hit.index ?? 0;
+        const prefixSlice = rawText.slice(Math.max(0, idx - 4e3), idx);
+        let nearRespId;
+        for (const rm of prefixSlice.matchAll(/\b(r|rc)_([0-9a-f]{8,})\b/gi)) {
+          const cand = `${rm[1].toLowerCase()}_${rm[2].toLowerCase()}`;
+          if (cand.startsWith("r_") || !nearRespId) nearRespId = cand;
+        }
+        const windowSlice = unescapeRawWireSlice(rawText.slice(idx, Math.min(rawText.length, idx + 4500)));
+        extractTagsFromPlainText(windowSlice, nearRespId, now2, out);
+      }
+    }
+    return out;
+  }
+  function scanInlineDocumentScriptsOnce(doc) {
+    const d3 = doc ?? (typeof document !== "undefined" ? document : null);
+    if (!d3 || typeof d3.querySelectorAll !== "function") return;
+    const scripts = d3.querySelectorAll("script");
+    if (scripts.length === lastScannedScriptCount) return;
+    lastScannedScriptCount = scripts.length;
+    for (const s3 of Array.from(scripts)) {
+      const txt = s3.textContent ?? "";
+      if (!txt || !/FollowUp|Elicitation|followUpPrompt/i.test(txt)) continue;
+      const entries2 = parseQuickRepliesFromRpcText(txt);
+      if (entries2.length > 0) recordQuickReplyCaptures(entries2);
+    }
+  }
+  function resolveEnclosingDomResponseId(el) {
+    let cur = el ?? null;
+    let steps = 0;
+    while (cur && steps < 22) {
+      steps++;
+      for (const attr of ["data-response-id", "data-model-response-turn-id", "data-turn-id", "id"]) {
+        const val = cur.getAttribute?.(attr);
+        if (val) {
+          const norm3 = normalizeResponseId(val);
+          if (norm3) return norm3;
+        }
+      }
+      if (cur.matches?.(
+        "model-response, [data-test-id='model-response'], [data-testid='model-response'], .conversation-container"
+      ) && typeof cur.querySelector === "function") {
+        const childWithId = cur.querySelector(
+          "[data-response-id], [data-model-response-turn-id], message-content[id], [id^='model-response-message-content']"
+        );
+        if (childWithId) {
+          for (const attr of ["data-response-id", "data-model-response-turn-id", "id"]) {
+            const norm3 = normalizeResponseId(childWithId.getAttribute(attr));
+            if (norm3) return norm3;
+          }
+        }
+        break;
+      }
+      cur = cur.parentElement;
+    }
+    return void 0;
+  }
+  function lookupCapturedQuickReply(opts) {
+    hydrateQuickReplyCacheFromStorage();
+    const normLabel = normalizeQuickReplyLookupText(opts.label);
+    const normGroup = normalizeQuickReplyLookupText(opts.groupMessage);
+    const normRespId = opts.responseId ? normalizeResponseId(opts.responseId) ?? opts.responseId : void 0;
+    const findInMemory = () => {
+      if (!capturedQuickReplies.length) return null;
+      const pool = opts.kind ? capturedQuickReplies.filter((e3) => e3.kind === opts.kind) : capturedQuickReplies;
+      if (!pool.length) return null;
+      if (normRespId && normLabel) {
+        for (let i3 = pool.length - 1; i3 >= 0; i3--) {
+          const e3 = pool[i3];
+          if (e3.responseId === normRespId && normalizeQuickReplyLookupText(e3.label) === normLabel) {
+            return e3;
+          }
+        }
+      }
+      if (normGroup && normLabel) {
+        for (let i3 = pool.length - 1; i3 >= 0; i3--) {
+          const e3 = pool[i3];
+          if (e3.groupMessage && normalizeQuickReplyLookupText(e3.groupMessage) === normGroup && normalizeQuickReplyLookupText(e3.label) === normLabel) {
+            return e3;
+          }
+        }
+      }
+      if (normLabel) {
+        const lower = normLabel.toLowerCase();
+        for (let i3 = pool.length - 1; i3 >= 0; i3--) {
+          const e3 = pool[i3];
+          const elbl = normalizeQuickReplyLookupText(e3.label);
+          if (elbl === normLabel || elbl.toLowerCase() === lower) {
+            return e3;
+          }
+        }
+      }
+      if (normRespId && opts.kind === "followUp") {
+        const forResp = pool.filter((e3) => e3.responseId === normRespId);
+        if (forResp.length === 1) return forResp[0];
+      }
+      return null;
+    };
+    const direct = findInMemory();
+    if (direct) return direct;
+    scanInlineDocumentScriptsOnce(opts.doc);
+    return findInMemory();
+  }
+  var PROBE_ATTR2 = "data-ggpp-quickreply-probe";
+  var EXCLUDED_ANCESTOR_SEL = [
+    "#ggpp-layer",
+    "[data-chat-composer-dock]",
+    "input-container",
+    "input-area-v2",
+    "[data-testid='chat-response-action-bar']",
+    "[data-test-id='chat-response-action-bar']",
+    "message-actions",
+    "[data-test-id='deep-research-confirmation']",
+    "[data-testid='deep-research-confirmation']",
+    "[data-test-id='live-prompt-card']",
+    "[data-testid='live-prompt-card']",
+    "[data-test-id='artifact-entry-chip']",
+    "[data-testid='artifact-entry-chip']",
+    "[data-testid='questionnaire']",
+    "[data-test-id='questionnaire']",
+    "[role='dialog']",
+    "[role='alertdialog']",
+    "[role='menu']",
+    "[role='listbox']",
+    "a[href]",
+    "code-block",
+    "pre",
+    "immersive-panel",
+    "mcp-tool-ui-frame"
+  ].join(", ");
+  var NON_PROMPT_QUERY_INTENTS = /* @__PURE__ */ new Set([
+    "PERSONAL_CONTEXT_JIT_DISMISS",
+    "PERSONAL_CONTEXT_JIT_UPGRADE",
+    "BUSINESS_HOME_CREATION"
+  ]);
+  function isBlockedQueryIntent(intent) {
+    if (!intent) return false;
+    return NON_PROMPT_QUERY_INTENTS.has(intent.trim().toUpperCase());
+  }
+  function cleanButtonVisibleLabel(el) {
+    const cloneText = [];
+    const walk = (node) => {
+      if (node.nodeType === 3) {
+        cloneText.push(node.nodeValue ?? "");
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      const elem = node;
+      const tag = elem.tagName?.toLowerCase?.() ?? "";
+      if (tag === "mat-icon" || tag === "svg" || elem.getAttribute?.("aria-hidden") === "true" || elem.classList?.contains?.("google-symbols") || elem.classList?.contains?.("material-symbols-outlined")) {
+        return;
+      }
+      const children = elem.childNodes;
+      for (let i3 = 0; i3 < children.length; i3++) {
+        walk(children[i3]);
+      }
+    };
+    walk(el);
+    const joined = cloneText.join(" ").replace(/\bprompt_suggestion\b/gi, "").replace(/\bsubdirectory_arrow_right\b/gi, "").replace(/\s+/g, " ").trim();
+    if (joined) return joined;
+    return (el.textContent ?? "").replace(/\bprompt_suggestion\b/gi, "").replace(/\bsubdirectory_arrow_right\b/gi, "").replace(/\s+/g, " ").trim();
+  }
+  function hasPropCrossRealm(obj, key) {
+    if (!obj || typeof obj !== "object" && typeof obj !== "function") return false;
+    try {
+      if (key in obj) return true;
+    } catch {
+    }
+    try {
+      if (readOwnKeysCrossRealm(obj).includes(key)) return true;
+    } catch {
+    }
+    try {
+      return obj[key] !== void 0;
+    } catch {
+      return false;
+    }
+  }
+  function extractFollowUpFromObject(candidate) {
+    if (!candidate || typeof candidate !== "object") return null;
+    try {
+      if (candidate.followUpPrompt && typeof candidate.followUpPrompt === "object" && typeof candidate.followUpPrompt.text === "string") {
+        const query = candidate.followUpPrompt.text.trim();
+        if (!query) return null;
+        const label = typeof candidate.followUpDisplayText?.text === "string" ? candidate.followUpDisplayText.text.trim() : void 0;
+        const queryIntent = typeof candidate.queryIntent === "string" && candidate.queryIntent.trim() ? candidate.queryIntent.trim() : void 0;
+        return { query, label, queryIntent };
+      }
+      if (typeof candidate.prompt === "string" && (hasPropCrossRealm(candidate, "displayText") || hasPropCrossRealm(candidate, "followUpDisplayText"))) {
+        const query = candidate.prompt.trim();
+        if (!query) return null;
+        const label = typeof candidate.displayText === "string" ? candidate.displayText.trim() : void 0;
+        const queryIntent = typeof candidate.queryIntent === "string" && candidate.queryIntent.trim() ? candidate.queryIntent.trim() : void 0;
+        return { query, label, queryIntent };
+      }
+    } catch {
+    }
+    return null;
+  }
+  function extractElicitationEntriesFromValue(val) {
+    if (!val || typeof val !== "object") return null;
+    try {
+      if (hasPropCrossRealm(val, "elicitation") && isArrayLikeList(val.elicitation)) {
+        const rawList = val.elicitation;
+        const len = Math.min(Number(rawList.length) || 0, 32);
+        const out = [];
+        for (let i3 = 0; i3 < len; i3++) {
+          const item = rawList[i3];
+          if (!item || typeof item !== "object") continue;
+          const label = typeof item.label === "string" ? item.label.trim() : typeof item.label?.text === "string" ? item.label.text.trim() : "";
+          const query = typeof item.query === "string" ? item.query.trim() : "";
+          const queryIntent = typeof item.queryIntent === "string" && item.queryIntent.trim() ? item.queryIntent.trim() : void 0;
+          if (queryIntent !== "BUSINESS_HOME_CREATION" && (!label || !query && queryIntent !== "PERSONAL_CONTEXT_JIT_DISMISS")) {
+            continue;
+          }
+          out.push({ label, query, ...queryIntent ? { queryIntent } : {} });
+        }
+        if (out.length > 0) return out;
+      }
+      if (isArrayLikeList(val)) {
+        const len = Math.min(Number(val.length) || 0, 32);
+        if (len === 0) return null;
+        const out = [];
+        for (let i3 = 0; i3 < len; i3++) {
+          const entry = val[i3];
+          if (!entry || typeof entry !== "object") return null;
+          const inner = entry.item && typeof entry.item === "object" && typeof entry.index === "number" ? entry.item : entry;
+          const label = typeof inner.label === "string" ? inner.label.trim() : typeof inner.label?.text === "string" ? inner.label.text.trim() : null;
+          const hasQueryField = typeof inner.query === "string" || inner.queryIntent === "PERSONAL_CONTEXT_JIT_DISMISS" || inner.queryIntent === "BUSINESS_HOME_CREATION";
+          if (label === null || !hasQueryField) return null;
+          const query = typeof inner.query === "string" ? inner.query.trim() : "";
+          const queryIntent = typeof inner.queryIntent === "string" && inner.queryIntent.trim() ? inner.queryIntent.trim() : void 0;
+          if (queryIntent !== "BUSINESS_HOME_CREATION" && (!label || !query && queryIntent !== "PERSONAL_CONTEXT_JIT_DISMISS")) {
+            continue;
+          }
+          out.push({
+            label,
+            query,
+            ...queryIntent ? { queryIntent } : {}
+          });
+        }
+        return out.length > 0 ? out : null;
+      }
+    } catch {
+    }
+    return null;
+  }
+  function iterMemoCacheValues(fiber, visit) {
+    for (const target2 of [fiber, fiber?.alternate]) {
+      try {
+        const data = target2?.updateQueue?.memoCache?.data;
+        if (!isArrayLikeList(data)) continue;
+        const outerLen = Math.min(Number(data.length) || 0, 16);
+        for (let i3 = 0; i3 < outerLen; i3++) {
+          const row = data[i3];
+          if (!isArrayLikeList(row)) {
+            if (visit(row, null, i3)) return true;
+            continue;
+          }
+          const innerLen = Math.min(Number(row.length) || 0, 128);
+          for (let j4 = 0; j4 < innerLen; j4++) {
+            if (visit(row[j4], row, j4)) return true;
+          }
+        }
+      } catch {
+      }
+    }
+    return false;
+  }
+  function iterHookMemoizedStates(fiber, visit) {
+    for (const target2 of [fiber, fiber?.alternate]) {
+      try {
+        let hook2 = target2?.memoizedState;
+        let steps = 0;
+        while (hook2 && typeof hook2 === "object" && steps < 48) {
+          steps++;
+          const ms = hook2.memoizedState;
+          if (visit(ms)) return true;
+          if (ms && typeof ms === "object") {
+            if (hasPropCrossRealm(ms, "data") && visit(ms.data)) return true;
+            if (isArrayLikeList(ms) && Number(ms.length) > 0 && visit(ms[0])) return true;
+          }
+          hook2 = hook2.next;
+        }
+      } catch {
+      }
+    }
+    return false;
+  }
+  function readRelayRecordById(relayEnv, id) {
+    if (!relayEnv || typeof id !== "string" || !id) return null;
+    try {
+      const source = relayEnv.getStore?.()?.getSource?.();
+      if (!source) return null;
+      if (typeof source.get === "function") return source.get(id) ?? null;
+      const records2 = source._records;
+      if (records2 && typeof records2 === "object") {
+        if (typeof records2.get === "function") return records2.get(id) ?? null;
+        return records2[id] ?? null;
+      }
+    } catch {
+    }
+    return null;
+  }
+  function getRelayScalar(rec, field) {
+    if (!rec || typeof rec !== "object") return void 0;
+    try {
+      if (typeof rec.getValue === "function") return rec.getValue(field);
+    } catch {
+    }
+    try {
+      return rec[field];
+    } catch {
+      return void 0;
+    }
+  }
+  function getRelayLinkedRecord(relayEnv, rec, field) {
+    if (!rec || typeof rec !== "object") return null;
+    try {
+      if (typeof rec.getLinkedRecord === "function") {
+        const linked = rec.getLinkedRecord(field);
+        if (linked) return linked;
+      }
+    } catch {
+    }
+    try {
+      const raw2 = rec[field];
+      if (raw2 && typeof raw2 === "object" && typeof raw2.__ref === "string") {
+        return readRelayRecordById(relayEnv, raw2.__ref);
+      }
+    } catch {
+    }
+    return null;
+  }
+  function getRelayLinkedRecords(relayEnv, rec, field) {
+    if (!rec || typeof rec !== "object") return [];
+    try {
+      if (typeof rec.getLinkedRecords === "function") {
+        const list2 = rec.getLinkedRecords(field);
+        if (isArrayLikeList(list2)) {
+          const out = [];
+          const len = Math.min(Number(list2.length) || 0, 32);
+          for (let i3 = 0; i3 < len; i3++) {
+            if (list2[i3]) out.push(list2[i3]);
+          }
+          if (out.length > 0) return out;
+        }
+      }
+    } catch {
+    }
+    try {
+      const raw2 = rec[field];
+      if (raw2 && typeof raw2 === "object" && isArrayLikeList(raw2.__refs)) {
+        const refs = raw2.__refs;
+        const out = [];
+        const len = Math.min(Number(refs.length) || 0, 32);
+        for (let i3 = 0; i3 < len; i3++) {
+          if (typeof refs[i3] === "string") {
+            const itemRec = readRelayRecordById(relayEnv, refs[i3]);
+            if (itemRec) out.push(itemRec);
+          }
+        }
+        return out;
+      }
+    } catch {
+    }
+    return [];
+  }
+  function readFollowUpFromRelayRef(relayEnv, refObj) {
+    const id = refObj?.__id;
+    const rec = readRelayRecordById(relayEnv, id);
+    if (!rec) return null;
+    const promptRec = getRelayLinkedRecord(relayEnv, rec, "followUpPrompt");
+    const promptText = typeof getRelayScalar(promptRec, "text") === "string" ? String(getRelayScalar(promptRec, "text")).trim() : "";
+    if (!promptText) return null;
+    const dispRec = getRelayLinkedRecord(relayEnv, rec, "followUpDisplayText");
+    const label = typeof getRelayScalar(dispRec, "text") === "string" ? String(getRelayScalar(dispRec, "text")).trim() : void 0;
+    const qi = getRelayScalar(rec, "queryIntent");
+    const queryIntent = typeof qi === "string" && qi.trim() ? qi.trim() : void 0;
+    return { query: promptText, label, queryIntent };
+  }
+  function readElicitationsFromRelayRef(relayEnv, refObj) {
+    const id = refObj?.__id;
+    const rec = readRelayRecordById(relayEnv, id);
+    if (!rec) return null;
+    const itemRecs = getRelayLinkedRecords(relayEnv, rec, "elicitation");
+    if (!itemRecs.length) return null;
+    const out = [];
+    for (const itemRec of itemRecs) {
+      if (!itemRec) continue;
+      const labelRec = getRelayLinkedRecord(relayEnv, itemRec, "label");
+      const label = typeof getRelayScalar(labelRec, "text") === "string" ? String(getRelayScalar(labelRec, "text")).trim() : "";
+      const rawQ = getRelayScalar(itemRec, "query");
+      const query = typeof rawQ === "string" ? rawQ.trim() : "";
+      const rawQi = getRelayScalar(itemRec, "queryIntent");
+      const queryIntent = typeof rawQi === "string" && rawQi.trim() ? rawQi.trim() : void 0;
+      if (queryIntent !== "BUSINESS_HOME_CREATION" && (!label || !query && queryIntent !== "PERSONAL_CONTEXT_JIT_DISMISS")) {
+        continue;
+      }
+      out.push({ label, query, ...queryIntent ? { queryIntent } : {} });
+    }
+    return out.length > 0 ? out : null;
+  }
+  function discoverRelayEnvFromFiberChain(startFiber) {
+    try {
+      for (let cur = startFiber, d3 = 0; cur && d3 < 34; cur = cur.return, d3++) {
+        try {
+          for (let cl = cur.dependencies?.firstContext; cl; cl = cl.next) {
+            const cv = cl.memoizedValue ?? cl.context?._currentValue;
+            const cand = cv?.environment && typeof cv.environment.getStore === "function" ? cv.environment : cv;
+            if (cand && typeof cand.getStore === "function") return cand;
+          }
+        } catch {
+        }
+      }
+    } catch {
+    }
+    return null;
+  }
+  function resolveClickedElicitationEntry(entries2, btn, elicitationRoot) {
+    const actionable = entries2.filter((e3) => e3.queryIntent !== "BUSINESS_HOME_CREATION");
+    if (!actionable.length) return null;
+    const variant = (elicitationRoot.getAttribute("data-variant") ?? "").trim().toLowerCase();
+    if (variant === "single" && actionable.length === 1) {
+      return actionable[0];
+    }
+    const visibleLabel = cleanButtonVisibleLabel(btn);
+    const labelMatches = (entry) => {
+      if (!visibleLabel) return true;
+      const eLabel = entry.label.trim();
+      if (!eLabel) return true;
+      return eLabel === visibleLabel || eLabel.toLowerCase() === visibleLabel.toLowerCase();
+    };
+    if (variant === "compact") {
+      const chips = Array.from(
+        elicitationRoot.querySelectorAll('[data-testid="elicitation-chip"]')
+      );
+      const chipEl = btn.closest('[data-testid="elicitation-chip"]') ?? btn;
+      const idx = chips.indexOf(chipEl);
+      if (idx >= 0 && idx < actionable.length && labelMatches(actionable[idx])) {
+        return actionable[idx];
+      }
+    }
+    const itemsContainer = elicitationRoot.querySelector('[data-testid="items-container"]');
+    if (itemsContainer) {
+      const buttons = Array.from(itemsContainer.querySelectorAll("button"));
+      const idx = buttons.indexOf(btn);
+      if (idx >= 0 && idx < actionable.length && labelMatches(actionable[idx])) {
+        return actionable[idx];
+      }
+    }
+    if (visibleLabel) {
+      const exact = actionable.find((e3) => e3.label.trim() === visibleLabel);
+      if (exact) return exact;
+      const lower = visibleLabel.toLowerCase();
+      const ci = actionable.find((e3) => e3.label.trim().toLowerCase() === lower);
+      if (ci) return ci;
+    }
+    if (actionable.length === 1) return actionable[0];
+    return null;
+  }
+  function resolveNeonIslandElicitationOrFollowUp(btn, elicitationRoot) {
+    const explicitQuery = btn.getAttribute("data-ggpp-quick-reply-query") ?? btn.getAttribute("data-follow-up-query") ?? elicitationRoot.getAttribute("data-ggpp-quick-reply-query") ?? elicitationRoot.getAttribute("data-follow-up-query");
+    if (typeof explicitQuery === "string" && explicitQuery.trim()) {
+      const explicitIntent = btn.getAttribute("data-query-intent") ?? elicitationRoot.getAttribute("data-query-intent") ?? void 0;
+      if (isBlockedQueryIntent(explicitIntent)) return null;
+      const kindAttr = btn.getAttribute("data-ggpp-quick-reply-kind") ?? elicitationRoot.getAttribute("data-ggpp-quick-reply-kind");
+      return {
+        kind: kindAttr === "elicitation" ? "elicitation" : "followUp",
+        button: btn,
+        container: elicitationRoot,
+        query: explicitQuery.trim(),
+        label: cleanButtonVisibleLabel(btn) || "Yes",
+        ...explicitIntent ? { queryIntent: explicitIntent } : {}
+      };
+    }
+    const startFiber = findExactReactFiber(btn) ?? findExactReactFiber(elicitationRoot);
+    if (!startFiber) {
+      const domHeader2 = elicitationRoot.querySelector("h3, [role='heading'], .follow-up-text")?.textContent?.trim() ?? "";
+      const btnVis2 = cleanButtonVisibleLabel(btn);
+      const respId2 = resolveEnclosingDomResponseId(elicitationRoot);
+      const fallbackHit2 = lookupCapturedQuickReply({
+        kind: "elicitation",
+        label: btnVis2,
+        groupMessage: domHeader2,
+        responseId: respId2,
+        doc: btn.ownerDocument
+      }) ?? (domHeader2 ? lookupCapturedQuickReply({
+        kind: "followUp",
+        label: domHeader2,
+        responseId: respId2,
+        doc: btn.ownerDocument
+      }) : null);
+      if (fallbackHit2 && !isBlockedQueryIntent(fallbackHit2.queryIntent)) {
+        return {
+          kind: fallbackHit2.kind === "elicitation" ? "elicitation" : "followUp",
+          button: btn,
+          container: elicitationRoot,
+          query: fallbackHit2.query,
+          label: btnVis2 || fallbackHit2.label || "Yes",
+          ...fallbackHit2.queryIntent ? { queryIntent: fallbackHit2.queryIntent } : {}
+        };
+      }
+      return null;
+    }
+    const relayEnv = discoverRelayEnvFromFiberChain(startFiber);
+    try {
+      for (let cur = startFiber, d3 = 0; cur && d3 < 28; cur = cur.return, d3++) {
+        try {
+          const props = cur.memoizedProps;
+          if (!props || typeof props !== "object") continue;
+          const hasFollowUpProp = hasPropCrossRealm(props, "followUp");
+          const hasFollowUpNode = props.node && typeof props.node === "object" && (hasPropCrossRealm(props.node, "prompt") || hasPropCrossRealm(props.node, "displayText"));
+          if (hasFollowUpProp || hasFollowUpNode) {
+            if (props.isStreaming === true) return null;
+            let resolved = extractFollowUpFromObject(props.node) ?? extractFollowUpFromObject(props.followUp);
+            if (!resolved) {
+              iterMemoCacheValues(cur, (val) => {
+                const hit = extractFollowUpFromObject(val);
+                if (hit) {
+                  resolved = hit;
+                  return true;
+                }
+                return false;
+              });
+            }
+            if (!resolved) {
+              iterHookMemoizedStates(cur, (val) => {
+                const hit = extractFollowUpFromObject(val);
+                if (hit) {
+                  resolved = hit;
+                  return true;
+                }
+                return false;
+              });
+            }
+            if (!resolved && props.followUp) {
+              resolved = readFollowUpFromRelayRef(relayEnv, props.followUp) ?? readFollowUpFromRelayRef(
+                props.followUp?.__fragmentOwner?.environment,
+                props.followUp
+              );
+            }
+            if (!resolved && hasFollowUpProp) {
+              const visLabel = cleanButtonVisibleLabel(btn);
+              const domHeader2 = elicitationRoot.querySelector("h3")?.textContent?.trim() ?? "";
+              iterMemoCacheValues(cur, (val, row, slotIdx) => {
+                if (!row || slotIdx !== 6 || typeof val !== "string") return false;
+                const candQuery = val.trim();
+                if (!candQuery || candQuery === "promptSuggestion" || candQuery === "single" || candQuery === "FollowUp" || candQuery === visLabel) {
+                  return false;
+                }
+                const candHeader = typeof row[4] === "string" ? row[4].trim() : void 0;
+                if (domHeader2 && candHeader && candHeader !== domHeader2) return false;
+                const candIntent = typeof row[2] === "string" && row[2].trim() ? row[2].trim() : void 0;
+                resolved = { query: candQuery, label: candHeader, queryIntent: candIntent };
+                return true;
+              });
+            }
+            if (resolved && !isBlockedQueryIntent(resolved.queryIntent)) {
+              return {
+                kind: "followUp",
+                button: btn,
+                container: elicitationRoot,
+                query: resolved.query,
+                label: cleanButtonVisibleLabel(btn) || resolved.label || "Yes",
+                ...resolved.queryIntent ? { queryIntent: resolved.queryIntent } : {}
+              };
+            }
+          }
+          const hasElicitationsProp = hasPropCrossRealm(props, "elicitations");
+          const hasElicitationsNode = props.node && typeof props.node === "object" && isArrayLikeList(props.node.items);
+          if (hasElicitationsProp || hasElicitationsNode) {
+            if (props.isStreaming === true) return null;
+            let entries2 = null;
+            if (hasElicitationsNode) {
+              entries2 = extractElicitationEntriesFromValue(props.node.items);
+            }
+            if (!entries2 && props.elicitations) {
+              entries2 = extractElicitationEntriesFromValue(props.elicitations);
+            }
+            if (!entries2) {
+              let bestEntries = null;
+              iterMemoCacheValues(cur, (val) => {
+                const cand = extractElicitationEntriesFromValue(val);
+                if (cand && (!bestEntries || cand.length > bestEntries.length)) {
+                  bestEntries = cand;
+                }
+                return false;
+              });
+              entries2 = bestEntries;
+            }
+            if (!entries2) {
+              iterHookMemoizedStates(cur, (val) => {
+                const cand = extractElicitationEntriesFromValue(val);
+                if (cand) {
+                  entries2 = cand;
+                  return true;
+                }
+                return false;
+              });
+            }
+            if (!entries2 && props.elicitations) {
+              entries2 = readElicitationsFromRelayRef(relayEnv, props.elicitations) ?? readElicitationsFromRelayRef(
+                props.elicitations?.__fragmentOwner?.environment,
+                props.elicitations
+              );
+            }
+            if (entries2 && entries2.length > 0) {
+              const picked = resolveClickedElicitationEntry(entries2, btn, elicitationRoot);
+              if (picked && picked.query && !isBlockedQueryIntent(picked.queryIntent)) {
+                return {
+                  kind: "elicitation",
+                  button: btn,
+                  container: elicitationRoot,
+                  query: picked.query,
+                  label: picked.label || cleanButtonVisibleLabel(btn) || "Yes",
+                  ...picked.queryIntent ? { queryIntent: picked.queryIntent } : {}
+                };
+              }
+              return null;
+            }
+          }
+        } catch {
+        }
+      }
+    } catch {
+    }
+    const domHeader = elicitationRoot.querySelector("h3, [role='heading'], .follow-up-text")?.textContent?.trim() ?? "";
+    const btnVis = cleanButtonVisibleLabel(btn);
+    const respId = resolveEnclosingDomResponseId(elicitationRoot);
+    const fallbackHit = lookupCapturedQuickReply({
+      kind: "elicitation",
+      label: btnVis,
+      groupMessage: domHeader,
+      responseId: respId,
+      doc: btn.ownerDocument
+    }) ?? (domHeader ? lookupCapturedQuickReply({
+      kind: "followUp",
+      label: domHeader,
+      responseId: respId,
+      doc: btn.ownerDocument
+    }) : null);
+    if (fallbackHit && !isBlockedQueryIntent(fallbackHit.queryIntent)) {
+      return {
+        kind: fallbackHit.kind === "elicitation" ? "elicitation" : "followUp",
+        button: btn,
+        container: elicitationRoot,
+        query: fallbackHit.query,
+        label: btnVis || fallbackHit.label || "Yes",
+        ...fallbackHit.queryIntent ? { queryIntent: fallbackHit.queryIntent } : {}
+      };
+    }
+    return null;
+  }
+  function getMirroredPageElements(el) {
+    const out = [];
+    if (el.wrappedJSObject) out.push(el.wrappedJSObject);
+    out.push(el);
+    try {
+      const pageWin = getPageWindow();
+      const pageDoc = pageWin?.document ?? null;
+      if (pageDoc && pageWin !== (typeof window !== "undefined" ? window : null) && typeof pageDoc.querySelector === "function" && typeof el.setAttribute === "function" && typeof el.removeAttribute === "function") {
+        const token = `qr_${Math.random().toString(36).slice(2, 10)}`;
+        el.setAttribute(PROBE_ATTR2, token);
+        try {
+          const mirrored = pageDoc.querySelector(`[${PROBE_ATTR2}="${token}"]`);
+          if (mirrored && !out.includes(mirrored)) out.unshift(mirrored);
+        } finally {
+          el.removeAttribute(PROBE_ATTR2);
+        }
+      }
+    } catch {
+    }
+    return out;
+  }
+  function collectAngularContextCandidates(hostEl) {
+    const results = [];
+    const seen = /* @__PURE__ */ new Set();
+    const pushObj = (v3) => {
+      if (!v3 || typeof v3 !== "object" || seen.has(v3)) return;
+      if (typeof v3.nodeType === "number" || v3.window === v3) return;
+      seen.add(v3);
+      results.push(v3);
+    };
+    const pageWin = getPageWindow();
+    for (const target2 of getMirroredPageElements(hostEl)) {
+      try {
+        const comp = pageWin?.ng?.getComponent?.(target2) ?? (typeof window !== "undefined" ? window.ng?.getComponent?.(target2) : null);
+        if (comp) pushObj(comp);
+      } catch {
+      }
+      const keys = readOwnKeysCrossRealm(target2);
+      for (const key of ["__ngContext__", ...keys.filter((k4) => k4.startsWith("__ngContext"))]) {
+        try {
+          const ctxVal = target2[key];
+          if (isArrayLikeList(ctxVal)) {
+            const len = Math.min(Number(ctxVal.length) || 0, 96);
+            for (let i3 = 0; i3 < len; i3++) {
+              try {
+                pushObj(ctxVal[i3]);
+              } catch {
+                continue;
+              }
+            }
+          } else {
+            pushObj(ctxVal);
+          }
+        } catch {
+          continue;
+        }
+      }
+    }
+    return results;
+  }
+  function resolveLegacyFollowUp(btn, followUpRoot) {
+    const attrPrompt = btn.getAttribute("data-follow-up-query") ?? btn.getAttribute("data-prompt") ?? btn.getAttribute("data-query") ?? followUpRoot.getAttribute("data-follow-up-query") ?? followUpRoot.getAttribute("data-prompt") ?? followUpRoot.getAttribute("data-query");
+    if (typeof attrPrompt === "string" && attrPrompt.trim()) {
+      return {
+        kind: "legacyFollowUp",
+        button: btn,
+        container: followUpRoot,
+        query: attrPrompt.trim(),
+        label: cleanButtonVisibleLabel(btn) || "Yes"
+      };
+    }
+    const hostEl = followUpRoot.tagName?.toLowerCase() === "follow-up" ? followUpRoot : followUpRoot.closest("follow-up") ?? followUpRoot;
+    for (const elToInspect of [hostEl, followUpRoot, btn]) {
+      for (const obj of collectAngularContextCandidates(elToInspect)) {
+        if (obj.followUpData && typeof obj.followUpData === "object") {
+          const p3 = obj.followUpData.prompt ?? obj.followUpData.query;
+          if (typeof p3 === "string" && p3.trim()) {
+            return {
+              kind: "legacyFollowUp",
+              button: btn,
+              container: followUpRoot,
+              query: p3.trim(),
+              label: typeof obj.followUpData.displayText === "string" && obj.followUpData.displayText.trim() || cleanButtonVisibleLabel(btn) || "Yes"
+            };
+          }
+        }
+        if (typeof obj.prompt === "string" && obj.prompt.trim() && (hasPropCrossRealm(obj, "displayText") || hasPropCrossRealm(obj, "followUpData"))) {
+          return {
+            kind: "legacyFollowUp",
+            button: btn,
+            container: followUpRoot,
+            query: obj.prompt.trim(),
+            label: typeof obj.displayText === "string" && obj.displayText.trim() || cleanButtonVisibleLabel(btn) || "Yes"
+          };
+        }
+      }
+    }
+    const followUpHeadline = hostEl.querySelector(".follow-up-text, [class*='follow-up-text'], h3, [role='heading']")?.textContent?.trim() ?? "";
+    const respId = resolveEnclosingDomResponseId(hostEl);
+    const captured = lookupCapturedQuickReply({
+      kind: "followUp",
+      label: followUpHeadline || void 0,
+      responseId: respId,
+      doc: btn.ownerDocument
+    });
+    if (captured && captured.query && !isBlockedQueryIntent(captured.queryIntent)) {
+      return {
+        kind: "legacyFollowUp",
+        button: btn,
+        container: followUpRoot,
+        query: captured.query,
+        label: cleanButtonVisibleLabel(btn) || captured.label || "Yes",
+        ...captured.queryIntent ? { queryIntent: captured.queryIntent } : {}
+      };
+    }
+    return null;
+  }
+  function resolveLegacySuggestedReplyChip(btn, suggestedRoot) {
+    const chipEl = btn.closest('reply-chip, [data-type="reply-chip"]') ?? btn;
+    const attrQuery = chipEl.getAttribute("data-query") ?? chipEl.getAttribute("data-prompt") ?? btn.getAttribute("data-query") ?? btn.getAttribute("data-prompt");
+    if (typeof attrQuery === "string" && attrQuery.trim()) {
+      return {
+        kind: "legacyReplyChip",
+        button: btn,
+        container: suggestedRoot,
+        query: attrQuery.trim(),
+        label: cleanButtonVisibleLabel(chipEl) || attrQuery.trim()
+      };
+    }
+    for (const elToInspect of [chipEl, btn, suggestedRoot]) {
+      for (const obj of collectAngularContextCandidates(elToInspect)) {
+        for (const nested of [obj, obj.reply, obj.suggestion, obj.elicitation, obj.chip, obj.data]) {
+          if (!nested || typeof nested !== "object") continue;
+          const qi = typeof nested.queryIntent === "string" ? nested.queryIntent : void 0;
+          if (isBlockedQueryIntent(qi)) return null;
+          const q4 = nested.query ?? nested.prompt ?? nested.queryText;
+          if (typeof q4 === "string" && q4.trim()) {
+            const lbl = typeof nested.label === "string" && nested.label.trim() || typeof nested.displayText === "string" && nested.displayText.trim() || cleanButtonVisibleLabel(chipEl) || q4.trim();
+            return {
+              kind: "legacyReplyChip",
+              button: btn,
+              container: suggestedRoot,
+              query: q4.trim(),
+              label: lbl,
+              ...qi ? { queryIntent: qi.trim() } : {}
+            };
+          }
+        }
+      }
+    }
+    const visible = cleanButtonVisibleLabel(chipEl);
+    const respId = resolveEnclosingDomResponseId(suggestedRoot);
+    const groupHeader = suggestedRoot.querySelector(".elicitations-text, .suggested-replies-header, h3, [role='heading']")?.textContent?.trim() ?? "";
+    const capturedChip = visible ? lookupCapturedQuickReply({
+      kind: "elicitation",
+      label: visible,
+      groupMessage: groupHeader || void 0,
+      responseId: respId,
+      doc: btn.ownerDocument
+    }) : null;
+    if (capturedChip && capturedChip.query && !isBlockedQueryIntent(capturedChip.queryIntent)) {
+      return {
+        kind: "legacyReplyChip",
+        button: btn,
+        container: suggestedRoot,
+        query: capturedChip.query,
+        label: visible || capturedChip.label,
+        ...capturedChip.queryIntent ? { queryIntent: capturedChip.queryIntent } : {}
+      };
+    }
+    if (!visible || /^(?:yes|yes,?\s*please|ok|okay|sure|好的|是|确认|確定)$/i.test(visible)) {
+      return null;
+    }
+    return {
+      kind: "legacyReplyChip",
+      button: btn,
+      container: suggestedRoot,
+      query: visible,
+      label: visible
+    };
+  }
+  function isQuickReplyInteractiveTarget(target2) {
+    const el = eventElement(target2);
+    if (!el) return null;
+    const btn = el.closest(
+      "button, [role='button'], reply-chip, [data-type='reply-chip'], elicitation-chip"
+    );
+    if (!btn) return null;
+    if (btn.disabled || btn.getAttribute("aria-disabled") === "true") {
+      return null;
+    }
+    if (btn.closest(EXCLUDED_ANCESTOR_SEL)) return null;
+    if (btn.closest('[data-testid="elicitation"], [data-test-id="elicitation"]') || btn.closest("follow-up, .follow-up-container") && (btn.matches(
+      "button.follow-up-button, [data-test-id='follow-up-button'], [data-testid='follow-up-button']"
+    ) || Boolean(btn.closest(".follow-up-button-container"))) || btn.closest('suggested-replies, [data-type="suggested-replies"]') && Boolean(
+      btn.closest(
+        'reply-chip, [data-type="reply-chip"], elicitation-chip, .elicitation-chip'
+      )
+    ) || btn.closest("elicitations, elicitations-group, .elicitations-container") && Boolean(
+      btn.closest(
+        'reply-chip, [data-type="reply-chip"], elicitation-chip, .elicitation-chip, .elicitation-button, button.elicitation'
+      )
+    )) {
+      return btn;
+    }
+    return null;
+  }
+  function resolveQuickReplyClick(target2) {
+    const btn = isQuickReplyInteractiveTarget(target2);
+    if (!btn) return null;
+    const elicitationRoot = btn.closest(
+      '[data-testid="elicitation"], [data-test-id="elicitation"]'
+    );
+    if (elicitationRoot) {
+      return resolveNeonIslandElicitationOrFollowUp(btn, elicitationRoot);
+    }
+    const legacyFollowUpRoot = btn.closest("follow-up, .follow-up-container");
+    if (legacyFollowUpRoot) {
+      return resolveLegacyFollowUp(btn, legacyFollowUpRoot);
+    }
+    const legacySuggestedRoot = btn.closest(
+      'suggested-replies, [data-type="suggested-replies"], elicitations, elicitations-group, .elicitations-container'
+    );
+    if (legacySuggestedRoot) {
+      return resolveLegacySuggestedReplyChip(btn, legacySuggestedRoot);
+    }
+    return null;
+  }
+
   function resolveNetHookWindow() {
     try {
       if (typeof unsafeWindow !== "undefined" && unsafeWindow) return unsafeWindow;
@@ -4377,6 +6275,18 @@ Public License instead of this License.  But first, please read
       return requestId;
     };
     const onReplyEnd = (requestId, error = false) => emit12({ phase: "end", requestId, error });
+    const inspectQuickReplies = (url, text) => {
+      if (!text || !MODEL_RPC.test(url)) return;
+      if (!/FollowUp|Elicitation|followUpPrompt/i.test(text)) return;
+      try {
+        const entries2 = parseQuickRepliesFromRpcText(text);
+        if (entries2.length) {
+          recordQuickReplyCaptures(entries2);
+          emit12({ phase: "quickReplies", entries: entries2 });
+        }
+      } catch {
+      }
+    };
     const inspectModels = (url, text) => {
       if (!text || !MODEL_RPC.test(url)) return;
       try {
@@ -4386,6 +6296,7 @@ Public License instead of this License.  But first, please read
         }
       } catch {
       }
+      inspectQuickReplies(url, text);
     };
     const wrapFetch2 = () => {
       const orig = w4.fetch;
@@ -4437,6 +6348,8 @@ Public License instead of this License.  But first, please read
                             captured += text;
                             if (reply && text.includes("modelAttributionName")) {
                               inspectModels(url, text);
+                            } else if (/FollowUp|Elicitation|followUpPrompt/i.test(text)) {
+                              inspectQuickReplies(url, captured);
                             }
                           }
                           const ids = idsIn(text);
@@ -4539,6 +6452,54 @@ Public License instead of this License.  But first, please read
     };
     wrapFetch2();
     wrapXhr2();
+  }
+
+  var earlyNetBridgeInstalled = false;
+  function ensureEarlyNetBridgeInstalled() {
+    installNetHook();
+    if (earlyNetBridgeInstalled || typeof window === "undefined") return;
+    earlyNetBridgeInstalled = true;
+    const handleNetPayload = (rawDetail) => {
+      try {
+        const kernel = getKernelFacade();
+        const d3 = JSON.parse(String(rawDetail));
+        if (d3.phase === "start" || d3.phase === "end") {
+          kernel?.emit(`net:stream-${d3.phase}`, {
+            conversationId: d3.conversationId ?? null,
+            requestId: String(d3.requestId),
+            error: !!d3.error
+          });
+        } else if (d3.phase === "chunk") {
+          kernel?.emit("net:chunk", {
+            ids: Array.isArray(d3.ids) ? d3.ids.map(String) : [],
+            bytes: Number(d3.bytes) || 0,
+            url: String(d3.url ?? "")
+          });
+        } else if (d3.phase === "log") {
+          kernel?.emit("net:log", Array.isArray(d3.entries) ? d3.entries.map(String) : []);
+        } else if (d3.phase === "models") {
+          const capture = {
+            replies: Array.isArray(d3.replies) ? d3.replies : [],
+            catalog: Array.isArray(d3.catalog) ? d3.catalog : []
+          };
+          recordModelCapture(capture);
+          kernel?.emit("net:models", capture);
+        } else if (d3.phase === "quickReplies") {
+          if (Array.isArray(d3.entries) && d3.entries.length > 0) {
+            recordQuickReplyCaptures(d3.entries);
+          }
+        }
+      } catch {
+      }
+    };
+    window.addEventListener("ggpp:net", (e3) => {
+      handleNetPayload(e3.detail);
+    });
+    window.addEventListener("message", (e3) => {
+      if (e3.data && typeof e3.data === "object" && e3.data.source === "ggpp-net" && e3.data.detail) {
+        handleNetPayload(e3.data.detail);
+      }
+    });
   }
 
   function emptyUsageDiagnostics() {
@@ -4762,7 +6723,7 @@ Public License instead of this License.  But first, please read
       }
     }
   }
-  function getPageWindow() {
+  function getPageWindow2() {
     try {
       if (typeof unsafeWindow !== "undefined" && unsafeWindow) return unsafeWindow;
     } catch {
@@ -5394,7 +7355,7 @@ Public License instead of this License.  But first, please read
   }
   async function replayViaPageWindow(recipe, accountKey) {
     if (accountKey && accountKeyFromPath() !== accountKey) return { error: "account-mismatch" };
-    const page2 = pageWindowRef || getPageWindow();
+    const page2 = pageWindowRef || getPageWindow2();
     const orig = pageOrigFetch || (typeof page2.fetch === "function" ? page2.fetch.bind(page2) : null);
     const wiz = page2.WIZ_global_data || {};
     const at = wiz.SNlM0e;
@@ -5838,37 +7799,9 @@ Public License instead of this License.  But first, please read
         migrateSidebarMoreToBetterSidebar();
         migrateComposerPluginsToBetterComposer();
         migrateNeonTaskHighToTaskThinking();
-        installNetHook();
+        ensureEarlyNetBridgeInstalled();
         installUsageObserver();
         const kernel = getKernelFacade();
-        window.addEventListener("ggpp:net", (e3) => {
-          try {
-            const d3 = JSON.parse(String(e3.detail));
-            if (d3.phase === "start" || d3.phase === "end") {
-              kernel?.emit(`net:stream-${d3.phase}`, {
-                conversationId: d3.conversationId ?? null,
-                requestId: String(d3.requestId),
-                error: !!d3.error
-              });
-            } else if (d3.phase === "chunk") {
-              kernel?.emit("net:chunk", {
-                ids: Array.isArray(d3.ids) ? d3.ids.map(String) : [],
-                bytes: Number(d3.bytes) || 0,
-                url: String(d3.url ?? "")
-              });
-            } else if (d3.phase === "log") {
-              kernel?.emit("net:log", Array.isArray(d3.entries) ? d3.entries.map(String) : []);
-            } else if (d3.phase === "models") {
-              const capture = {
-                replies: Array.isArray(d3.replies) ? d3.replies : [],
-                catalog: Array.isArray(d3.catalog) ? d3.catalog : []
-              };
-              recordModelCapture(capture);
-              kernel?.emit("net:models", capture);
-            }
-          } catch {
-          }
-        });
         window.addEventListener(
           "keydown",
           (e3) => {
@@ -7307,718 +9240,6 @@ Public License instead of this License.  But first, please read
     return visible && !insideImmersiveHost;
   }
 
-  var MIN_VALID_EPOCH_MS = 1e11;
-  var MIN_VALID_EPOCH_MICROS = 1e14;
-  var MAX_VALID_DURATION_MS = 6 * 60 * 6e4;
-  var SINGLE_RPC_SERVER_TOOLS = /* @__PURE__ */ new Set(["google", "google_search", "music_gen", "data_analysis_tool"]);
-  var PROBE_ATTR = "data-ggpp-fiber-probe";
-  function getPageWindow2() {
-    try {
-      return (typeof unsafeWindow !== "undefined" ? unsafeWindow : null) ?? globalThis.unsafeWindow ?? (typeof window !== "undefined" ? window.wrappedJSObject : null) ?? null;
-    } catch {
-      return null;
-    }
-  }
-  function toPageCallback(fn2, win = getPageWindow2()) {
-    try {
-      const localWin = typeof window !== "undefined" ? window : null;
-      if (typeof exportFunction === "function" && win && win !== localWin) {
-        try {
-          return exportFunction(fn2, win, { allowCrossOriginArguments: true });
-        } catch {
-          return exportFunction(fn2, win);
-        }
-      }
-    } catch {
-    }
-    return fn2;
-  }
-  function toPageData(val, win = getPageWindow2()) {
-    try {
-      const localWin = typeof window !== "undefined" ? window : null;
-      if (typeof cloneInto === "function" && win && win !== localWin) {
-        return cloneInto(val, win);
-      }
-    } catch {
-    }
-    return val;
-  }
-  function isArrayLikeList(v3) {
-    if (!v3 || typeof v3 !== "object") return false;
-    if (Array.isArray(v3)) return true;
-    try {
-      if (Object.prototype.toString.call(v3) === "[object Array]") return true;
-    } catch {
-    }
-    try {
-      const len = v3.length;
-      if (typeof len === "number" && Number.isInteger(len) && len >= 0 && len <= 1e5) {
-        if (typeof v3.slice === "function" || typeof v3.map === "function" || len === 0 || 0 in v3) {
-          if (typeof v3.nodeType !== "number" && v3.window !== v3) return true;
-        }
-      }
-    } catch {
-    }
-    return false;
-  }
-  function readOwnKeysCrossRealm(target2) {
-    if (!target2 || typeof target2 !== "object" && typeof target2 !== "function") return [];
-    try {
-      const own = Object.keys(target2);
-      if (own.length > 0) return own;
-    } catch {
-    }
-    try {
-      const pw = getPageWindow2();
-      const pageKeys = pw?.Object?.keys?.(target2);
-      if (pageKeys && typeof pageKeys.length === "number") {
-        const out = [];
-        const len = Math.min(Number(pageKeys.length) || 0, 512);
-        for (let i3 = 0; i3 < len; i3++) {
-          const k4 = pageKeys[i3];
-          if (typeof k4 === "string") out.push(k4);
-        }
-        if (out.length > 0) return out;
-      }
-    } catch {
-    }
-    return [];
-  }
-  function readOwnReactFiber(rawEl) {
-    if (!rawEl) return null;
-    try {
-      const candidates2 = rawEl.wrappedJSObject ? [rawEl.wrappedJSObject, rawEl] : [rawEl];
-      for (const target2 of candidates2) {
-        if (!target2 || typeof target2 !== "object" && typeof target2 !== "function") continue;
-        const keys = readOwnKeysCrossRealm(target2);
-        for (let i3 = 0; i3 < keys.length; i3++) {
-          const k4 = keys[i3];
-          if (k4.startsWith("__reactFiber$") || k4.startsWith("__reactInternalInstance$")) {
-            const f3 = target2[k4];
-            if (f3 && typeof f3 === "object") return f3;
-          }
-        }
-      }
-    } catch {
-    }
-    return null;
-  }
-  function findExactReactFiber(el) {
-    if (!el) return null;
-    const direct = readOwnReactFiber(el);
-    if (direct) return direct;
-    try {
-      const pageWin = getPageWindow2();
-      const pageDoc = pageWin?.document ?? null;
-      if (!pageDoc || typeof pageDoc.querySelector !== "function") return null;
-      if (typeof el.setAttribute !== "function" || typeof el.removeAttribute !== "function") return null;
-      const token = `p_${Math.random().toString(36).slice(2, 10)}`;
-      el.setAttribute(PROBE_ATTR, token);
-      try {
-        const mirrored = pageDoc.querySelector(`[${PROBE_ATTR}="${token}"]`);
-        if (mirrored) return readOwnReactFiber(mirrored);
-      } finally {
-        el.removeAttribute(PROBE_ATTR);
-      }
-    } catch {
-    }
-    return null;
-  }
-  function parseGeminiTimestampMs(raw2) {
-    if (typeof raw2 === "number") {
-      return Number.isFinite(raw2) && raw2 >= MIN_VALID_EPOCH_MS ? raw2 : void 0;
-    }
-    if (typeof raw2 === "string") {
-      const trimmed = raw2.trim();
-      if (!trimmed) return void 0;
-      if (/^[+-]?\d+(?:\.\d+)?$/.test(trimmed)) {
-        const num = Number(trimmed);
-        if (Number.isFinite(num) && num >= MIN_VALID_EPOCH_MS) return num;
-        return void 0;
-      }
-      const parsed = Date.parse(trimmed);
-      return Number.isFinite(parsed) && parsed >= MIN_VALID_EPOCH_MS ? parsed : void 0;
-    }
-    return void 0;
-  }
-  function parseGeminiTimestampMicrosToMs(raw2) {
-    let num;
-    if (typeof raw2 === "number" && Number.isFinite(raw2)) {
-      num = raw2;
-    } else if (typeof raw2 === "string") {
-      const trimmed = raw2.trim();
-      if (trimmed && /^[+-]?\d+(?:\.\d+)?$/.test(trimmed)) {
-        const parsed = Number(trimmed);
-        if (Number.isFinite(parsed)) num = parsed;
-      }
-    }
-    if (num === void 0 || num <= 0) return void 0;
-    if (num >= MIN_VALID_EPOCH_MICROS) {
-      const ms = Math.round(num / 1e3);
-      return ms >= MIN_VALID_EPOCH_MS ? ms : void 0;
-    }
-    return num >= MIN_VALID_EPOCH_MS && num < MIN_VALID_EPOCH_MICROS ? Math.round(num) : void 0;
-  }
-  var STREAMED_DEBUG_JSON_CACHE = /* @__PURE__ */ new Map();
-  function parseCachedStreamedDebugJson(rawJson) {
-    if (typeof rawJson !== "string" || !rawJson || rawJson.length > 524288) return null;
-    const trimmed = rawJson.trim();
-    if (!trimmed.startsWith("{")) return null;
-    if (STREAMED_DEBUG_JSON_CACHE.has(trimmed)) {
-      return STREAMED_DEBUG_JSON_CACHE.get(trimmed) ?? null;
-    }
-    let result = null;
-    try {
-      const parsed = JSON.parse(trimmed);
-      if (parsed && typeof parsed === "object" && !isArrayLikeList(parsed)) {
-        result = parsed;
-      }
-    } catch {
-      result = null;
-    }
-    if (STREAMED_DEBUG_JSON_CACHE.size >= 16) {
-      const oldest = STREAMED_DEBUG_JSON_CACHE.keys().next().value;
-      if (oldest !== void 0) STREAMED_DEBUG_JSON_CACHE.delete(oldest);
-    }
-    STREAMED_DEBUG_JSON_CACHE.set(trimmed, result);
-    return result;
-  }
-  function parseServerDebugMetrics(toolsDebugOutput) {
-    if (typeof toolsDebugOutput !== "string" || !toolsDebugOutput || toolsDebugOutput.length > 65536) {
-      return null;
-    }
-    try {
-      const parsed = JSON.parse(toolsDebugOutput);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-      const rawE2e = parsed.e2eMs;
-      const e2eMs = typeof rawE2e === "number" && Number.isFinite(rawE2e) && rawE2e > 0 && rawE2e <= MAX_VALID_DURATION_MS ? Math.round(rawE2e) : void 0;
-      const toolCalls = typeof parsed.toolCalls === "number" && Number.isFinite(parsed.toolCalls) && parsed.toolCalls >= 0 ? Math.trunc(parsed.toolCalls) : void 0;
-      const steps = typeof parsed.steps === "number" && Number.isFinite(parsed.steps) && parsed.steps >= 0 ? Math.trunc(parsed.steps) : void 0;
-      let totalModelCalls;
-      if (Array.isArray(parsed.models)) {
-        let sum = 0;
-        for (let i3 = 0; i3 < Math.min(parsed.models.length, 32); i3++) {
-          const c3 = parsed.models[i3]?.calls;
-          if (typeof c3 === "number" && Number.isFinite(c3) && c3 > 0) sum += Math.trunc(c3);
-        }
-        if (sum > 0) totalModelCalls = sum;
-      }
-      return { e2eMs, toolCalls, steps, totalModelCalls };
-    } catch {
-      return null;
-    }
-  }
-  function isTurnContextValue(v3) {
-    return Boolean(
-      v3 && typeof v3 === "object" && !isArrayLikeList(v3) && ("isSettled" in v3 || "isAwaitingTurnPunctualRefresh" in v3) && ("hasStreamedInMount" in v3 || "isColdLoadedTurn" in v3 || "timestampMs" in v3 || "turnId" in v3 || "requestId" in v3)
-    );
-  }
-  function matchesDomTurnIdentity(cand, domRequestId, domTurnId) {
-    if (!cand || typeof cand !== "object") return false;
-    if (domRequestId) {
-      const candReq = cleanId(cand.requestId ?? cand.currentTurnIdentifiers?.requestId);
-      if (candReq && candReq !== domRequestId) return false;
-    }
-    if (domTurnId && !domTurnId.startsWith("r_")) {
-      const candTurn = cleanId(cand.turnId ?? cand.id);
-      if (candTurn && !candTurn.startsWith("r_") && candTurn !== domTurnId) return false;
-    }
-    return true;
-  }
-  function findTurnContextInMemoCache(fiber, domRequestId, domTurnId) {
-    const data = fiber?.updateQueue?.memoCache?.data;
-    if (!isArrayLikeList(data)) return null;
-    const outerLen = Math.min(Number(data.length) || 0, 256);
-    for (let i3 = 0; i3 < outerLen; i3++) {
-      const row = data[i3];
-      if (!isArrayLikeList(row)) {
-        if (isTurnContextValue(row) && matchesDomTurnIdentity(row, domRequestId, domTurnId)) return row;
-        continue;
-      }
-      const innerLen = Math.min(Number(row.length) || 0, 256);
-      for (let j4 = 0; j4 < innerLen; j4++) {
-        if (isTurnContextValue(row[j4]) && matchesDomTurnIdentity(row[j4], domRequestId, domTurnId)) return row[j4];
-      }
-    }
-    return null;
-  }
-  function isTurnRecordObject(v3) {
-    return Boolean(
-      v3 && typeof v3 === "object" && !isArrayLikeList(v3) && ("parentTurnIdentifiers" in v3 || "requestTimestampMicros" in v3 || "clientGenerationState" in v3) && ("response" in v3 || "currentTurnIdentifiers" in v3 || "timestamp" in v3)
-    );
-  }
-  function findTurnRecordInMemoCache(fiber, domRequestId, domTurnId) {
-    const data = fiber?.updateQueue?.memoCache?.data;
-    if (!isArrayLikeList(data)) return null;
-    const outerLen = Math.min(Number(data.length) || 0, 256);
-    for (let i3 = 0; i3 < outerLen; i3++) {
-      const row = data[i3];
-      if (!isArrayLikeList(row)) {
-        if (isTurnRecordObject(row) && matchesDomTurnIdentity(row, domRequestId, domTurnId)) return row;
-        continue;
-      }
-      const innerLen = Math.min(Number(row.length) || 0, 256);
-      for (let j4 = 0; j4 < innerLen; j4++) {
-        if (isTurnRecordObject(row[j4]) && matchesDomTurnIdentity(row[j4], domRequestId, domTurnId)) return row[j4];
-      }
-    }
-    return null;
-  }
-  function cleanId(raw2) {
-    if (typeof raw2 !== "string") return void 0;
-    const trimmed = raw2.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/i, "").trim();
-    return trimmed || void 0;
-  }
-  function normalizeStatusString(raw2) {
-    const s3 = (raw2 ?? "").trim().toLowerCase();
-    if (!s3) return null;
-    if (s3 === "pending" || s3 === "connecting") return "pending";
-    if (s3 === "streaming" || s3 === "watching" || s3 === "running" || s3 === "generating") return "streaming";
-    if (s3 === "settled" || s3 === "complete" || s3 === "completed" || s3 === "done") return "settled";
-    if (s3 === "failed" || s3 === "error" || s3 === "interrupted") return "failed";
-    if (s3 === "stopped" || s3 === "cancelled" || s3 === "canceled") return "stopped";
-    return null;
-  }
-  function readIslandElementTurnSnapshot(rawEl) {
-    if (!rawEl) return null;
-    const el = (typeof rawEl.closest === "function" ? rawEl.closest(
-      "[data-test-id='model-response'], [data-testid='model-response'], model-response, [data-test-id='user-query'], [data-testid='user-query'], user-query"
-    ) : null) ?? rawEl;
-    const domStatusRaw = el.getAttribute?.("data-turn-status") ?? el.closest?.("[data-turn-status]")?.getAttribute?.("data-turn-status") ?? null;
-    const domStatus = normalizeStatusString(domStatusRaw);
-    const domRequestId = cleanId(
-      el.getAttribute?.("data-model-response-turn-id") ?? el.querySelector?.("[data-model-response-turn-id]")?.getAttribute?.("data-model-response-turn-id") ?? el.getAttribute?.("data-vega-request-id") ?? el.closest?.("[data-vega-request-id]")?.getAttribute?.("data-vega-request-id")
-    );
-    const domTurnId = cleanId(
-      el.getAttribute?.("data-highlight-to-ask-turn-id") ?? el.querySelector?.("[data-highlight-to-ask-turn-id]")?.getAttribute?.("data-highlight-to-ask-turn-id") ?? el.getAttribute?.("data-turn-id") ?? el.closest?.("[data-turn-id]")?.getAttribute?.("data-turn-id") ?? el.getAttribute?.("data-vega-turn-key") ?? el.closest?.("[data-vega-turn-key]")?.getAttribute?.("data-vega-turn-key")
-    );
-    const domResponseId = cleanId(
-      el.getAttribute?.("data-response-id") ?? el.querySelector?.("[data-response-id]")?.getAttribute?.("data-response-id")
-    );
-    const fiber = findExactReactFiber(el);
-    let xo = null;
-    let veMeta = null;
-    let exchangeProps = null;
-    let transcriptProps = null;
-    let turnPropObj = null;
-    let relayEnv = null;
-    if (fiber) {
-      try {
-        let passedExchangeBoundary = false;
-        for (let cur = fiber, d3 = 0; cur && d3 < 28; cur = cur.return, d3++) {
-          if (!relayEnv) {
-            for (let cl = cur.dependencies?.firstContext; cl; cl = cl.next) {
-              const cv = cl.memoizedValue ?? cl.context?._currentValue;
-              const cand = cv?.environment && typeof cv.environment.getStore === "function" ? cv.environment : cv;
-              if (cand && typeof cand.getStore === "function") {
-                relayEnv = cand;
-                break;
-              }
-            }
-          }
-          const mp = cur.memoizedProps;
-          if (mp && typeof mp === "object") {
-            if (!passedExchangeBoundary) {
-              if (!xo && isTurnContextValue(mp.value) && matchesDomTurnIdentity(mp.value, domRequestId, domTurnId)) {
-                xo = mp.value;
-              }
-              if (!veMeta) {
-                const candVe = mp.ve?.metadata ?? mp.veMetadata;
-                if (candVe && typeof candVe === "object" && ("requestId" in candVe || "responseId" in candVe || "clientTurnId" in candVe)) {
-                  veMeta = candVe;
-                }
-              }
-              if (!exchangeProps && ("exchangeId" in mp || "suppressCompleteForSubagents" in mp || "dispatchedSubagentTotalCount" in mp)) {
-                exchangeProps = mp;
-              }
-              if (!turnPropObj && mp.turn && typeof mp.turn === "object" && matchesDomTurnIdentity(mp.turn, domRequestId, domTurnId)) {
-                turnPropObj = mp.turn;
-              }
-            }
-            if (!transcriptProps && "latestTurnStatus" in mp && "isBusy" in mp) {
-              transcriptProps = mp;
-            }
-          }
-          if (!passedExchangeBoundary && !xo) {
-            const cachedXo = findTurnContextInMemoCache(cur, domRequestId, domTurnId);
-            if (cachedXo) xo = cachedXo;
-          }
-          if (!passedExchangeBoundary && !turnPropObj) {
-            const cachedTurn = findTurnRecordInMemoCache(cur, domRequestId, domTurnId);
-            if (cachedTurn) turnPropObj = cachedTurn;
-          }
-          if (mp && typeof mp === "object" && ("exchangeId" in mp || "publicTurnId" in mp)) {
-            passedExchangeBoundary = true;
-          }
-        }
-      } catch {
-      }
-    }
-    const hasFiberMeta = Boolean(xo || exchangeProps || veMeta || turnPropObj);
-    if (!hasFiberMeta && !domStatus && !domRequestId && !domTurnId && !domResponseId) {
-      return null;
-    }
-    try {
-      const resolvedTurnId = cleanId(xo?.turnId ?? turnPropObj?.id ?? domTurnId);
-      let relayRec = null;
-      let storeSrc = null;
-      if (relayEnv && resolvedTurnId) {
-        try {
-          storeSrc = relayEnv.getStore?.()?.getSource?.() ?? null;
-          if (storeSrc && typeof storeSrc.get === "function") {
-            relayRec = storeSrc.get(resolvedTurnId) ?? null;
-          }
-        } catch {
-        }
-      }
-      const deref = (val) => {
-        if (val && typeof val === "object" && typeof val.__ref === "string" && storeSrc && typeof storeSrc.get === "function") {
-          try {
-            return storeSrc.get(val.__ref) ?? val;
-          } catch {
-            return val;
-          }
-        }
-        return val;
-      };
-      const derefList = (val) => {
-        if (isArrayLikeList(val)) {
-          const out = [];
-          const len = Math.min(Number(val.length) || 0, 512);
-          for (let i3 = 0; i3 < len; i3++) {
-            try {
-              const r3 = deref(val[i3]);
-              if (r3) out.push(r3);
-            } catch {
-            }
-          }
-          return out;
-        }
-        if (val && typeof val === "object" && isArrayLikeList(val.__refs) && storeSrc && typeof storeSrc.get === "function") {
-          const out = [];
-          const refs = val.__refs;
-          const len = Math.min(Number(refs.length) || 0, 512);
-          for (let i3 = 0; i3 < len; i3++) {
-            try {
-              const r3 = storeSrc.get(refs[i3]);
-              if (r3) out.push(r3);
-            } catch {
-            }
-          }
-          return out;
-        }
-        return [];
-      };
-      const timestampMs = parseGeminiTimestampMs(xo?.timestampMs) ?? parseGeminiTimestampMs(turnPropObj?.timestamp) ?? parseGeminiTimestampMs(relayRec?.timestamp) ?? parseGeminiTimestampMs(exchangeProps?.timestamp) ?? parseGeminiTimestampMicrosToMs(turnPropObj?.requestTimestampMicros ?? relayRec?.requestTimestampMicros);
-      const respObj = deref(turnPropObj?.response) ?? deref(relayRec?.response) ?? null;
-      const requestTimestampMs = parseGeminiTimestampMicrosToMs(
-        respObj?.requestTimestampMicros ?? turnPropObj?.requestTimestampMicros ?? relayRec?.requestTimestampMicros
-      ) ?? timestampMs;
-      const modelResponseTimestampMs = (() => {
-        const mrs = derefList(respObj?.modelResponses);
-        if (!mrs.length) return void 0;
-        const selectedId = typeof respObj?.selectedResponseId === "string" ? respObj.selectedResponseId : "";
-        for (const mr of mrs) {
-          if (!mr || typeof mr !== "object") continue;
-          if (selectedId && typeof mr.responseId === "string" && mr.responseId !== selectedId) continue;
-          const cand = parseGeminiTimestampMicrosToMs(mr.responseTimestampMicros) ?? parseGeminiTimestampMs(mr.responseTimestamp ?? mr.timestamp ?? mr.createTime);
-          if (cand !== void 0) return cand;
-        }
-        return void 0;
-      })();
-      const responseTimestampMs = parseGeminiTimestampMicrosToMs(
-        respObj?.responseTimestampMicros ?? turnPropObj?.responseTimestampMicros ?? relayRec?.responseTimestampMicros
-      ) ?? parseGeminiTimestampMs(respObj?.responseTimestamp ?? turnPropObj?.responseTimestamp ?? relayRec?.responseTimestamp) ?? modelResponseTimestampMs;
-      const relayWallDurationMs = responseTimestampMs !== void 0 && requestTimestampMs !== void 0 && responseTimestampMs > requestTimestampMs && responseTimestampMs - requestTimestampMs <= MAX_VALID_DURATION_MS ? responseTimestampMs - requestTimestampMs : void 0;
-      const streamedDbgObj = parseCachedStreamedDebugJson(respObj?.clientStreamedDebugInfoJson);
-      const debugText = typeof xo?.toolsDebugOutput === "string" && xo.toolsDebugOutput ? xo.toolsDebugOutput : typeof deref(respObj?.debugInfo)?.toolsDebugOutput === "string" ? deref(respObj.debugInfo).toolsDebugOutput : typeof streamedDbgObj?.toolsDebugOutput === "string" && streamedDbgObj.toolsDebugOutput ? streamedDbgObj.toolsDebugOutput : void 0;
-      const parsedMetrics = parseServerDebugMetrics(debugText);
-      const rawServerE2eMs = parsedMetrics?.e2eMs ?? (typeof xo?.streamTelemetry?.e2eMs === "number" && Number.isFinite(xo.streamTelemetry.e2eMs) && xo.streamTelemetry.e2eMs > 0 && xo.streamTelemetry.e2eMs <= MAX_VALID_DURATION_MS ? Math.round(xo.streamTelemetry.e2eMs) : void 0);
-      const BUILTIN_SINGLE_RPC_TOOL_LABELS_RE = /^(?:google(?:\s+(?:search|maps|flights|hotels|workspace|docs|drive|calendar|keep|tasks|scholar|finance|shopping))?|search|browse|youtube(?:\s+music)?|maps|gmail|code\s+execution|python|data\s+analysis|music(?:\s+generation)?)$/i;
-      const CLIENT_OR_MCP_TOOL_LABEL_RE = /(?:webcodex|ego\s*\(\s*lite\s*\)|\bmcp\b|running\s+script|web[_\s-]*browser[_\s-]*agent|payment[_\s-]*agent|duplex[_\s-]*phone)/i;
-      const hasDomClientMcpStep = (() => {
-        try {
-          if (typeof el.querySelectorAll === "function") {
-            const stepEls = el.querySelectorAll(
-              "[data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card']"
-            );
-            for (const stepsEl2 of Array.from(stepEls)) {
-              const txt2 = stepsEl2?.textContent ?? "";
-              if (txt2 && CLIENT_OR_MCP_TOOL_LABEL_RE.test(txt2)) return true;
-            }
-            return false;
-          }
-          if (typeof el.querySelector !== "function") return false;
-          const stepsEl = el.querySelector(
-            "[data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card']"
-          );
-          const txt = stepsEl?.textContent ?? "";
-          return txt ? CLIENT_OR_MCP_TOOL_LABEL_RE.test(txt) : false;
-        } catch {
-          return false;
-        }
-      })();
-      const hasClientOrActuationToolInvocation = hasDomClientMcpStep || [...derefList(respObj?.finalToolInvocations), ...derefList(respObj?.statusUpdateResponses)].some((u3) => {
-        const tp = deref(u3?.toolProcessingState);
-        if (tp && typeof tp === "object") {
-          if (tp.toolCallType === "CLIENT_TOOL") return true;
-          const tid = typeof tp.toolId === "string" ? tp.toolId.trim() : "";
-          if (tid && !SINGLE_RPC_SERVER_TOOLS.has(tid.toLowerCase()) && (/^(?:custom_mcp|mcp[_:])/i.test(tid) || /^(?:web_browser_agent|payment_agent|duplex_phone_call_agent)(?:[:._]|$)/i.test(tid))) {
-            return true;
-          }
-          const td2 = deref(tp.toolData);
-          const disp = typeof td2?.toolDisplayName === "string" ? td2.toolDisplayName.trim() : "";
-          const hdr = typeof td2?.toolThoughtHeader === "string" ? td2.toolThoughtHeader.trim() : "";
-          if (disp && !BUILTIN_SINGLE_RPC_TOOL_LABELS_RE.test(disp) && CLIENT_OR_MCP_TOOL_LABEL_RE.test(disp) || hdr && CLIENT_OR_MCP_TOOL_LABEL_RE.test(hdr)) {
-            return true;
-          }
-        }
-        const remy = deref(u3?.remyProcessingState);
-        if (remy && typeof remy === "object") {
-          if (derefList(remy.toolCalls).some((tc) => tc?.toolCallType === "CLIENT_TOOL")) {
-            return true;
-          }
-        }
-        return false;
-      }) || derefList(respObj?.mutatingOps).some(
-        (op) => op && typeof op === "object" && (op.expectsResult === true || op.actuateOp != null || op.advancedBrowserOp != null)
-      );
-      const isMultiStepActuationTurn = Boolean(
-        cleanId(xo?.oxygenTurnId) || turnPropObj?.oxygenTurn || turnPropObj?.clientOxygenTurn || turnPropObj?.continuesActuationTurn === true || relayRec?.oxygenTurn || relayRec?.clientOxygenTurn || relayRec?.continuesActuationTurn === true || xo?.isRemyTurn === true || xo?.deepResearchProgress != null || typeof exchangeProps?.dispatchedSubagentTotalCount === "number" && exchangeProps.dispatchedSubagentTotalCount > 0 || hasClientOrActuationToolInvocation || relayWallDurationMs !== void 0 && rawServerE2eMs !== void 0 && relayWallDurationMs > rawServerE2eMs + 5e3
-      );
-      const serverE2eMs = relayWallDurationMs ?? (isMultiStepActuationTurn ? void 0 : rawServerE2eMs);
-      const isFailed = xo?.isFailed === true || domStatus === "failed";
-      const isStopped = xo?.isStopped === true || domStatus === "stopped";
-      const clientGenState = typeof turnPropObj?.clientGenerationState === "string" ? turnPropObj.clientGenerationState.trim().toUpperCase() : typeof relayRec?.clientGenerationState === "string" ? relayRec.clientGenerationState.trim().toUpperCase() : void 0;
-      const isExplicitlyFinalResponse = respObj?.finalResponse === true || respObj?.responseAborted === true || respObj?.responseFailed === true || clientGenState === "COMPLETED" || clientGenState === "FINISHED" || clientGenState === "DONE";
-      const isFrozenColdIdleTranscript = xo?.isColdLoadedTurn === true && xo?.hasStreamedInMount === false && transcriptProps?.isBusy === false;
-      const isHandedOff = !isFailed && !isStopped && !isExplicitlyFinalResponse && (respObj?.finalResponse === false || clientGenState === "HANDED_OFF" || clientGenState === "CONNECTING" || clientGenState === "STREAMING" || clientGenState === "WATCHING" || xo?.isAwaitingTurnPunctualRefresh === true || xo?.deepResearchProgress?.isInProgress === true || !isFrozenColdIdleTranscript && (exchangeProps?.suppressCompleteForSubagents === true || typeof exchangeProps?.dispatchedSubagentRunningCount === "number" && exchangeProps.dispatchedSubagentRunningCount > 0));
-      const hasLiveProcessingDom = !isFailed && !isStopped && !isExplicitlyFinalResponse && (() => {
-        try {
-          if (typeof el.querySelector !== "function") return false;
-          if (el.querySelector(
-            "[data-testid='chat-response-action-bar'], [data-test-id='chat-response-action-bar'], message-actions"
-          )) {
-            return false;
-          }
-          const FINISHED_RE = /^(?:finished\s+thinking|thought\s+for\b|已完成思考|完成思考|思考完成|思考完[毕畢]|思考了\b)/i;
-          if (el.querySelector(
-            "[data-testid='thinking-dots-animation'], [data-test-id='thinking-dots-animation'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [data-testid='optimistic-steering-thinking'], [data-test-id='optimistic-steering-thinking'], [data-testid='subagents-status-row-thinking-indicator'], [data-test-id='subagents-status-row-thinking-indicator'], [data-testid='image-generation-shimmer'], [data-test-id='image-generation-shimmer']"
-          )) {
-            const hdrs = typeof el.querySelectorAll === "function" ? Array.from(
-              el.querySelectorAll(
-                "[data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking']"
-              )
-            ) : [
-              el.querySelector(
-                "[data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking']"
-              )
-            ].filter(Boolean);
-            if (hdrs.length === 0) return true;
-            for (const hdr of hdrs) {
-              const txt = (hdr?.textContent ?? "").replace(/\s+/g, " ").trim();
-              if (!txt || !FINISHED_RE.test(txt)) return true;
-            }
-          }
-        } catch {
-        }
-        return false;
-      })();
-      const isNotExpiredLiveTurn = timestampMs === void 0 || Date.now() - timestampMs <= MAX_VALID_DURATION_MS;
-      const activeHandoffOrProcessing = (isHandedOff || hasLiveProcessingDom) && isNotExpiredLiveTurn;
-      const isSettled = activeHandoffOrProcessing ? false : typeof xo?.isSettled === "boolean" ? xo.isSettled : domStatus === "settled" ? true : domStatus === "pending" || domStatus === "streaming" ? false : void 0;
-      let turnStatus = activeHandoffOrProcessing && domStatus === "settled" ? "streaming" : domStatus;
-      if (!turnStatus) {
-        if (isStopped) turnStatus = "stopped";
-        else if (isFailed) turnStatus = "failed";
-        else if (activeHandoffOrProcessing) turnStatus = "streaming";
-        else if (isSettled === true) turnStatus = "settled";
-        else if (isSettled === false) turnStatus = "streaming";
-      }
-      const hasStreamedInMount = typeof xo?.hasStreamedInMount === "boolean" ? xo.hasStreamedInMount : void 0;
-      const isColdLoadedTurn = typeof xo?.isColdLoadedTurn === "boolean" ? xo.isColdLoadedTurn : void 0;
-      const isPersistedTurn = typeof xo?.isPersistedTurn === "boolean" ? xo.isPersistedTurn : void 0;
-      const isTerminal = turnStatus === "settled" || turnStatus === "failed" || turnStatus === "stopped" || isSettled === true || isFailed || isStopped;
-      const isHistoricalColdLoad = isTerminal && Boolean(
-        isColdLoadedTurn === true || isPersistedTurn === true || hasStreamedInMount === false
-      );
-      const isActivelyStreaming = !isTerminal && Boolean(
-        activeHandoffOrProcessing || turnStatus === "pending" || turnStatus === "streaming" || xo && xo.isSettled === false && isNotExpiredLiveTurn
-      );
-      const resolvedConversationId = cleanId(
-        xo?.conversationId ?? veMeta?.conversationId ?? exchangeProps?.conversationId ?? transcriptProps?.conversationId ?? relayRec?.conversationId ?? /^assistant_lamda_Turn:(c_[^:]+)(?::|$)/i.exec(resolvedTurnId ?? "")?.[1]
-      );
-      let conversationUpdatedTimestampMs;
-      if (isTerminal && !isActivelyStreaming && storeSrc && typeof storeSrc.get === "function" && resolvedConversationId) {
-        try {
-          const normConv = resolvedConversationId.replace(/^c_/i, "");
-          const convRec = storeSrc.get(`client:assistant_lamda_ClientConversation:c_${normConv}`) ?? storeSrc.get(`client:assistant_lamda_ClientConversation:${normConv}`) ?? storeSrc.get(`c_${normConv}`) ?? storeSrc.get(normConv) ?? null;
-          const convState = convRec?.conversationState ?? convRec?.clientConversationState;
-          if (convRec && typeof convRec === "object" && convRec.clientIsPending !== true && convState !== "CLIENT_CONVERSATION_STATE_RUNNING") {
-            const parsedConvTs = parseGeminiTimestampMs(convRec.timestamp);
-            if (parsedConvTs !== void 0 && (requestTimestampMs === void 0 || parsedConvTs > requestTimestampMs && parsedConvTs - requestTimestampMs <= MAX_VALID_DURATION_MS)) {
-              conversationUpdatedTimestampMs = parsedConvTs;
-            }
-          }
-        } catch {
-        }
-      }
-      let debugCompletionTimestampMs;
-      if (isTerminal && !isActivelyStreaming && responseTimestampMs === void 0 && requestTimestampMs !== void 0) {
-        try {
-          const dbgObj = deref(respObj?.debugInfo);
-          const blocks = dbgObj?.lmPrefixBlocks ?? streamedDbgObj?.lmPrefixBlocks;
-          let maxIsoMs = 0;
-          const scanIsoAnchors = (txt) => {
-            const re = /(?:Completed At|The current local time is):\s*(\d{4}-\d{2}-\d{2}T[0-9:.+-]+Z?)/g;
-            let m3;
-            while ((m3 = re.exec(txt)) !== null) {
-              const ts = Date.parse(m3[1]);
-              if (Number.isFinite(ts) && ts >= requestTimestampMs && ts - requestTimestampMs <= MAX_VALID_DURATION_MS) {
-                if (ts > maxIsoMs) maxIsoMs = ts;
-              }
-            }
-          };
-          if (isArrayLikeList(blocks)) {
-            const bLen = Math.min(Number(blocks.length) || 0, 128);
-            for (let bi = 0; bi < bLen; bi++) {
-              const content = deref(blocks[bi])?.content;
-              if (typeof content === "string" && content.length > 0 && content.length <= 262144) {
-                scanIsoAnchors(content);
-              }
-            }
-          }
-          if (maxIsoMs <= 0 && typeof debugText === "string" && debugText.includes("Completed At:")) {
-            scanIsoAnchors(debugText);
-          }
-          if (maxIsoMs > 0) {
-            const tailRpcMs = typeof rawServerE2eMs === "number" && rawServerE2eMs > 0 && rawServerE2eMs <= 3e5 ? rawServerE2eMs : 0;
-            debugCompletionTimestampMs = maxIsoMs + tailRpcMs;
-          }
-        } catch {
-        }
-      }
-      return {
-        conversationId: resolvedConversationId,
-        turnId: resolvedTurnId,
-        requestId: cleanId(xo?.identity?.requestId ?? xo?.requestId ?? veMeta?.requestId ?? exchangeProps?.requestId ?? domRequestId),
-        responseId: cleanId(xo?.identity?.responseId ?? veMeta?.responseId ?? domResponseId),
-        clientTurnId: cleanId(xo?.worldGenClientTurnId ?? veMeta?.clientTurnId ?? turnPropObj?.clientLocalTurnId ?? relayRec?.clientLocalTurnId),
-        oxygenTurnId: cleanId(xo?.oxygenTurnId),
-        exchangeId: cleanId(exchangeProps?.exchangeId),
-        publicTurnId: cleanId(exchangeProps?.publicTurnId),
-        turnIndex: typeof exchangeProps?.turnIndex === "number" ? exchangeProps.turnIndex : void 0,
-        timestampMs,
-        hasStreamedInMount,
-        isColdLoadedTurn,
-        isPersistedTurn,
-        isSettled,
-        isFailed,
-        isStopped,
-        isLatestTurn: typeof xo?.isLatestTurn === "boolean" ? xo.isLatestTurn : exchangeProps?.isLatestExchange,
-        isAwaitingTurnPunctualRefresh: xo?.isAwaitingTurnPunctualRefresh === true,
-        deepResearchInProgress: xo?.deepResearchProgress?.isInProgress === true,
-        dispatchedSubagentRunningCount: typeof exchangeProps?.dispatchedSubagentRunningCount === "number" ? exchangeProps.dispatchedSubagentRunningCount : void 0,
-        dispatchedSubagentTotalCount: typeof exchangeProps?.dispatchedSubagentTotalCount === "number" ? exchangeProps.dispatchedSubagentTotalCount : void 0,
-        suppressCompleteForSubagents: typeof exchangeProps?.suppressCompleteForSubagents === "boolean" ? exchangeProps.suppressCompleteForSubagents : void 0,
-        transcriptIsBusy: typeof transcriptProps?.isBusy === "boolean" ? transcriptProps.isBusy : void 0,
-        latestTurnStatus: typeof transcriptProps?.latestTurnStatus === "string" ? transcriptProps.latestTurnStatus : void 0,
-        serverE2eMs,
-        rawServerE2eMs,
-        requestTimestampMs,
-        responseTimestampMs,
-        relayWallDurationMs,
-        conversationUpdatedTimestampMs,
-        debugCompletionTimestampMs,
-        isMultiStepActuationTurn,
-        isHandedOff,
-        refetchTurn: typeof xo?.refetchTurn === "function" ? xo.refetchTurn : void 0,
-        turnStatus,
-        isActivelyStreaming,
-        isTerminal,
-        isHistoricalColdLoad,
-        hasFiberMeta,
-        relayEnvironment: relayEnv ?? void 0
-      };
-    } catch {
-      return null;
-    }
-  }
-  function resolveLogicalModelGroup(respEl, gemini) {
-    const turnSel = gemini.SEL?.conversationTurn;
-    const turnEl = turnSel ? respEl.closest?.(turnSel) ?? null : null;
-    if (turnEl && typeof turnEl.querySelectorAll === "function") {
-      try {
-        const inTurnModels = Array.from(turnEl.querySelectorAll(gemini.SEL.modelResponse));
-        const inTurnIdx = inTurnModels.indexOf(respEl);
-        if (inTurnModels.length > 1 && inTurnIdx >= 0) {
-          let ownerUser = null;
-          if (gemini.SEL?.userQuery) {
-            const inTurnUsers = Array.from(turnEl.querySelectorAll(gemini.SEL.userQuery));
-            for (let i3 = inTurnUsers.length - 1; i3 >= 0; i3--) {
-              if (typeof gemini.hasUserPromptContent !== "function" || gemini.hasUserPromptContent(inTurnUsers[i3])) {
-                ownerUser = inTurnUsers[i3];
-                break;
-              }
-            }
-          }
-          return { subIndex: inTurnIdx, groupModels: inTurnModels, ownerUserEl: ownerUser };
-        }
-      } catch {
-      }
-    }
-    if (typeof gemini.messages === "function") {
-      try {
-        const msgs = gemini.messages({ includeSynthetic: false });
-        const pos = msgs.findIndex((m3) => m3.el === respEl);
-        if (pos >= 0) {
-          let ownerIdx = -1;
-          for (let i3 = pos - 1; i3 >= 0; i3--) {
-            if (msgs[i3].role === "user") {
-              ownerIdx = i3;
-              break;
-            }
-          }
-          const groupModels = [];
-          for (let i3 = ownerIdx + 1; i3 < msgs.length; i3++) {
-            if (msgs[i3].role === "user") break;
-            groupModels.push(msgs[i3].el);
-          }
-          const subIdx = groupModels.indexOf(respEl);
-          if (subIdx >= 0) {
-            return {
-              subIndex: subIdx,
-              groupModels,
-              ownerUserEl: ownerIdx >= 0 ? msgs[ownerIdx].el : null
-            };
-          }
-        }
-      } catch {
-      }
-    }
-    return { subIndex: 0, groupModels: [respEl], ownerUserEl: null };
-  }
-  function promoteAliasedStorageKeys(store, permanentServerKeys, allCandidateKeys) {
-    let found;
-    for (let i3 = 0; i3 < allCandidateKeys.length; i3++) {
-      const k4 = allCandidateKeys[i3];
-      if (k4 && store[k4] !== void 0) {
-        found = store[k4];
-        break;
-      }
-    }
-    if (found === void 0) return { value: void 0, promoted: false };
-    let promoted = false;
-    for (let i3 = 0; i3 < permanentServerKeys.length; i3++) {
-      const pk = permanentServerKeys[i3];
-      if (pk && store[pk] === void 0) {
-        store[pk] = found;
-        promoted = true;
-      }
-    }
-    return { value: found, promoted };
-  }
-
   var SUBAGENT_ZERO_RUNNING_RE = /\b0+(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+subagents?\s+(?:running|in\s+progress)\b|(?:^|[^\d])0+(?:\s*\/\s*\d+)?\s*个?\s*(?:子代理\s*)?(?:正在运行|运行中)|\d+\s*个子代理中有\s*0+\s*个\s*(?:正在运行|运行中)/i;
   var SUBAGENT_NEGATED_OR_ENDED_RE = /\b(?:no|not|without|zero)\s+(?:[\w-]+\s+){0,2}(?:subagents?|background\s+tasks?|tasks?)\b|\b(?:finished|stopped|cancelled|canceled|failed|done)\s+(?:working\s+in\s+the\s+background|running\s+tasks?\s+in\s+parallel|running\s+(?:\d+\s+)?subagents?|background\s+tasks?)\b|(?:没有|沒有|无|無|暂无|暫無)\s*(?:任何)?(?:子代理|后台任务|背景任務)|(?:已停止|已取消|已结束|已結束|不再)\s*(?:后台处理|背景處理|后台任务|背景任務|并行运行|並行執行|运行|運行)/i;
   var SUBAGENT_RUNNING_RE = /^(?!.*\b0+(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+subagents?\s+(?:running|in\s+progress)\b)(?!.*(?:^|[^\d])0+(?:\s*\/\s*\d+)?\s*个?\s*(?:子代理\s*)?(?:正在运行|运行中))(?!.*\d+\s*个子代理中有\s*0+\s*个\s*(?:正在运行|运行中)).*(?:\b(?:[1-9]\d*(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+)?subagents?\s+(?:running|in\s+progress)\b|\brunning\s+[1-9]\d*\s+subagents?\b|\brunning\s+tasks?\s+in\s+parallel\b|\bworking\s+in\s+the\s+background\b|\bbackground\s+tasks?\s+(?:running|in\s+progress)\b|(?:[1-9]\d*(?:\s*\/\s*\d+)?\s*[个個]\s*)?子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)|正在[运運]行\s*[1-9]\d*\s*[个個]?\s*子代理|\d+\s*[个個]子代理中有\s*[1-9]\d*\s*[个個]\s*(?:正在[运運]行|[运運]行中)|正在并行运行任务|正在並行執行任務|并行执行中|並行執行中|后台任务(?:正在运行|运行中)|背景任務(?:正在執行|執行中)|正在后台处理|正在背景處理)/i;
@@ -9412,7 +10633,7 @@ Public License instead of this License.  But first, please read
               }
             }
           }
-        }, getPageWindow2())
+        }, getPageWindow())
       );
       return true;
     } catch {
@@ -9583,7 +10804,7 @@ Public License instead of this License.  But first, please read
       }
     };
     let triggered = false;
-    const pageWin = getPageWindow2();
+    const pageWin = getPageWindow();
     if (canRefetchTurn) {
       try {
         pendingCallbacks++;
@@ -9879,7 +11100,7 @@ Public License instead of this License.  But first, please read
       }
     };
     try {
-      const pageWin = getPageWindow2();
+      const pageWin = getPageWindow();
       if (passCallback) {
         targetFn(toPageCallback(() => finish(), pageWin));
         setTimeout(finish, 6e3);
@@ -10268,687 +11489,6 @@ Public License instead of this License.  But first, please read
       },
       cancel
     };
-  }
-
-  var PROBE_ATTR2 = "data-ggpp-quickreply-probe";
-  var EXCLUDED_ANCESTOR_SEL = [
-    "#ggpp-layer",
-    "[data-chat-composer-dock]",
-    "input-container",
-    "input-area-v2",
-    "[data-testid='chat-response-action-bar']",
-    "[data-test-id='chat-response-action-bar']",
-    "message-actions",
-    "[data-test-id='deep-research-confirmation']",
-    "[data-testid='deep-research-confirmation']",
-    "[data-test-id='live-prompt-card']",
-    "[data-testid='live-prompt-card']",
-    "[data-test-id='artifact-entry-chip']",
-    "[data-testid='artifact-entry-chip']",
-    "[data-testid='questionnaire']",
-    "[data-test-id='questionnaire']",
-    "[role='dialog']",
-    "[role='alertdialog']",
-    "[role='menu']",
-    "[role='listbox']",
-    "a[href]",
-    "code-block",
-    "pre",
-    "immersive-panel",
-    "mcp-tool-ui-frame"
-  ].join(", ");
-  var NON_PROMPT_QUERY_INTENTS = /* @__PURE__ */ new Set([
-    "PERSONAL_CONTEXT_JIT_DISMISS",
-    "PERSONAL_CONTEXT_JIT_UPGRADE",
-    "BUSINESS_HOME_CREATION"
-  ]);
-  function isBlockedQueryIntent(intent) {
-    if (!intent) return false;
-    return NON_PROMPT_QUERY_INTENTS.has(intent.trim().toUpperCase());
-  }
-  function cleanButtonVisibleLabel(el) {
-    const cloneText = [];
-    const walk = (node) => {
-      if (node.nodeType === 3) {
-        cloneText.push(node.nodeValue ?? "");
-        return;
-      }
-      if (node.nodeType !== 1) return;
-      const elem = node;
-      const tag = elem.tagName?.toLowerCase?.() ?? "";
-      if (tag === "mat-icon" || tag === "svg" || elem.getAttribute?.("aria-hidden") === "true" || elem.classList?.contains?.("google-symbols") || elem.classList?.contains?.("material-symbols-outlined")) {
-        return;
-      }
-      const children = elem.childNodes;
-      for (let i3 = 0; i3 < children.length; i3++) {
-        walk(children[i3]);
-      }
-    };
-    walk(el);
-    const joined = cloneText.join(" ").replace(/\bprompt_suggestion\b/gi, "").replace(/\bsubdirectory_arrow_right\b/gi, "").replace(/\s+/g, " ").trim();
-    if (joined) return joined;
-    return (el.textContent ?? "").replace(/\bprompt_suggestion\b/gi, "").replace(/\bsubdirectory_arrow_right\b/gi, "").replace(/\s+/g, " ").trim();
-  }
-  function hasPropCrossRealm(obj, key) {
-    if (!obj || typeof obj !== "object" && typeof obj !== "function") return false;
-    try {
-      if (key in obj) return true;
-    } catch {
-    }
-    try {
-      if (readOwnKeysCrossRealm(obj).includes(key)) return true;
-    } catch {
-    }
-    try {
-      return obj[key] !== void 0;
-    } catch {
-      return false;
-    }
-  }
-  function extractFollowUpFromObject(candidate) {
-    if (!candidate || typeof candidate !== "object") return null;
-    try {
-      if (candidate.followUpPrompt && typeof candidate.followUpPrompt === "object" && typeof candidate.followUpPrompt.text === "string") {
-        const query = candidate.followUpPrompt.text.trim();
-        if (!query) return null;
-        const label = typeof candidate.followUpDisplayText?.text === "string" ? candidate.followUpDisplayText.text.trim() : void 0;
-        const queryIntent = typeof candidate.queryIntent === "string" && candidate.queryIntent.trim() ? candidate.queryIntent.trim() : void 0;
-        return { query, label, queryIntent };
-      }
-      if (typeof candidate.prompt === "string" && (hasPropCrossRealm(candidate, "displayText") || hasPropCrossRealm(candidate, "followUpDisplayText"))) {
-        const query = candidate.prompt.trim();
-        if (!query) return null;
-        const label = typeof candidate.displayText === "string" ? candidate.displayText.trim() : void 0;
-        const queryIntent = typeof candidate.queryIntent === "string" && candidate.queryIntent.trim() ? candidate.queryIntent.trim() : void 0;
-        return { query, label, queryIntent };
-      }
-    } catch {
-    }
-    return null;
-  }
-  function extractElicitationEntriesFromValue(val) {
-    if (!val || typeof val !== "object") return null;
-    try {
-      if (hasPropCrossRealm(val, "elicitation") && isArrayLikeList(val.elicitation)) {
-        const rawList = val.elicitation;
-        const len = Math.min(Number(rawList.length) || 0, 32);
-        const out = [];
-        for (let i3 = 0; i3 < len; i3++) {
-          const item = rawList[i3];
-          if (!item || typeof item !== "object") continue;
-          const label = typeof item.label === "string" ? item.label.trim() : typeof item.label?.text === "string" ? item.label.text.trim() : "";
-          const query = typeof item.query === "string" ? item.query.trim() : "";
-          const queryIntent = typeof item.queryIntent === "string" && item.queryIntent.trim() ? item.queryIntent.trim() : void 0;
-          if (queryIntent !== "BUSINESS_HOME_CREATION" && (!label || !query && queryIntent !== "PERSONAL_CONTEXT_JIT_DISMISS")) {
-            continue;
-          }
-          out.push({ label, query, ...queryIntent ? { queryIntent } : {} });
-        }
-        if (out.length > 0) return out;
-      }
-      if (isArrayLikeList(val)) {
-        const len = Math.min(Number(val.length) || 0, 32);
-        if (len === 0) return null;
-        const out = [];
-        for (let i3 = 0; i3 < len; i3++) {
-          const entry = val[i3];
-          if (!entry || typeof entry !== "object") return null;
-          const inner = entry.item && typeof entry.item === "object" && typeof entry.index === "number" ? entry.item : entry;
-          const label = typeof inner.label === "string" ? inner.label.trim() : typeof inner.label?.text === "string" ? inner.label.text.trim() : null;
-          const hasQueryField = typeof inner.query === "string" || inner.queryIntent === "PERSONAL_CONTEXT_JIT_DISMISS" || inner.queryIntent === "BUSINESS_HOME_CREATION";
-          if (label === null || !hasQueryField) return null;
-          const query = typeof inner.query === "string" ? inner.query.trim() : "";
-          const queryIntent = typeof inner.queryIntent === "string" && inner.queryIntent.trim() ? inner.queryIntent.trim() : void 0;
-          if (queryIntent !== "BUSINESS_HOME_CREATION" && (!label || !query && queryIntent !== "PERSONAL_CONTEXT_JIT_DISMISS")) {
-            continue;
-          }
-          out.push({
-            label,
-            query,
-            ...queryIntent ? { queryIntent } : {}
-          });
-        }
-        return out.length > 0 ? out : null;
-      }
-    } catch {
-    }
-    return null;
-  }
-  function iterMemoCacheValues(fiber, visit) {
-    for (const target2 of [fiber, fiber?.alternate]) {
-      try {
-        const data = target2?.updateQueue?.memoCache?.data;
-        if (!isArrayLikeList(data)) continue;
-        const outerLen = Math.min(Number(data.length) || 0, 16);
-        for (let i3 = 0; i3 < outerLen; i3++) {
-          const row = data[i3];
-          if (!isArrayLikeList(row)) {
-            if (visit(row, null, i3)) return true;
-            continue;
-          }
-          const innerLen = Math.min(Number(row.length) || 0, 128);
-          for (let j4 = 0; j4 < innerLen; j4++) {
-            if (visit(row[j4], row, j4)) return true;
-          }
-        }
-      } catch {
-      }
-    }
-    return false;
-  }
-  function iterHookMemoizedStates(fiber, visit) {
-    for (const target2 of [fiber, fiber?.alternate]) {
-      try {
-        let hook2 = target2?.memoizedState;
-        let steps = 0;
-        while (hook2 && typeof hook2 === "object" && steps < 48) {
-          steps++;
-          const ms = hook2.memoizedState;
-          if (visit(ms)) return true;
-          if (ms && typeof ms === "object") {
-            if (hasPropCrossRealm(ms, "data") && visit(ms.data)) return true;
-            if (isArrayLikeList(ms) && Number(ms.length) > 0 && visit(ms[0])) return true;
-          }
-          hook2 = hook2.next;
-        }
-      } catch {
-      }
-    }
-    return false;
-  }
-  function readRelayRecordById(relayEnv, id) {
-    if (!relayEnv || typeof id !== "string" || !id) return null;
-    try {
-      const source = relayEnv.getStore?.()?.getSource?.();
-      if (!source) return null;
-      if (typeof source.get === "function") return source.get(id) ?? null;
-      const records2 = source._records;
-      if (records2 && typeof records2 === "object") {
-        if (typeof records2.get === "function") return records2.get(id) ?? null;
-        return records2[id] ?? null;
-      }
-    } catch {
-    }
-    return null;
-  }
-  function getRelayScalar(rec, field) {
-    if (!rec || typeof rec !== "object") return void 0;
-    try {
-      if (typeof rec.getValue === "function") return rec.getValue(field);
-    } catch {
-    }
-    try {
-      return rec[field];
-    } catch {
-      return void 0;
-    }
-  }
-  function getRelayLinkedRecord(relayEnv, rec, field) {
-    if (!rec || typeof rec !== "object") return null;
-    try {
-      if (typeof rec.getLinkedRecord === "function") {
-        const linked = rec.getLinkedRecord(field);
-        if (linked) return linked;
-      }
-    } catch {
-    }
-    try {
-      const raw2 = rec[field];
-      if (raw2 && typeof raw2 === "object" && typeof raw2.__ref === "string") {
-        return readRelayRecordById(relayEnv, raw2.__ref);
-      }
-    } catch {
-    }
-    return null;
-  }
-  function getRelayLinkedRecords(relayEnv, rec, field) {
-    if (!rec || typeof rec !== "object") return [];
-    try {
-      if (typeof rec.getLinkedRecords === "function") {
-        const list2 = rec.getLinkedRecords(field);
-        if (isArrayLikeList(list2)) {
-          const out = [];
-          const len = Math.min(Number(list2.length) || 0, 32);
-          for (let i3 = 0; i3 < len; i3++) {
-            if (list2[i3]) out.push(list2[i3]);
-          }
-          if (out.length > 0) return out;
-        }
-      }
-    } catch {
-    }
-    try {
-      const raw2 = rec[field];
-      if (raw2 && typeof raw2 === "object" && isArrayLikeList(raw2.__refs)) {
-        const refs = raw2.__refs;
-        const out = [];
-        const len = Math.min(Number(refs.length) || 0, 32);
-        for (let i3 = 0; i3 < len; i3++) {
-          if (typeof refs[i3] === "string") {
-            const itemRec = readRelayRecordById(relayEnv, refs[i3]);
-            if (itemRec) out.push(itemRec);
-          }
-        }
-        return out;
-      }
-    } catch {
-    }
-    return [];
-  }
-  function readFollowUpFromRelayRef(relayEnv, refObj) {
-    const id = refObj?.__id;
-    const rec = readRelayRecordById(relayEnv, id);
-    if (!rec) return null;
-    const promptRec = getRelayLinkedRecord(relayEnv, rec, "followUpPrompt");
-    const promptText = typeof getRelayScalar(promptRec, "text") === "string" ? String(getRelayScalar(promptRec, "text")).trim() : "";
-    if (!promptText) return null;
-    const dispRec = getRelayLinkedRecord(relayEnv, rec, "followUpDisplayText");
-    const label = typeof getRelayScalar(dispRec, "text") === "string" ? String(getRelayScalar(dispRec, "text")).trim() : void 0;
-    const qi = getRelayScalar(rec, "queryIntent");
-    const queryIntent = typeof qi === "string" && qi.trim() ? qi.trim() : void 0;
-    return { query: promptText, label, queryIntent };
-  }
-  function readElicitationsFromRelayRef(relayEnv, refObj) {
-    const id = refObj?.__id;
-    const rec = readRelayRecordById(relayEnv, id);
-    if (!rec) return null;
-    const itemRecs = getRelayLinkedRecords(relayEnv, rec, "elicitation");
-    if (!itemRecs.length) return null;
-    const out = [];
-    for (const itemRec of itemRecs) {
-      if (!itemRec) continue;
-      const labelRec = getRelayLinkedRecord(relayEnv, itemRec, "label");
-      const label = typeof getRelayScalar(labelRec, "text") === "string" ? String(getRelayScalar(labelRec, "text")).trim() : "";
-      const rawQ = getRelayScalar(itemRec, "query");
-      const query = typeof rawQ === "string" ? rawQ.trim() : "";
-      const rawQi = getRelayScalar(itemRec, "queryIntent");
-      const queryIntent = typeof rawQi === "string" && rawQi.trim() ? rawQi.trim() : void 0;
-      if (queryIntent !== "BUSINESS_HOME_CREATION" && (!label || !query && queryIntent !== "PERSONAL_CONTEXT_JIT_DISMISS")) {
-        continue;
-      }
-      out.push({ label, query, ...queryIntent ? { queryIntent } : {} });
-    }
-    return out.length > 0 ? out : null;
-  }
-  function discoverRelayEnvFromFiberChain(startFiber) {
-    try {
-      for (let cur = startFiber, d3 = 0; cur && d3 < 34; cur = cur.return, d3++) {
-        try {
-          for (let cl = cur.dependencies?.firstContext; cl; cl = cl.next) {
-            const cv = cl.memoizedValue ?? cl.context?._currentValue;
-            const cand = cv?.environment && typeof cv.environment.getStore === "function" ? cv.environment : cv;
-            if (cand && typeof cand.getStore === "function") return cand;
-          }
-        } catch {
-        }
-      }
-    } catch {
-    }
-    return null;
-  }
-  function resolveClickedElicitationEntry(entries2, btn, elicitationRoot) {
-    const actionable = entries2.filter((e3) => e3.queryIntent !== "BUSINESS_HOME_CREATION");
-    if (!actionable.length) return null;
-    const variant = (elicitationRoot.getAttribute("data-variant") ?? "").trim().toLowerCase();
-    if (variant === "single" && actionable.length === 1) {
-      return actionable[0];
-    }
-    const visibleLabel = cleanButtonVisibleLabel(btn);
-    const labelMatches = (entry) => {
-      if (!visibleLabel) return true;
-      const eLabel = entry.label.trim();
-      if (!eLabel) return true;
-      return eLabel === visibleLabel || eLabel.toLowerCase() === visibleLabel.toLowerCase();
-    };
-    if (variant === "compact") {
-      const chips = Array.from(
-        elicitationRoot.querySelectorAll('[data-testid="elicitation-chip"]')
-      );
-      const chipEl = btn.closest('[data-testid="elicitation-chip"]') ?? btn;
-      const idx = chips.indexOf(chipEl);
-      if (idx >= 0 && idx < actionable.length && labelMatches(actionable[idx])) {
-        return actionable[idx];
-      }
-    }
-    const itemsContainer = elicitationRoot.querySelector('[data-testid="items-container"]');
-    if (itemsContainer) {
-      const buttons = Array.from(itemsContainer.querySelectorAll("button"));
-      const idx = buttons.indexOf(btn);
-      if (idx >= 0 && idx < actionable.length && labelMatches(actionable[idx])) {
-        return actionable[idx];
-      }
-    }
-    if (visibleLabel) {
-      const exact = actionable.find((e3) => e3.label.trim() === visibleLabel);
-      if (exact) return exact;
-      const lower = visibleLabel.toLowerCase();
-      const ci = actionable.find((e3) => e3.label.trim().toLowerCase() === lower);
-      if (ci) return ci;
-    }
-    if (actionable.length === 1) return actionable[0];
-    return null;
-  }
-  function resolveNeonIslandElicitationOrFollowUp(btn, elicitationRoot) {
-    const explicitQuery = btn.getAttribute("data-ggpp-quick-reply-query") ?? btn.getAttribute("data-follow-up-query") ?? elicitationRoot.getAttribute("data-ggpp-quick-reply-query") ?? elicitationRoot.getAttribute("data-follow-up-query");
-    if (typeof explicitQuery === "string" && explicitQuery.trim()) {
-      const explicitIntent = btn.getAttribute("data-query-intent") ?? elicitationRoot.getAttribute("data-query-intent") ?? void 0;
-      if (isBlockedQueryIntent(explicitIntent)) return null;
-      const kindAttr = btn.getAttribute("data-ggpp-quick-reply-kind") ?? elicitationRoot.getAttribute("data-ggpp-quick-reply-kind");
-      return {
-        kind: kindAttr === "elicitation" ? "elicitation" : "followUp",
-        button: btn,
-        container: elicitationRoot,
-        query: explicitQuery.trim(),
-        label: cleanButtonVisibleLabel(btn) || "Yes",
-        ...explicitIntent ? { queryIntent: explicitIntent } : {}
-      };
-    }
-    const startFiber = findExactReactFiber(btn) ?? findExactReactFiber(elicitationRoot);
-    if (!startFiber) return null;
-    const relayEnv = discoverRelayEnvFromFiberChain(startFiber);
-    try {
-      for (let cur = startFiber, d3 = 0; cur && d3 < 28; cur = cur.return, d3++) {
-        try {
-          const props = cur.memoizedProps;
-          if (!props || typeof props !== "object") continue;
-          const hasFollowUpProp = hasPropCrossRealm(props, "followUp");
-          const hasFollowUpNode = props.node && typeof props.node === "object" && (hasPropCrossRealm(props.node, "prompt") || hasPropCrossRealm(props.node, "displayText"));
-          if (hasFollowUpProp || hasFollowUpNode) {
-            if (props.isStreaming === true) return null;
-            let resolved = extractFollowUpFromObject(props.node) ?? extractFollowUpFromObject(props.followUp);
-            if (!resolved) {
-              iterMemoCacheValues(cur, (val) => {
-                const hit = extractFollowUpFromObject(val);
-                if (hit) {
-                  resolved = hit;
-                  return true;
-                }
-                return false;
-              });
-            }
-            if (!resolved) {
-              iterHookMemoizedStates(cur, (val) => {
-                const hit = extractFollowUpFromObject(val);
-                if (hit) {
-                  resolved = hit;
-                  return true;
-                }
-                return false;
-              });
-            }
-            if (!resolved && props.followUp) {
-              resolved = readFollowUpFromRelayRef(relayEnv, props.followUp) ?? readFollowUpFromRelayRef(
-                props.followUp?.__fragmentOwner?.environment,
-                props.followUp
-              );
-            }
-            if (!resolved && hasFollowUpProp) {
-              const visLabel = cleanButtonVisibleLabel(btn);
-              const domHeader = elicitationRoot.querySelector("h3")?.textContent?.trim() ?? "";
-              iterMemoCacheValues(cur, (val, row, slotIdx) => {
-                if (!row || slotIdx !== 6 || typeof val !== "string") return false;
-                const candQuery = val.trim();
-                if (!candQuery || candQuery === "promptSuggestion" || candQuery === "single" || candQuery === "FollowUp" || candQuery === visLabel) {
-                  return false;
-                }
-                const candHeader = typeof row[4] === "string" ? row[4].trim() : void 0;
-                if (domHeader && candHeader && candHeader !== domHeader) return false;
-                const candIntent = typeof row[2] === "string" && row[2].trim() ? row[2].trim() : void 0;
-                resolved = { query: candQuery, label: candHeader, queryIntent: candIntent };
-                return true;
-              });
-            }
-            if (resolved && !isBlockedQueryIntent(resolved.queryIntent)) {
-              return {
-                kind: "followUp",
-                button: btn,
-                container: elicitationRoot,
-                query: resolved.query,
-                label: cleanButtonVisibleLabel(btn) || resolved.label || "Yes",
-                ...resolved.queryIntent ? { queryIntent: resolved.queryIntent } : {}
-              };
-            }
-          }
-          const hasElicitationsProp = hasPropCrossRealm(props, "elicitations");
-          const hasElicitationsNode = props.node && typeof props.node === "object" && isArrayLikeList(props.node.items);
-          if (hasElicitationsProp || hasElicitationsNode) {
-            if (props.isStreaming === true) return null;
-            let entries2 = null;
-            if (hasElicitationsNode) {
-              entries2 = extractElicitationEntriesFromValue(props.node.items);
-            }
-            if (!entries2 && props.elicitations) {
-              entries2 = extractElicitationEntriesFromValue(props.elicitations);
-            }
-            if (!entries2) {
-              let bestEntries = null;
-              iterMemoCacheValues(cur, (val) => {
-                const cand = extractElicitationEntriesFromValue(val);
-                if (cand && (!bestEntries || cand.length > bestEntries.length)) {
-                  bestEntries = cand;
-                }
-                return false;
-              });
-              entries2 = bestEntries;
-            }
-            if (!entries2) {
-              iterHookMemoizedStates(cur, (val) => {
-                const cand = extractElicitationEntriesFromValue(val);
-                if (cand) {
-                  entries2 = cand;
-                  return true;
-                }
-                return false;
-              });
-            }
-            if (!entries2 && props.elicitations) {
-              entries2 = readElicitationsFromRelayRef(relayEnv, props.elicitations) ?? readElicitationsFromRelayRef(
-                props.elicitations?.__fragmentOwner?.environment,
-                props.elicitations
-              );
-            }
-            if (entries2 && entries2.length > 0) {
-              const picked = resolveClickedElicitationEntry(entries2, btn, elicitationRoot);
-              if (picked && picked.query && !isBlockedQueryIntent(picked.queryIntent)) {
-                return {
-                  kind: "elicitation",
-                  button: btn,
-                  container: elicitationRoot,
-                  query: picked.query,
-                  label: picked.label || cleanButtonVisibleLabel(btn) || "Yes",
-                  ...picked.queryIntent ? { queryIntent: picked.queryIntent } : {}
-                };
-              }
-              return null;
-            }
-          }
-        } catch {
-        }
-      }
-    } catch {
-    }
-    return null;
-  }
-  function getMirroredPageElements(el) {
-    const out = [];
-    if (el.wrappedJSObject) out.push(el.wrappedJSObject);
-    out.push(el);
-    try {
-      const pageWin = getPageWindow2();
-      const pageDoc = pageWin?.document ?? null;
-      if (pageDoc && pageWin !== (typeof window !== "undefined" ? window : null) && typeof pageDoc.querySelector === "function" && typeof el.setAttribute === "function" && typeof el.removeAttribute === "function") {
-        const token = `qr_${Math.random().toString(36).slice(2, 10)}`;
-        el.setAttribute(PROBE_ATTR2, token);
-        try {
-          const mirrored = pageDoc.querySelector(`[${PROBE_ATTR2}="${token}"]`);
-          if (mirrored && !out.includes(mirrored)) out.unshift(mirrored);
-        } finally {
-          el.removeAttribute(PROBE_ATTR2);
-        }
-      }
-    } catch {
-    }
-    return out;
-  }
-  function collectAngularContextCandidates(hostEl) {
-    const results = [];
-    const seen = /* @__PURE__ */ new Set();
-    const pushObj = (v3) => {
-      if (!v3 || typeof v3 !== "object" || seen.has(v3)) return;
-      if (typeof v3.nodeType === "number" || v3.window === v3) return;
-      seen.add(v3);
-      results.push(v3);
-    };
-    const pageWin = getPageWindow2();
-    for (const target2 of getMirroredPageElements(hostEl)) {
-      try {
-        const comp = pageWin?.ng?.getComponent?.(target2) ?? (typeof window !== "undefined" ? window.ng?.getComponent?.(target2) : null);
-        if (comp) pushObj(comp);
-      } catch {
-      }
-      const keys = readOwnKeysCrossRealm(target2);
-      for (const key of ["__ngContext__", ...keys.filter((k4) => k4.startsWith("__ngContext"))]) {
-        try {
-          const ctxVal = target2[key];
-          if (isArrayLikeList(ctxVal)) {
-            const len = Math.min(Number(ctxVal.length) || 0, 96);
-            for (let i3 = 0; i3 < len; i3++) {
-              try {
-                pushObj(ctxVal[i3]);
-              } catch {
-                continue;
-              }
-            }
-          } else {
-            pushObj(ctxVal);
-          }
-        } catch {
-          continue;
-        }
-      }
-    }
-    return results;
-  }
-  function resolveLegacyFollowUp(btn, followUpRoot) {
-    const attrPrompt = btn.getAttribute("data-follow-up-query") ?? btn.getAttribute("data-prompt") ?? btn.getAttribute("data-query") ?? followUpRoot.getAttribute("data-follow-up-query") ?? followUpRoot.getAttribute("data-prompt") ?? followUpRoot.getAttribute("data-query");
-    if (typeof attrPrompt === "string" && attrPrompt.trim()) {
-      return {
-        kind: "legacyFollowUp",
-        button: btn,
-        container: followUpRoot,
-        query: attrPrompt.trim(),
-        label: cleanButtonVisibleLabel(btn) || "Yes"
-      };
-    }
-    const hostEl = followUpRoot.tagName?.toLowerCase() === "follow-up" ? followUpRoot : followUpRoot.closest("follow-up") ?? followUpRoot;
-    for (const elToInspect of [hostEl, followUpRoot, btn]) {
-      for (const obj of collectAngularContextCandidates(elToInspect)) {
-        if (obj.followUpData && typeof obj.followUpData === "object") {
-          const p3 = obj.followUpData.prompt ?? obj.followUpData.query;
-          if (typeof p3 === "string" && p3.trim()) {
-            return {
-              kind: "legacyFollowUp",
-              button: btn,
-              container: followUpRoot,
-              query: p3.trim(),
-              label: typeof obj.followUpData.displayText === "string" && obj.followUpData.displayText.trim() || cleanButtonVisibleLabel(btn) || "Yes"
-            };
-          }
-        }
-        if (typeof obj.prompt === "string" && obj.prompt.trim() && (hasPropCrossRealm(obj, "displayText") || hasPropCrossRealm(obj, "followUpData"))) {
-          return {
-            kind: "legacyFollowUp",
-            button: btn,
-            container: followUpRoot,
-            query: obj.prompt.trim(),
-            label: typeof obj.displayText === "string" && obj.displayText.trim() || cleanButtonVisibleLabel(btn) || "Yes"
-          };
-        }
-      }
-    }
-    return null;
-  }
-  function resolveLegacySuggestedReplyChip(btn, suggestedRoot) {
-    const chipEl = btn.closest('reply-chip, [data-type="reply-chip"]') ?? btn;
-    const attrQuery = chipEl.getAttribute("data-query") ?? chipEl.getAttribute("data-prompt") ?? btn.getAttribute("data-query") ?? btn.getAttribute("data-prompt");
-    if (typeof attrQuery === "string" && attrQuery.trim()) {
-      return {
-        kind: "legacyReplyChip",
-        button: btn,
-        container: suggestedRoot,
-        query: attrQuery.trim(),
-        label: cleanButtonVisibleLabel(chipEl) || attrQuery.trim()
-      };
-    }
-    for (const elToInspect of [chipEl, btn, suggestedRoot]) {
-      for (const obj of collectAngularContextCandidates(elToInspect)) {
-        for (const nested of [obj, obj.reply, obj.suggestion, obj.elicitation, obj.chip, obj.data]) {
-          if (!nested || typeof nested !== "object") continue;
-          const qi = typeof nested.queryIntent === "string" ? nested.queryIntent : void 0;
-          if (isBlockedQueryIntent(qi)) return null;
-          const q4 = nested.query ?? nested.prompt ?? nested.queryText;
-          if (typeof q4 === "string" && q4.trim()) {
-            const lbl = typeof nested.label === "string" && nested.label.trim() || typeof nested.displayText === "string" && nested.displayText.trim() || cleanButtonVisibleLabel(chipEl) || q4.trim();
-            return {
-              kind: "legacyReplyChip",
-              button: btn,
-              container: suggestedRoot,
-              query: q4.trim(),
-              label: lbl,
-              ...qi ? { queryIntent: qi.trim() } : {}
-            };
-          }
-        }
-      }
-    }
-    const visible = cleanButtonVisibleLabel(chipEl);
-    if (!visible || /^(?:yes|yes,?\s*please|ok|okay|sure|好的|是|确认|確定)$/i.test(visible)) {
-      return null;
-    }
-    return {
-      kind: "legacyReplyChip",
-      button: btn,
-      container: suggestedRoot,
-      query: visible,
-      label: visible
-    };
-  }
-  function isQuickReplyInteractiveTarget(target2) {
-    const el = eventElement(target2);
-    if (!el) return null;
-    const btn = el.closest(
-      "button, [role='button'], reply-chip, [data-type='reply-chip']"
-    );
-    if (!btn) return null;
-    if (btn.disabled || btn.getAttribute("aria-disabled") === "true") {
-      return null;
-    }
-    if (btn.closest(EXCLUDED_ANCESTOR_SEL)) return null;
-    if (btn.closest('[data-testid="elicitation"]') || btn.closest("follow-up, .follow-up-container") && (btn.matches(
-      "button.follow-up-button, [data-test-id='follow-up-button'], [data-testid='follow-up-button']"
-    ) || Boolean(btn.closest(".follow-up-button-container"))) || btn.closest('suggested-replies, [data-type="suggested-replies"]') && Boolean(btn.closest('reply-chip, [data-type="reply-chip"]'))) {
-      return btn;
-    }
-    return null;
-  }
-  function resolveQuickReplyClick(target2) {
-    const btn = isQuickReplyInteractiveTarget(target2);
-    if (!btn) return null;
-    const elicitationRoot = btn.closest('[data-testid="elicitation"]');
-    if (elicitationRoot) {
-      return resolveNeonIslandElicitationOrFollowUp(btn, elicitationRoot);
-    }
-    const legacyFollowUpRoot = btn.closest("follow-up, .follow-up-container");
-    if (legacyFollowUpRoot) {
-      return resolveLegacyFollowUp(btn, legacyFollowUpRoot);
-    }
-    const legacySuggestedRoot = btn.closest(
-      'suggested-replies, [data-type="suggested-replies"]'
-    );
-    if (legacySuggestedRoot) {
-      return resolveLegacySuggestedReplyChip(btn, legacySuggestedRoot);
-    }
-    return null;
   }
 
   var BAD_TITLES = /^(gemini|google gemini|new chat|recent|chats?|history|新[对對][话話]|新的[对對][话話]|最近|(?:最近|近期)[对對][话話]|[历歷]史[记記][录錄]|[记記][录錄])$/i;
@@ -12625,11 +13165,12 @@ Public License instead of this License.  But first, please read
     responseActions: ":is(message-actions, [data-testid='chat-response-action-bar'], [data-test-id='chat-response-action-bar'])",
     composer: ":is(input-container, [data-chat-composer-dock])",
     inputArea: ":is(input-area-v2 .input-area, input-area-v2, [data-chat-composer-dock] form)",
-    editor: ":is(rich-textarea:not(.edit-rich-textarea) .ql-editor[contenteditable='true'], [data-chat-composer-dock] [data-test-id='prompt-input'][contenteditable='true'], [data-chat-composer-dock] [data-testid='prompt-input'][contenteditable='true'], [data-chat-composer-dock] [data-lexical-editor='true'][contenteditable='true'])",
+    editor: ":is(rich-textarea:not(.edit-rich-textarea) .ql-editor:is([contenteditable='true'], [contenteditable='plaintext-only'], [contenteditable='']), [data-chat-composer-dock] [data-test-id='prompt-input']:is([contenteditable='true'], [contenteditable='plaintext-only'], [contenteditable='']), [data-chat-composer-dock] [data-testid='prompt-input']:is([contenteditable='true'], [contenteditable='plaintext-only'], [contenteditable='']), [data-chat-composer-dock] [data-lexical-editor='true']:is([contenteditable='true'], [contenteditable='plaintext-only'], [contenteditable='']))",
     leadingActions: ".leading-actions-wrapper",
     trailingActions: ".trailing-actions-wrapper",
     modeButton: ":is([data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'])",
     sendButton: ":is([data-test-id='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), [data-testid='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), .send-button-container :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), :is(input-container, input-area-v2) button.send-button:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='Send' i]:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='Submit' i]:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='Steer' i]:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='发送']:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='傳送']:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='提交']:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='引导']:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='引導']:not([class*='ggpp-']), [data-chat-composer-dock] button[type='submit']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Send' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Submit' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Steer' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='发送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='傳送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='提交']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='引导']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='引導']:not([class*='ggpp-']), [data-test-id='send-button']:not([class*='ggpp-']), [data-testid='send-button']:not([class*='ggpp-']), [data-test-id='steer-button']:not([class*='ggpp-']), [data-testid='steer-button']:not([class*='ggpp-']))",
+    steer: ":is([data-test-id='steer-button']:not([class*='ggpp-']), [data-testid='steer-button']:not([class*='ggpp-']), :is(input-container, input-area-v2, [data-chat-composer-dock]) button[aria-label*='Steer' i]:not([class*='ggpp-']), :is(input-container, input-area-v2, [data-chat-composer-dock]) button[aria-label*='引导']:not([class*='ggpp-']), :is(input-container, input-area-v2, [data-chat-composer-dock]) button[aria-label*='引導']:not([class*='ggpp-']))",
     stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, [data-testid='send-button-container'] gem-icon-button.send-button.stop, .send-button-container gem-icon-button.send-button.stop, :is(input-container, input-area-v2) button.send-button.stop, :is(input-container, input-area-v2) button[aria-label*='Stop' i]:not([class*='ggpp-']), :is(input-container, input-area-v2) button:has([fonticon='stop'], [data-mat-icon-name='stop']), [data-test-id='stop-button'], [data-testid='stop-button'], button[data-test-id='stop-button'], button[data-testid='stop-button'], button[aria-label='Stop response'], button[aria-label='Stop generating' i], [data-chat-composer-dock] button[aria-label='Stop' i], [data-chat-composer-dock] button[aria-label^='Stop' i], [data-chat-composer-dock] button[aria-label*='Stop' i]:not([class*='ggpp-']), [data-chat-composer-dock] [role='button'][aria-label^='Stop' i], [data-chat-composer-dock] button:has([fonticon='stop'], [data-mat-icon-name='stop']), button[aria-label*='停止']:not([class*='ggpp-']), button[aria-label*='中止']:not([class*='ggpp-']))",
     mic: ":is(speech-dictation-mic-button, :is(input-container, input-area-v2) button[aria-label*='Dictate' i], :is(input-container, input-area-v2) button:has([fonticon='mic'], [data-mat-icon-name='mic']), [data-chat-composer-dock] button[aria-label='Dictate'], [data-chat-composer-dock] button[aria-label*='Dictate' i], [data-chat-composer-dock] button[aria-label*='Microphone' i], [data-chat-composer-dock] button[aria-label*='语音输入'], [data-chat-composer-dock] button[aria-label*='語音輸入'], [data-chat-composer-dock] button[aria-label*='听写'], [data-chat-composer-dock] button[aria-label*='聽寫'], [data-chat-composer-dock] button[aria-label*='麦克风'], [data-chat-composer-dock] button[aria-label*='麥克風'], [data-chat-composer-dock] button:has([fonticon='mic'], [data-mat-icon-name='mic']))",
     sidenav: ":is(side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav)",
@@ -12854,7 +13395,7 @@ Public License instead of this License.  But first, please read
     if (findIslandComposerUploadPending(scope)) return true;
     for (const ind of Array.from(
       scope.querySelectorAll(
-        "[role='progressbar'], [aria-busy='true'], mat-progress-spinner, [data-testid*='progress' i], [data-test-id*='progress' i], [data-testid*='uploading' i], [data-test-id*='uploading' i]"
+        "[role='progressbar'], [aria-busy='true'], mat-spinner, mat-progress-spinner, mat-progress-bar, [data-testid*='progress' i], [data-test-id*='progress' i], [data-testid*='uploading' i], [data-test-id*='uploading' i]"
       )
     )) {
       if (ind.closest?.("[data-ggpp-silent-mask], [data-ggpp-own], .ggpp-chatbar")) continue;
@@ -12954,44 +13495,182 @@ Public License instead of this License.  But first, please read
     }
     return out;
   }
-  var ATTACHMENT_REMOVE_LABEL_RE = /remove|delete|cancel|close|clear|dismiss|移除|删除|刪除|取消|关闭|關閉|清除|清空|舍弃|捨棄/i;
-  var ATTACHMENT_NEVER_CLICK_ACTION_RE = /send|submit|steer|stop|dictate|microphone|\bmic\b|edit|annotate|draw|crop|more_horiz|chevron|arrow_upward|keyboard_arrow|发送|傳送|提交|引导|引導|停止|中止|语音|語音|听写|聽寫|麦克风|麥克風|编辑|編輯|标注|標註|開啟輸入選單|打开输入菜单/i;
-  var ATTACHMENT_ADD_ONLY_ACTION_RE = /\badd\b|upload|attach|plus|drive|添加|新增|上传|上傳|附件/i;
-  var ATTACHMENT_PREVIEW_OPEN_ONLY_RE = /preview|预览|預覽/i;
+  var ATTACHMENT_REMOVE_LABEL_RE = /(?:(?<![\p{L}\p{N}])(?:remove|delete|cancel|close|clear|dismiss|supprimer|retirer|effacer|annuler|fermer|entfernen|löschen|abbrechen|schließen|eliminar|quitar|borrar|cancelar|cerrar|remover|excluir|apagar|fechar|rimuovi|elimina|cancella|annulla|chiudi|verwijderen|wissen|annuleren|sluiten|удалить|убрать|отменить|закрыть|очистить|usuń|anuluj|zamknij|kaldır|sil|iptal|kapat|xóa|gỡ|hủy|đóng|hapus|batal|tutup)(?![\p{L}\p{N}])|移除|删除|刪除|取消|关闭|關閉|清除|清空|舍弃|捨棄|削除|取り消し|閉じる|クリア|삭제|제거|취소|닫기|지우기|ลบ|ยกเลิก|ปิด|हटाएं|हटाएँ|मिटाएं|रद्द करें|बंद करें|إزالة|حذف|إلغاء|إغلاق)/iu;
+  var ATTACHMENT_NEVER_CLICK_ACTION_RE = /(?:(?<![\p{L}\p{N}])(?:send|submit|steer|stop|dictate|microphone|mic|edit|annotate|draw|crop|trim|cut|more_horiz|chevron|arrow_upward|keyboard_arrow|download|play|pause)(?![\p{L}\p{N}])|发送|傳送|提交|引导|引導|停止|中止|语音|語音|听写|聽寫|麦克风|麥克風|编辑|編輯|标注|標註|開啟輸入選單|打开输入菜单|編集|送信|수정|편집|전송|modifier|bearbeiten|editar|modifica)/iu;
+  var ATTACHMENT_ADD_ONLY_ACTION_RE = /(?:(?<![\p{L}\p{N}])(?:add|upload|attach|plus|drive)(?![\p{L}\p{N}])|添加|新增|上传|上傳|附件|追加|アップロード|추가|업로드|ajouter|hochladen|subir|aggiungi)/iu;
+  var ATTACHMENT_PREVIEW_OPEN_ONLY_RE = /(?:(?<![\p{L}\p{N}])preview(?![\p{L}\p{N}])|预览|預覽|プレビュー|미리보기)/iu;
+  var ATTACHMENT_REMOVE_JSLOG_RE = /^(?:305702|188891)(?:[;,\s]|$)/;
+  var ATTACHMENT_NEVER_CLICK_JSLOG_RE = /^(?:335684)(?:[;,\s]|$)/;
+  var ATTACHMENT_REMOVE_TESTID_RE = /\b(?:remove|delete|clear|close|cancel|dismiss)[-_]*(?:attachment|file|chip|tile|media|image|item|region|window)\b/i;
+  var ATTACHMENT_CLOSE_ICON_TOKENS = /* @__PURE__ */ new Set([
+    "close",
+    "close_small",
+    "cancel",
+    "clear",
+    "delete",
+    "remove",
+    "×",
+    "✕",
+    "✖"
+  ]);
+  var ATTACHMENT_NEVER_CLICK_ICON_TOKENS = /* @__PURE__ */ new Set([
+    "edit",
+    "draw",
+    "brush",
+    "crop",
+    "content_cut",
+    "cut",
+    "trim",
+    "auto_fix",
+    "auto_fix_high",
+    "send",
+    "arrow_upward",
+    "north",
+    "stop",
+    "stop_circle",
+    "mic",
+    "microphone",
+    "graphic_eq",
+    "more_horiz",
+    "more_vert",
+    "chevron",
+    "chevron_left",
+    "chevron_right",
+    "keyboard_arrow",
+    "keyboard_arrow_up",
+    "keyboard_arrow_down",
+    "expand_more",
+    "expand_less",
+    "add",
+    "add_circle",
+    "plus",
+    "attach_file",
+    "upload",
+    "upload_file",
+    "folder",
+    "drive",
+    "add_to_drive",
+    "play_arrow",
+    "pause",
+    "visibility",
+    "open_in_new",
+    "download"
+  ]);
+  function stripAttachmentLabelFilenames(raw2) {
+    const withoutQuotes = raw2.replace(
+      /["'“”‘’「」『』《》][^"'“”‘’「」『』《》]+["'“”‘’「」『』《》]/g,
+      " "
+    );
+    const base = withoutQuotes.trim().length > 0 ? withoutQuotes : raw2;
+    const withoutExtFiles = base.replace(
+      /[^\s"'“”‘’「」『』《》()]+\.[a-z0-9]{1,8}(?![a-z0-9_-])/giu,
+      " "
+    );
+    return (withoutExtFiles.trim().length > 0 ? withoutExtFiles : base).replace(/\s+/g, " ").trim();
+  }
+  function collectAttachmentButtonIconTokens(b3, hostGemBtn) {
+    const tokens = [];
+    const push = (raw2) => {
+      const t3 = raw2?.trim().toLowerCase();
+      if (t3) tokens.push(t3);
+    };
+    push(b3.getAttribute?.("fonticon"));
+    push(b3.getAttribute?.("data-mat-icon-name"));
+    push(hostGemBtn?.getAttribute?.("fonticonname"));
+    if (typeof b3.querySelectorAll === "function") {
+      for (const ic of Array.from(b3.querySelectorAll("[fonticon], [data-mat-icon-name], mat-icon"))) {
+        push(ic.getAttribute?.("fonticon"));
+        push(ic.getAttribute?.("data-mat-icon-name"));
+        if ((ic.tagName || "").toLowerCase() === "mat-icon" && (!ic.children || ic.children.length === 0)) {
+          push(ic.textContent);
+        }
+      }
+      for (const sp of Array.from(b3.querySelectorAll("span[aria-hidden='true']"))) {
+        if (!sp.children || sp.children.length === 0) {
+          push(sp.textContent);
+        }
+      }
+    }
+    return tokens;
+  }
   function clearComposerStagedAttachments(root2, ed, opts) {
     if (!root2 || typeof root2.querySelectorAll !== "function") return true;
     const el = root2;
     const scope = (typeof el.closest === "function" ? el.closest("[data-chat-composer-dock], input-container, input-area-v2, form") : null) ?? el;
     if (typeof scope.querySelectorAll !== "function") return true;
+    const scheduleDelayedAttachmentDraftPurge = () => {
+      if (!ed) return;
+      const docWin = ed.ownerDocument?.defaultView ?? (typeof window !== "undefined" ? window : null);
+      if (typeof docWin?.setTimeout !== "function") return;
+      for (const delay of [90, 240, 480]) {
+        docWin.setTimeout(() => {
+          if (!composerHasStagedAttachments(scope)) {
+            purgePersistedGeminiChatDraft(ed, void 0, { clearAttachments: true });
+          }
+        }, delay);
+      }
+    };
     if (!opts?.preferRemoveButtons && ed) {
+      let invokedReset = false;
       try {
-        findIslandComposerControllerRefs(ed).resetAfterSend?.();
+        const resetFn = findIslandComposerControllerRefs(ed).resetAfterSend;
+        if (typeof resetFn === "function") {
+          resetFn();
+          invokedReset = true;
+        }
       } catch {
       }
       if (!composerHasStagedAttachments(scope)) {
         purgePersistedGeminiChatDraft(ed, void 0, { clearAttachments: true });
         return true;
       }
+      if (invokedReset) {
+        scheduleDelayedAttachmentDraftPurge();
+      }
     }
     const clicked2 = /* @__PURE__ */ new Set();
     const tryClickRemoveButton = (b3, inExplicitPreview) => {
       if (clicked2.has(b3)) return false;
       if (b3.closest?.("[data-ggpp-own], .ggpp-chatbar, [data-ggpp-silent-mask]")) return false;
-      if (b3.type === "submit") return false;
-      const bTid = `${b3.getAttribute?.("data-test-id") ?? ""} ${b3.getAttribute?.("data-testid") ?? ""}`;
-      let iconTokens = `${b3.getAttribute?.("fonticon") ?? ""} ${b3.getAttribute?.("data-mat-icon-name") ?? ""}`;
-      if (typeof b3.querySelectorAll === "function") {
-        for (const ic of Array.from(b3.querySelectorAll("[fonticon], [data-mat-icon-name], mat-icon"))) {
-          iconTokens += ` ${ic.getAttribute?.("fonticon") ?? ""} ${ic.getAttribute?.("data-mat-icon-name") ?? ""}`;
-        }
-      }
-      const label = `${b3.getAttribute?.("aria-label") ?? ""} ${b3.title ?? ""} ${b3.textContent ?? ""} ${bTid} ${iconTokens}`.replace(/\s+/g, " ").trim().toLowerCase();
-      if (ATTACHMENT_NEVER_CLICK_ACTION_RE.test(label)) return false;
-      const isExplicitRemove = ATTACHMENT_REMOVE_LABEL_RE.test(label);
-      if (!isExplicitRemove && (ATTACHMENT_ADD_ONLY_ACTION_RE.test(label) || ATTACHMENT_PREVIEW_OPEN_ONLY_RE.test(label))) {
+      const explicitType = typeof b3.getAttribute === "function" ? (b3.getAttribute("type") ?? "").trim().toLowerCase() : typeof b3.type === "string" ? b3.type.trim().toLowerCase() : "";
+      if (explicitType === "submit") return false;
+      if (b3.disabled === true || b3.hasAttribute?.("disabled") || (b3.getAttribute?.("aria-disabled") ?? "").trim().toLowerCase() === "true") {
         return false;
       }
-      if (isExplicitRemove || !label && inExplicitPreview) {
+      const hostGemBtn = typeof b3.closest === "function" ? b3.closest("gem-icon-button") : null;
+      if (b3.classList?.contains("gem-attachment-edit-button") || hostGemBtn?.classList?.contains("gem-attachment-edit-button")) {
+        return false;
+      }
+      const jslog = `${b3.getAttribute?.("jslog") ?? ""} ${hostGemBtn?.getAttribute?.("jslog") ?? ""}`.trim();
+      if (jslog && ATTACHMENT_NEVER_CLICK_JSLOG_RE.test(jslog)) return false;
+      const veAttr = (b3.getAttribute?.("data-ve") ?? b3.getAttribute?.("data-ve-id") ?? "").trim();
+      if (veAttr === "335684") return false;
+      const iconTokens = collectAttachmentButtonIconTokens(b3, hostGemBtn);
+      if (iconTokens.some((tok) => ATTACHMENT_NEVER_CLICK_ICON_TOKENS.has(tok))) {
+        return false;
+      }
+      const bTid = `${b3.getAttribute?.("data-test-id") ?? ""} ${b3.getAttribute?.("data-testid") ?? ""}`.trim();
+      const hasStructuralRemoveIdentity = Boolean(b3.classList?.contains("gem-attachment-close-button")) || Boolean(hostGemBtn?.classList?.contains("gem-attachment-close-button")) || Boolean(jslog) && ATTACHMENT_REMOVE_JSLOG_RE.test(jslog) || veAttr === "188891" || veAttr === "305702" || Boolean(bTid) && ATTACHMENT_REMOVE_TESTID_RE.test(bTid) || inExplicitPreview && iconTokens.some((tok) => ATTACHMENT_CLOSE_ICON_TOKENS.has(tok));
+      if (hasStructuralRemoveIdentity) {
+        clicked2.add(b3);
+        b3.click();
+        return true;
+      }
+      const rawLabel = [
+        b3.getAttribute?.("aria-label") ?? "",
+        b3.title ?? "",
+        hostGemBtn?.getAttribute?.("arialabel") ?? "",
+        b3.textContent ?? "",
+        bTid,
+        iconTokens.join(" ")
+      ].join(" ").replace(/\s+/g, " ").trim();
+      const cleanedLabel = stripAttachmentLabelFilenames(rawLabel).toLowerCase();
+      if (ATTACHMENT_NEVER_CLICK_ACTION_RE.test(cleanedLabel)) return false;
+      const isExplicitRemove = ATTACHMENT_REMOVE_LABEL_RE.test(cleanedLabel);
+      if (!isExplicitRemove && (ATTACHMENT_ADD_ONLY_ACTION_RE.test(cleanedLabel) || ATTACHMENT_PREVIEW_OPEN_ONLY_RE.test(cleanedLabel))) {
+        return false;
+      }
+      if (isExplicitRemove || !cleanedLabel && inExplicitPreview) {
         clicked2.add(b3);
         b3.click();
         return true;
@@ -13044,6 +13723,8 @@ Public License instead of this License.  But first, please read
     const allCleared = !composerHasStagedAttachments(scope);
     if (allCleared && ed) {
       purgePersistedGeminiChatDraft(ed, void 0, { clearAttachments: true });
+    } else if (clicked2.size > 0) {
+      scheduleDelayedAttachmentDraftPurge();
     }
     return allCleared;
   }
@@ -13163,6 +13844,12 @@ Public License instead of this License.  But first, please read
       if (!storeObj || visitedStores.has(storeObj)) return;
       visitedStores.add(storeObj);
       sawDraftStore = true;
+      try {
+        if (typeof storeObj.cancelScheduledSave === "function") {
+          invokeIslandPageFn(pageWin, storeObj, storeObj.cancelScheduledSave, []);
+        }
+      } catch {
+      }
       for (const dk of keysToClear) {
         try {
           const cm = isMapLike(storeObj.draftsCache) ? storeObj.draftsCache : null;
@@ -13249,7 +13936,7 @@ Public License instead of this License.  But first, please read
                   hit = true;
                   if (typeof cand === "object" && cand && cachedDepth === void 0) draftHostDepthCache.set(cand, step2);
                   handleDraftStore(c3);
-                } else if (c3 && typeof c3 === "object" && typeof c3.key === "string" && keysToClear.has(c3.key) && ("toolMentions" in c3 || "textQuery" in c3)) {
+                } else if (c3 && typeof c3 === "object" && typeof c3.key === "string" && keysToClear.has(c3.key) && ("toolMentions" in c3 || "textQuery" in c3 || "selectedFiles" in c3 || "attachments" in c3)) {
                   hit = true;
                   ms.current = null;
                 }
@@ -14355,6 +15042,7 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
     hidden: true,
     icon: ["M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"],
     start(ctx) {
+      ensureEarlyNetBridgeInstalled();
       const watchers = /* @__PURE__ */ new Set();
       let route = parseRoute();
       let lastRouteChangeAt = 0;
@@ -14659,7 +15347,7 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
       }
       const isMainComposerEditor = (el) => !el.closest(NON_MAIN_COMPOSER_ANCESTOR_SEL);
       function editor() {
-        if (cachedEditor?.isConnected && cachedEditor.matches(SEL.editor) && isMainComposerEditor(cachedEditor)) {
+        if (cachedEditor?.isConnected && cachedEditor.matches(SEL.editor) && isMainComposerEditor(cachedEditor) && isVisible(cachedEditor)) {
           return cachedEditor;
         }
         const all = qa(SEL.editor).filter(isMainComposerEditor);
@@ -14964,8 +15652,18 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
           errorSel: SEL.error,
           hasPromptContent: hasUserPromptContent
         });
-        const replyStreaming = hasStop || hasActiveThinking || hasLiveSteer || activeRowSpinner && !tailRespFinalized && !subagentsRunning && !completedAwaiting;
-        const rawActive = hasStop || subagentsRunning || hasActiveThinking || activeRowSpinner && !tailRespFinalized || hasLiveSteer;
+        const hasSteer = qa(SEL.steer).some(
+          (el) => !el.closest?.("[data-ggpp-silent-mask]") && stopButtonCountsAsGenerating(isVisible(el), !!el.closest(SEL.immersiveHost ?? SEL.immersiveChip))
+        );
+        const chatSessionNow = readIslandChatSessionActivity(document, SEL.modelResponse);
+        const chatSessionBusy = Boolean(
+          chatSessionNow && !chatSessionNow.isSubagentAwaitingInput && (chatSessionNow.hasActiveStream || chatSessionNow.isStreaming || chatSessionNow.hasRunningAgenticTask || !tailRespFinalized && chatSessionNow.hasWatchingTurn)
+        );
+        const relayConvRunning = !!route.conversationId && !tailRespFinalized && readRelayConversationState(findConversationRow(route.conversationId), route.conversationId) === "running";
+        const peerCrossTabSnap = route.conversationId ? readCrossTabConvStatusSnapshot(route.conversationId, nowMs) : null;
+        const peerCrossTabLive = Boolean(peerCrossTabSnap && !tailRespFinalized && peerCrossTabSnap.state === "live");
+        const replyStreaming = hasStop || hasSteer || chatSessionBusy || hasActiveThinking || hasLiveSteer || activeRowSpinner && !tailRespFinalized && !subagentsRunning && !completedAwaiting;
+        const rawActive = hasStop || hasSteer || chatSessionBusy || relayConvRunning || peerCrossTabLive || subagentsRunning || hasActiveThinking || activeRowSpinner && !tailRespFinalized || hasLiveSteer;
         syncSubagentWorkflowState(nowMs, subagentsRunning, rawActive, activeRowSpinner && !tailRespFinalized);
         const active2 = rawActive || completedAwaiting;
         if (!active2 && tailRespFinalized && route.conversationId && startedAtByConv.has(route.conversationId)) {
@@ -15004,7 +15702,14 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
         if (st.rawSubagentsRunning) return true;
         const wKey = unsettledKeyOf(route.conversationId);
         const entry = subagentWorkflowByConv.get(wKey);
-        if (!entry || !entry.awaitingSynthesis) return st.completedAwaiting;
+        if (!entry || !entry.awaitingSynthesis) {
+          if (st.completedAwaiting) return true;
+          if (route.conversationId) {
+            const peerSnap = readCrossTabConvStatusSnapshot(route.conversationId);
+            if (peerSnap?.awaitingSynthesis) return true;
+          }
+          return false;
+        }
         const chatSession = readIslandChatSessionActivity(document, SEL.modelResponse);
         if (chatSession?.isSubagentAwaitingInput) {
           entry.awaitingSynthesis = false;
@@ -28478,7 +29183,7 @@ ${k4}`);
   var DEFAULT_THINKING_LEVEL = "high";
   var THINKING_LEVELS = ["low", "medium", "high"];
   var MAX_ITEMS = 30;
-  var MAX_AGE = 24 * 60 * 6e4;
+  var MAX_AGE = 30 * 24 * 60 * 6e4;
   var MAX_TEXT = 1e5;
   var MAX_COUNTDOWN_MS = 24 * 60 * 6e4;
   var MAX_LOOP_COUNT = 999;
@@ -28755,13 +29460,15 @@ ${body}` : quoted;
     }
     return best;
   }
-  function prune(q4, now2) {
+  function prune(q4, now2, opts) {
+    const keepNew = Boolean(opts?.keepNew);
+    const maxAgeMs = typeof opts?.maxAgeMs === "number" && opts.maxAgeMs > 0 ? opts.maxAgeMs : MAX_AGE;
     const out = {};
     for (const [key, items] of Object.entries(q4)) {
-      if (key === "new" || !Array.isArray(items)) continue;
+      if (!keepNew && key === "new" || !Array.isArray(items)) continue;
       const fresh = [];
       for (const i3 of items) {
-        if (!i3 || typeof i3.text !== "string" || now2 - i3.at >= MAX_AGE) continue;
+        if (!i3 || typeof i3.text !== "string" || now2 - i3.at >= maxAgeMs) continue;
         const quote = normalizeQuote(i3.quote);
         const quoteMeta = normalizeQuoteMeta(i3.quoteMeta);
         const validSendAt = isValidSendAt(i3.sendAt);
@@ -28844,11 +29551,13 @@ ${body}` : quoted;
     next.splice(Math.max(0, Math.min(to, next.length)), 0, it);
     return next;
   }
-  function stripUnpersistable(q4) {
+  function stripUnpersistable(q4, backedAttachmentIds) {
     const out = {};
     for (const [key, items] of Object.entries(q4)) {
       if (!Array.isArray(items)) continue;
-      const persistable2 = items.filter((i3) => i3 && !(i3.attachments && i3.attachments.length));
+      const persistable2 = items.filter(
+        (i3) => i3 && (!(i3.attachments && i3.attachments.length) || Boolean(backedAttachmentIds?.has(i3.id)))
+      );
       if (persistable2.length) out[key] = persistable2;
     }
     return out;
@@ -28858,11 +29567,12 @@ ${body}` : quoted;
     const { new: fresh, ...rest } = q4;
     return { ...rest, [id]: [...rest[id] ?? [], ...fresh] };
   }
-  function pruneQueueLoops(loops, activeQueues) {
+  function pruneQueueLoops(loops, activeQueues, opts) {
     if (!loops || typeof loops !== "object") return {};
+    const keepNew = Boolean(opts?.keepNew);
     const out = {};
     for (const [key, raw2] of Object.entries(loops)) {
-      if (key === "new" || !activeQueues[key]?.length || !raw2 || typeof raw2 !== "object") continue;
+      if (!keepNew && key === "new" || !activeQueues[key]?.length || !raw2 || typeof raw2 !== "object") continue;
       const st = raw2;
       const rem = normalizeLoopCount(st.remaining, true);
       if (rem === void 0) continue;
@@ -29026,6 +29736,566 @@ ${body}` : quoted;
     };
   }
 
+  var STAGED_FILE_TTL_MS = 4500;
+  var DUPLICATE_STAGE_WINDOW_MS = 150;
+  var ATTACHMENT_MOUNT_WAIT_MS = 2800;
+  var ATTACHMENT_POST_CLEAR_STABLE_MS = 220;
+  var ATTACHMENT_TILE_CANDIDATE_SEL = "[data-testid='attachment-tile'], [data-test-id='attachment-tile'], uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .file-preview-container";
+  var GENERIC_ATTACHMENT_NOUN_RE = /^(?:(?:this|the|attached|uploaded|selected|staged|current)\s+)?(?:attachment|attachments|file|files|image|images|photo|photos|picture|pictures|media|item|items|document|documents|附件|檔案|文件|图片|圖片|相片|照片|項目|项目)$/i;
+  function getTopLevelAttachmentTiles(root2) {
+    if (!root2 || typeof root2.querySelectorAll !== "function") return [];
+    const candidates2 = Array.from(root2.querySelectorAll(ATTACHMENT_TILE_CANDIDATE_SEL));
+    if (candidates2.length <= 1) return candidates2;
+    return candidates2.filter((el) => !candidates2.some((other) => other !== el && other.contains(el)));
+  }
+  function extractRemovedFilename(ariaLabel) {
+    const aria = (ariaLabel ?? "").trim();
+    if (!aria) return "";
+    const quoted = /[“"「『]([^”"」』]+)[”"」』]/.exec(aria)?.[1]?.trim();
+    if (quoted && !GENERIC_ATTACHMENT_NOUN_RE.test(quoted)) {
+      return quoted;
+    }
+    const unquoted = /^(?:remove|delete|clear|dismiss|unattach|移除|删除|刪除|清除|取消附加)\s+(.+)$/i.exec(aria)?.[1]?.trim() ?? "";
+    if (!unquoted || GENERIC_ATTACHMENT_NOUN_RE.test(unquoted)) {
+      return "";
+    }
+    const stripped = unquoted.replace(/\s+(?:attachment|file|image|photo|附件|檔案|文件|图片|圖片)$/i, "").trim();
+    if (!stripped || GENERIC_ATTACHMENT_NOUN_RE.test(stripped)) {
+      return "";
+    }
+    return stripped;
+  }
+  function createAttachmentStagingTracker(opts) {
+    const nowFn = opts.now ?? (() => Date.now());
+    const ttlMs = opts.ttlMs ?? STAGED_FILE_TTL_MS;
+    let entries2 = [];
+    let currentEpoch = 0;
+    const pruneExpiredUnmounted = (ts = nowFn()) => {
+      if (!entries2.length) return;
+      if (opts.composerHasAttachments()) return;
+      entries2 = entries2.filter((entry) => ts - entry.stagedAt < ttlMs);
+    };
+    return {
+      get epoch() {
+        return currentEpoch;
+      },
+      stageFiles(incoming) {
+        const valid = incoming.filter(Boolean);
+        if (!valid.length) return currentEpoch;
+        const ts = nowFn();
+        pruneExpiredUnmounted(ts);
+        const deduped = [];
+        for (const file of valid) {
+          const isRecentDup = entries2.some(
+            (e3) => ts - e3.stagedAt >= 0 && ts - e3.stagedAt <= DUPLICATE_STAGE_WINDOW_MS && (e3.file === file || e3.file.name === file.name && e3.file.size === file.size && e3.file.type === file.type && e3.file.lastModified === file.lastModified)
+          );
+          if (!isRecentDup && !deduped.includes(file)) {
+            deduped.push(file);
+          }
+        }
+        if (!deduped.length) return currentEpoch;
+        currentEpoch += 1;
+        for (const file of deduped) {
+          entries2.push({ file, stagedAt: ts, epoch: currentEpoch });
+        }
+        return currentEpoch;
+      },
+      getFreshFiles() {
+        pruneExpiredUnmounted();
+        return entries2.map((e3) => e3.file);
+      },
+      consumeFreshFiles() {
+        pruneExpiredUnmounted();
+        const files = entries2.map((e3) => e3.file);
+        entries2 = [];
+        return { files, epoch: currentEpoch };
+      },
+      hasPendingOrMounted() {
+        if (opts.composerHasAttachments()) return true;
+        pruneExpiredUnmounted();
+        return entries2.length > 0;
+      },
+      hasEntries() {
+        pruneExpiredUnmounted();
+        return entries2.length > 0;
+      },
+      removeManualFile({ removedName, clickedIdx }) {
+        if (!opts.composerHasAttachments()) {
+          entries2 = [];
+          return;
+        }
+        if (removedName) {
+          const nameIdx = entries2.findIndex((e3) => e3.file.name === removedName);
+          if (nameIdx >= 0) {
+            entries2.splice(nameIdx, 1);
+            return;
+          }
+        }
+        if (typeof clickedIdx === "number" && clickedIdx >= 0 && clickedIdx < entries2.length) {
+          entries2.splice(clickedIdx, 1);
+        }
+      },
+      clearIfUnmounted() {
+        pruneExpiredUnmounted();
+      },
+      resetOnNavigation() {
+        entries2 = [];
+        currentEpoch += 1;
+        return currentEpoch;
+      }
+    };
+  }
+  async function runPostEnqueueAttachmentClear(deps) {
+    const mountWaitMs = deps.mountWaitMs ?? ATTACHMENT_MOUNT_WAIT_MS;
+    const stableWaitMs = deps.stableWaitMs ?? ATTACHMENT_POST_CLEAR_STABLE_MS;
+    const canTouchCurrentComposer = () => deps.getCurrentEpoch() === deps.capturedEpoch && deps.getCurrentKey() === deps.capturedKey;
+    if (deps.hadSnapshotFiles && !deps.composerHasAttachments() && canTouchCurrentComposer()) {
+      await deps.until(
+        () => !canTouchCurrentComposer() || deps.composerHasAttachments(),
+        mountWaitMs
+      );
+    }
+    if (deps.composerHasPendingUpload?.() && canTouchCurrentComposer()) {
+      await deps.until(
+        () => !canTouchCurrentComposer() || !deps.composerHasPendingUpload(),
+        1200
+      );
+    }
+    const removeWaveTimeouts = deps.alreadyRanInitialWave ? [480] : [360, 240];
+    for (const waveTimeoutMs of removeWaveTimeouts) {
+      if (!canTouchCurrentComposer() || !deps.composerHasAttachments()) break;
+      deps.clearComposerAttachments(true);
+      await deps.until(
+        () => !canTouchCurrentComposer() || !deps.composerHasAttachments(),
+        waveTimeoutMs
+      );
+    }
+    if (canTouchCurrentComposer() && deps.composerHasAttachments() && !deps.composerHasTextOrChips()) {
+      deps.clearComposerAttachments(false);
+      await deps.until(
+        () => !canTouchCurrentComposer() || !deps.composerHasAttachments(),
+        360
+      );
+    }
+    if ((deps.hadSnapshotFiles || deps.hadPendingUploadAtEnqueue) && canTouchCurrentComposer() && !deps.composerHasAttachments() && stableWaitMs > 0) {
+      await deps.sleep(stableWaitMs);
+      if (canTouchCurrentComposer() && deps.composerHasAttachments()) {
+        deps.clearComposerAttachments(true);
+        await deps.until(
+          () => !canTouchCurrentComposer() || !deps.composerHasAttachments(),
+          260
+        );
+        if (canTouchCurrentComposer() && deps.composerHasAttachments() && !deps.composerHasTextOrChips()) {
+          deps.clearComposerAttachments(false);
+          await deps.until(
+            () => !canTouchCurrentComposer() || !deps.composerHasAttachments(),
+            260
+          );
+        }
+      }
+    }
+    if (deps.getCurrentKey() !== deps.capturedKey) {
+      deps.onSwitchedKeyPurge();
+      return true;
+    }
+    if (deps.getCurrentEpoch() !== deps.capturedEpoch) {
+      return false;
+    }
+    const cleared = !deps.composerHasAttachments();
+    if (cleared && !deps.composerHasTextOrChips()) {
+      deps.onVerifiedEmptySameKey();
+    }
+    return cleared;
+  }
+
+  var QUEUE_ENVELOPE_LS_KEY = "UserscriptPP:ggpp:betterQueue:envelope_v2";
+  var QUEUE_ENVELOPE_DATA_KEY = "envelope_v2";
+  var QUEUE_ENVELOPE_GLOBAL_KEY = "betterQueue:envelope_v2";
+  var QUEUE_COMPACT_BLOBS_GLOBAL_KEY = "betterQueue:attachment_blobs_v2";
+  var HOME_NEW_PERSIST_CONV_KEY = "__home_new__";
+  var MAX_COMPACT_BLOB_TOTAL_BYTES = 512 * 1024;
+  var TOMBSTONE_TTL_MS = 7 * 24 * 60 * 6e4;
+  function canonicalPersistConvKey(rawKey) {
+    if (!rawKey) return "";
+    if (rawKey === "new" || rawKey === HOME_NEW_PERSIST_CONV_KEY) return "new";
+    return normalizeConversationId(rawKey) ?? rawKey;
+  }
+  function toFileStoreConvKey(convKey) {
+    const ck = canonicalPersistConvKey(convKey);
+    return ck === "new" ? HOME_NEW_PERSIST_CONV_KEY : ck;
+  }
+  function fromFileStoreConvKey(storedConvKey) {
+    if (storedConvKey === HOME_NEW_PERSIST_CONV_KEY) return "new";
+    return canonicalPersistConvKey(storedConvKey);
+  }
+  function sanitizeQueueAttachmentManifest(raw2) {
+    if (!raw2 || typeof raw2 !== "object") return {};
+    const out = {};
+    for (const [k4, v3] of Object.entries(raw2)) {
+      if (!k4 || !Array.isArray(v3)) continue;
+      const ck = canonicalPersistConvKey(k4);
+      if (!ck) continue;
+      const ids = v3.filter((id) => typeof id === "string" && id.length > 0);
+      if (ids.length) {
+        out[ck] = Array.from(/* @__PURE__ */ new Set([...out[ck] ?? [], ...ids]));
+      }
+    }
+    return out;
+  }
+  function pruneTombstones(raw2, now2 = Date.now(), ttlMs = TOMBSTONE_TTL_MS) {
+    if (!raw2 || typeof raw2 !== "object") return {};
+    const out = {};
+    for (const [id, ts] of Object.entries(raw2)) {
+      if (id && typeof ts === "number" && Number.isFinite(ts) && ts > 0 && now2 - ts < ttlMs) {
+        out[id] = ts;
+      }
+    }
+    return out;
+  }
+  function parseQueueEnvelope(raw2, now2 = Date.now()) {
+    if (!raw2 || typeof raw2 !== "object") return null;
+    const obj = raw2;
+    if (obj.schemaVersion !== 2 || typeof obj.queues !== "object" || obj.queues === null) {
+      return null;
+    }
+    const tombstones = pruneTombstones(obj.tombstones, now2);
+    const rawQueues = prune(obj.queues, now2, { keepNew: true });
+    const canonQueues = {};
+    for (const [k4, items] of Object.entries(rawQueues)) {
+      const ck = canonicalPersistConvKey(k4);
+      if (!ck || !Array.isArray(items)) continue;
+      const filtered = items.filter((it) => it && typeof it.id === "string" && !(it.id in tombstones));
+      if (!filtered.length) continue;
+      if (!canonQueues[ck]) {
+        canonQueues[ck] = filtered;
+      } else {
+        const seen = new Set(canonQueues[ck].map((x4) => x4.id));
+        canonQueues[ck] = [...canonQueues[ck], ...filtered.filter((x4) => !seen.has(x4.id))].sort(
+          (a3, b3) => (a3.at || 0) - (b3.at || 0)
+        );
+      }
+    }
+    const queueLoops = pruneQueueLoops(obj.queueLoops, canonQueues, { keepNew: true });
+    const rawManifest = sanitizeQueueAttachmentManifest(obj.queueAttachmentIds);
+    const cleanManifest = {};
+    for (const [ck, ids] of Object.entries(rawManifest)) {
+      const kept = ids.filter((id) => !(id in tombstones));
+      if (kept.length) cleanManifest[ck] = kept;
+    }
+    return {
+      schemaVersion: 2,
+      rev: typeof obj.rev === "number" && Number.isFinite(obj.rev) && obj.rev >= 0 ? Math.floor(obj.rev) : 0,
+      updatedAt: typeof obj.updatedAt === "number" && Number.isFinite(obj.updatedAt) ? obj.updatedAt : 0,
+      writerId: typeof obj.writerId === "string" ? obj.writerId : "",
+      queues: canonQueues,
+      queueLoops,
+      queueAttachmentIds: cleanManifest,
+      tombstones
+    };
+  }
+  function buildEnvelopeFromLegacyV1(legacy, now2 = Date.now()) {
+    const hasAny = legacy.queues && typeof legacy.queues === "object" && Object.keys(legacy.queues).length > 0 || legacy.queueLoops && typeof legacy.queueLoops === "object" && Object.keys(legacy.queueLoops).length > 0 || legacy.queueAttachmentIds && typeof legacy.queueAttachmentIds === "object" && Object.keys(legacy.queueAttachmentIds).length > 0;
+    if (!hasAny) return null;
+    return parseQueueEnvelope(
+      {
+        schemaVersion: 2,
+        rev: 1,
+        updatedAt: 1,
+        writerId: "legacy-v1",
+        queues: legacy.queues && typeof legacy.queues === "object" ? legacy.queues : {},
+        queueLoops: legacy.queueLoops && typeof legacy.queueLoops === "object" ? legacy.queueLoops : {},
+        queueAttachmentIds: legacy.queueAttachmentIds && typeof legacy.queueAttachmentIds === "object" ? legacy.queueAttachmentIds : {},
+        tombstones: {}
+      },
+      now2
+    );
+  }
+  function reconcileQueueEnvelopes(candidates2, now2 = Date.now()) {
+    const valid = candidates2.map((c3) => c3 ? parseQueueEnvelope(c3, now2) : null).filter((c3) => c3 !== null).sort((a3, b3) => b3.rev !== a3.rev ? b3.rev - a3.rev : b3.updatedAt - a3.updatedAt);
+    if (valid.length === 0) {
+      return {
+        schemaVersion: 2,
+        rev: 0,
+        updatedAt: 0,
+        writerId: "",
+        queues: {},
+        queueLoops: {},
+        queueAttachmentIds: {},
+        tombstones: {}
+      };
+    }
+    const mergedTombstones = {};
+    for (const env of valid) {
+      for (const [id, ts] of Object.entries(env.tombstones)) {
+        if (!(id in mergedTombstones) || ts > mergedTombstones[id]) {
+          mergedTombstones[id] = ts;
+        }
+      }
+    }
+    const itemByKeyAndId = /* @__PURE__ */ new Map();
+    const seenItemGlobal = /* @__PURE__ */ new Set();
+    for (const env of valid) {
+      for (const [rawCk, items] of Object.entries(env.queues)) {
+        const ck = canonicalPersistConvKey(rawCk);
+        if (!ck) continue;
+        for (const it of items) {
+          if (!it?.id || it.id in mergedTombstones) continue;
+          if (seenItemGlobal.has(it.id)) continue;
+          seenItemGlobal.add(it.id);
+          let bucket = itemByKeyAndId.get(ck);
+          if (!bucket) {
+            bucket = /* @__PURE__ */ new Map();
+            itemByKeyAndId.set(ck, bucket);
+          }
+          bucket.set(it.id, it);
+        }
+      }
+    }
+    const mergedQueues = {};
+    for (const [ck, bucket] of itemByKeyAndId.entries()) {
+      const arr = Array.from(bucket.values()).sort((a3, b3) => (a3.at || 0) - (b3.at || 0));
+      const pruned = prune({ [ck]: arr }, now2, { keepNew: true })[ck];
+      if (pruned?.length) {
+        mergedQueues[ck] = pruned;
+      }
+    }
+    const rawMergedLoops = {};
+    for (const env of valid) {
+      for (const [rawCk, st] of Object.entries(env.queueLoops)) {
+        const ck = canonicalPersistConvKey(rawCk);
+        if (!ck || ck in rawMergedLoops) continue;
+        rawMergedLoops[ck] = st;
+      }
+    }
+    const mergedLoops = pruneQueueLoops(rawMergedLoops, mergedQueues, { keepNew: true });
+    const manifestSets = /* @__PURE__ */ new Map();
+    const addManifestId = (ck, id) => {
+      if (!ck || !id || id in mergedTombstones) return;
+      let s3 = manifestSets.get(ck);
+      if (!s3) {
+        s3 = /* @__PURE__ */ new Set();
+        manifestSets.set(ck, s3);
+      }
+      s3.add(id);
+    };
+    for (const env of valid) {
+      for (const [rawCk, ids] of Object.entries(env.queueAttachmentIds)) {
+        const ck = canonicalPersistConvKey(rawCk);
+        for (const id of ids) addManifestId(ck, id);
+      }
+    }
+    for (const [ck, items] of Object.entries(mergedQueues)) {
+      for (const it of items) {
+        if (it.attachments?.length) addManifestId(ck, it.id);
+      }
+    }
+    const mergedManifest = {};
+    for (const [ck, s3] of manifestSets.entries()) {
+      if (s3.size > 0) mergedManifest[ck] = Array.from(s3);
+    }
+    const head = valid[0];
+    return {
+      schemaVersion: 2,
+      rev: head.rev,
+      updatedAt: head.updatedAt,
+      writerId: head.writerId,
+      queues: mergedQueues,
+      queueLoops: mergedLoops,
+      queueAttachmentIds: mergedManifest,
+      tombstones: pruneTombstones(mergedTombstones, now2)
+    };
+  }
+  function readSyncLocalStorageEnvelope(now2 = Date.now(), storage) {
+    const ls = storage !== void 0 ? storage : typeof localStorage !== "undefined" ? localStorage : null;
+    if (!ls || typeof ls.getItem !== "function") return null;
+    try {
+      const raw2 = ls.getItem(QUEUE_ENVELOPE_LS_KEY);
+      if (!raw2) return null;
+      return parseQueueEnvelope(JSON.parse(raw2), now2);
+    } catch {
+      return null;
+    }
+  }
+  function writeSyncLocalStorageEnvelope(envelope, storage) {
+    const ls = storage !== void 0 ? storage : typeof localStorage !== "undefined" ? localStorage : null;
+    if (!ls) return false;
+    try {
+      if (!envelope) {
+        ls.removeItem(QUEUE_ENVELOPE_LS_KEY);
+        return true;
+      }
+      ls.setItem(QUEUE_ENVELOPE_LS_KEY, JSON.stringify(envelope));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function arrayBufferToBase64(buf) {
+    const bytes = new Uint8Array(buf);
+    let binary = "";
+    const chunk = 32768;
+    for (let i3 = 0; i3 < bytes.length; i3 += chunk) {
+      binary += String.fromCharCode(...bytes.subarray(i3, i3 + chunk));
+    }
+    const Buf = globalThis.Buffer;
+    return typeof btoa === "function" ? btoa(binary) : Buf.from(bytes).toString("base64");
+  }
+  function base64ToUint8Array(b64) {
+    if (typeof atob === "function") {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i3 = 0; i3 < bin.length; i3++) out[i3] = bin.charCodeAt(i3);
+      return out;
+    }
+    const Buf = globalThis.Buffer;
+    return new Uint8Array(Buf.from(b64, "base64"));
+  }
+  async function serializeCompactAttachmentBackups(liveEntries, existingMap = {}, tombstones = {}, maxTotalBytes = MAX_COMPACT_BLOB_TOTAL_BYTES, now2 = Date.now()) {
+    const out = {};
+    let usedBytes = 0;
+    for (const entry of liveEntries) {
+      if (!entry.id || entry.id in tombstones || !entry.files.length) continue;
+      let itemBytes = 0;
+      for (const f3 of entry.files) itemBytes += f3.size || 0;
+      if (itemBytes <= 0 || usedBytes + itemBytes > maxTotalBytes) continue;
+      try {
+        const filesOut = [];
+        for (const f3 of entry.files) {
+          const buf = await f3.arrayBuffer();
+          filesOut.push({
+            name: f3.name || "attachment",
+            type: f3.type || "application/octet-stream",
+            lastModified: typeof f3.lastModified === "number" ? f3.lastModified : entry.at,
+            b64: arrayBufferToBase64(buf)
+          });
+        }
+        out[entry.id] = {
+          id: entry.id,
+          convKey: canonicalPersistConvKey(entry.convKey),
+          savedAt: entry.at || now2,
+          files: filesOut
+        };
+        usedBytes += itemBytes;
+      } catch {
+      }
+    }
+    for (const [id, rec] of Object.entries(existingMap)) {
+      if (!id || id in out || id in tombstones || !rec?.files?.length) continue;
+      if (typeof rec.savedAt === "number" && now2 - rec.savedAt >= MAX_AGE) continue;
+      const approxBytes = rec.files.reduce((sum, f3) => sum + Math.floor((f3.b64?.length || 0) * 3 / 4), 0);
+      if (approxBytes <= 0 || usedBytes + approxBytes > maxTotalBytes) continue;
+      out[id] = rec;
+      usedBytes += approxBytes;
+    }
+    return out;
+  }
+  function hydrateCompactAttachmentBackups(raw2, tombstones = {}, now2 = Date.now()) {
+    if (!raw2 || typeof raw2 !== "object") return [];
+    const out = [];
+    for (const [id, rec] of Object.entries(raw2)) {
+      if (!id || id in tombstones || !rec || typeof rec !== "object" || !Array.isArray(rec.files)) continue;
+      if (typeof rec.savedAt === "number" && now2 - rec.savedAt >= MAX_AGE) continue;
+      try {
+        const files = [];
+        for (const f3 of rec.files) {
+          if (!f3 || typeof f3.b64 !== "string" || !f3.b64) continue;
+          const bytes = base64ToUint8Array(f3.b64);
+          const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+          files.push(
+            new File([ab], f3.name || "attachment", {
+              type: f3.type || "application/octet-stream",
+              lastModified: typeof f3.lastModified === "number" ? f3.lastModified : now2
+            })
+          );
+        }
+        if (files.length > 0) {
+          out.push({
+            id,
+            convKey: canonicalPersistConvKey(rec.convKey || "new"),
+            files
+          });
+        }
+      } catch {
+      }
+    }
+    return out;
+  }
+  function createColdBootAutoDrainGuard() {
+    const held = /* @__PURE__ */ new Map();
+    const norm3 = (k4) => k4 ? canonicalPersistConvKey(k4) : "";
+    return {
+      addRestoredKeys(keys) {
+        for (const raw2 of keys) {
+          const ck = norm3(raw2);
+          if (ck && !held.has(ck)) {
+            held.set(ck, { settledBaseline: null, confirmedRealTurn: false });
+          }
+        }
+      },
+      isHeld(rawKey) {
+        const ck = norm3(rawKey);
+        return Boolean(ck && held.has(ck));
+      },
+      releaseByUserAction(rawKey) {
+        const ck = norm3(rawKey);
+        if (ck) held.delete(ck);
+      },
+      recordLiveStreamStart(rawKey) {
+        const ck = norm3(rawKey);
+        if (!ck) return;
+        const entry = held.get(ck);
+        if (entry) {
+          entry.confirmedRealTurn = true;
+        }
+      },
+      observeChatSnapshot(rawKey, snap) {
+        const ck = norm3(rawKey);
+        const entry = ck ? held.get(ck) : void 0;
+        if (!entry) return false;
+        if (!entry.settledBaseline) {
+          if (!snap.isGenerating && (snap.userCount > 0 || snap.modelCount > 0 || ck === "new")) {
+            entry.settledBaseline = {
+              userCount: snap.userCount,
+              modelCount: snap.modelCount,
+              tailModelTextLen: snap.tailModelTextLen
+            };
+          }
+          return false;
+        }
+        const b3 = entry.settledBaseline;
+        if (snap.userCount > b3.userCount || snap.modelCount > b3.modelCount || snap.isGenerating && snap.tailModelTextLen >= b3.tailModelTextLen + 24) {
+          entry.confirmedRealTurn = true;
+          return true;
+        }
+        return entry.confirmedRealTurn;
+      },
+      shouldAllowAutoDrainOnCompletion(rawKey, snap) {
+        const ck = norm3(rawKey);
+        if (!ck) return false;
+        const entry = held.get(ck);
+        if (!entry) return true;
+        if (entry.confirmedRealTurn) {
+          held.delete(ck);
+          return true;
+        }
+        if (entry.settledBaseline) {
+          const b3 = entry.settledBaseline;
+          if (snap.userCount > b3.userCount || snap.modelCount > b3.modelCount || snap.tailModelTextLen >= b3.tailModelTextLen + 24) {
+            held.delete(ck);
+            return true;
+          }
+        } else if (snap.userCount > 0 || snap.modelCount > 0) {
+          entry.settledBaseline = {
+            userCount: snap.userCount,
+            modelCount: snap.modelCount,
+            tailModelTextLen: snap.tailModelTextLen
+          };
+        }
+        return false;
+      }
+    };
+  }
+
   var DB_NAME = "ggpp_better_queue_files_v1";
   var STORE_NAME = "items";
   var DB_VERSION = 1;
@@ -29056,6 +30326,7 @@ ${body}` : quoted;
       if (typeof id === "string" && id) tombstonedIds.add(id);
     }
   }
+  var IDB_OPEN_TIMEOUT_MS = 2200;
   function openDb() {
     if (!isQueueFileStoreSupported()) {
       dbPromise = null;
@@ -29067,6 +30338,17 @@ ${body}` : quoted;
     cachedIdbFactory = curFactory;
     tombstonedIds.clear();
     dbPromise = new Promise((resolve) => {
+      let settled2 = false;
+      const finish = (db2) => {
+        if (settled2) return;
+        settled2 = true;
+        clearTimeout(timer2);
+        if (!db2) dbPromise = null;
+        resolve(db2);
+      };
+      const timer2 = setTimeout(() => {
+        finish(null);
+      }, IDB_OPEN_TIMEOUT_MS);
       try {
         const req = curFactory.open(DB_NAME, DB_VERSION);
         req.onupgradeneeded = () => {
@@ -29075,18 +30357,11 @@ ${body}` : quoted;
             db2.createObjectStore(STORE_NAME, { keyPath: "id" });
           }
         };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => {
-          dbPromise = null;
-          resolve(null);
-        };
-        req.onblocked = () => {
-          dbPromise = null;
-          resolve(null);
-        };
+        req.onsuccess = () => finish(req.result);
+        req.onerror = () => finish(null);
+        req.onblocked = () => finish(null);
       } catch {
-        dbPromise = null;
-        resolve(null);
+        finish(null);
       }
     });
     return dbPromise;
@@ -29489,7 +30764,8 @@ ${body}` : quoted;
     tags: ["Composer"],
     icon: I3.list,
     enabledByDefault: true,
-    updated: "2026-12-27",
+    startAt: "Init",
+    updated: "2027-01-01",
     dependencies: ["gemini", "ui"],
     liveSettings: true,
     settings: {
@@ -29524,7 +30800,7 @@ ${body}` : quoted;
       persistAcrossRefresh: {
         type: "boolean",
         label: "Keep after refresh",
-        description: "Restore unsent queued messages in this browser after a reload (for 24 hours).",
+        description: "Restore unsent queued messages across page reloads and browser restarts (for 30 days).",
         default: true
       },
       sendCountdownOnReplyEnd: {
@@ -29534,7 +30810,7 @@ ${body}` : quoted;
         default: true
       }
     },
-    async start(ctx) {
+    start(ctx) {
       const gemini = ctx.use("gemini");
       const ui = ctx.use("ui");
       const models = () => ctx.settings.showQueueMode ? ctx.tryUse("models") : void 0;
@@ -29557,21 +30833,8 @@ ${body}` : quoted;
         } catch {
         }
       };
-      const canonicalQueueKey = (rawKey) => rawKey === "new" ? "new" : normalizeConversationId(rawKey) ?? rawKey;
-      const sanitizeAttachmentManifest = (raw2) => {
-        if (!raw2 || typeof raw2 !== "object") return {};
-        const out = {};
-        for (const [k4, v3] of Object.entries(raw2)) {
-          if (!k4 || k4 === "new" || !Array.isArray(v3)) continue;
-          const ck = canonicalQueueKey(k4);
-          if (!ck || ck === "new") continue;
-          const ids = v3.filter((id) => typeof id === "string" && id.length > 0);
-          if (ids.length) {
-            out[ck] = Array.from(/* @__PURE__ */ new Set([...out[ck] ?? [], ...ids]));
-          }
-        }
-        return out;
-      };
+      const canonicalQueueKey = (rawKey) => canonicalPersistConvKey(rawKey);
+      const sanitizeAttachmentManifest = (raw2) => sanitizeQueueAttachmentManifest(raw2);
       const sanitizeQueues = (raw2) => {
         const out = {};
         const cat = models()?.list();
@@ -29599,12 +30862,26 @@ ${body}` : quoted;
         }
         return out;
       };
-      const bootHydratedAt = Date.now();
-      let queues = ctx.settings.persistAcrossRefresh ? sanitizeQueues(prune(await ctx.data.get("queues", {}), Date.now())) : {};
-      let queueLoops = ctx.settings.persistAcrossRefresh ? pruneQueueLoops(await ctx.data.get("queueLoops", {}), queues) : {};
-      const rawBootAttManifest = ctx.settings.persistAcrossRefresh ? await ctx.data.get("queueAttachmentIds", null) : null;
-      let persistedAttManifest = sanitizeAttachmentManifest(rawBootAttManifest);
-      const coldRestoredKeys = new Set(Object.keys(queues));
+      const writerId = uid("bqw");
+      const coldBootGuard = createColdBootAutoDrainGuard();
+      const userReleasedColdKeys = /* @__PURE__ */ new Set();
+      const markColdKeyReleasedByUser = (rawKey) => {
+        if (!rawKey) return;
+        const ck = canonicalQueueKey(rawKey);
+        if (!ck) return;
+        userReleasedColdKeys.add(ck);
+        coldBootGuard.releaseByUserAction(ck);
+      };
+      const syncBootEnv = ctx.settings.persistAcrossRefresh ? readSyncLocalStorageEnvelope(Date.now()) : null;
+      let persistedRev = syncBootEnv?.rev ?? 0;
+      let persistedTombstones = syncBootEnv ? pruneTombstones(syncBootEnv.tombstones, Date.now()) : {};
+      let queues = syncBootEnv ? sanitizeQueues(syncBootEnv.queues) : {};
+      let queueLoops = syncBootEnv ? pruneQueueLoops(syncBootEnv.queueLoops, queues, { keepNew: true }) : {};
+      let persistedAttManifest = syncBootEnv ? sanitizeAttachmentManifest(syncBootEnv.queueAttachmentIds) : {};
+      let localMutationCount = 0;
+      if (Object.keys(queues).length > 0) {
+        coldBootGuard.addRestoredKeys(Object.keys(queues));
+      }
       const paused = /* @__PURE__ */ new Set();
       const knownSidebarIds = /* @__PURE__ */ new Set();
       const refreshSidebarIds = () => {
@@ -29621,9 +30898,11 @@ ${body}` : quoted;
       const trays = /* @__PURE__ */ new Set();
       const itemFiles = /* @__PURE__ */ new Map();
       const itemThumbUrls = /* @__PURE__ */ new Map();
-      let stagedFiles = [];
+      let claimedPreviewNodes = /* @__PURE__ */ new WeakSet();
       let internalAttach = false;
+      let clearingAttachmentClicks = 0;
       let enqueueingAttachment = false;
+      let pendingAttachmentEnqueueClear = null;
       let selfSaveDepth = 0;
       const ensureItemThumbUrl = (id, files) => {
         const existing = itemThumbUrls.get(id);
@@ -29652,35 +30931,6 @@ ${body}` : quoted;
         itemThumbUrls.clear();
       };
       ctx.cleanup(revokeAllThumbUrls);
-      let needSealBootAttManifest = false;
-      if (ctx.settings.persistAcrossRefresh) {
-        const hasBootAttManifest = rawBootAttManifest !== null && typeof rawBootAttManifest === "object";
-        const bootAllowedAttIds = hasBootAttManifest ? new Set(Object.values(persistedAttManifest).flat()) : null;
-        const hydrated = await loadPersistedQueueAttachments(Date.now(), bootAllowedAttIds);
-        if (hydrated.length) {
-          const mergedQueues = { ...queues };
-          for (const rec of hydrated) {
-            const normK = canonicalQueueKey(rec.convKey);
-            if (!normK || normK === "new") continue;
-            itemFiles.set(rec.id, rec.files);
-            ensureItemThumbUrl(rec.id, rec.files);
-            const curList = mergedQueues[normK] ?? [];
-            if (!curList.some((x4) => x4.id === rec.id)) {
-              mergedQueues[normK] = [...curList, rec.item].sort((a3, b3) => (a3.at || 0) - (b3.at || 0));
-            }
-            if (!hasBootAttManifest) {
-              persistedAttManifest[normK] = Array.from(
-                /* @__PURE__ */ new Set([...persistedAttManifest[normK] ?? [], rec.id])
-              );
-            }
-            coldRestoredKeys.add(normK);
-          }
-          queues = sanitizeQueues(mergedQueues);
-        }
-        if (!hasBootAttManifest) {
-          needSealBootAttManifest = true;
-        }
-      }
       const pruneOrphanFiles = () => {
         if (!itemFiles.size && !itemThumbUrls.size) return;
         const liveIds = /* @__PURE__ */ new Set();
@@ -29700,7 +30950,7 @@ ${body}` : quoted;
       };
       const resolveKey = (k4) => k4 === "new" && adoptedNewKey ? adoptedNewKey : k4;
       const keyOf = (r3) => normalizeConversationId(r3.conversationId) ?? r3.conversationId ?? (r3.isHome ? "new" : null);
-      const key = () => keyOf(gemini.route());
+      const key = () => keyOf(gemini.route()) ?? (gemini.composer() ? "new" : null);
       const list2 = (k4 = key()) => {
         if (!k4) return [];
         const ck = canonicalQueueKey(resolveKey(k4));
@@ -29718,7 +30968,7 @@ ${body}` : quoted;
         queueLoops = rest;
       };
       const syncLocalAttachmentManifestForKey = (ck, items) => {
-        if (!ck || ck === "new") return;
+        if (!ck) return;
         const attIds = items.filter((it) => Boolean(it?.attachments?.length && itemFiles.has(it.id))).map((it) => it.id);
         if (attIds.length) {
           persistedAttManifest = { ...persistedAttManifest, [ck]: attIds };
@@ -29727,18 +30977,30 @@ ${body}` : quoted;
           persistedAttManifest = rest;
         }
       };
-      const setList = (k4, items) => {
+      const setList = (k4, items, opts = {}) => {
         const ck = canonicalQueueKey(resolveKey(k4));
         const prevItems = [...queues[ck] ?? [], ...queues[`c_${ck}`] ?? []];
         const nextIds = new Set(items.map((x4) => x4.id));
         const removedIds = prevItems.map((x4) => x4.id).filter((id) => !nextIds.has(id));
+        const nowTs = Date.now();
+        for (const it of items) {
+          if (it?.id && it.id in persistedTombstones) {
+            delete persistedTombstones[it.id];
+          }
+        }
         if (removedIds.length) {
+          for (const rid of removedIds) {
+            persistedTombstones[rid] = nowTs;
+          }
           markQueueAttachmentIdsDeleted(removedIds);
           clearInFlightQueueSend(removedIds);
           void deletePersistedQueueAttachments(removedIds);
         }
-        coldRestoredKeys.delete(k4);
-        coldRestoredKeys.delete(ck);
+        localMutationCount++;
+        if (!opts.keepColdHold) {
+          markColdKeyReleasedByUser(k4);
+          markColdKeyReleasedByUser(ck);
+        }
         const { [`c_${ck}`]: _dropPrefixed, ...baseQueues } = queues;
         if (items.length) queues = { ...baseQueues, [ck]: items };
         else {
@@ -29753,8 +31015,10 @@ ${body}` : quoted;
         render();
       };
       const setQueueLoop = (k4, nextLoop) => {
-        const ak = resolveKey(k4);
+        const ak = canonicalQueueKey(resolveKey(k4));
         const curItems = list2(ak);
+        localMutationCount++;
+        markColdKeyReleasedByUser(ak);
         if (nextLoop === void 0 || nextLoop === 1 || !curItems.length) {
           clearQueueLoopKey(ak);
         } else {
@@ -29764,16 +31028,81 @@ ${body}` : quoted;
             [ak]: { remaining: nextLoop, pendingIds: curItems.map((x4) => x4.id) }
           };
         }
-        save2();
+        persistQueuesNow();
         render();
         if (nextLoop !== void 0 && nextLoop !== 1 && key() === ak && curItems.length > 0 && !paused.has(ak) && !sending && !isReplyingNow() && !autoSend.hasPending(ak)) {
           autoSend.schedule(ak, 120);
         }
       };
+      const buildCurrentPersistenceSnapshot = (now2 = Date.now(), bumpRev = true) => {
+        persistedTombstones = pruneTombstones(persistedTombstones, now2);
+        const prunedAll = prune(queues, now2, { keepNew: true });
+        const nextManifest = {};
+        for (const [mk, mids] of Object.entries(persistedAttManifest)) {
+          const ck = canonicalQueueKey(mk);
+          if (!ck) continue;
+          const kept = mids.filter((id) => !(id in persistedTombstones));
+          if (kept.length) nextManifest[ck] = kept;
+        }
+        const liveAttItems = /* @__PURE__ */ new Map();
+        const liveCompactEntries = [];
+        for (const [rawCk, items] of Object.entries(prunedAll)) {
+          if (!Array.isArray(items)) continue;
+          const ck = canonicalQueueKey(rawCk);
+          if (!ck) continue;
+          const localAttIds = [];
+          for (const it of items) {
+            const files = itemFiles.get(it.id);
+            if (it?.attachments?.length && files?.length) {
+              liveAttItems.set(it.id, it);
+              localAttIds.push(it.id);
+              liveCompactEntries.push({ id: it.id, convKey: ck, files, at: it.at || now2 });
+            } else if (it?.attachments?.length && (nextManifest[ck]?.includes(it.id) ?? false)) {
+              localAttIds.push(it.id);
+            }
+          }
+          if (localAttIds.length) {
+            nextManifest[ck] = Array.from(new Set(localAttIds));
+          } else if (ck in queues || `c_${ck}` in queues) {
+            delete nextManifest[ck];
+          }
+        }
+        persistedAttManifest = nextManifest;
+        const backedAttSet = /* @__PURE__ */ new Set([
+          ...itemFiles.keys(),
+          ...Object.values(nextManifest).flat()
+        ]);
+        const persistedQueues = stripUnpersistable(prunedAll, backedAttSet);
+        const legacyV1Queues = stripUnpersistable(prune(queues, now2));
+        const persistedLoops = pruneQueueLoops(queueLoops, persistedQueues, { keepNew: true });
+        if (bumpRev) persistedRev += 1;
+        return {
+          envelope: {
+            schemaVersion: 2,
+            rev: persistedRev,
+            updatedAt: now2,
+            writerId,
+            queues: persistedQueues,
+            queueLoops: persistedLoops,
+            queueAttachmentIds: nextManifest,
+            tombstones: persistedTombstones
+          },
+          legacyV1Queues,
+          prunedAll,
+          liveAttItems,
+          liveCompactEntries
+        };
+      };
       let persistSeq = 0;
       let persistChain = Promise.resolve();
       const persistQueuesNow = () => {
         save2.cancel();
+        if (!ctx.settings.persistAcrossRefresh) {
+          writeSyncLocalStorageEnvelope(null);
+        } else {
+          const syncSnap = buildCurrentPersistenceSnapshot(Date.now(), true);
+          writeSyncLocalStorageEnvelope(syncSnap.envelope);
+        }
         const mySeq = ++persistSeq;
         persistChain = persistChain.catch(() => {
         }).then(async () => {
@@ -29782,6 +31111,11 @@ ${body}` : quoted;
           try {
             if (!ctx.settings.persistAcrossRefresh) {
               persistedAttManifest = {};
+              persistedTombstones = {};
+              writeSyncLocalStorageEnvelope(null);
+              await ctx.data.global?.set(QUEUE_ENVELOPE_GLOBAL_KEY, null);
+              await ctx.data.global?.set(QUEUE_COMPACT_BLOBS_GLOBAL_KEY, {});
+              await ctx.data.set(QUEUE_ENVELOPE_DATA_KEY, null);
               await ctx.data.set("queueAttachmentIds", {});
               await ctx.data.set("queues", {});
               await ctx.data.set("queueLoops", {});
@@ -29789,32 +31123,30 @@ ${body}` : quoted;
               return;
             }
             const now2 = Date.now();
-            const prunedAll = prune(queues, now2);
-            const persistedQueues = stripUnpersistable(prunedAll);
-            const persistedLoops = pruneQueueLoops(queueLoops, prunedAll);
-            const nextManifest = { ...persistedAttManifest };
-            const liveAttItems = /* @__PURE__ */ new Map();
-            for (const [rawCk, items] of Object.entries(prunedAll)) {
-              if (rawCk === "new" || !Array.isArray(items)) continue;
-              const ck = canonicalQueueKey(rawCk);
-              const localAttIds = [];
-              for (const it of items) {
-                if (it?.attachments?.length && itemFiles.has(it.id)) {
-                  liveAttItems.set(it.id, it);
-                  localAttIds.push(it.id);
-                }
-              }
-              if (localAttIds.length) {
-                nextManifest[ck] = localAttIds;
-              } else if (ck in queues || `c_${ck}` in queues) {
-                delete nextManifest[ck];
-              }
+            const { envelope, legacyV1Queues, prunedAll, liveAttItems, liveCompactEntries } = buildCurrentPersistenceSnapshot(now2, false);
+            writeSyncLocalStorageEnvelope(envelope);
+            await Promise.all([
+              ctx.data.global?.set(QUEUE_ENVELOPE_GLOBAL_KEY, envelope) ?? Promise.resolve(),
+              ctx.data.set(QUEUE_ENVELOPE_DATA_KEY, envelope),
+              ctx.data.set("queueAttachmentIds", envelope.queueAttachmentIds),
+              ctx.data.set("queues", legacyV1Queues),
+              ctx.data.set("queueLoops", envelope.queueLoops)
+            ]);
+            if (ctx.data.global) {
+              const existingCompact = await ctx.data.global.get(
+                QUEUE_COMPACT_BLOBS_GLOBAL_KEY,
+                {}
+              );
+              const nextCompact = await serializeCompactAttachmentBackups(
+                liveCompactEntries,
+                existingCompact && typeof existingCompact === "object" ? existingCompact : {},
+                envelope.tombstones,
+                void 0,
+                now2
+              );
+              await ctx.data.global.set(QUEUE_COMPACT_BLOBS_GLOBAL_KEY, nextCompact);
             }
-            persistedAttManifest = nextManifest;
-            await ctx.data.set("queueAttachmentIds", nextManifest);
-            await ctx.data.set("queues", persistedQueues);
-            await ctx.data.set("queueLoops", persistedLoops);
-            for (const [ck, ids] of Object.entries(nextManifest)) {
+            for (const [ck, ids] of Object.entries(envelope.queueAttachmentIds)) {
               for (const id of ids) {
                 if (!liveAttItems.has(id)) {
                   const inMem = (prunedAll[ck] ?? []).find((x4) => x4.id === id);
@@ -29822,10 +31154,10 @@ ${body}` : quoted;
                 }
               }
             }
-            if (Object.keys(nextManifest).length === 0) {
+            if (Object.keys(envelope.queueAttachmentIds).length === 0) {
               await syncPersistedQueueAttachmentIds(liveAttItems);
             } else if (liveAttItems.size > 0) {
-              const remoteProtectedIds = new Set(Object.values(nextManifest).flat());
+              const remoteProtectedIds = new Set(Object.values(envelope.queueAttachmentIds).flat());
               if (remoteProtectedIds.size === liveAttItems.size) {
                 await syncPersistedQueueAttachmentIds(liveAttItems);
               }
@@ -29841,19 +31173,55 @@ ${body}` : quoted;
       const flushPendingSaveOnUnload = () => {
         if (save2.pending()) {
           persistQueuesNow();
+        } else if (ctx.settings.persistAcrossRefresh) {
+          const snap = buildCurrentPersistenceSnapshot(Date.now(), false);
+          writeSyncLocalStorageEnvelope(snap.envelope);
         }
       };
       window.addEventListener("pagehide", flushPendingSaveOnUnload, { signal: ctx.signal });
       window.addEventListener("beforeunload", flushPendingSaveOnUnload, { signal: ctx.signal });
+      document.addEventListener(
+        "visibilitychange",
+        () => {
+          if (document.visibilityState === "hidden") flushPendingSaveOnUnload();
+        },
+        { signal: ctx.signal }
+      );
       ctx.cleanup(() => {
         if (save2.pending()) persistQueuesNow();
         else save2.cancel();
       });
-      if (needSealBootAttManifest) {
-        persistQueuesNow();
-      }
+      const applyReconciledExternalEnvelope = (incomingEnv) => {
+        if (!incomingEnv || incomingEnv.writerId === writerId) return;
+        const now2 = Date.now();
+        const localSnap = buildCurrentPersistenceSnapshot(now2, false).envelope;
+        const reconciled = reconcileQueueEnvelopes([incomingEnv, localSnap], now2);
+        persistedRev = Math.max(persistedRev, reconciled.rev);
+        persistedTombstones = reconciled.tombstones;
+        persistedAttManifest = sanitizeAttachmentManifest(reconciled.queueAttachmentIds);
+        queues = sanitizeQueues(reconciled.queues);
+        queueLoops = pruneQueueLoops(reconciled.queueLoops, queues, { keepNew: true });
+        pruneOrphanFiles();
+        render();
+      };
+      window.addEventListener(
+        "storage",
+        (ev) => {
+          if (sending || selfSaveDepth > 0) return;
+          if (ev.key !== QUEUE_ENVELOPE_LS_KEY || !ev.newValue) return;
+          try {
+            applyReconciledExternalEnvelope(parseQueueEnvelope(JSON.parse(ev.newValue), Date.now()));
+          } catch {
+          }
+        },
+        { signal: ctx.signal }
+      );
       ctx.on("data:changed", ({ key: k4, value }) => {
         if (sending || selfSaveDepth > 0) return;
+        if (k4 === `betterQueue:${QUEUE_ENVELOPE_DATA_KEY}` || k4 === `betterQueue:${QUEUE_ENVELOPE_GLOBAL_KEY}`) {
+          applyReconciledExternalEnvelope(parseQueueEnvelope(value, Date.now()));
+          return;
+        }
         if (k4 === "betterQueue:queueAttachmentIds") {
           const hasUnsavedLocal = save2.pending();
           const incomingManifest = sanitizeAttachmentManifest(value);
@@ -29863,12 +31231,9 @@ ${body}` : quoted;
             let changed = false;
             const nextQueues = {};
             for (const [ck, curItems] of Object.entries(queues)) {
-              if (ck === "new" || !Array.isArray(curItems)) {
-                if (ck === "new" && curItems?.length) nextQueues.new = curItems;
-                continue;
-              }
+              if (!Array.isArray(curItems)) continue;
               const filtered = curItems.filter((it) => {
-                if (it?.attachments?.length) {
+                if (it?.attachments?.length && !(it.id in persistedTombstones)) {
                   const keep = allowed2.has(it.id);
                   if (!keep) changed = true;
                   return keep;
@@ -29890,7 +31255,7 @@ ${body}` : quoted;
           const incoming = sanitizeQueues(value && typeof value === "object" ? value : {});
           const merged = { ...incoming };
           for (const [rawCk, curItems] of Object.entries(queues)) {
-            if (rawCk === "new" || !Array.isArray(curItems)) continue;
+            if (!Array.isArray(curItems)) continue;
             const ck = canonicalQueueKey(rawCk);
             const localAtts = curItems.filter(
               (it) => it?.attachments?.length && itemFiles.has(it.id) && allowedRemoteAtts.has(it.id)
@@ -29899,21 +31264,25 @@ ${body}` : quoted;
             if (!localProtected.length) continue;
             const base = merged[ck] ?? [];
             const existingIds = new Set(base.map((x4) => x4.id));
-            const combined = [...base, ...localProtected.filter((x4) => !existingIds.has(x4.id))].sort(
+            const combined = [...base, ...localProtected.filter((x4) => !existingIds.has(x4.id) && !(x4.id in persistedTombstones))].sort(
               (a3, b3) => (a3.at || 0) - (b3.at || 0)
             );
             if (combined.length) merged[ck] = combined;
           }
-          if (queues.new?.length) merged.new = queues.new;
+          if (queues.new?.length && !merged.new?.length) merged.new = queues.new;
           queues = sanitizeQueues(merged);
           pruneOrphanFiles();
           render();
         } else if (k4 === "betterQueue:queueLoops") {
           const incoming = value && typeof value === "object" ? value : {};
-          queueLoops = {
-            ...pruneQueueLoops(incoming, queues),
-            ...queueLoops.new && queues.new?.length ? { new: queueLoops.new } : {}
-          };
+          queueLoops = pruneQueueLoops(
+            {
+              ...incoming,
+              ...queueLoops.new && queues.new?.length ? { new: queueLoops.new } : {}
+            },
+            queues,
+            { keepNew: true }
+          );
           render();
         }
       });
@@ -29930,14 +31299,47 @@ ${body}` : quoted;
         }
         return null;
       };
-      const isLiveTurnBusyNow = () => currentTurnReplying() || !!visibleStopButton() || hasLiveSteerOrPendingContinuation(document, {
-        turnSel: gemini.SEL.conversationTurn,
-        userSel: gemini.SEL.userQuery,
-        modelSel: gemini.SEL.modelResponse,
-        actionsSel: gemini.SEL.responseActions,
-        errorSel: gemini.SEL.error,
-        hasPromptContent: gemini.hasUserPromptContent
-      });
+      const visibleSteerButton = () => {
+        const steerSel = gemini.SEL.steer;
+        if (!steerSel) return null;
+        for (const el of gemini.qa(steerSel)) {
+          if (el.closest(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip)) continue;
+          const btn = el.matches("button") ? el : el.querySelector("button") ?? el;
+          const r3 = btn.getBoundingClientRect();
+          if (r3.width > 0 && r3.height > 0 && isVisible(btn)) return btn;
+        }
+        return null;
+      };
+      const isPeerCrossTabGenerating = () => {
+        const curConvId = normalizeConversationId(gemini.route().conversationId);
+        if (!curConvId) return false;
+        const snap = readCrossTabConvStatusSnapshot(curConvId, Date.now());
+        if (snap?.state !== "live") return false;
+        return gemini.qa(gemini.SEL.conversationTurn).length > 0 || gemini.qa(gemini.SEL.modelResponse).length > 0 || gemini.qa(gemini.SEL.thoughts).length > 0;
+      };
+      const isLiveTurnBusyNow = () => {
+        if (currentTurnReplying() || !!visibleStopButton() || !!visibleSteerButton()) return true;
+        if (hasLiveSteerOrPendingContinuation(document, {
+          turnSel: gemini.SEL.conversationTurn,
+          userSel: gemini.SEL.userQuery,
+          modelSel: gemini.SEL.modelResponse,
+          actionsSel: gemini.SEL.responseActions,
+          errorSel: gemini.SEL.error,
+          hasPromptContent: gemini.hasUserPromptContent
+        })) {
+          return true;
+        }
+        const chatSessionNow = readIslandChatSessionActivity(document, gemini.SEL.modelResponse);
+        if (chatSessionNow && !chatSessionNow.isSubagentAwaitingInput && (chatSessionNow.hasActiveStream || chatSessionNow.isStreaming || chatSessionNow.hasRunningAgenticTask)) {
+          return true;
+        }
+        const tailResp = gemini.qa(gemini.SEL.modelResponse).pop() ?? null;
+        const tailHasActions = Boolean(tailResp?.querySelector?.(gemini.SEL.responseActions));
+        if (tailHasActions) return false;
+        const curConvId = normalizeConversationId(gemini.route().conversationId);
+        if (curConvId && readRelayConversationState(document, curConvId) === "running") return true;
+        return isPeerCrossTabGenerating();
+      };
       const isHoldingForFullSynthesis = () => waitMode() === "full" && !isLiveTurnBusyNow() && awaitingSubagentSynthesis();
       const isReplyingNow = () => waitMode() === "turn" ? isLiveTurnBusyNow() : replying() || isLiveTurnBusyNow() || awaitingSubagentSynthesis();
       let bypassSendClick = false;
@@ -29960,10 +31362,25 @@ ${body}` : quoted;
         return out;
       };
       const composerHasAttachments = () => composerHasStagedAttachments(gemini.composer());
+      const collectLivePreviewElements = (comp) => {
+        if (!comp) return [];
+        const topTiles = getTopLevelAttachmentTiles(comp);
+        if (topTiles.length > 0) return topTiles;
+        return findIslandPreviewImages(comp);
+      };
+      const composerHasUnclaimedAttachments = () => {
+        const comp = gemini.composer();
+        if (!comp || !composerHasStagedAttachments(comp)) return false;
+        const liveNodes = collectLivePreviewElements(comp);
+        if (liveNodes.length === 0) return !pendingAttachmentEnqueueClear;
+        return liveNodes.some((node) => !claimedPreviewNodes.has(node));
+      };
+      const attachmentStaging = createAttachmentStagingTracker({
+        composerHasAttachments: composerHasUnclaimedAttachments
+      });
+      const hasPendingOrMountedAttachments = () => attachmentStaging.hasPendingOrMounted();
       const stageFiles = (incoming) => {
-        if (!incoming.length) return;
-        if (!composerHasAttachments() && stagedFiles.length) stagedFiles = [];
-        stagedFiles.push(...incoming);
+        attachmentStaging.stageFiles(incoming);
       };
       const extractTransferFiles = (dt) => {
         if (!dt) return [];
@@ -30018,7 +31435,7 @@ ${body}` : quoted;
       document.addEventListener(
         "click",
         (e3) => {
-          if (internalAttach || !stagedFiles.length) return;
+          if (internalAttach || clearingAttachmentClicks > 0 || !attachmentStaging.hasEntries()) return;
           const comp = gemini.composer();
           const t3 = eventElement(e3.target);
           if (!comp || !t3 || !comp.contains(t3)) return;
@@ -30031,30 +31448,12 @@ ${body}` : quoted;
           );
           if (btn && (t3.closest?.(ATTACHMENT_PREVIEW_SEL) || inAttachmentTileItem)) {
             const aria = (btn.getAttribute("aria-label") || "").trim();
-            const quotedMatch = /[“"「『]([^”"」』]+)[”"」』]/.exec(aria) ?? /\bremove\s+(.+)$/i.exec(aria);
-            const removedName = quotedMatch?.[1]?.trim() || "";
-            const allTileEls = Array.from(
-              comp.querySelectorAll(
-                "[data-testid='attachment-tile'], [data-test-id='attachment-tile'], uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .file-preview-container"
-              )
-            );
-            const clickedTile = tileContainer?.querySelector?.("[data-testid='attachment-tile'], [data-test-id='attachment-tile']") ?? tileContainer;
+            const removedName = extractRemovedFilename(aria);
+            const allTileEls = getTopLevelAttachmentTiles(comp);
+            const clickedTile = allTileEls.find((tile) => tile.contains(btn)) ?? tileContainer?.querySelector?.("[data-testid='attachment-tile'], [data-test-id='attachment-tile']") ?? tileContainer;
             const clickedIdx = clickedTile ? allTileEls.indexOf(clickedTile) : -1;
             setTimeout(() => {
-              if (!composerHasAttachments()) {
-                stagedFiles = [];
-                return;
-              }
-              if (removedName) {
-                const nameIdx = stagedFiles.findIndex((f3) => f3.name === removedName);
-                if (nameIdx >= 0) {
-                  stagedFiles.splice(nameIdx, 1);
-                  return;
-                }
-              }
-              if (clickedIdx >= 0 && clickedIdx < stagedFiles.length) {
-                stagedFiles.splice(clickedIdx, 1);
-              }
+              attachmentStaging.removeManualFile({ removedName, clickedIdx });
             }, 150);
           }
         },
@@ -30062,19 +31461,21 @@ ${body}` : quoted;
       );
       ctx.on("gemini:response-start", () => {
         setTimeout(() => {
-          if (!composerHasAttachments()) stagedFiles = [];
+          attachmentStaging.clearIfUnmounted();
         }, 200);
       });
       async function captureComposerFiles(snapshotStaged) {
-        if (!composerHasAttachments()) {
-          stagedFiles = [];
-          return [];
-        }
         if (snapshotStaged?.length) return [...snapshotStaged];
-        if (stagedFiles.length) return [...stagedFiles];
+        const freshStaged = attachmentStaging.getFreshFiles();
+        if (freshStaged.length) return freshStaged;
         if (composerHasPendingAttachmentUpload(gemini.composer())) {
-          await until(() => stagedFiles.length > 0 || !composerHasPendingAttachmentUpload(gemini.composer()), 1500);
-          if (stagedFiles.length) return [...stagedFiles];
+          await until(() => attachmentStaging.hasEntries() || !composerHasPendingAttachmentUpload(gemini.composer()), 1500);
+          const afterWait = attachmentStaging.getFreshFiles();
+          if (afterWait.length) return afterWait;
+        }
+        if (!composerHasAttachments()) {
+          attachmentStaging.clearIfUnmounted();
+          return [];
         }
         const comp = gemini.composer();
         if (!comp) return [];
@@ -30107,7 +31508,12 @@ ${body}` : quoted;
       function clearComposerAttachments(preferRemoveButtons = true) {
         const comp = gemini.composer();
         if (!comp) return;
-        clearComposerStagedAttachments(comp, gemini.editor(), { preferRemoveButtons });
+        clearingAttachmentClicks++;
+        try {
+          clearComposerStagedAttachments(comp, gemini.editor(), { preferRemoveButtons });
+        } finally {
+          clearingAttachmentClicks--;
+        }
       }
       async function attachFilesToComposer(files) {
         if (!files.length) return true;
@@ -30184,17 +31590,34 @@ ${body}` : quoted;
       let lastQueuedAt = 0;
       const clearComposerAfterEnqueue = (blurAfter) => {
         const ek = key();
+        const enqueueEpoch = attachmentStaging.epoch;
         gemini.setEditorText("");
-        if (!composerHasTextOrChips()) {
-          if (!composerHasAttachments()) syncEmptyComposerPostSend(gemini.editor(), ek);
-          if (blurAfter) gemini.blurComposer?.();
-          setTimeout(() => {
-            if (!sending) {
-              if (key() === ek) {
-                if (!composerHasTextOrChips() && !composerHasAttachments()) syncEmptyComposerPostSend(gemini.editor(), ek);
-              } else purgePersistedGeminiChatDraft(gemini.editor(), ek, { clearAttachments: true });
+        const schedulePostEnqueueDraftFinalize = () => {
+          const finalizeDelays = [120, 260, 420, 700, 1100];
+          const step2 = (idx) => {
+            if (sending) return;
+            if (key() !== ek) {
+              purgePersistedGeminiChatDraft(gemini.editor(), ek, { clearAttachments: true });
+              return;
             }
-          }, 380);
+            if (attachmentStaging.epoch !== enqueueEpoch) return;
+            if (!composerHasTextOrChips() && !composerHasAttachments()) {
+              syncEmptyComposerPostSend(gemini.editor(), ek);
+              return;
+            }
+            if (idx < finalizeDelays.length) {
+              const delayMs = idx === 0 ? finalizeDelays[0] : finalizeDelays[idx] - finalizeDelays[idx - 1];
+              setTimeout(() => step2(idx + 1), delayMs);
+            }
+          };
+          setTimeout(() => step2(0), finalizeDelays[0]);
+        };
+        if (!composerHasTextOrChips()) {
+          if (!composerHasAttachments() && !attachmentStaging.hasEntries()) {
+            syncEmptyComposerPostSend(gemini.editor(), ek);
+          }
+          if (blurAfter) gemini.blurComposer?.();
+          schedulePostEnqueueDraftFinalize();
           return;
         }
         const task = (async () => {
@@ -30210,10 +31633,20 @@ ${body}` : quoted;
           if (blurAfter && !composerHasTextOrChips()) {
             gemini.blurComposer?.();
           }
+          schedulePostEnqueueDraftFinalize();
         })();
         pendingEnqueueClear = task.finally(() => {
           if (pendingEnqueueClear === task) pendingEnqueueClear = null;
         });
+      };
+      const resolveEffectiveComposerDraftText = () => {
+        const rawText = gemini.editorText().trim();
+        if (rawText) return rawText;
+        const ed = gemini.editor();
+        if (!ed) return "";
+        const chips = readEditorChipNames(ed);
+        if (!chips.length) return "";
+        return chips.map((c3) => c3.startsWith("@") ? c3 : `@${c3}`).join(" ");
       };
       function enqueueComposerDraft(e3, opts = {}) {
         if (sending || enqueueingAttachment) {
@@ -30222,10 +31655,10 @@ ${body}` : quoted;
           return;
         }
         const k4 = key();
-        const text = gemini.editorText().trim();
+        const text = resolveEffectiveComposerDraftText();
         const quote = readComposerNativeQuote(gemini.composer());
         const quoteMeta = quote ? readComposerNativeQuotePayloads(gemini.composer()) : [];
-        const hasAtt = composerHasAttachments();
+        const hasAtt = hasPendingOrMountedAttachments();
         if (!k4 || !text && !hasAtt && !quote) return;
         e3.preventDefault();
         e3.stopImmediatePropagation();
@@ -30261,12 +31694,24 @@ ${body}` : quoted;
           }
           return;
         }
-        const snapshotStaged = [...stagedFiles];
+        const { files: snapshotStaged, epoch: capturedEpoch } = attachmentStaging.consumeFreshFiles();
+        const hadPendingUploadAtEnqueue = composerHasPendingAttachmentUpload(gemini.composer());
+        const blurAfterClear = !opts.openCountdown && !opts.openLoop;
+        for (const node of collectLivePreviewElements(gemini.composer())) {
+          claimedPreviewNodes.add(node);
+        }
         enqueueingAttachment = true;
-        void (async () => {
+        const clearTask = (async () => {
+          let releasedEnqueueLock = false;
+          const releaseEnqueueLock = () => {
+            if (releasedEnqueueLock) return;
+            releasedEnqueueLock = true;
+            enqueueingAttachment = false;
+          };
           try {
             const files = await captureComposerFiles(snapshotStaged);
             if (!files.length) {
+              claimedPreviewNodes = /* @__PURE__ */ new WeakSet();
               ui.toast({ title: "Attachment couldn't be queued", body: "Only local files and pasted/dropped images can be queued.", icon: I3.list });
               return;
             }
@@ -30283,18 +31728,18 @@ ${body}` : quoted;
             };
             itemFiles.set(id, files);
             ensureItemThumbUrl(id, files);
-            if (ctx.settings.persistAcrossRefresh && k4 !== "new") {
-              void savePersistedQueueAttachment(resolveKey(k4), queuedItem, files);
+            if (ctx.settings.persistAcrossRefresh) {
+              void savePersistedQueueAttachment(toFileStoreConvKey(resolveKey(k4)), queuedItem, files);
             }
             setList(k4, [...list2(k4), queuedItem]);
-            clearComposerAttachments(true);
-            if (quote) clearComposerNativeQuote(gemini.composer());
-            if (snapshotStaged.length) {
-              const consumedSet = new Set(snapshotStaged);
-              stagedFiles = stagedFiles.filter((f3) => !consumedSet.has(f3));
-            } else {
-              stagedFiles = [];
+            const mountedAtClearStart = composerHasAttachments();
+            for (const node of collectLivePreviewElements(gemini.composer())) {
+              claimedPreviewNodes.add(node);
             }
+            if (mountedAtClearStart) {
+              clearComposerAttachments(true);
+            }
+            if (quote) clearComposerNativeQuote(gemini.composer());
             if (opts.openCountdown) {
               clearComposerAfterEnqueue(false);
               openCountdownModal(k4, id);
@@ -30304,27 +31749,66 @@ ${body}` : quoted;
             } else {
               clearComposerAfterEnqueue(true);
             }
-            await until(() => !composerHasAttachments(), 360);
-            if (composerHasAttachments()) {
-              clearComposerAttachments(false);
+            releaseEnqueueLock();
+            if (mountedAtClearStart) {
+              await until(() => !composerHasAttachments(), 360);
             }
+            await runPostEnqueueAttachmentClear({
+              capturedKey: k4,
+              capturedEpoch,
+              hadSnapshotFiles: snapshotStaged.length > 0,
+              hadPendingUploadAtEnqueue,
+              alreadyRanInitialWave: mountedAtClearStart,
+              getCurrentKey: key,
+              getCurrentEpoch: () => attachmentStaging.epoch,
+              composerHasAttachments,
+              composerHasPendingUpload: () => composerHasPendingAttachmentUpload(gemini.composer()),
+              composerHasTextOrChips,
+              clearComposerAttachments,
+              until,
+              sleep,
+              onVerifiedEmptySameKey: () => {
+                syncEmptyComposerPostSend(gemini.editor(), k4);
+                if (blurAfterClear) gemini.blurComposer?.();
+              },
+              onSwitchedKeyPurge: () => {
+                purgePersistedGeminiChatDraft(gemini.editor(), k4, { clearAttachments: true });
+              }
+            });
           } finally {
-            enqueueingAttachment = false;
+            releaseEnqueueLock();
           }
         })();
+        pendingAttachmentEnqueueClear = clearTask.finally(() => {
+          if (pendingAttachmentEnqueueClear === clearTask) {
+            pendingAttachmentEnqueueClear = null;
+          }
+        });
       }
-      const isEligibleQueueEnterTarget = (target2) => {
+      const isEligibleQueueEnterTarget = (evOrTarget) => {
+        const isEventObj = Boolean(evOrTarget && typeof evOrTarget.composedPath === "function");
+        const target2 = isEventObj ? evOrTarget.target ?? null : evOrTarget;
+        const pathNodes = isEventObj ? evOrTarget.composedPath() : target2 ? [target2] : [];
         const ed = gemini.editor();
-        if (ed?.contains(target2)) return true;
-        if (!composerHasAttachments()) return false;
+        if (ed && (pathNodes.includes(ed) || target2 instanceof Node && ed.contains(target2))) return true;
         const comp = gemini.composer();
-        const el = eventElement(target2);
+        const el = eventElement(target2) ?? (pathNodes.find((n2) => n2 instanceof Element) ?? null);
         if (el?.closest?.(
-          "button, a, input, select, textarea, [contenteditable='true'], [role='menu'], [role='listbox'], [role='dialog'], [role='alertdialog'], #ggpp-layer"
+          "button, a, input, select, textarea, [role='menu'], [role='listbox'], [role='dialog'], [role='alertdialog'], #ggpp-layer"
         )) {
           return false;
         }
-        if (comp?.contains(target2) || el?.closest?.("[data-chat-composer-dock], input-container, input-area-v2")) return true;
+        const inOtherEditable = Boolean(
+          el?.closest?.("[contenteditable='true'], [contenteditable='plaintext-only'], [contenteditable='']") && (!comp || !comp.contains(el))
+        );
+        if (inOtherEditable) return false;
+        const inComposerShell = Boolean(
+          comp && (pathNodes.includes(comp) || target2 instanceof Node && comp.contains(target2)) || el?.closest?.("[data-chat-composer-dock], input-container, input-area-v2, rich-textarea")
+        );
+        if (inComposerShell && (composerHasTextOrChips() || hasPendingOrMountedAttachments() || Boolean(readComposerNativeQuote(comp)))) {
+          return true;
+        }
+        if (!hasPendingOrMountedAttachments()) return false;
         if (target2 === document.body || target2 === document.documentElement || target2 === document || target2 === window) {
           const hasVisibleModalOrMenu = Array.from(
             document.querySelectorAll(
@@ -30344,7 +31828,7 @@ ${body}` : quoted;
           if (bypassEnterKey || document.documentElement.dataset.ggppAcSending === "1" || document.documentElement.dataset.ggppCiSending === "1" || document.documentElement.dataset.ggppRewriting === "1" || e3.key !== "Enter" || e3.shiftKey && !e3.altKey || e3.ctrlKey || e3.metaKey || e3.repeat || e3.isComposing || e3.keyCode === 229) {
             return;
           }
-          if (!isEligibleQueueEnterTarget(e3.target) || isAnyMentionPopupVisible2(document)) return;
+          if (!isEligibleQueueEnterTarget(e3) || isAnyMentionPopupVisible2(document)) return;
           if (e3.altKey) {
             enqueueComposerDraft(e3, e3.shiftKey ? { openLoop: true } : { openCountdown: true });
             return;
@@ -30444,6 +31928,11 @@ ${body}` : quoted;
         if (sending) {
           if (immediate && key() === resolveKey(k4)) pendingImmediate = { k: resolveKey(k4), id: it.id };
           return;
+        }
+        if (pendingAttachmentEnqueueClear) {
+          await pendingAttachmentEnqueueClear;
+          if (sending || paused.has(resolveKey(k4))) return;
+          if (!list2(resolveKey(k4)).some((x4) => x4.id === it.id)) return;
         }
         if (key() !== resolveKey(k4)) return;
         if (composerHasAttachments()) {
@@ -30988,13 +32477,14 @@ ${body}` : quoted;
         },
         shouldInterceptSubmit: (opts) => {
           if (opts?.ctrlKey || opts?.metaKey) return false;
-          if (sending || enqueueingAttachment || bypassEnterKey || bypassSendClick) return false;
+          if (sending || bypassEnterKey || bypassSendClick) return false;
           const ds = document.documentElement?.dataset;
           if (ds?.ggppAcSending === "1" || ds?.ggppCiSending === "1" || ds?.ggppRewriting === "1") return false;
           if (!key()) return false;
           if (!opts?.altKey && !isReplyingNow()) return false;
+          if (enqueueingAttachment) return true;
           return Boolean(
-            composerHasTextOrChips() || composerHasAttachments() || readComposerNativeQuote(gemini.composer())
+            composerHasTextOrChips() || hasPendingOrMountedAttachments() || readComposerNativeQuote(gemini.composer())
           );
         },
         shouldQueueQuickReply: (opts) => {
@@ -31028,9 +32518,33 @@ ${body}` : quoted;
       };
       document.addEventListener("pointerdown", onManualStop, { capture: true, signal: ctx.signal });
       document.addEventListener("click", onManualStop, { capture: true, signal: ctx.signal });
+      const readTranscriptTurnSnapshot = () => {
+        const users = contentUsers();
+        const resps = gemini.qa(gemini.SEL.modelResponse);
+        const tailResp = resps[resps.length - 1] ?? null;
+        const tailText = tailResp ? (gemini.messageText(tailResp, "model") || tailResp.textContent || "").trim() : "";
+        return {
+          userCount: users.length,
+          modelCount: resps.length,
+          tailModelTextLen: tailText.length,
+          isGenerating: isLiveTurnBusyNow()
+        };
+      };
+      ctx.on("net:stream-start", (payload) => {
+        const activeKey = key();
+        const streamConv = normalizeConversationId(payload?.conversationId ?? null);
+        if (streamConv && activeKey && activeKey !== "new" && streamConv !== canonicalQueueKey(resolveKey(activeKey))) {
+          return;
+        }
+        coldBootGuard.recordLiveStreamStart(streamConv ?? activeKey);
+      });
       ctx.on("gemini:response-end", (e3) => {
         const endKey = normalizeConversationId(e3.conversationId) ?? e3.conversationId ?? key();
-        if (endKey) coldRestoredKeys.delete(resolveKey(endKey));
+        const resolvedEndKey = endKey ? resolveKey(endKey) : null;
+        if (resolvedEndKey && coldBootGuard.isHeld(resolvedEndKey) && !coldBootGuard.shouldAllowAutoDrainOnCompletion(resolvedEndKey, readTranscriptTurnSnapshot())) {
+          render();
+          return;
+        }
         autoSend.onResponseEnd({
           conversationId: e3.conversationId,
           interrupted: e3.interrupted,
@@ -31048,15 +32562,22 @@ ${body}` : quoted;
         render();
         if (waitMode() !== "turn") return;
         const ak = key();
-        if (ak && !paused.has(ak) && list2(ak).length && !sending && !isReplyingNow()) {
+        if (!ak) return;
+        if (coldBootGuard.isHeld(resolveKey(ak)) && !coldBootGuard.shouldAllowAutoDrainOnCompletion(resolveKey(ak), readTranscriptTurnSnapshot())) {
+          return;
+        }
+        if (!paused.has(ak) && list2(ak).length && !sending && !isReplyingNow()) {
           autoSend.schedule(ak);
         }
       });
       ctx.on("gemini:workflow-complete", () => {
         const ak = key();
-        if (ak) coldRestoredKeys.delete(resolveKey(ak));
         render();
-        if (ak && !paused.has(ak) && list2(ak).length && !sending && !isReplyingNow()) {
+        if (!ak) return;
+        if (coldBootGuard.isHeld(resolveKey(ak)) && !coldBootGuard.shouldAllowAutoDrainOnCompletion(resolveKey(ak), readTranscriptTurnSnapshot())) {
+          return;
+        }
+        if (!paused.has(ak) && list2(ak).length && !sending && !isReplyingNow()) {
           autoSend.schedule(ak);
         }
       });
@@ -31109,6 +32630,8 @@ ${body}` : quoted;
           adoptedNewKey = normConvId;
           adoptedFromNew = true;
           if (paused.delete("new")) paused.add(normConvId);
+          markColdKeyReleasedByUser("new");
+          markColdKeyReleasedByUser(normConvId);
           for (const it of list2(normConvId)) {
             const files = itemFiles.get(it.id);
             if (files?.length && ctx.settings.persistAcrossRefresh) {
@@ -31122,8 +32645,12 @@ ${body}` : quoted;
         if (normConvId) knownSidebarIds.add(normConvId);
         render();
         const rk = keyOf(route);
+        const prevRk = keyOf(prev);
+        if (!adoptedFromNew && rk !== prevRk) {
+          attachmentStaging.resetOnNavigation();
+        }
         reconcileColdInFlightSends(rk);
-        if (adoptedFromNew || !rk || !coldRestoredKeys.has(resolveKey(rk))) {
+        if (adoptedFromNew || !rk || !coldBootGuard.isHeld(resolveKey(rk))) {
           autoSend.onRouteChange(rk, { adoptedFromNew });
         }
       });
@@ -31548,6 +33075,7 @@ ${body}` : quoted;
             e3.stopPropagation();
             stoppedAt = 0;
             paused.delete(k4);
+            markColdKeyReleasedByUser(k4);
             void sendItem(k4, it, { immediate: true });
           }),
           qIconBtn(I3.x, "Remove from queue", (e3) => {
@@ -31751,6 +33279,7 @@ ${body}` : quoted;
                   const forceImmediate = !stalled && !paused.has(k4) && (holdingSynthesis || collapsed && busy2);
                   stoppedAt = 0;
                   paused.delete(k4);
+                  markColdKeyReleasedByUser(k4);
                   render();
                   const first = findNextImmediateCandidate(list2(k4), Date.now()) ?? list2(k4)[0];
                   if (first && (!isReplyingNow() || forceImmediate)) void sendItem(k4, first, { immediate: true });
@@ -31951,21 +33480,15 @@ ${body}` : quoted;
           };
         })
       );
-      let activeGenSinceBoot = false;
       ctx.on("gemini:generating", (isGen) => {
-        if (isGen) {
-          activeGenSinceBoot = true;
-          const ak2 = key();
-          if (ak2 && Date.now() - bootHydratedAt > 2500) {
-            coldRestoredKeys.delete(resolveKey(ak2));
-          }
+        const ak = key();
+        if (ak && coldBootGuard.isHeld(resolveKey(ak))) {
+          coldBootGuard.observeChatSnapshot(resolveKey(ak), readTranscriptTurnSnapshot());
         }
         render();
-        const ak = key();
-        if (!isGen && ak && coldRestoredKeys.has(resolveKey(ak)) && (!activeGenSinceBoot || Date.now() - bootHydratedAt < 2500)) {
+        if (!isGen && ak && coldBootGuard.isHeld(resolveKey(ak)) && !coldBootGuard.shouldAllowAutoDrainOnCompletion(resolveKey(ak), readTranscriptTurnSnapshot())) {
           return;
         }
-        if (!isGen && ak) coldRestoredKeys.delete(resolveKey(ak));
         autoSend.onGeneratingChange(isGen);
       });
       let lastObservedBusy = false;
@@ -31982,12 +33505,13 @@ ${body}` : quoted;
           if (!tray.hidden && tray.style.visibility === "hidden") syncPos();
         }
         const busyNow = isReplyingNow();
-        if (busyNow && Date.now() - bootHydratedAt > 2500) {
-          coldRestoredKeys.delete(resolveKey(ak));
+        if (coldBootGuard.isHeld(resolveKey(ak))) {
+          coldBootGuard.observeChatSnapshot(resolveKey(ak), readTranscriptTurnSnapshot());
         }
         if (lastObservedBusy && !busyNow) {
           render();
-          if (!coldRestoredKeys.has(resolveKey(ak)) && !paused.has(ak) && !sending && !autoSend.hasPending(ak)) {
+          const allowColdDrain = !coldBootGuard.isHeld(resolveKey(ak)) || coldBootGuard.shouldAllowAutoDrainOnCompletion(resolveKey(ak), readTranscriptTurnSnapshot());
+          if (allowColdDrain && !paused.has(ak) && !sending && !autoSend.hasPending(ak)) {
             autoSend.schedule(ak);
           }
         }
@@ -32012,6 +33536,7 @@ ${body}` : quoted;
         if (due) {
           stoppedAt = 0;
           paused.delete(ak);
+          markColdKeyReleasedByUser(ak);
           setList(ak, setItemCountdown(list2(ak), due.id, void 0));
           void sendItem(ak, { ...due, sendAt: void 0 }, { immediate: true });
         }
@@ -32023,10 +33548,125 @@ ${body}` : quoted;
         if (!ak) return;
         if (isReplyingNow()) {
           autoSend.cancel(ak);
-        } else if (!paused.has(ak) && list2(ak).length && !sending && !autoSend.hasPending(ak)) {
+        } else if (!coldBootGuard.isHeld(resolveKey(ak)) && !paused.has(ak) && list2(ak).length && !sending && !autoSend.hasPending(ak)) {
           autoSend.schedule(ak);
         }
       });
+      const hydrateAsyncPersistence = async () => {
+        if (!ctx.settings.persistAcrossRefresh) return;
+        try {
+          const [rawGlobalEnv, rawGlobalBlobs, rawDataEnv, rawV1Queues, rawV1Loops, rawV1Manifest] = await Promise.all([
+            ctx.data.global ? ctx.data.global.get(QUEUE_ENVELOPE_GLOBAL_KEY, null) : Promise.resolve(null),
+            ctx.data.global ? ctx.data.global.get(QUEUE_COMPACT_BLOBS_GLOBAL_KEY, null) : Promise.resolve(null),
+            ctx.data.get(QUEUE_ENVELOPE_DATA_KEY, null),
+            ctx.data.get("queues", {}),
+            ctx.data.get("queueLoops", {}),
+            ctx.data.get("queueAttachmentIds", null)
+          ]);
+          if (ctx.signal.aborted || !ctx.settings.persistAcrossRefresh) return;
+          const now2 = Date.now();
+          const l1Env = parseQueueEnvelope(rawGlobalEnv, now2);
+          const l2Env = readSyncLocalStorageEnvelope(now2);
+          const l3Env = parseQueueEnvelope(rawDataEnv, now2);
+          const v1Env = buildEnvelopeFromLegacyV1(
+            {
+              queues: rawV1Queues,
+              queueLoops: rawV1Loops,
+              queueAttachmentIds: rawV1Manifest
+            },
+            now2
+          );
+          const liveSnap = localMutationCount > 0 ? {
+            ...buildCurrentPersistenceSnapshot(now2, false).envelope,
+            rev: Math.max(persistedRev + 1, (l1Env?.rev ?? 0) + 1, (l3Env?.rev ?? 0) + 1),
+            updatedAt: now2 + 1
+          } : null;
+          const reconciled = reconcileQueueEnvelopes([liveSnap, l1Env, l2Env, l3Env, v1Env], now2);
+          const hasAnyManifest = Boolean(
+            l1Env || l2Env || l3Env || rawV1Manifest !== null && typeof rawV1Manifest === "object"
+          );
+          const allowedAttIds = hasAnyManifest ? new Set(Object.values(reconciled.queueAttachmentIds).flat()) : null;
+          const hydratedIdb = await loadPersistedQueueAttachments(Date.now(), allowedAttIds);
+          if (ctx.signal.aborted || !ctx.settings.persistAcrossRefresh) return;
+          const hydratedCompact = hydrateCompactAttachmentBackups(
+            rawGlobalBlobs,
+            reconciled.tombstones,
+            Date.now()
+          );
+          const mergedQueues = { ...reconciled.queues };
+          let recoveredFromCompactOnly = false;
+          let needSealBack = Boolean(!l1Env || !l2Env || !l3Env || !hasAnyManifest);
+          for (const rec of hydratedIdb) {
+            if (!rec.id || rec.id in reconciled.tombstones) continue;
+            const normK = fromFileStoreConvKey(rec.convKey);
+            if (!normK) continue;
+            if (!itemFiles.has(rec.id)) {
+              itemFiles.set(rec.id, rec.files);
+              ensureItemThumbUrl(rec.id, rec.files);
+            }
+            const curList = mergedQueues[normK] ?? [];
+            if (!curList.some((x4) => x4.id === rec.id)) {
+              mergedQueues[normK] = [...curList, rec.item].sort((a3, b3) => (a3.at || 0) - (b3.at || 0));
+            }
+            reconciled.queueAttachmentIds[normK] = Array.from(
+              /* @__PURE__ */ new Set([...reconciled.queueAttachmentIds[normK] ?? [], rec.id])
+            );
+          }
+          for (const rec of hydratedCompact) {
+            if (!rec.id || rec.id in reconciled.tombstones || itemFiles.has(rec.id)) continue;
+            const normK = canonicalQueueKey(rec.convKey);
+            if (!normK) continue;
+            const matchingItem = (mergedQueues[normK] ?? []).find((x4) => x4.id === rec.id);
+            if (!matchingItem) continue;
+            itemFiles.set(rec.id, rec.files);
+            ensureItemThumbUrl(rec.id, rec.files);
+            recoveredFromCompactOnly = true;
+            void savePersistedQueueAttachment(toFileStoreConvKey(normK), matchingItem, rec.files);
+          }
+          const postIdbQueues = { ...mergedQueues };
+          for (const [ck, curItems] of Object.entries(queues)) {
+            if (!Array.isArray(curItems) || !curItems.length) continue;
+            const base = postIdbQueues[ck] ?? [];
+            const baseIds = new Set(base.map((x4) => x4.id));
+            const extra = curItems.filter((x4) => !baseIds.has(x4.id) && !(x4.id in persistedTombstones));
+            if (extra.length) {
+              postIdbQueues[ck] = [...base, ...extra].sort((a3, b3) => (a3.at || 0) - (b3.at || 0));
+            }
+          }
+          const hydratedBackedAtts = /* @__PURE__ */ new Set([
+            ...itemFiles.keys(),
+            ...Object.values(reconciled.queueAttachmentIds).flat()
+          ]);
+          const sanitizedFinal = sanitizeQueues(
+            stripUnpersistable(prune(postIdbQueues, Date.now(), { keepNew: true }), hydratedBackedAtts)
+          );
+          for (const rk of Object.keys(sanitizedFinal)) {
+            if (!userReleasedColdKeys.has(rk)) {
+              coldBootGuard.addRestoredKeys([rk]);
+            }
+          }
+          persistedRev = Math.max(persistedRev, reconciled.rev);
+          persistedTombstones = pruneTombstones(
+            { ...reconciled.tombstones, ...persistedTombstones },
+            Date.now()
+          );
+          persistedAttManifest = sanitizeAttachmentManifest(reconciled.queueAttachmentIds);
+          queues = sanitizedFinal;
+          queueLoops = pruneQueueLoops(
+            { ...reconciled.queueLoops, ...queueLoops },
+            queues,
+            { keepNew: true }
+          );
+          reconcileColdInFlightSends(key());
+          render();
+          if (needSealBack || recoveredFromCompactOnly) {
+            persistQueuesNow();
+          }
+        } catch (err) {
+          ctx.log.warn("async queue persistence reconciliation failed", err);
+        }
+      };
+      void hydrateAsyncPersistence();
     }
   });
 
@@ -34648,7 +36288,7 @@ ${body}` : quoted;
             });
             return false;
           }
-          const pageWin = getPageWindow2();
+          const pageWin = getPageWindow();
           let committed = false;
           if (typeof env.commitUpdate === "function") {
             env.commitUpdate(
@@ -35002,7 +36642,7 @@ ${body}` : quoted;
               }
               if (!inlineRenameFn && typeof mp.actionsMenu === "function") {
                 try {
-                  const el = mp.actionsMenu(toPageData({}, getPageWindow2()));
+                  const el = mp.actionsMenu(toPageData({}, getPageWindow()));
                   if (typeof el?.props?.onStartInlineRename === "function") {
                     inlineRenameFn = el.props.onStartInlineRename;
                   }
@@ -35189,7 +36829,7 @@ ${body}` : quoted;
           const seq4 = (pinMutationSeqByConv.get(fullConvId) ?? 0) + 1;
           pinMutationSeqByConv.set(fullConvId, seq4);
           const recordKey = convRefId || `client:assistant_lamda_ClientConversation:${fullConvId}`;
-          const pageWin = getPageWindow2();
+          const pageWin = getPageWindow();
           const applyLocalPin = (val) => {
             try {
               if (typeof env?.commitUpdate === "function") {
@@ -35246,7 +36886,7 @@ ${body}` : quoted;
         };
         const toggleRowUnread = () => {
           const nextUnread = !isUnread;
-          const pageWin = getPageWindow2();
+          const pageWin = getPageWindow();
           if (unreadApi && typeof unreadApi.setConversationUnread === "function") {
             try {
               unreadApi.setConversationUnread(

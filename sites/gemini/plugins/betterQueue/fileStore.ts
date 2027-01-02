@@ -69,6 +69,8 @@ export function markQueueAttachmentIdsDeleted(ids: Iterable<string>): void {
   }
 }
 
+const IDB_OPEN_TIMEOUT_MS = 2200;
+
 function openDb(): Promise<IDBDatabase | null> {
   if (!isQueueFileStoreSupported()) {
     dbPromise = null;
@@ -80,6 +82,17 @@ function openDb(): Promise<IDBDatabase | null> {
   cachedIdbFactory = curFactory;
   tombstonedIds.clear();
   dbPromise = new Promise<IDBDatabase | null>((resolve) => {
+    let settled = false;
+    const finish = (db: IDBDatabase | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (!db) dbPromise = null;
+      resolve(db);
+    };
+    const timer = setTimeout(() => {
+      finish(null);
+    }, IDB_OPEN_TIMEOUT_MS);
     try {
       const req = curFactory.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = () => {
@@ -88,18 +101,11 @@ function openDb(): Promise<IDBDatabase | null> {
           db.createObjectStore(STORE_NAME, { keyPath: "id" });
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => {
-        dbPromise = null;
-        resolve(null);
-      };
-      req.onblocked = () => {
-        dbPromise = null;
-        resolve(null);
-      };
+      req.onsuccess = () => finish(req.result);
+      req.onerror = () => finish(null);
+      req.onblocked = () => finish(null);
     } catch {
-      dbPromise = null;
-      resolve(null);
+      finish(null);
     }
   });
   return dbPromise;

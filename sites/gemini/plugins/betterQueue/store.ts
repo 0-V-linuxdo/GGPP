@@ -56,7 +56,7 @@ export interface Item {
 export type Queues = Record<string, Item[]>;
 
 export const MAX_ITEMS = 30;
-export const MAX_AGE = 24 * 60 * 60_000;
+export const MAX_AGE = 30 * 24 * 60 * 60_000;
 export const MAX_TEXT = 100_000;
 export const MAX_COUNTDOWN_MS = 24 * 60 * 60_000;
 export const MAX_LOOP_COUNT = 999;
@@ -485,14 +485,23 @@ export function findDueCountdownItem(items: Item[], now: number): Item | undefin
   return best;
 }
 
-/** Drop stale items, cap each queue, preserve valid quotes/sendAt, and drop empty queues and the unsaved "new" chat. */
-export function prune(q: Queues, now: number): Queues {
+export interface PruneOptions {
+  /** Retain `key === "new"` home-route queued messages across reload/restart persistence. Default: `false`. */
+  keepNew?: boolean;
+  /** Override maximum item age in ms. Default: `MAX_AGE` (30 days). */
+  maxAgeMs?: number;
+}
+
+/** Drop stale items, cap each queue, preserve valid quotes/sendAt, and drop empty queues (and `"new"` unless `opts.keepNew`). */
+export function prune(q: Queues, now: number, opts?: PruneOptions): Queues {
+  const keepNew = Boolean(opts?.keepNew);
+  const maxAgeMs = typeof opts?.maxAgeMs === "number" && opts.maxAgeMs > 0 ? opts.maxAgeMs : MAX_AGE;
   const out: Queues = {};
   for (const [key, items] of Object.entries(q)) {
-    if (key === "new" || !Array.isArray(items)) continue;
+    if ((!keepNew && key === "new") || !Array.isArray(items)) continue;
     const fresh: Item[] = [];
     for (const i of items) {
-      if (!i || typeof i.text !== "string" || now - i.at >= MAX_AGE) continue;
+      if (!i || typeof i.text !== "string" || now - i.at >= maxAgeMs) continue;
       const quote = normalizeQuote(i.quote);
       const quoteMeta = normalizeQuoteMeta(i.quoteMeta);
       const validSendAt = isValidSendAt(i.sendAt);
@@ -590,12 +599,24 @@ export function move(items: Item[], id: string, to: number): Item[] {
   return next;
 }
 
-/** Drop items whose binary attachments cannot survive a browser reload before persisting. */
-export function stripUnpersistable(q: Queues): Queues {
+/**
+ * Drop items whose binary attachments cannot survive a browser reload before persisting.
+ * When `backedAttachmentIds` is provided (e.g. v2 envelope backed by IndexedDB / L1 GM blobs),
+ * attachment items present in `backedAttachmentIds` are retained in the persisted queue metadata.
+ */
+export function stripUnpersistable(
+  q: Queues,
+  backedAttachmentIds?: { has(id: string): boolean },
+): Queues {
   const out: Queues = {};
   for (const [key, items] of Object.entries(q)) {
     if (!Array.isArray(items)) continue;
-    const persistable = items.filter((i) => i && !(i.attachments && i.attachments.length));
+    const persistable = items.filter(
+      (i) =>
+        i &&
+        (!(i.attachments && i.attachments.length) ||
+          Boolean(backedAttachmentIds?.has(i.id))),
+    );
     if (persistable.length) out[key] = persistable;
   }
   return out;
@@ -609,11 +630,16 @@ export function adopt(q: Queues, id: string): Queues {
 }
 
 /** Sanitize persisted `QueueLoops`, keeping only conversations that still have queued items. */
-export function pruneQueueLoops(loops: unknown, activeQueues: Queues): QueueLoops {
+export function pruneQueueLoops(
+  loops: unknown,
+  activeQueues: Queues,
+  opts?: { keepNew?: boolean },
+): QueueLoops {
   if (!loops || typeof loops !== "object") return {};
+  const keepNew = Boolean(opts?.keepNew);
   const out: QueueLoops = {};
   for (const [key, raw] of Object.entries(loops as Record<string, unknown>)) {
-    if (key === "new" || !activeQueues[key]?.length || !raw || typeof raw !== "object") continue;
+    if ((!keepNew && key === "new") || !activeQueues[key]?.length || !raw || typeof raw !== "object") continue;
     const st = raw as Record<string, unknown>;
     const rem = normalizeLoopCount(st.remaining, true);
     if (rem === undefined) continue;

@@ -1,4 +1,5 @@
 import { eventElement } from "../../../../src/lib/dom";
+import { extractWrbPayloads, normalizeResponseId } from "../responseModel/parseModelInfo";
 import {
   findExactReactFiber,
   getPageWindow,
@@ -19,6 +20,544 @@ export interface QuickReplyMatch {
   query: string;
   label: string;
   queryIntent?: string;
+}
+
+export interface CapturedQuickReplyEntry {
+  kind: "followUp" | "elicitation";
+  label: string;
+  query: string;
+  groupMessage?: string;
+  queryIntent?: string;
+  responseId?: string;
+  capturedAt: number;
+}
+
+const QUICK_REPLY_STORAGE_KEY = "ggpp:quickReply:cache:v1";
+const MAX_CAPTURED_QUICK_REPLIES = 240;
+const capturedQuickReplies: CapturedQuickReplyEntry[] = [];
+let hydratedStorageCache = false;
+let lastScannedScriptCount = -1;
+
+function normalizeQuickReplyLookupText(raw: string | null | undefined): string {
+  return String(raw ?? "")
+    .replace(/[\u200b-\u200d\ufeff]/g, "")
+    .replace(/\u00a0/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function decodeHtmlEntities(raw: string): string {
+  if (!raw || !raw.includes("&")) return raw;
+  return raw
+    .replace(/&quot;|&#34;|&#x22;/gi, '"')
+    .replace(/&apos;|&#39;|&#x27;/gi, "'")
+    .replace(/&lt;|&#60;|&#x3c;/gi, "<")
+    .replace(/&gt;|&#62;|&#x3e;/gi, ">")
+    .replace(/&amp;|&#38;|&#x26;/gi, "&");
+}
+
+function hydrateQuickReplyCacheFromStorage(): void {
+  if (hydratedStorageCache) return;
+  hydratedStorageCache = true;
+  const loadFrom = (storage: Storage | null | undefined) => {
+    if (!storage || typeof storage.getItem !== "function") return;
+    try {
+      const raw = storage.getItem(QUICK_REPLY_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return;
+      for (const item of parsed) {
+        if (
+          item &&
+          typeof item === "object" &&
+          (item.kind === "followUp" || item.kind === "elicitation") &&
+          typeof item.label === "string" &&
+          typeof item.query === "string" &&
+          item.label.trim() &&
+          item.query.trim()
+        ) {
+          upsertCapturedQuickReply({
+            kind: item.kind,
+            label: item.label.trim(),
+            query: item.query.trim(),
+            ...(typeof item.groupMessage === "string" && item.groupMessage.trim()
+              ? { groupMessage: item.groupMessage.trim() }
+              : {}),
+            ...(typeof item.queryIntent === "string" && item.queryIntent.trim()
+              ? { queryIntent: item.queryIntent.trim() }
+              : {}),
+            ...(typeof item.responseId === "string" && item.responseId.trim()
+              ? { responseId: normalizeResponseId(item.responseId) ?? item.responseId.trim() }
+              : {}),
+            capturedAt: typeof item.capturedAt === "number" ? item.capturedAt : Date.now(),
+          });
+        }
+      }
+    } catch {
+      /* ignore storage errors */
+    }
+  };
+  try {
+    if (typeof sessionStorage !== "undefined") loadFrom(sessionStorage);
+  } catch {}
+  try {
+    if (typeof localStorage !== "undefined") loadFrom(localStorage);
+  } catch {}
+}
+
+function persistQuickReplyCacheToStorage(): void {
+  const payload = JSON.stringify(capturedQuickReplies.slice(-MAX_CAPTURED_QUICK_REPLIES));
+  try {
+    if (typeof sessionStorage !== "undefined" && typeof sessionStorage?.setItem === "function") {
+      sessionStorage.setItem(QUICK_REPLY_STORAGE_KEY, payload);
+    }
+  } catch {}
+  try {
+    if (typeof localStorage !== "undefined" && typeof localStorage?.setItem === "function") {
+      localStorage.setItem(QUICK_REPLY_STORAGE_KEY, payload);
+    }
+  } catch {}
+}
+
+function upsertCapturedQuickReply(entry: CapturedQuickReplyEntry): boolean {
+  const normLabel = normalizeQuickReplyLookupText(entry.label);
+  const normQuery = entry.query.trim();
+  if (!normLabel || !normQuery) return false;
+  const normRespId = entry.responseId ? (normalizeResponseId(entry.responseId) ?? entry.responseId) : undefined;
+  const normGroup = entry.groupMessage ? normalizeQuickReplyLookupText(entry.groupMessage) : undefined;
+
+  const existingIdx = capturedQuickReplies.findIndex(
+    (x) =>
+      x.kind === entry.kind &&
+      normalizeQuickReplyLookupText(x.label) === normLabel &&
+      x.query.trim() === normQuery &&
+      (x.responseId ?? undefined) === normRespId,
+  );
+  const normalized: CapturedQuickReplyEntry = {
+    kind: entry.kind,
+    label: entry.label.trim(),
+    query: normQuery,
+    ...(normGroup ? { groupMessage: normGroup } : {}),
+    ...(entry.queryIntent ? { queryIntent: entry.queryIntent.trim() } : {}),
+    ...(normRespId ? { responseId: normRespId } : {}),
+    capturedAt: entry.capturedAt || Date.now(),
+  };
+  if (existingIdx >= 0) {
+    capturedQuickReplies.splice(existingIdx, 1);
+  }
+  capturedQuickReplies.push(normalized);
+  if (capturedQuickReplies.length > MAX_CAPTURED_QUICK_REPLIES) {
+    capturedQuickReplies.splice(0, capturedQuickReplies.length - MAX_CAPTURED_QUICK_REPLIES);
+  }
+  return true;
+}
+
+export function recordQuickReplyCaptures(entries: readonly CapturedQuickReplyEntry[]): number {
+  if (!Array.isArray(entries) || entries.length === 0) return 0;
+  hydrateQuickReplyCacheFromStorage();
+  let added = 0;
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object") continue;
+    if (upsertCapturedQuickReply(entry)) added++;
+  }
+  if (added > 0) {
+    persistQuickReplyCacheToStorage();
+  }
+  return added;
+}
+
+export function clearQuickReplyCapturesForTest(): void {
+  capturedQuickReplies.length = 0;
+  hydratedStorageCache = true;
+  lastScannedScriptCount = -1;
+  try {
+    sessionStorage?.removeItem?.(QUICK_REPLY_STORAGE_KEY);
+  } catch {}
+  try {
+    localStorage?.removeItem?.(QUICK_REPLY_STORAGE_KEY);
+  } catch {}
+}
+
+function parseXmlAttributes(attrText: string): Record<string, string> {
+  const attrs: Record<string, string> = {};
+  const attrRe = /([a-zA-Z_][\w:-]*)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')/g;
+  for (const m of attrText.matchAll(attrRe)) {
+    const name = m[1].toLowerCase();
+    const rawVal = m[2] ?? m[3] ?? "";
+    const unescaped = rawVal
+      .replace(/\\"/g, '"')
+      .replace(/\\'/g, "'")
+      .replace(/\\n/g, "\n")
+      .replace(/\\t/g, "\t")
+      .replace(/\\\\/g, "\\");
+    attrs[name] = decodeHtmlEntities(unescaped).trim();
+  }
+  return attrs;
+}
+
+function extractTagsFromPlainText(
+  text: string,
+  responseId: string | undefined,
+  now: number,
+  out: CapturedQuickReplyEntry[],
+): void {
+  if (!text || (!text.includes("<FollowUp") && !text.includes("<Elicitation"))) return;
+
+  const followUpRe = /<FollowUp\b([^>]*?)\/?>/gi;
+  for (const m of text.matchAll(followUpRe)) {
+    const attrs = parseXmlAttributes(m[1] ?? "");
+    const label = attrs.label ?? "";
+    const query = attrs.query ?? attrs.prompt ?? "";
+    const queryIntent = attrs.queryintent ?? attrs["query-intent"];
+    if (label && query && !isBlockedQueryIntent(queryIntent)) {
+      out.push({
+        kind: "followUp",
+        label,
+        query,
+        ...(queryIntent ? { queryIntent } : {}),
+        ...(responseId ? { responseId } : {}),
+        capturedAt: now,
+      });
+    }
+  }
+
+  const groupRe = /<ElicitationsGroup\b([^>]*)>([\s\S]*?)<\/ElicitationsGroup>/gi;
+  const consumedSpans: Array<[number, number]> = [];
+  for (const gm of text.matchAll(groupRe)) {
+    const start = gm.index ?? -1;
+    if (start >= 0) consumedSpans.push([start, start + gm[0].length]);
+    const groupAttrs = parseXmlAttributes(gm[1] ?? "");
+    const groupMessage = groupAttrs.message ?? groupAttrs.label ?? "";
+    const body = gm[2] ?? "";
+    const itemRe = /<Elicitation\b([^>]*?)\/?>/gi;
+    for (const im of body.matchAll(itemRe)) {
+      const attrs = parseXmlAttributes(im[1] ?? "");
+      const label = attrs.label ?? "";
+      const query = attrs.query ?? attrs.prompt ?? "";
+      const queryIntent = attrs.queryintent ?? attrs["query-intent"];
+      if (label && query && !isBlockedQueryIntent(queryIntent)) {
+        out.push({
+          kind: "elicitation",
+          label,
+          query,
+          ...(groupMessage ? { groupMessage } : {}),
+          ...(queryIntent ? { queryIntent } : {}),
+          ...(responseId ? { responseId } : {}),
+          capturedAt: now,
+        });
+      }
+    }
+  }
+
+  const singleElicitationRe = /<Elicitation\b([^>]*?)\/?>/gi;
+  for (const im of text.matchAll(singleElicitationRe)) {
+    const idx = im.index ?? -1;
+    if (idx >= 0 && consumedSpans.some(([s, e]) => idx >= s && idx < e)) continue;
+    const attrs = parseXmlAttributes(im[1] ?? "");
+    const label = attrs.label ?? "";
+    const query = attrs.query ?? attrs.prompt ?? "";
+    const queryIntent = attrs.queryintent ?? attrs["query-intent"];
+    if (label && query && !isBlockedQueryIntent(queryIntent)) {
+      out.push({
+        kind: "elicitation",
+        label,
+        query,
+        ...(queryIntent ? { queryIntent } : {}),
+        ...(responseId ? { responseId } : {}),
+        capturedAt: now,
+      });
+    }
+  }
+}
+
+function unescapeRawWireSlice(raw: string): string {
+  let s = raw;
+  for (let pass = 0; pass < 3; pass++) {
+    if (!s.includes("\\")) break;
+    const next = s
+      .replace(/\\\\u003[cC]/g, "<")
+      .replace(/\\u003[cC]/g, "<")
+      .replace(/\\\\u003[eE]/g, ">")
+      .replace(/\\u003[eE]/g, ">")
+      .replace(/\\\\u003[dD]/g, "=")
+      .replace(/\\u003[dD]/g, "=")
+      .replace(/\\\\u0026/g, "&")
+      .replace(/\\u0026/g, "&")
+      .replace(/\\\\u0027/g, "'")
+      .replace(/\\u0027/g, "'")
+      .replace(/\\\\u0022/g, '"')
+      .replace(/\\u0022/g, '"')
+      .replace(/\\\\"/g, '"')
+      .replace(/\\"/g, '"')
+      .replace(/\\\\n/g, "\n")
+      .replace(/\\n/g, "\n");
+    if (next === s) break;
+    s = next;
+  }
+  return s;
+}
+
+/**
+ * Extract `<FollowUp>` and `<Elicitation>` prompt mappings (paired with `r_<hex>` / `rc_<hex>` response IDs)
+ * from Gemini `batchexecute` (`hNvQHb`), `StreamGenerate`, `processSession`, and GraphQL RPC payloads.
+ */
+export function parseQuickRepliesFromRpcText(rawText: string, now = Date.now()): CapturedQuickReplyEntry[] {
+  if (
+    !rawText ||
+    typeof rawText !== "string" ||
+    !/FollowUp|Elicitation|followUpPrompt/i.test(rawText)
+  ) {
+    return [];
+  }
+
+  const out: CapturedQuickReplyEntry[] = [];
+  let parsedStructured = false;
+
+  const walkNode = (node: unknown, inheritedRespId: string | undefined, budget: { left: number }): void => {
+    if (budget.left <= 0 || node == null) return;
+    budget.left--;
+
+    if (typeof node === "string") {
+      if (node.includes("<FollowUp") || node.includes("<Elicitation")) {
+        extractTagsFromPlainText(node, inheritedRespId, now, out);
+      } else if (/\\u003[cC](?:FollowUp|Elicitation)/i.test(node)) {
+        extractTagsFromPlainText(unescapeRawWireSlice(node), inheritedRespId, now, out);
+      }
+      return;
+    }
+
+    if (Array.isArray(node)) {
+      let localRespId = inheritedRespId;
+      for (let i = 0; i < Math.min(node.length, 12); i++) {
+        const v = node[i];
+        if (typeof v === "string" && v.length <= 96 && /^(?:r|rc)_[0-9a-f]{8,}$/i.test(v.trim())) {
+          const norm = normalizeResponseId(v);
+          if (norm?.startsWith("r_")) {
+            localRespId = norm;
+            break;
+          } else if (norm && !localRespId) {
+            localRespId = norm;
+          }
+        } else if (Array.isArray(v) && v.length <= 4 && typeof v[0] === "string" && /^r_[0-9a-f]{8,}$/i.test(v[0])) {
+          localRespId = normalizeResponseId(v[0]) ?? localRespId;
+          break;
+        }
+      }
+      for (let i = 0; i < node.length && budget.left > 0; i++) {
+        walkNode(node[i], localRespId, budget);
+      }
+      return;
+    }
+
+    if (typeof node === "object") {
+      const obj = node as Record<string, any>;
+      let localRespId = inheritedRespId;
+      for (const idField of ["responseId", "turnId", "id", "__id"]) {
+        if (typeof obj[idField] === "string") {
+          const cand = normalizeResponseId(obj[idField]);
+          if (cand) {
+            localRespId = cand;
+            break;
+          }
+        }
+      }
+      const fup = extractFollowUpFromObject(obj);
+      if (fup && fup.query && !isBlockedQueryIntent(fup.queryIntent)) {
+        out.push({
+          kind: "followUp",
+          label: fup.label || "Yes",
+          query: fup.query,
+          ...(fup.queryIntent ? { queryIntent: fup.queryIntent } : {}),
+          ...(localRespId ? { responseId: localRespId } : {}),
+          capturedAt: now,
+        });
+      }
+      const elics = extractElicitationEntriesFromValue(obj);
+      if (elics) {
+        const groupMsg =
+          typeof obj.message === "string"
+            ? obj.message.trim()
+            : typeof obj.message?.text === "string"
+              ? obj.message.text.trim()
+              : undefined;
+        for (const e of elics) {
+          if (e.label && e.query && !isBlockedQueryIntent(e.queryIntent)) {
+            out.push({
+              kind: "elicitation",
+              label: e.label,
+              query: e.query,
+              ...(groupMsg ? { groupMessage: groupMsg } : {}),
+              ...(e.queryIntent ? { queryIntent: e.queryIntent } : {}),
+              ...(localRespId ? { responseId: localRespId } : {}),
+              capturedAt: now,
+            });
+          }
+        }
+      }
+      for (const val of Object.values(obj)) {
+        if (budget.left <= 0) break;
+        walkNode(val, localRespId, budget);
+      }
+    }
+  };
+
+  const wrbPayloads = extractWrbPayloads(rawText);
+  if (wrbPayloads.length > 0) {
+    const budget = { left: 35_000 };
+    for (const p of wrbPayloads) {
+      try {
+        const inner = JSON.parse(p.raw);
+        parsedStructured = true;
+        walkNode(inner, undefined, budget);
+      } catch {
+        /* fallback below */
+      }
+    }
+  } else {
+    const trimmed = rawText.replace(/^\)\]\}'\s*/, "").trim();
+    if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+      const budget = { left: 35_000 };
+      for (const line of trimmed.split(/\r?\n/)) {
+        const l = line.trim();
+        if (!l.startsWith("{") && !l.startsWith("[")) continue;
+        try {
+          const parsed = JSON.parse(l);
+          parsedStructured = true;
+          walkNode(parsed, undefined, budget);
+        } catch {
+          /* fallback below */
+        }
+      }
+    }
+  }
+
+  // Raw wire fallback (handles partial mid-stream chunks or inline SSR `<script>` blocks)
+  if (!parsedStructured || out.length === 0) {
+    const tagHitRe = /(?:\\+u003[cC]|<)(?:FollowUp|ElicitationsGroup|Elicitation)\b/gi;
+    for (const hit of rawText.matchAll(tagHitRe)) {
+      const idx = hit.index ?? 0;
+      const prefixSlice = rawText.slice(Math.max(0, idx - 4000), idx);
+      let nearRespId: string | undefined;
+      for (const rm of prefixSlice.matchAll(/\b(r|rc)_([0-9a-f]{8,})\b/gi)) {
+        const cand = `${rm[1].toLowerCase()}_${rm[2].toLowerCase()}`;
+        if (cand.startsWith("r_") || !nearRespId) nearRespId = cand;
+      }
+      const windowSlice = unescapeRawWireSlice(rawText.slice(idx, Math.min(rawText.length, idx + 4500)));
+      extractTagsFromPlainText(windowSlice, nearRespId, now, out);
+    }
+  }
+
+  return out;
+}
+
+function scanInlineDocumentScriptsOnce(doc?: Document | null): void {
+  const d = doc ?? (typeof document !== "undefined" ? document : null);
+  if (!d || typeof d.querySelectorAll !== "function") return;
+  const scripts = d.querySelectorAll("script");
+  if (scripts.length === lastScannedScriptCount) return;
+  lastScannedScriptCount = scripts.length;
+  for (const s of Array.from(scripts)) {
+    const txt = s.textContent ?? "";
+    if (!txt || !/FollowUp|Elicitation|followUpPrompt/i.test(txt)) continue;
+    const entries = parseQuickRepliesFromRpcText(txt);
+    if (entries.length > 0) recordQuickReplyCaptures(entries);
+  }
+}
+
+function resolveEnclosingDomResponseId(el: Element | null | undefined): string | undefined {
+  let cur: Element | null = el ?? null;
+  let steps = 0;
+  while (cur && steps < 22) {
+    steps++;
+    for (const attr of ["data-response-id", "data-model-response-turn-id", "data-turn-id", "id"]) {
+      const val = cur.getAttribute?.(attr);
+      if (val) {
+        const norm = normalizeResponseId(val);
+        if (norm) return norm;
+      }
+    }
+    if (
+      cur.matches?.(
+        "model-response, [data-test-id='model-response'], [data-testid='model-response'], .conversation-container",
+      ) &&
+      typeof cur.querySelector === "function"
+    ) {
+      const childWithId = cur.querySelector(
+        "[data-response-id], [data-model-response-turn-id], message-content[id], [id^='model-response-message-content']",
+      );
+      if (childWithId) {
+        for (const attr of ["data-response-id", "data-model-response-turn-id", "id"]) {
+          const norm = normalizeResponseId(childWithId.getAttribute(attr));
+          if (norm) return norm;
+        }
+      }
+      break;
+    }
+    cur = cur.parentElement;
+  }
+  return undefined;
+}
+
+export function lookupCapturedQuickReply(opts: {
+  kind?: "followUp" | "elicitation";
+  label?: string | null;
+  groupMessage?: string | null;
+  responseId?: string | null;
+  doc?: Document | null;
+}): CapturedQuickReplyEntry | null {
+  hydrateQuickReplyCacheFromStorage();
+  const normLabel = normalizeQuickReplyLookupText(opts.label);
+  const normGroup = normalizeQuickReplyLookupText(opts.groupMessage);
+  const normRespId = opts.responseId ? (normalizeResponseId(opts.responseId) ?? opts.responseId) : undefined;
+
+  const findInMemory = (): CapturedQuickReplyEntry | null => {
+    if (!capturedQuickReplies.length) return null;
+    const pool = opts.kind
+      ? capturedQuickReplies.filter((e) => e.kind === opts.kind)
+      : capturedQuickReplies;
+    if (!pool.length) return null;
+
+    if (normRespId && normLabel) {
+      for (let i = pool.length - 1; i >= 0; i--) {
+        const e = pool[i];
+        if (e.responseId === normRespId && normalizeQuickReplyLookupText(e.label) === normLabel) {
+          return e;
+        }
+      }
+    }
+    if (normGroup && normLabel) {
+      for (let i = pool.length - 1; i >= 0; i--) {
+        const e = pool[i];
+        if (
+          e.groupMessage &&
+          normalizeQuickReplyLookupText(e.groupMessage) === normGroup &&
+          normalizeQuickReplyLookupText(e.label) === normLabel
+        ) {
+          return e;
+        }
+      }
+    }
+    if (normLabel) {
+      const lower = normLabel.toLowerCase();
+      for (let i = pool.length - 1; i >= 0; i--) {
+        const e = pool[i];
+        const elbl = normalizeQuickReplyLookupText(e.label);
+        if (elbl === normLabel || elbl.toLowerCase() === lower) {
+          return e;
+        }
+      }
+    }
+    if (normRespId && opts.kind === "followUp") {
+      const forResp = pool.filter((e) => e.responseId === normRespId);
+      if (forResp.length === 1) return forResp[0];
+    }
+    return null;
+  };
+
+  const direct = findInMemory();
+  if (direct) return direct;
+  scanInlineDocumentScriptsOnce(opts.doc);
+  return findInMemory();
 }
 
 const PROBE_ATTR = "data-ggpp-quickreply-probe";
@@ -536,7 +1075,39 @@ function resolveNeonIslandElicitationOrFollowUp(
   }
 
   const startFiber = findExactReactFiber(btn) ?? findExactReactFiber(elicitationRoot);
-  if (!startFiber) return null;
+  if (!startFiber) {
+    const domHeader =
+      elicitationRoot.querySelector("h3, [role='heading'], .follow-up-text")?.textContent?.trim() ?? "";
+    const btnVis = cleanButtonVisibleLabel(btn);
+    const respId = resolveEnclosingDomResponseId(elicitationRoot);
+    const fallbackHit =
+      lookupCapturedQuickReply({
+        kind: "elicitation",
+        label: btnVis,
+        groupMessage: domHeader,
+        responseId: respId,
+        doc: btn.ownerDocument,
+      }) ??
+      (domHeader
+        ? lookupCapturedQuickReply({
+            kind: "followUp",
+            label: domHeader,
+            responseId: respId,
+            doc: btn.ownerDocument,
+          })
+        : null);
+    if (fallbackHit && !isBlockedQueryIntent(fallbackHit.queryIntent)) {
+      return {
+        kind: fallbackHit.kind === "elicitation" ? "elicitation" : "followUp",
+        button: btn,
+        container: elicitationRoot,
+        query: fallbackHit.query,
+        label: btnVis || fallbackHit.label || "Yes",
+        ...(fallbackHit.queryIntent ? { queryIntent: fallbackHit.queryIntent } : {}),
+      };
+    }
+    return null;
+  }
   const relayEnv = discoverRelayEnvFromFiberChain(startFiber);
 
   try {
@@ -687,6 +1258,37 @@ function resolveNeonIslandElicitationOrFollowUp(
     /* ignore fiber chain error */
   }
 
+  const domHeader =
+    elicitationRoot.querySelector("h3, [role='heading'], .follow-up-text")?.textContent?.trim() ?? "";
+  const btnVis = cleanButtonVisibleLabel(btn);
+  const respId = resolveEnclosingDomResponseId(elicitationRoot);
+  const fallbackHit =
+    lookupCapturedQuickReply({
+      kind: "elicitation",
+      label: btnVis,
+      groupMessage: domHeader,
+      responseId: respId,
+      doc: btn.ownerDocument,
+    }) ??
+    (domHeader
+      ? lookupCapturedQuickReply({
+          kind: "followUp",
+          label: domHeader,
+          responseId: respId,
+          doc: btn.ownerDocument,
+        })
+      : null);
+  if (fallbackHit && !isBlockedQueryIntent(fallbackHit.queryIntent)) {
+    return {
+      kind: fallbackHit.kind === "elicitation" ? "elicitation" : "followUp",
+      button: btn,
+      container: elicitationRoot,
+      query: fallbackHit.query,
+      label: btnVis || fallbackHit.label || "Yes",
+      ...(fallbackHit.queryIntent ? { queryIntent: fallbackHit.queryIntent } : {}),
+    };
+  }
+
   return null;
 }
 
@@ -824,6 +1426,32 @@ function resolveLegacyFollowUp(
       }
     }
   }
+
+  // Production Angular 18/19 Ivy sets `el.__ngContext__` to a numeric `TRACKED_LVIEWS` ID and disables `window.ng`.
+  // Resolve the underlying `<FollowUp label="..." query="..." />` prompt from RPC/SSR captures matched against
+  // `<follow-up>`'s `.follow-up-text` headline and enclosing `r_<hex>` response ID.
+  const followUpHeadline =
+    hostEl
+      .querySelector(".follow-up-text, [class*='follow-up-text'], h3, [role='heading']")
+      ?.textContent?.trim() ?? "";
+  const respId = resolveEnclosingDomResponseId(hostEl);
+  const captured = lookupCapturedQuickReply({
+    kind: "followUp",
+    label: followUpHeadline || undefined,
+    responseId: respId,
+    doc: btn.ownerDocument,
+  });
+  if (captured && captured.query && !isBlockedQueryIntent(captured.queryIntent)) {
+    return {
+      kind: "legacyFollowUp",
+      button: btn,
+      container: followUpRoot,
+      query: captured.query,
+      label: cleanButtonVisibleLabel(btn) || captured.label || "Yes",
+      ...(captured.queryIntent ? { queryIntent: captured.queryIntent } : {}),
+    };
+  }
+
   return null;
 }
 
@@ -874,9 +1502,34 @@ function resolveLegacySuggestedReplyChip(
     }
   }
 
+  const visible = cleanButtonVisibleLabel(chipEl);
+  const respId = resolveEnclosingDomResponseId(suggestedRoot);
+  const groupHeader =
+    suggestedRoot
+      .querySelector(".elicitations-text, .suggested-replies-header, h3, [role='heading']")
+      ?.textContent?.trim() ?? "";
+  const capturedChip = visible
+    ? lookupCapturedQuickReply({
+        kind: "elicitation",
+        label: visible,
+        groupMessage: groupHeader || undefined,
+        responseId: respId,
+        doc: btn.ownerDocument,
+      })
+    : null;
+  if (capturedChip && capturedChip.query && !isBlockedQueryIntent(capturedChip.queryIntent)) {
+    return {
+      kind: "legacyReplyChip",
+      button: btn,
+      container: suggestedRoot,
+      query: capturedChip.query,
+      label: visible || capturedChip.label,
+      ...(capturedChip.queryIntent ? { queryIntent: capturedChip.queryIntent } : {}),
+    };
+  }
+
   // Note: If a `<reply-chip>` renders a short confirmation label like "Yes" whose full `query`
   // lives in Angular state that wasn't accessible, do NOT replace the underlying prompt with bare "Yes".
-  const visible = cleanButtonVisibleLabel(chipEl);
   if (!visible || /^(?:yes|yes,?\s*please|ok|okay|sure|好的|是|确认|確定)$/i.test(visible)) {
     return null;
   }
@@ -893,7 +1546,7 @@ export function isQuickReplyInteractiveTarget(target: EventTarget | null): HTMLE
   const el = eventElement(target);
   if (!el) return null;
   const btn = el.closest<HTMLElement>(
-    "button, [role='button'], reply-chip, [data-type='reply-chip']",
+    "button, [role='button'], reply-chip, [data-type='reply-chip'], elicitation-chip",
   );
   if (!btn) return null;
   if ((btn as HTMLButtonElement).disabled || btn.getAttribute("aria-disabled") === "true") {
@@ -901,14 +1554,24 @@ export function isQuickReplyInteractiveTarget(target: EventTarget | null): HTMLE
   }
   if (btn.closest(EXCLUDED_ANCESTOR_SEL)) return null;
   if (
-    btn.closest('[data-testid="elicitation"]') ||
+    btn.closest('[data-testid="elicitation"], [data-test-id="elicitation"]') ||
     (btn.closest("follow-up, .follow-up-container") &&
       (btn.matches(
         "button.follow-up-button, [data-test-id='follow-up-button'], [data-testid='follow-up-button']",
       ) ||
         Boolean(btn.closest(".follow-up-button-container")))) ||
     (btn.closest('suggested-replies, [data-type="suggested-replies"]') &&
-      Boolean(btn.closest('reply-chip, [data-type="reply-chip"]')))
+      Boolean(
+        btn.closest(
+          'reply-chip, [data-type="reply-chip"], elicitation-chip, .elicitation-chip',
+        ),
+      )) ||
+    (btn.closest("elicitations, elicitations-group, .elicitations-container") &&
+      Boolean(
+        btn.closest(
+          'reply-chip, [data-type="reply-chip"], elicitation-chip, .elicitation-chip, .elicitation-button, button.elicitation',
+        ),
+      ))
   ) {
     return btn;
   }
@@ -919,7 +1582,9 @@ export function resolveQuickReplyClick(target: EventTarget | null): QuickReplyMa
   const btn = isQuickReplyInteractiveTarget(target);
   if (!btn) return null;
 
-  const elicitationRoot = btn.closest<HTMLElement>('[data-testid="elicitation"]');
+  const elicitationRoot = btn.closest<HTMLElement>(
+    '[data-testid="elicitation"], [data-test-id="elicitation"]',
+  );
   if (elicitationRoot) {
     return resolveNeonIslandElicitationOrFollowUp(btn, elicitationRoot);
   }
@@ -930,7 +1595,7 @@ export function resolveQuickReplyClick(target: EventTarget | null): QuickReplyMa
   }
 
   const legacySuggestedRoot = btn.closest<HTMLElement>(
-    'suggested-replies, [data-type="suggested-replies"]',
+    'suggested-replies, [data-type="suggested-replies"], elicitations, elicitations-group, .elicitations-container',
   );
   if (legacySuggestedRoot) {
     return resolveLegacySuggestedReplyChip(btn, legacySuggestedRoot);

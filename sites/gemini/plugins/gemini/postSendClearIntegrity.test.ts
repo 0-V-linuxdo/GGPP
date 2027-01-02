@@ -1218,4 +1218,293 @@ describe("v0.2.205 post-send composer clear integrity & cross-plugin draft prote
     clearComposerStagedAttachments(fakeScope, null, { preferRemoveButtons: true });
     expect(clickedIds).toEqual(["icon-close", "remove-attach", "zh-remove-attach"]);
   });
+
+  test("v0.2.339: clearComposerStagedAttachments clicks Angular <gem-icon-button><button> with missing type attribute (HTML5 default type==='submit'), skips sibling Edit button & explicit type='submit', handles poisoned filenames/locales, and purges delayed async teardown + cancelScheduledSave", async () => {
+    const {
+      clearComposerStagedAttachments,
+      purgePersistedGeminiChatDraft,
+    } = await import("./index");
+
+    const clickedButtons: string[] = [];
+    const scheduledTimers: Array<{ fn: () => void; delay: number }> = [];
+
+    // Helper that faithfully reproduces WHATWG HTML5 §4.10.6:
+    // A <button> with NO `type` attribute has `getAttribute("type") === null` AND `btn.type === "submit"`!
+    const mkRealSpecButton = (opts: {
+      id: string;
+      explicitTypeAttr?: string | null;
+      ariaLabel?: string | null;
+      jslog?: string | null;
+      ve?: string | null;
+      gemBtnClass?: string;
+      gemBtnFontIconName?: string;
+      matIconName?: string;
+      luminousSpanText?: string;
+      inPreview?: boolean;
+      onClick?: () => void;
+    }) => {
+      const attrs = new Map<string, string>();
+      if (opts.explicitTypeAttr != null) attrs.set("type", opts.explicitTypeAttr);
+      if (opts.ariaLabel != null) attrs.set("aria-label", opts.ariaLabel);
+      if (opts.jslog != null) attrs.set("jslog", opts.jslog);
+      if (opts.ve != null) attrs.set("data-ve", opts.ve);
+
+      const hostGemBtn: any = opts.gemBtnClass || opts.gemBtnFontIconName
+        ? {
+            tagName: "GEM-ICON-BUTTON",
+            classList: {
+              contains: (cls: string) => (opts.gemBtnClass ?? "").split(/\s+/).includes(cls),
+            },
+            getAttribute: (k: string) => {
+              if (k === "fonticonname") return opts.gemBtnFontIconName ?? null;
+              if (k === "arialabel") return opts.ariaLabel ?? null;
+              return null;
+            },
+          }
+        : null;
+
+      const matIcons = opts.matIconName
+        ? [
+            {
+              tagName: "MAT-ICON",
+              children: [],
+              textContent: "",
+              getAttribute: (k: string) =>
+                k === "fonticon" || k === "data-mat-icon-name" ? opts.matIconName! : null,
+            },
+          ]
+        : [];
+
+      const lumSpans = opts.luminousSpanText
+        ? [
+            {
+              tagName: "SPAN",
+              children: [],
+              textContent: opts.luminousSpanText,
+              getAttribute: (k: string) => (k === "aria-hidden" ? "true" : null),
+            },
+          ]
+        : [];
+
+      const btn: any = {
+        tagName: "BUTTON",
+        // HTML5 missing-value default: `.type` is `"submit"` whenever `type` attribute is omitted!
+        get type() {
+          const attr = attrs.get("type")?.toLowerCase();
+          return attr === "button" || attr === "reset" || attr === "submit" ? attr : "submit";
+        },
+        disabled: false,
+        title: "",
+        textContent: opts.luminousSpanText ?? "",
+        classList: { contains: () => false },
+        hasAttribute: (k: string) => attrs.has(k),
+        getAttribute: (k: string) => (attrs.has(k) ? attrs.get(k)! : null),
+        closest: (sel: string) => {
+          if (sel === "gem-icon-button") return hostGemBtn;
+          if (
+            opts.inPreview !== false &&
+            (sel.includes("uploader-file-preview") || sel.includes("[data-test-id='attachment-tile']"))
+          ) {
+            return {};
+          }
+          return null;
+        },
+        querySelectorAll: (sel: string) => {
+          if (sel.includes("mat-icon")) return matIcons;
+          if (sel.includes("span[aria-hidden='true']")) return lumSpans;
+          return [];
+        },
+        click: () => {
+          clickedButtons.push(opts.id);
+          opts.onClick?.();
+        },
+      };
+      return btn;
+    };
+
+    // 1. Live Angular <uploader-file-preview> with sibling Edit button + Remove button (BOTH missing `type` attr -> `.type === "submit"`!)
+    let angularPreviewMounted = true;
+    const ngEditBtn = mkRealSpecButton({
+      id: "ng-edit",
+      explicitTypeAttr: null,
+      ariaLabel: "Edit image",
+      jslog: "335684;track:generic_click,impression",
+      gemBtnClass: "gem-attachment-edit-button",
+      gemBtnFontIconName: "edit",
+      matIconName: "edit",
+    });
+    const ngRemoveBtn = mkRealSpecButton({
+      id: "ng-remove",
+      explicitTypeAttr: null, // <-- NO `type` attribute in live Angular DOM!
+      ariaLabel: "Remove attachment",
+      jslog: "305702;track:generic_click,impression",
+      gemBtnClass: "gem-attachment-close-button",
+      gemBtnFontIconName: "close",
+      matIconName: "close",
+      onClick: () => {
+        // Simulate Angular's asynchronous teardown (still mounted synchronously on click!)
+      },
+    });
+    expect(ngRemoveBtn.type).toBe("submit");
+    expect(ngRemoveBtn.getAttribute("type")).toBeNull();
+
+    // Explicit `type="submit"` send button MUST never be clicked
+    const explicitSubmitBtn = mkRealSpecButton({
+      id: "explicit-submit",
+      explicitTypeAttr: "submit",
+      ariaLabel: "Remove attachment",
+      matIconName: "close",
+    });
+
+    // 2. Neon Island poisoned filenames & multi-locale remove buttons
+    const islandEditBtn = mkRealSpecButton({
+      id: "island-edit",
+      explicitTypeAttr: "button",
+      ariaLabel: "Edit image",
+      ve: "335684",
+      luminousSpanText: "edit",
+    });
+    const islandPoisonedStructuralBtn = mkRealSpecButton({
+      id: "island-poisoned-structural",
+      explicitTypeAttr: "button",
+      ariaLabel: "Remove edit_crop_send_stop_mic.png",
+      ve: "188891",
+      luminousSpanText: "close",
+    });
+    const islandPoisonedLabelOnlyBtn = mkRealSpecButton({
+      id: "island-poisoned-label-only",
+      explicitTypeAttr: "button",
+      ariaLabel: "Remove edit_crop_send_stop_mic.png",
+    });
+    const jaLabelOnlyBtn = mkRealSpecButton({
+      id: "ja-remove",
+      explicitTypeAttr: "button",
+      ariaLabel: "edit_stop_send.pngを削除",
+    });
+    const koLabelOnlyBtn = mkRealSpecButton({
+      id: "ko-remove",
+      explicitTypeAttr: "button",
+      ariaLabel: "crop_mic.png 삭제",
+    });
+    const deLabelOnlyBtn = mkRealSpecButton({
+      id: "de-remove",
+      explicitTypeAttr: "button",
+      ariaLabel: "stop_send.pdf entfernen",
+    });
+
+    const ls = new Map<string, string>([
+      [
+        "gemini_chat_drafts_1",
+        JSON.stringify({
+          c_1122334455667788: {
+            textQuery: "",
+            selectedFiles: [{ id: "file-1", status: "uploaded" }],
+            updatedAt: 10,
+          },
+        }),
+      ],
+    ]);
+    const fakeLs: any = {
+      get length() {
+        return ls.size;
+      },
+      key: (i: number) => [...ls.keys()][i] ?? null,
+      getItem: (k: string) => ls.get(k) ?? null,
+      setItem: (k: string, v: string) => ls.set(k, v),
+    };
+    let cancelledSaveCount = 0;
+    const draftsCache = new Map<string, any>([
+      ["c_1122334455667788", { textQuery: "", selectedFiles: [{ id: "file-1" }], updatedAt: 10 }],
+    ]);
+    const deletedKeys = new Set<string>();
+    const rr = {
+      draftsCache,
+      deletedKeys,
+      cancelScheduledSave: () => {
+        cancelledSaveCount++;
+      },
+      getDraft: (k: string) => draftsCache.get(k),
+      clearDraft: (k: string) => {
+        draftsCache.delete(k);
+        deletedKeys.add(k);
+      },
+      flushToStorage: () => {},
+    };
+    // Attachment-only `de.current` without `textQuery` or `toolMentions`
+    const attOnlyDeRef = {
+      current: { key: "c_1122334455667788", selectedFiles: [{ id: "file-1" }] } as any,
+    };
+    const fakeWin: any = {
+      localStorage: fakeLs,
+      location: { pathname: "/app/1122334455667788" },
+      setTimeout: (fn: () => void, delay: number) => {
+        scheduledTimers.push({ fn, delay });
+        return scheduledTimers.length;
+      },
+    };
+    const ed: any = {
+      ownerDocument: { defaultView: fakeWin },
+      closest: () => null,
+      __reactFiber$1: {
+        memoizedState: { memoizedState: attOnlyDeRef, next: null },
+        updateQueue: { memoCache: { data: [["c_1122334455667788", new Set(), new Map(), rr]] } },
+        return: null,
+      },
+    };
+
+    const allButtons = [
+      ngEditBtn,
+      ngRemoveBtn,
+      explicitSubmitBtn,
+      islandEditBtn,
+      islandPoisonedStructuralBtn,
+      islandPoisonedLabelOnlyBtn,
+      jaLabelOnlyBtn,
+      koLabelOnlyBtn,
+      deLabelOnlyBtn,
+    ];
+
+    const scope: any = {
+      closest: () => null,
+      querySelector: (sel: string) => {
+        if (angularPreviewMounted && sel.includes("uploader-file-preview")) return {};
+        return null;
+      },
+      querySelectorAll: (sel: string) => {
+        if (sel.includes("uploader-file-preview button")) return allButtons;
+        if (angularPreviewMounted && sel.includes("uploader-file-preview")) {
+          return [{ closest: () => null }];
+        }
+        return [];
+      },
+    };
+
+    // Synchronously right after click, Angular's preview is still mounted (`syncCleared === false`),
+    // AND delayed draft purge timers are scheduled!
+    const syncCleared = clearComposerStagedAttachments(scope, ed, { preferRemoveButtons: true });
+    expect(syncCleared).toBe(false);
+    expect(clickedButtons).toEqual([
+      "ng-remove",
+      "island-poisoned-structural",
+      "island-poisoned-label-only",
+      "ja-remove",
+      "ko-remove",
+      "de-remove",
+    ]);
+    expect(scheduledTimers.length).toBe(3);
+
+    // Once Angular finishes tearing down `<uploader-file-preview>`, the scheduled timer purges draftsCache,
+    // cancels Rr's debounced saveTimerId, clears attachment-only `de.current`, and wipes localStorage!
+    angularPreviewMounted = false;
+    for (const t of scheduledTimers) t.fn();
+    expect(cancelledSaveCount).toBeGreaterThan(0);
+    expect(draftsCache.has("c_1122334455667788")).toBe(false);
+    expect(attOnlyDeRef.current).toBeNull();
+    expect(JSON.parse(ls.get("gemini_chat_drafts_1")!).c_1122334455667788).toBeUndefined();
+
+    // Direct call check for attachment-only ref clearing
+    attOnlyDeRef.current = { key: "c_1122334455667788", attachments: [{ id: "file-2" }] };
+    purgePersistedGeminiChatDraft(ed, "1122334455667788", { clearAttachments: true });
+    expect(attOnlyDeRef.current).toBeNull();
+  });
 });

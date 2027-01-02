@@ -6,10 +6,9 @@
  */
 import { bindApi, getKernelFacade } from "./runtime";
 import { hadExistingGgProfile, migrateGgSettings, migrateComposerPluginsToBetterComposer, migrateNeonTaskHighToTaskThinking, migrateSidebarMoreToBetterSidebar, preserveLegacyDeclutterDefaults, restoreLegacyGreetingDefaults, retireRedundantPlugins } from "./migrate";
-import { installNetHook } from "./netHook";
+import { ensureEarlyNetBridgeInstalled } from "./netBridge";
 import { installUsageObserver } from "./usageObserver";
 import { installViolentmonkeyMcpBridge } from "./vmMcpBridge";
-import { recordModelCapture } from "./plugins/responseModel/parseModelInfo";
 
 export default (U: any) => {
   bindApi(U);
@@ -66,40 +65,10 @@ export default (U: any) => {
       migrateSidebarMoreToBetterSidebar();
       migrateComposerPluginsToBetterComposer();
       migrateNeonTaskHighToTaskThinking();
-      installNetHook();
+      ensureEarlyNetBridgeInstalled();
       // Voyager-style MAIN-world batchexecute capture/replay (userscript sandbox ≠ page fetch/WIZ).
       installUsageObserver();
       const kernel = getKernelFacade();
-
-      window.addEventListener("ggpp:net", (e) => {
-        try {
-          const d = JSON.parse(String((e as CustomEvent).detail));
-          if (d.phase === "start" || d.phase === "end") {
-            kernel?.emit(`net:stream-${d.phase}`, {
-              conversationId: d.conversationId ?? null,
-              requestId: String(d.requestId),
-              error: !!d.error,
-            });
-          } else if (d.phase === "chunk") {
-            kernel?.emit("net:chunk", {
-              ids: Array.isArray(d.ids) ? d.ids.map(String) : [],
-              bytes: Number(d.bytes) || 0,
-              url: String(d.url ?? ""),
-            });
-          } else if (d.phase === "log") {
-            kernel?.emit("net:log", Array.isArray(d.entries) ? d.entries.map(String) : []);
-          } else if (d.phase === "models") {
-            const capture = {
-              replies: Array.isArray(d.replies) ? d.replies : [],
-              catalog: Array.isArray(d.catalog) ? d.catalog : [],
-            };
-            recordModelCapture(capture);
-            kernel?.emit("net:models", capture);
-          }
-        } catch {
-          /* ignore */
-        }
-      });
 
       window.addEventListener(
         "keydown",

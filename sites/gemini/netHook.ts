@@ -1,4 +1,8 @@
 /* global unsafeWindow, exportFunction */
+import {
+  parseQuickRepliesFromRpcText,
+  recordQuickReplyCaptures,
+} from "./plugins/gemini/quickReplyPrompt";
 import { parseModelsFromResponse } from "./plugins/responseModel/parseModelInfo";
 declare const unsafeWindow: Window | undefined;
 declare const exportFunction: undefined | ((fn: any, targetScope: any, options?: any) => any);
@@ -188,6 +192,17 @@ export function installNetHook() {
     return requestId;
   };
   const onReplyEnd = (requestId: string, error = false) => emit({ phase: "end", requestId, error });
+  const inspectQuickReplies = (url: string, text: string) => {
+    if (!text || !MODEL_RPC.test(url)) return;
+    if (!/FollowUp|Elicitation|followUpPrompt/i.test(text)) return;
+    try {
+      const entries = parseQuickRepliesFromRpcText(text);
+      if (entries.length) {
+        recordQuickReplyCaptures(entries);
+        emit({ phase: "quickReplies", entries });
+      }
+    } catch {}
+  };
   const inspectModels = (url: string, text: string) => {
     if (!text || !MODEL_RPC.test(url)) return;
     try {
@@ -196,6 +211,7 @@ export function installNetHook() {
         emit({ phase: "models", replies: cap.replies, catalog: cap.catalog });
       }
     } catch {}
+    inspectQuickReplies(url, text);
   };
 
   const wrapFetch = () => {
@@ -253,6 +269,8 @@ export function installNetHook() {
                           captured += text;
                           if (reply && text.includes("modelAttributionName")) {
                             inspectModels(url, text);
+                          } else if (/FollowUp|Elicitation|followUpPrompt/i.test(text)) {
+                            inspectQuickReplies(url, captured);
                           }
                         }
                         const ids = idsIn(text);

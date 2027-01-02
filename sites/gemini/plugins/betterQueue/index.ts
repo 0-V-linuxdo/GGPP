@@ -31,9 +31,15 @@ import {
   type ResponseEvent,
   type Route,
 } from "../gemini";
-import { hasLiveSteerOrPendingContinuation, normalizeConversationId } from "../gemini/generationState";
+import {
+  hasLiveSteerOrPendingContinuation,
+  normalizeConversationId,
+  readIslandChatSessionActivity,
+  readRelayConversationState,
+} from "../gemini/generationState";
 import { resolveQuickReplyClick } from "../gemini/quickReplyPrompt";
 import { readSidebarConversations } from "../gemini/sidebarSync";
+import { readCrossTabConvStatusSnapshot } from "../chatListStatus/crossTabStatusBus";
 import type { UiApi } from "../ui";
 import {
   adopt,
@@ -81,6 +87,33 @@ import {
   restoreComposerNativeQuotes,
 } from "./quoteHelper";
 import { createAutoSendScheduler } from "./autoSendHelper";
+import {
+  createAttachmentStagingTracker,
+  extractRemovedFilename,
+  getTopLevelAttachmentTiles,
+  runPostEnqueueAttachmentClear,
+} from "./attachmentStaging";
+import {
+  buildEnvelopeFromLegacyV1,
+  canonicalPersistConvKey,
+  createColdBootAutoDrainGuard,
+  fromFileStoreConvKey,
+  hydrateCompactAttachmentBackups,
+  parseQueueEnvelope,
+  pruneTombstones,
+  QUEUE_COMPACT_BLOBS_GLOBAL_KEY,
+  QUEUE_ENVELOPE_DATA_KEY,
+  QUEUE_ENVELOPE_GLOBAL_KEY,
+  QUEUE_ENVELOPE_LS_KEY,
+  readSyncLocalStorageEnvelope,
+  reconcileQueueEnvelopes,
+  sanitizeQueueAttachmentManifest,
+  serializeCompactAttachmentBackups,
+  toFileStoreConvKey,
+  writeSyncLocalStorageEnvelope,
+  type CompactAttachmentBackupMap,
+  type PersistedQueueEnvelope,
+} from "./persistence";
 import {
   clearAllPersistedQueueAttachments,
   clearInFlightQueueSend,
@@ -242,7 +275,8 @@ export default definePlugin({
   tags: ["Composer"],
   icon: I.list,
   enabledByDefault: true,
-  updated: "2026-12-27",
+  startAt: "Init",
+  updated: "2027-01-01",
   dependencies: ["gemini", "ui"],
   liveSettings: true,
   settings: {
@@ -278,7 +312,7 @@ export default definePlugin({
     persistAcrossRefresh: {
       type: "boolean",
       label: "Keep after refresh",
-      description: "Restore unsent queued messages in this browser after a reload (for 24 hours).",
+      description: "Restore unsent queued messages across page reloads and browser restarts (for 30 days).",
       default: true,
     },
     sendCountdownOnReplyEnd: {
@@ -289,7 +323,7 @@ export default definePlugin({
       default: true,
     },
   },
-  async start(ctx) {
+  start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
     const ui = ctx.use<UiApi>("ui");
     const models = () => (ctx.settings.showQueueMode ? ctx.tryUse<ModelsApi>("models") : undefined);
@@ -316,23 +350,10 @@ export default definePlugin({
       }
     };
 
-    const canonicalQueueKey = (rawKey: string): string =>
-      rawKey === "new" ? "new" : (normalizeConversationId(rawKey) ?? rawKey);
+    const canonicalQueueKey = (rawKey: string): string => canonicalPersistConvKey(rawKey);
 
-    const sanitizeAttachmentManifest = (raw: unknown): Record<string, string[]> => {
-      if (!raw || typeof raw !== "object") return {};
-      const out: Record<string, string[]> = {};
-      for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-        if (!k || k === "new" || !Array.isArray(v)) continue;
-        const ck = canonicalQueueKey(k);
-        if (!ck || ck === "new") continue;
-        const ids = v.filter((id): id is string => typeof id === "string" && id.length > 0);
-        if (ids.length) {
-          out[ck] = Array.from(new Set([...(out[ck] ?? []), ...ids]));
-        }
-      }
-      return out;
-    };
+    const sanitizeAttachmentManifest = (raw: unknown): Record<string, string[]> =>
+      sanitizeQueueAttachmentManifest(raw);
 
     const sanitizeQueues = (raw: Queues): Queues => {
       const out: Queues = {};
@@ -361,17 +382,38 @@ export default definePlugin({
       }
       return out;
     };
-    const bootHydratedAt = Date.now();
-    let queues: Queues = ctx.settings.persistAcrossRefresh ? sanitizeQueues(prune(await ctx.data.get<Queues>("queues", {}), Date.now())) : {};
-    let queueLoops: QueueLoops = ctx.settings.persistAcrossRefresh
-      ? pruneQueueLoops(await ctx.data.get<QueueLoops>("queueLoops", {}), queues)
-      : {};
-    const rawBootAttManifest = ctx.settings.persistAcrossRefresh
-      ? await ctx.data.get<Record<string, string[]> | null>("queueAttachmentIds", null)
+    const writerId = uid("bqw");
+    const coldBootGuard = createColdBootAutoDrainGuard();
+    const userReleasedColdKeys = new Set<string>();
+    const markColdKeyReleasedByUser = (rawKey: string | null | undefined) => {
+      if (!rawKey) return;
+      const ck = canonicalQueueKey(rawKey);
+      if (!ck) return;
+      userReleasedColdKeys.add(ck);
+      coldBootGuard.releaseByUserAction(ck);
+    };
+
+    // Frame-0 synchronous L2 hydration so event listeners & `ctx.provide("betterQueue")`
+    // register at `0ms` before any async IndexedDB / GM RPC resolves.
+    const syncBootEnv = ctx.settings.persistAcrossRefresh
+      ? readSyncLocalStorageEnvelope(Date.now())
       : null;
-    let persistedAttManifest: Record<string, string[]> = sanitizeAttachmentManifest(rawBootAttManifest);
-    /** Conversation keys restored from storage on cold reload; held from premature route/idle autoSend until a real turn finishes. */
-    const coldRestoredKeys = new Set<string>(Object.keys(queues));
+    let persistedRev = syncBootEnv?.rev ?? 0;
+    let persistedTombstones: Record<string, number> = syncBootEnv
+      ? pruneTombstones(syncBootEnv.tombstones, Date.now())
+      : {};
+    let queues: Queues = syncBootEnv ? sanitizeQueues(syncBootEnv.queues) : {};
+    let queueLoops: QueueLoops = syncBootEnv
+      ? pruneQueueLoops(syncBootEnv.queueLoops, queues, { keepNew: true })
+      : {};
+    let persistedAttManifest: Record<string, string[]> = syncBootEnv
+      ? sanitizeAttachmentManifest(syncBootEnv.queueAttachmentIds)
+      : {};
+    let localMutationCount = 0;
+    if (Object.keys(queues).length > 0) {
+      coldBootGuard.addRestoredKeys(Object.keys(queues));
+    }
+
     /** Chats whose queue stopped because a reply was stopped or failed. */
     const paused = new Set<string>();
     const knownSidebarIds = new Set<string>();
@@ -397,10 +439,12 @@ export default definePlugin({
     const itemFiles = new Map<string, File[]>();
     /** Preview object URLs for queued image attachments, keyed by Item.id. */
     const itemThumbUrls = new Map<string, string>();
-    /** Pending local files staged in Gemini's composer (captured via paste, drop, or file input). */
-    let stagedFiles: File[] = [];
+    /** Preview DOM nodes already claimed by an in-flight attachment enqueue teardown. */
+    let claimedPreviewNodes = new WeakSet<Element>();
     let internalAttach = false;
+    let clearingAttachmentClicks = 0;
     let enqueueingAttachment = false;
+    let pendingAttachmentEnqueueClear: Promise<void> | null = null;
     let selfSaveDepth = 0;
 
     const ensureItemThumbUrl = (id: string, files: readonly File[]): string | undefined => {
@@ -433,38 +477,6 @@ export default definePlugin({
     };
     ctx.cleanup(revokeAllThumbUrls);
 
-    let needSealBootAttManifest = false;
-    if (ctx.settings.persistAcrossRefresh) {
-      const hasBootAttManifest = rawBootAttManifest !== null && typeof rawBootAttManifest === "object";
-      const bootAllowedAttIds = hasBootAttManifest
-        ? new Set(Object.values(persistedAttManifest).flat())
-        : null;
-      const hydrated = await loadPersistedQueueAttachments(Date.now(), bootAllowedAttIds);
-      if (hydrated.length) {
-        const mergedQueues: Queues = { ...queues };
-        for (const rec of hydrated) {
-          const normK = canonicalQueueKey(rec.convKey);
-          if (!normK || normK === "new") continue;
-          itemFiles.set(rec.id, rec.files);
-          ensureItemThumbUrl(rec.id, rec.files);
-          const curList = mergedQueues[normK] ?? [];
-          if (!curList.some((x) => x.id === rec.id)) {
-            mergedQueues[normK] = [...curList, rec.item].sort((a, b) => (a.at || 0) - (b.at || 0));
-          }
-          if (!hasBootAttManifest) {
-            persistedAttManifest[normK] = Array.from(
-              new Set([...(persistedAttManifest[normK] ?? []), rec.id]),
-            );
-          }
-          coldRestoredKeys.add(normK);
-        }
-        queues = sanitizeQueues(mergedQueues);
-      }
-      if (!hasBootAttManifest) {
-        needSealBootAttManifest = true;
-      }
-    }
-
     const pruneOrphanFiles = () => {
       if (!itemFiles.size && !itemThumbUrls.size) return;
       const liveIds = new Set<string>();
@@ -486,7 +498,7 @@ export default definePlugin({
 
     const resolveKey = (k: string) => (k === "new" && adoptedNewKey ? adoptedNewKey : k);
     const keyOf = (r: Route) => normalizeConversationId(r.conversationId) ?? r.conversationId ?? (r.isHome ? "new" : null);
-    const key = () => keyOf(gemini.route());
+    const key = () => keyOf(gemini.route()) ?? (gemini.composer() ? "new" : null);
     const list = (k = key()) => {
       if (!k) return [];
       const ck = canonicalQueueKey(resolveKey(k));
@@ -504,7 +516,7 @@ export default definePlugin({
       queueLoops = rest;
     };
     const syncLocalAttachmentManifestForKey = (ck: string, items: readonly Item[]) => {
-      if (!ck || ck === "new") return;
+      if (!ck) return;
       const attIds = items
         .filter((it) => Boolean(it?.attachments?.length && itemFiles.has(it.id)))
         .map((it) => it.id);
@@ -515,18 +527,30 @@ export default definePlugin({
         persistedAttManifest = rest;
       }
     };
-    const setList = (k: string, items: Item[]) => {
+    const setList = (k: string, items: Item[], opts: { keepColdHold?: boolean } = {}) => {
       const ck = canonicalQueueKey(resolveKey(k));
       const prevItems = [...(queues[ck] ?? []), ...(queues[`c_${ck}`] ?? [])];
       const nextIds = new Set(items.map((x) => x.id));
       const removedIds = prevItems.map((x) => x.id).filter((id) => !nextIds.has(id));
+      const nowTs = Date.now();
+      for (const it of items) {
+        if (it?.id && it.id in persistedTombstones) {
+          delete persistedTombstones[it.id];
+        }
+      }
       if (removedIds.length) {
+        for (const rid of removedIds) {
+          persistedTombstones[rid] = nowTs;
+        }
         markQueueAttachmentIdsDeleted(removedIds);
         clearInFlightQueueSend(removedIds);
         void deletePersistedQueueAttachments(removedIds);
       }
-      coldRestoredKeys.delete(k);
-      coldRestoredKeys.delete(ck);
+      localMutationCount++;
+      if (!opts.keepColdHold) {
+        markColdKeyReleasedByUser(k);
+        markColdKeyReleasedByUser(ck);
+      }
       const { [`c_${ck}`]: _dropPrefixed, ...baseQueues } = queues;
       if (items.length) queues = { ...baseQueues, [ck]: items };
       else {
@@ -541,8 +565,10 @@ export default definePlugin({
       render();
     };
     const setQueueLoop = (k: string, nextLoop: LoopCount | 1 | undefined) => {
-      const ak = resolveKey(k);
+      const ak = canonicalQueueKey(resolveKey(k));
       const curItems = list(ak);
+      localMutationCount++;
+      markColdKeyReleasedByUser(ak);
       if (nextLoop === undefined || nextLoop === 1 || !curItems.length) {
         clearQueueLoopKey(ak);
       } else {
@@ -552,7 +578,7 @@ export default definePlugin({
           [ak]: { remaining: nextLoop, pendingIds: curItems.map((x) => x.id) },
         };
       }
-      save();
+      persistQueuesNow();
       render();
       if (
         nextLoop !== undefined &&
@@ -567,10 +593,85 @@ export default definePlugin({
         autoSend.schedule(ak, 120);
       }
     };
+
+    const buildCurrentPersistenceSnapshot = (now = Date.now(), bumpRev = true): {
+      envelope: PersistedQueueEnvelope;
+      legacyV1Queues: Queues;
+      prunedAll: Queues;
+      liveAttItems: Map<string, Item>;
+      liveCompactEntries: Array<{ id: string; convKey: string; files: readonly File[]; at: number }>;
+    } => {
+      persistedTombstones = pruneTombstones(persistedTombstones, now);
+      const prunedAll = prune(queues, now, { keepNew: true });
+      const nextManifest: Record<string, string[]> = {};
+      for (const [mk, mids] of Object.entries(persistedAttManifest)) {
+        const ck = canonicalQueueKey(mk);
+        if (!ck) continue;
+        const kept = mids.filter((id) => !(id in persistedTombstones));
+        if (kept.length) nextManifest[ck] = kept;
+      }
+      const liveAttItems = new Map<string, Item>();
+      const liveCompactEntries: Array<{ id: string; convKey: string; files: readonly File[]; at: number }> = [];
+      for (const [rawCk, items] of Object.entries(prunedAll)) {
+        if (!Array.isArray(items)) continue;
+        const ck = canonicalQueueKey(rawCk);
+        if (!ck) continue;
+        const localAttIds: string[] = [];
+        for (const it of items) {
+          const files = itemFiles.get(it.id);
+          if (it?.attachments?.length && files?.length) {
+            liveAttItems.set(it.id, it);
+            localAttIds.push(it.id);
+            liveCompactEntries.push({ id: it.id, convKey: ck, files, at: it.at || now });
+          } else if (it?.attachments?.length && (nextManifest[ck]?.includes(it.id) ?? false)) {
+            localAttIds.push(it.id);
+          }
+        }
+        if (localAttIds.length) {
+          nextManifest[ck] = Array.from(new Set(localAttIds));
+        } else if (ck in queues || `c_${ck}` in queues) {
+          delete nextManifest[ck];
+        }
+      }
+      persistedAttManifest = nextManifest;
+      const backedAttSet = new Set<string>([
+        ...itemFiles.keys(),
+        ...Object.values(nextManifest).flat(),
+      ]);
+      const persistedQueues = stripUnpersistable(prunedAll, backedAttSet);
+      const legacyV1Queues = stripUnpersistable(prune(queues, now));
+      const persistedLoops = pruneQueueLoops(queueLoops, persistedQueues, { keepNew: true });
+      if (bumpRev) persistedRev += 1;
+      return {
+        envelope: {
+          schemaVersion: 2,
+          rev: persistedRev,
+          updatedAt: now,
+          writerId,
+          queues: persistedQueues,
+          queueLoops: persistedLoops,
+          queueAttachmentIds: nextManifest,
+          tombstones: persistedTombstones,
+        },
+        legacyV1Queues,
+        prunedAll,
+        liveAttItems,
+        liveCompactEntries,
+      };
+    };
+
     let persistSeq = 0;
     let persistChain: Promise<void> = Promise.resolve();
     const persistQueuesNow = () => {
       save.cancel();
+      // Synchronous L2 (`localStorage`) write BEFORE async microtasks so abrupt browser exits
+      // (`Cmd+Q`, window close, tab discard) never lose the latest queue state.
+      if (!ctx.settings.persistAcrossRefresh) {
+        writeSyncLocalStorageEnvelope(null);
+      } else {
+        const syncSnap = buildCurrentPersistenceSnapshot(Date.now(), true);
+        writeSyncLocalStorageEnvelope(syncSnap.envelope);
+      }
       const mySeq = ++persistSeq;
       persistChain = persistChain
         .catch(() => {})
@@ -580,6 +681,11 @@ export default definePlugin({
           try {
             if (!ctx.settings.persistAcrossRefresh) {
               persistedAttManifest = {};
+              persistedTombstones = {};
+              writeSyncLocalStorageEnvelope(null);
+              await ctx.data.global?.set(QUEUE_ENVELOPE_GLOBAL_KEY, null);
+              await ctx.data.global?.set(QUEUE_COMPACT_BLOBS_GLOBAL_KEY, {});
+              await ctx.data.set(QUEUE_ENVELOPE_DATA_KEY, null);
               await ctx.data.set("queueAttachmentIds", {});
               await ctx.data.set("queues", {});
               await ctx.data.set("queueLoops", {});
@@ -587,33 +693,32 @@ export default definePlugin({
               return;
             }
             const now = Date.now();
-            const prunedAll = prune(queues, now);
-            const persistedQueues = stripUnpersistable(prunedAll);
-            const persistedLoops = pruneQueueLoops(queueLoops, prunedAll);
-            const nextManifest: Record<string, string[]> = { ...persistedAttManifest };
-            const liveAttItems = new Map<string, Item>();
-            for (const [rawCk, items] of Object.entries(prunedAll)) {
-              if (rawCk === "new" || !Array.isArray(items)) continue;
-              const ck = canonicalQueueKey(rawCk);
-              const localAttIds: string[] = [];
-              for (const it of items) {
-                if (it?.attachments?.length && itemFiles.has(it.id)) {
-                  liveAttItems.set(it.id, it);
-                  localAttIds.push(it.id);
-                }
-              }
-              if (localAttIds.length) {
-                nextManifest[ck] = localAttIds;
-              } else if (ck in queues || `c_${ck}` in queues) {
-                delete nextManifest[ck];
-              }
+            const { envelope, legacyV1Queues, prunedAll, liveAttItems, liveCompactEntries } =
+              buildCurrentPersistenceSnapshot(now, false);
+            writeSyncLocalStorageEnvelope(envelope);
+            await Promise.all([
+              ctx.data.global?.set(QUEUE_ENVELOPE_GLOBAL_KEY, envelope) ?? Promise.resolve(),
+              ctx.data.set(QUEUE_ENVELOPE_DATA_KEY, envelope),
+              ctx.data.set("queueAttachmentIds", envelope.queueAttachmentIds),
+              ctx.data.set("queues", legacyV1Queues),
+              ctx.data.set("queueLoops", envelope.queueLoops),
+            ]);
+            if (ctx.data.global) {
+              const existingCompact = await ctx.data.global.get<CompactAttachmentBackupMap>(
+                QUEUE_COMPACT_BLOBS_GLOBAL_KEY,
+                {},
+              );
+              const nextCompact = await serializeCompactAttachmentBackups(
+                liveCompactEntries,
+                existingCompact && typeof existingCompact === "object" ? existingCompact : {},
+                envelope.tombstones,
+                undefined,
+                now,
+              );
+              await ctx.data.global.set(QUEUE_COMPACT_BLOBS_GLOBAL_KEY, nextCompact);
             }
-            persistedAttManifest = nextManifest;
-            await ctx.data.set("queueAttachmentIds", nextManifest);
-            await ctx.data.set("queues", persistedQueues);
-            await ctx.data.set("queueLoops", persistedLoops);
             // Only purge IDB rows for conversations NOT tracked in another tab's manifest
-            for (const [ck, ids] of Object.entries(nextManifest)) {
+            for (const [ck, ids] of Object.entries(envelope.queueAttachmentIds)) {
               for (const id of ids) {
                 if (!liveAttItems.has(id)) {
                   const inMem = (prunedAll[ck] ?? []).find((x) => x.id === id);
@@ -621,11 +726,11 @@ export default definePlugin({
                 }
               }
             }
-            if (Object.keys(nextManifest).length === 0) {
+            if (Object.keys(envelope.queueAttachmentIds).length === 0) {
               await syncPersistedQueueAttachmentIds(liveAttItems);
             } else if (liveAttItems.size > 0) {
               // Keep remote-tab manifest IDs intact if they are not hydrated in this tab's memory
-              const remoteProtectedIds = new Set(Object.values(nextManifest).flat());
+              const remoteProtectedIds = new Set(Object.values(envelope.queueAttachmentIds).flat());
               if (remoteProtectedIds.size === liveAttItems.size) {
                 await syncPersistedQueueAttachmentIds(liveAttItems);
               }
@@ -641,20 +746,63 @@ export default definePlugin({
     const flushPendingSaveOnUnload = () => {
       if (save.pending()) {
         persistQueuesNow();
+      } else if (ctx.settings.persistAcrossRefresh) {
+        const snap = buildCurrentPersistenceSnapshot(Date.now(), false);
+        writeSyncLocalStorageEnvelope(snap.envelope);
       }
     };
     window.addEventListener("pagehide", flushPendingSaveOnUnload, { signal: ctx.signal });
     window.addEventListener("beforeunload", flushPendingSaveOnUnload, { signal: ctx.signal });
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (document.visibilityState === "hidden") flushPendingSaveOnUnload();
+      },
+      { signal: ctx.signal },
+    );
     ctx.cleanup(() => {
       if (save.pending()) persistQueuesNow();
       else save.cancel();
     });
-    if (needSealBootAttManifest) {
-      persistQueuesNow();
-    }
+
+    const applyReconciledExternalEnvelope = (incomingEnv: PersistedQueueEnvelope | null) => {
+      if (!incomingEnv || incomingEnv.writerId === writerId) return;
+      const now = Date.now();
+      const localSnap = buildCurrentPersistenceSnapshot(now, false).envelope;
+      const reconciled = reconcileQueueEnvelopes([incomingEnv, localSnap], now);
+      persistedRev = Math.max(persistedRev, reconciled.rev);
+      persistedTombstones = reconciled.tombstones;
+      persistedAttManifest = sanitizeAttachmentManifest(reconciled.queueAttachmentIds);
+      queues = sanitizeQueues(reconciled.queues);
+      queueLoops = pruneQueueLoops(reconciled.queueLoops, queues, { keepNew: true });
+      pruneOrphanFiles();
+      render();
+    };
+
+    window.addEventListener(
+      "storage",
+      (ev: StorageEvent) => {
+        if (sending || selfSaveDepth > 0) return;
+        if (ev.key !== QUEUE_ENVELOPE_LS_KEY || !ev.newValue) return;
+        try {
+          applyReconciledExternalEnvelope(parseQueueEnvelope(JSON.parse(ev.newValue), Date.now()));
+        } catch {
+          /* ignore malformed storage event */
+        }
+      },
+      { signal: ctx.signal },
+    );
+
     // Queued in another tab, or restored via Backup import (never self-echoed from `save()`).
     ctx.on("data:changed", ({ key: k, value }: { key: string; value: unknown }) => {
       if (sending || selfSaveDepth > 0) return;
+      if (
+        k === `betterQueue:${QUEUE_ENVELOPE_DATA_KEY}` ||
+        k === `betterQueue:${QUEUE_ENVELOPE_GLOBAL_KEY}`
+      ) {
+        applyReconciledExternalEnvelope(parseQueueEnvelope(value, Date.now()));
+        return;
+      }
       if (k === "betterQueue:queueAttachmentIds") {
         const hasUnsavedLocal = save.pending();
         const incomingManifest = sanitizeAttachmentManifest(value);
@@ -664,12 +812,9 @@ export default definePlugin({
           let changed = false;
           const nextQueues: Queues = {};
           for (const [ck, curItems] of Object.entries(queues)) {
-            if (ck === "new" || !Array.isArray(curItems)) {
-              if (ck === "new" && curItems?.length) nextQueues.new = curItems;
-              continue;
-            }
+            if (!Array.isArray(curItems)) continue;
             const filtered = curItems.filter((it) => {
-              if (it?.attachments?.length) {
+              if (it?.attachments?.length && !(it.id in persistedTombstones)) {
                 const keep = allowed.has(it.id);
                 if (!keep) changed = true;
                 return keep;
@@ -693,7 +838,7 @@ export default definePlugin({
         // Preserve in-memory attachment-bearing items that are STILL live in `persistedAttManifest`
         // (or unsaved local items) so cross-tab text edits keep live attachments without resurrecting deleted ones.
         for (const [rawCk, curItems] of Object.entries(queues)) {
-          if (rawCk === "new" || !Array.isArray(curItems)) continue;
+          if (!Array.isArray(curItems)) continue;
           const ck = canonicalQueueKey(rawCk);
           const localAtts = curItems.filter(
             (it) => it?.attachments?.length && itemFiles.has(it.id) && allowedRemoteAtts.has(it.id),
@@ -702,21 +847,25 @@ export default definePlugin({
           if (!localProtected.length) continue;
           const base = merged[ck] ?? [];
           const existingIds = new Set(base.map((x) => x.id));
-          const combined = [...base, ...localProtected.filter((x) => !existingIds.has(x.id))].sort(
+          const combined = [...base, ...localProtected.filter((x) => !existingIds.has(x.id) && !(x.id in persistedTombstones))].sort(
             (a, b) => (a.at || 0) - (b.at || 0),
           );
           if (combined.length) merged[ck] = combined;
         }
-        if (queues.new?.length) merged.new = queues.new;
+        if (queues.new?.length && !merged.new?.length) merged.new = queues.new;
         queues = sanitizeQueues(merged);
         pruneOrphanFiles();
         render();
       } else if (k === "betterQueue:queueLoops") {
         const incoming = value && typeof value === "object" ? value : {};
-        queueLoops = {
-          ...pruneQueueLoops(incoming, queues),
-          ...(queueLoops.new && queues.new?.length ? { new: queueLoops.new } : {}),
-        };
+        queueLoops = pruneQueueLoops(
+          {
+            ...(incoming as Record<string, unknown>),
+            ...(queueLoops.new && queues.new?.length ? { new: queueLoops.new } : {}),
+          },
+          queues,
+          { keepNew: true },
+        );
         render();
       }
     });
@@ -736,17 +885,59 @@ export default definePlugin({
       }
       return null;
     };
-    const isLiveTurnBusyNow = () =>
-      currentTurnReplying() ||
-      !!visibleStopButton() ||
-      hasLiveSteerOrPendingContinuation(document, {
-        turnSel: gemini.SEL.conversationTurn,
-        userSel: gemini.SEL.userQuery,
-        modelSel: gemini.SEL.modelResponse,
-        actionsSel: gemini.SEL.responseActions,
-        errorSel: gemini.SEL.error,
-        hasPromptContent: gemini.hasUserPromptContent,
-      });
+    const visibleSteerButton = (): HTMLElement | null => {
+      const steerSel = (gemini.SEL as Record<string, string | undefined>).steer;
+      if (!steerSel) return null;
+      for (const el of gemini.qa(steerSel)) {
+        if (el.closest(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip)) continue;
+        const btn = el.matches("button") ? el : el.querySelector<HTMLElement>("button") ?? el;
+        const r = btn.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0 && isVisible(btn)) return btn;
+      }
+      return null;
+    };
+    const isPeerCrossTabGenerating = (): boolean => {
+      const curConvId = normalizeConversationId(gemini.route().conversationId);
+      if (!curConvId) return false;
+      const snap = readCrossTabConvStatusSnapshot(curConvId, Date.now());
+      if (snap?.state !== "live") return false;
+      return (
+        gemini.qa(gemini.SEL.conversationTurn).length > 0 ||
+        gemini.qa(gemini.SEL.modelResponse).length > 0 ||
+        gemini.qa(gemini.SEL.thoughts).length > 0
+      );
+    };
+    const isLiveTurnBusyNow = () => {
+      if (currentTurnReplying() || !!visibleStopButton() || !!visibleSteerButton()) return true;
+      if (
+        hasLiveSteerOrPendingContinuation(document, {
+          turnSel: gemini.SEL.conversationTurn,
+          userSel: gemini.SEL.userQuery,
+          modelSel: gemini.SEL.modelResponse,
+          actionsSel: gemini.SEL.responseActions,
+          errorSel: gemini.SEL.error,
+          hasPromptContent: gemini.hasUserPromptContent,
+        })
+      ) {
+        return true;
+      }
+      const chatSessionNow = readIslandChatSessionActivity(document, gemini.SEL.modelResponse);
+      if (
+        chatSessionNow &&
+        !chatSessionNow.isSubagentAwaitingInput &&
+        (chatSessionNow.hasActiveStream ||
+          chatSessionNow.isStreaming ||
+          chatSessionNow.hasRunningAgenticTask)
+      ) {
+        return true;
+      }
+      const tailResp = gemini.qa(gemini.SEL.modelResponse).pop() ?? null;
+      const tailHasActions = Boolean(tailResp?.querySelector?.(gemini.SEL.responseActions));
+      if (tailHasActions) return false;
+      const curConvId = normalizeConversationId(gemini.route().conversationId);
+      if (curConvId && readRelayConversationState(document, curConvId) === "running") return true;
+      return isPeerCrossTabGenerating();
+    };
     const isHoldingForFullSynthesis = () =>
       waitMode() === "full" && !isLiveTurnBusyNow() && awaitingSubagentSynthesis();
     const isReplyingNow = () =>
@@ -780,11 +971,26 @@ export default definePlugin({
     };
 
     const composerHasAttachments = (): boolean => composerHasStagedAttachments(gemini.composer());
+    const collectLivePreviewElements = (comp: Element | null | undefined): Element[] => {
+      if (!comp) return [];
+      const topTiles = getTopLevelAttachmentTiles(comp);
+      if (topTiles.length > 0) return topTiles;
+      return findIslandPreviewImages(comp);
+    };
+    const composerHasUnclaimedAttachments = (): boolean => {
+      const comp = gemini.composer();
+      if (!comp || !composerHasStagedAttachments(comp)) return false;
+      const liveNodes = collectLivePreviewElements(comp);
+      if (liveNodes.length === 0) return !pendingAttachmentEnqueueClear;
+      return liveNodes.some((node) => !claimedPreviewNodes.has(node));
+    };
 
+    const attachmentStaging = createAttachmentStagingTracker({
+      composerHasAttachments: composerHasUnclaimedAttachments,
+    });
+    const hasPendingOrMountedAttachments = (): boolean => attachmentStaging.hasPendingOrMounted();
     const stageFiles = (incoming: File[]) => {
-      if (!incoming.length) return;
-      if (!composerHasAttachments() && stagedFiles.length) stagedFiles = [];
-      stagedFiles.push(...incoming);
+      attachmentStaging.stageFiles(incoming);
     };
 
     const extractTransferFiles = (dt: DataTransfer | null | undefined): File[] => {
@@ -844,7 +1050,7 @@ export default definePlugin({
     document.addEventListener(
       "click",
       (e) => {
-        if (internalAttach || !stagedFiles.length) return;
+        if (internalAttach || clearingAttachmentClicks > 0 || !attachmentStaging.hasEntries()) return;
         const comp = gemini.composer();
         const t = eventElement(e.target);
         if (!comp || !t || !comp.contains(t)) return;
@@ -860,30 +1066,15 @@ export default definePlugin({
         );
         if (btn && (t.closest?.(ATTACHMENT_PREVIEW_SEL) || inAttachmentTileItem)) {
           const aria = (btn.getAttribute("aria-label") || "").trim();
-          const quotedMatch = /[“"「『]([^”"」』]+)[”"」』]/.exec(aria) ?? /\bremove\s+(.+)$/i.exec(aria);
-          const removedName = quotedMatch?.[1]?.trim() || "";
-          const allTileEls = Array.from(
-            comp.querySelectorAll(
-              "[data-testid='attachment-tile'], [data-test-id='attachment-tile'], uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .file-preview-container",
-            ),
-          );
-          const clickedTile = tileContainer?.querySelector?.("[data-testid='attachment-tile'], [data-test-id='attachment-tile']") ?? tileContainer;
+          const removedName = extractRemovedFilename(aria);
+          const allTileEls = getTopLevelAttachmentTiles(comp);
+          const clickedTile =
+            allTileEls.find((tile) => tile.contains(btn)) ??
+            tileContainer?.querySelector?.("[data-testid='attachment-tile'], [data-test-id='attachment-tile']") ??
+            tileContainer;
           const clickedIdx = clickedTile ? allTileEls.indexOf(clickedTile as Element) : -1;
           setTimeout(() => {
-            if (!composerHasAttachments()) {
-              stagedFiles = [];
-              return;
-            }
-            if (removedName) {
-              const nameIdx = stagedFiles.findIndex((f) => f.name === removedName);
-              if (nameIdx >= 0) {
-                stagedFiles.splice(nameIdx, 1);
-                return;
-              }
-            }
-            if (clickedIdx >= 0 && clickedIdx < stagedFiles.length) {
-              stagedFiles.splice(clickedIdx, 1);
-            }
+            attachmentStaging.removeManualFile({ removedName, clickedIdx });
           }, 150);
         }
       },
@@ -892,21 +1083,23 @@ export default definePlugin({
 
     ctx.on("gemini:response-start", () => {
       setTimeout(() => {
-        if (!composerHasAttachments()) stagedFiles = [];
+        attachmentStaging.clearIfUnmounted();
       }, 200);
     });
 
     async function captureComposerFiles(snapshotStaged?: readonly File[]): Promise<File[]> {
-      if (!composerHasAttachments()) {
-        stagedFiles = [];
-        return [];
-      }
       if (snapshotStaged?.length) return [...snapshotStaged];
-      if (stagedFiles.length) return [...stagedFiles];
+      const freshStaged = attachmentStaging.getFreshFiles();
+      if (freshStaged.length) return freshStaged;
       // If an upload is in-flight before its blob preview mounted, wait briefly for the preview tile.
       if (composerHasPendingAttachmentUpload(gemini.composer())) {
-        await until(() => stagedFiles.length > 0 || !composerHasPendingAttachmentUpload(gemini.composer()), 1500);
-        if (stagedFiles.length) return [...stagedFiles];
+        await until(() => attachmentStaging.hasEntries() || !composerHasPendingAttachmentUpload(gemini.composer()), 1500);
+        const afterWait = attachmentStaging.getFreshFiles();
+        if (afterWait.length) return afterWait;
+      }
+      if (!composerHasAttachments()) {
+        attachmentStaging.clearIfUnmounted();
+        return [];
       }
       // Fallback: reconstruct blob/data preview images already mounted in the composer.
       const comp = gemini.composer();
@@ -944,7 +1137,12 @@ export default definePlugin({
     function clearComposerAttachments(preferRemoveButtons = true) {
       const comp = gemini.composer();
       if (!comp) return;
-      clearComposerStagedAttachments(comp, gemini.editor(), { preferRemoveButtons });
+      clearingAttachmentClicks++;
+      try {
+        clearComposerStagedAttachments(comp, gemini.editor(), { preferRemoveButtons });
+      } finally {
+        clearingAttachmentClicks--;
+      }
     }
 
     async function attachFilesToComposer(files: File[]): Promise<boolean> {
@@ -1040,11 +1238,34 @@ export default definePlugin({
 
     const clearComposerAfterEnqueue = (blurAfter: boolean) => {
       const ek = key();
+      const enqueueEpoch = attachmentStaging.epoch;
       gemini.setEditorText("");
+      const schedulePostEnqueueDraftFinalize = () => {
+        const finalizeDelays = [120, 260, 420, 700, 1100];
+        const step = (idx: number) => {
+          if (sending) return;
+          if (key() !== ek) {
+            purgePersistedGeminiChatDraft(gemini.editor(), ek, { clearAttachments: true });
+            return;
+          }
+          if (attachmentStaging.epoch !== enqueueEpoch) return;
+          if (!composerHasTextOrChips() && !composerHasAttachments()) {
+            syncEmptyComposerPostSend(gemini.editor(), ek);
+            return;
+          }
+          if (idx < finalizeDelays.length) {
+            const delayMs = idx === 0 ? finalizeDelays[0]! : finalizeDelays[idx]! - finalizeDelays[idx - 1]!;
+            setTimeout(() => step(idx + 1), delayMs);
+          }
+        };
+        setTimeout(() => step(0), finalizeDelays[0]);
+      };
       if (!composerHasTextOrChips()) {
-        if (!composerHasAttachments()) syncEmptyComposerPostSend(gemini.editor(), ek);
+        if (!composerHasAttachments() && !attachmentStaging.hasEntries()) {
+          syncEmptyComposerPostSend(gemini.editor(), ek);
+        }
         if (blurAfter) gemini.blurComposer?.();
-        setTimeout(() => { if (!sending) { if (key() === ek) { if (!composerHasTextOrChips() && !composerHasAttachments()) syncEmptyComposerPostSend(gemini.editor(), ek); } else purgePersistedGeminiChatDraft(gemini.editor(), ek, { clearAttachments: true }); } }, 380);
+        schedulePostEnqueueDraftFinalize();
         return;
       }
       const task = (async () => {
@@ -1060,10 +1281,21 @@ export default definePlugin({
         if (blurAfter && !composerHasTextOrChips()) {
           gemini.blurComposer?.();
         }
+        schedulePostEnqueueDraftFinalize();
       })();
       pendingEnqueueClear = task.finally(() => {
         if (pendingEnqueueClear === task) pendingEnqueueClear = null;
       });
+    };
+
+    const resolveEffectiveComposerDraftText = (): string => {
+      const rawText = gemini.editorText().trim();
+      if (rawText) return rawText;
+      const ed = gemini.editor();
+      if (!ed) return "";
+      const chips = readEditorChipNames(ed);
+      if (!chips.length) return "";
+      return chips.map((c) => (c.startsWith("@") ? c : `@${c}`)).join(" ");
     };
 
     function enqueueComposerDraft(e: Event, opts: { openCountdown?: boolean; openLoop?: boolean } = {}) {
@@ -1073,10 +1305,10 @@ export default definePlugin({
         return;
       }
       const k = key();
-      const text = gemini.editorText().trim();
+      const text = resolveEffectiveComposerDraftText();
       const quote = readComposerNativeQuote(gemini.composer());
       const quoteMeta = quote ? readComposerNativeQuotePayloads(gemini.composer()) : [];
-      const hasAtt = composerHasAttachments();
+      const hasAtt = hasPendingOrMountedAttachments();
       if (!k || (!text && !hasAtt && !quote)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -1112,12 +1344,24 @@ export default definePlugin({
         }
         return;
       }
-      const snapshotStaged = [...stagedFiles];
+      const { files: snapshotStaged, epoch: capturedEpoch } = attachmentStaging.consumeFreshFiles();
+      const hadPendingUploadAtEnqueue = composerHasPendingAttachmentUpload(gemini.composer());
+      const blurAfterClear = !opts.openCountdown && !opts.openLoop;
+      for (const node of collectLivePreviewElements(gemini.composer())) {
+        claimedPreviewNodes.add(node);
+      }
       enqueueingAttachment = true;
-      void (async () => {
+      const clearTask = (async () => {
+        let releasedEnqueueLock = false;
+        const releaseEnqueueLock = () => {
+          if (releasedEnqueueLock) return;
+          releasedEnqueueLock = true;
+          enqueueingAttachment = false;
+        };
         try {
           const files = await captureComposerFiles(snapshotStaged);
           if (!files.length) {
+            claimedPreviewNodes = new WeakSet<Element>();
             ui.toast({ title: "Attachment couldn't be queued", body: "Only local files and pasted/dropped images can be queued.", icon: I.list });
             return;
           }
@@ -1134,18 +1378,18 @@ export default definePlugin({
           };
           itemFiles.set(id, files);
           ensureItemThumbUrl(id, files);
-          if (ctx.settings.persistAcrossRefresh && k !== "new") {
-            void savePersistedQueueAttachment(resolveKey(k), queuedItem, files);
+          if (ctx.settings.persistAcrossRefresh) {
+            void savePersistedQueueAttachment(toFileStoreConvKey(resolveKey(k)), queuedItem, files);
           }
           setList(k, [...list(k), queuedItem]);
-          clearComposerAttachments(true);
-          if (quote) clearComposerNativeQuote(gemini.composer());
-          if (snapshotStaged.length) {
-            const consumedSet = new Set(snapshotStaged);
-            stagedFiles = stagedFiles.filter((f) => !consumedSet.has(f));
-          } else {
-            stagedFiles = [];
+          const mountedAtClearStart = composerHasAttachments();
+          for (const node of collectLivePreviewElements(gemini.composer())) {
+            claimedPreviewNodes.add(node);
           }
+          if (mountedAtClearStart) {
+            clearComposerAttachments(true);
+          }
+          if (quote) clearComposerNativeQuote(gemini.composer());
           if (opts.openCountdown) {
             clearComposerAfterEnqueue(false);
             openCountdownModal(k, id);
@@ -1155,30 +1399,81 @@ export default definePlugin({
           } else {
             clearComposerAfterEnqueue(true);
           }
-          await until(() => !composerHasAttachments(), 360);
-          if (composerHasAttachments()) {
-            clearComposerAttachments(false);
+          // Release `enqueueingAttachment` right after the item is queued and initial composer clear
+          // is dispatched so immediate follow-up typed messages can queue on `Enter` without blocking,
+          // while `pendingAttachmentEnqueueClear` still guards `sendItem` until DOM teardown finishes!
+          releaseEnqueueLock();
+          if (mountedAtClearStart) {
+            await until(() => !composerHasAttachments(), 360);
           }
+          await runPostEnqueueAttachmentClear({
+            capturedKey: k,
+            capturedEpoch,
+            hadSnapshotFiles: snapshotStaged.length > 0,
+            hadPendingUploadAtEnqueue,
+            alreadyRanInitialWave: mountedAtClearStart,
+            getCurrentKey: key,
+            getCurrentEpoch: () => attachmentStaging.epoch,
+            composerHasAttachments,
+            composerHasPendingUpload: () => composerHasPendingAttachmentUpload(gemini.composer()),
+            composerHasTextOrChips,
+            clearComposerAttachments,
+            until,
+            sleep,
+            onVerifiedEmptySameKey: () => {
+              syncEmptyComposerPostSend(gemini.editor(), k);
+              if (blurAfterClear) gemini.blurComposer?.();
+            },
+            onSwitchedKeyPurge: () => {
+              purgePersistedGeminiChatDraft(gemini.editor(), k, { clearAttachments: true });
+            },
+          });
         } finally {
-          enqueueingAttachment = false;
+          releaseEnqueueLock();
         }
       })();
+      pendingAttachmentEnqueueClear = clearTask.finally(() => {
+        if (pendingAttachmentEnqueueClear === clearTask) {
+          pendingAttachmentEnqueueClear = null;
+        }
+      });
     }
 
-    const isEligibleQueueEnterTarget = (target: EventTarget | null): boolean => {
+    const isEligibleQueueEnterTarget = (evOrTarget: Event | EventTarget | null): boolean => {
+      const isEventObj = Boolean(evOrTarget && typeof (evOrTarget as Event).composedPath === "function");
+      const target = isEventObj ? ((evOrTarget as Event).target ?? null) : (evOrTarget as EventTarget | null);
+      const pathNodes = isEventObj ? (evOrTarget as Event).composedPath() : target ? [target] : [];
       const ed = gemini.editor();
-      if (ed?.contains(target as Node)) return true;
-      if (!composerHasAttachments()) return false;
+      if (ed && (pathNodes.includes(ed) || (target instanceof Node && ed.contains(target)))) return true;
       const comp = gemini.composer();
-      const el = eventElement(target);
+      const el =
+        eventElement(target) ??
+        (pathNodes.find((n): n is Element => n instanceof Element) ?? null);
       if (
         el?.closest?.(
-          "button, a, input, select, textarea, [contenteditable='true'], [role='menu'], [role='listbox'], [role='dialog'], [role='alertdialog'], #ggpp-layer",
+          "button, a, input, select, textarea, [role='menu'], [role='listbox'], [role='dialog'], [role='alertdialog'], #ggpp-layer",
         )
       ) {
         return false;
       }
-      if (comp?.contains(target as Node) || el?.closest?.("[data-chat-composer-dock], input-container, input-area-v2")) return true;
+      const inOtherEditable = Boolean(
+        el?.closest?.("[contenteditable='true'], [contenteditable='plaintext-only'], [contenteditable='']") &&
+          (!comp || !comp.contains(el)),
+      );
+      if (inOtherEditable) return false;
+      const inComposerShell = Boolean(
+        (comp && (pathNodes.includes(comp) || (target instanceof Node && comp.contains(target)))) ||
+          el?.closest?.("[data-chat-composer-dock], input-container, input-area-v2, rich-textarea"),
+      );
+      if (
+        inComposerShell &&
+        (composerHasTextOrChips() ||
+          hasPendingOrMountedAttachments() ||
+          Boolean(readComposerNativeQuote(comp)))
+      ) {
+        return true;
+      }
+      if (!hasPendingOrMountedAttachments()) return false;
       if (target === document.body || target === document.documentElement || target === document || target === window) {
         const hasVisibleModalOrMenu = Array.from(
           document.querySelectorAll<HTMLElement>(
@@ -1211,7 +1506,7 @@ export default definePlugin({
         ) {
           return;
         }
-        if (!isEligibleQueueEnterTarget(e.target) || isAnyMentionPopupVisible(document)) return;
+        if (!isEligibleQueueEnterTarget(e) || isAnyMentionPopupVisible(document)) return;
         if (e.altKey) {
           enqueueComposerDraft(e, e.shiftKey ? { openLoop: true } : { openCountdown: true });
           return;
@@ -1344,6 +1639,11 @@ export default definePlugin({
       if (sending) {
         if (immediate && key() === resolveKey(k)) pendingImmediate = { k: resolveKey(k), id: it.id };
         return;
+      }
+      if (pendingAttachmentEnqueueClear) {
+        await pendingAttachmentEnqueueClear;
+        if (sending || paused.has(resolveKey(k))) return;
+        if (!list(resolveKey(k)).some((x) => x.id === it.id)) return;
       }
       if (key() !== resolveKey(k)) return;
       if (composerHasAttachments()) {
@@ -1983,14 +2283,15 @@ export default definePlugin({
       },
       shouldInterceptSubmit: (opts?: { altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }): boolean => {
         if (opts?.ctrlKey || opts?.metaKey) return false;
-        if (sending || enqueueingAttachment || bypassEnterKey || bypassSendClick) return false;
+        if (sending || bypassEnterKey || bypassSendClick) return false;
         const ds = document.documentElement?.dataset;
         if (ds?.ggppAcSending === "1" || ds?.ggppCiSending === "1" || ds?.ggppRewriting === "1") return false;
         if (!key()) return false;
         if (!opts?.altKey && !isReplyingNow()) return false;
+        if (enqueueingAttachment) return true;
         return Boolean(
           composerHasTextOrChips() ||
-            composerHasAttachments() ||
+            hasPendingOrMountedAttachments() ||
             readComposerNativeQuote(gemini.composer()),
         );
       },
@@ -2030,9 +2331,39 @@ export default definePlugin({
     document.addEventListener("pointerdown", onManualStop, { capture: true, signal: ctx.signal });
     document.addEventListener("click", onManualStop, { capture: true, signal: ctx.signal });
 
+    const readTranscriptTurnSnapshot = () => {
+      const users = contentUsers();
+      const resps = gemini.qa(gemini.SEL.modelResponse);
+      const tailResp = resps[resps.length - 1] ?? null;
+      const tailText = tailResp ? (gemini.messageText(tailResp, "model") || tailResp.textContent || "").trim() : "";
+      return {
+        userCount: users.length,
+        modelCount: resps.length,
+        tailModelTextLen: tailText.length,
+        isGenerating: isLiveTurnBusyNow(),
+      };
+    };
+
+    ctx.on("net:stream-start", (payload?: { conversationId?: string | null }) => {
+      const activeKey = key();
+      const streamConv = normalizeConversationId(payload?.conversationId ?? null);
+      if (streamConv && activeKey && activeKey !== "new" && streamConv !== canonicalQueueKey(resolveKey(activeKey))) {
+        return;
+      }
+      coldBootGuard.recordLiveStreamStart(streamConv ?? activeKey);
+    });
+
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       const endKey = normalizeConversationId(e.conversationId) ?? e.conversationId ?? key();
-      if (endKey) coldRestoredKeys.delete(resolveKey(endKey));
+      const resolvedEndKey = endKey ? resolveKey(endKey) : null;
+      if (
+        resolvedEndKey &&
+        coldBootGuard.isHeld(resolvedEndKey) &&
+        !coldBootGuard.shouldAllowAutoDrainOnCompletion(resolvedEndKey, readTranscriptTurnSnapshot())
+      ) {
+        render();
+        return;
+      }
       autoSend.onResponseEnd({
         conversationId: e.conversationId,
         interrupted: e.interrupted,
@@ -2051,16 +2382,29 @@ export default definePlugin({
       render();
       if (waitMode() !== "turn") return;
       const ak = key();
-      if (ak && !paused.has(ak) && list(ak).length && !sending && !isReplyingNow()) {
+      if (!ak) return;
+      if (
+        coldBootGuard.isHeld(resolveKey(ak)) &&
+        !coldBootGuard.shouldAllowAutoDrainOnCompletion(resolveKey(ak), readTranscriptTurnSnapshot())
+      ) {
+        return;
+      }
+      if (!paused.has(ak) && list(ak).length && !sending && !isReplyingNow()) {
         autoSend.schedule(ak);
       }
     });
 
     ctx.on("gemini:workflow-complete", () => {
       const ak = key();
-      if (ak) coldRestoredKeys.delete(resolveKey(ak));
       render();
-      if (ak && !paused.has(ak) && list(ak).length && !sending && !isReplyingNow()) {
+      if (!ak) return;
+      if (
+        coldBootGuard.isHeld(resolveKey(ak)) &&
+        !coldBootGuard.shouldAllowAutoDrainOnCompletion(resolveKey(ak), readTranscriptTurnSnapshot())
+      ) {
+        return;
+      }
+      if (!paused.has(ak) && list(ak).length && !sending && !isReplyingNow()) {
         autoSend.schedule(ak);
       }
     });
@@ -2126,6 +2470,8 @@ export default definePlugin({
         adoptedNewKey = normConvId;
         adoptedFromNew = true;
         if (paused.delete("new")) paused.add(normConvId);
+        markColdKeyReleasedByUser("new");
+        markColdKeyReleasedByUser(normConvId);
         for (const it of list(normConvId)) {
           const files = itemFiles.get(it.id);
           if (files?.length && ctx.settings.persistAcrossRefresh) {
@@ -2139,8 +2485,12 @@ export default definePlugin({
       if (normConvId) knownSidebarIds.add(normConvId);
       render();
       const rk = keyOf(route);
+      const prevRk = keyOf(prev);
+      if (!adoptedFromNew && rk !== prevRk) {
+        attachmentStaging.resetOnNavigation();
+      }
       reconcileColdInFlightSends(rk);
-      if (adoptedFromNew || !rk || !coldRestoredKeys.has(resolveKey(rk))) {
+      if (adoptedFromNew || !rk || !coldBootGuard.isHeld(resolveKey(rk))) {
         autoSend.onRouteChange(rk, { adoptedFromNew });
       }
     });
@@ -2654,6 +3004,7 @@ export default definePlugin({
           e.stopPropagation();
           stoppedAt = 0;
           paused.delete(k);
+          markColdKeyReleasedByUser(k);
           void sendItem(k, it, { immediate: true });
         }),
         qIconBtn(I.x, "Remove from queue", (e) => {
@@ -2880,6 +3231,7 @@ export default definePlugin({
                     !stalled && !paused.has(k) && (holdingSynthesis || (collapsed && busy));
                   stoppedAt = 0;
                   paused.delete(k);
+                  markColdKeyReleasedByUser(k);
                   render();
                   const first = findNextImmediateCandidate(list(k), Date.now()) ?? list(k)[0];
                   if (first && (!isReplyingNow() || forceImmediate)) void sendItem(k, first, { immediate: true });
@@ -3101,21 +3453,20 @@ export default definePlugin({
       }),
     );
     // The state line and send buttons follow the reply starting and stopping.
-    let activeGenSinceBoot = false;
     ctx.on("gemini:generating", (isGen: boolean) => {
-      if (isGen) {
-        activeGenSinceBoot = true;
-        const ak = key();
-        if (ak && Date.now() - bootHydratedAt > 2500) {
-          coldRestoredKeys.delete(resolveKey(ak));
-        }
+      const ak = key();
+      if (ak && coldBootGuard.isHeld(resolveKey(ak))) {
+        coldBootGuard.observeChatSnapshot(resolveKey(ak), readTranscriptTurnSnapshot());
       }
       render();
-      const ak = key();
-      if (!isGen && ak && coldRestoredKeys.has(resolveKey(ak)) && (!activeGenSinceBoot || Date.now() - bootHydratedAt < 2500)) {
+      if (
+        !isGen &&
+        ak &&
+        coldBootGuard.isHeld(resolveKey(ak)) &&
+        !coldBootGuard.shouldAllowAutoDrainOnCompletion(resolveKey(ak), readTranscriptTurnSnapshot())
+      ) {
         return;
       }
-      if (!isGen && ak) coldRestoredKeys.delete(resolveKey(ak));
       autoSend.onGeneratingChange(isGen);
     });
     let lastObservedBusy = false;
@@ -3132,12 +3483,15 @@ export default definePlugin({
         if (!tray.hidden && tray.style.visibility === "hidden") syncPos();
       }
       const busyNow = isReplyingNow();
-      if (busyNow && Date.now() - bootHydratedAt > 2500) {
-        coldRestoredKeys.delete(resolveKey(ak));
+      if (coldBootGuard.isHeld(resolveKey(ak))) {
+        coldBootGuard.observeChatSnapshot(resolveKey(ak), readTranscriptTurnSnapshot());
       }
       if (lastObservedBusy && !busyNow) {
         render();
-        if (!coldRestoredKeys.has(resolveKey(ak)) && !paused.has(ak) && !sending && !autoSend.hasPending(ak)) {
+        const allowColdDrain =
+          !coldBootGuard.isHeld(resolveKey(ak)) ||
+          coldBootGuard.shouldAllowAutoDrainOnCompletion(resolveKey(ak), readTranscriptTurnSnapshot());
+        if (allowColdDrain && !paused.has(ak) && !sending && !autoSend.hasPending(ak)) {
           autoSend.schedule(ak);
         }
       }
@@ -3162,6 +3516,7 @@ export default definePlugin({
       if (due) {
         stoppedAt = 0;
         paused.delete(ak);
+        markColdKeyReleasedByUser(ak);
         setList(ak, setItemCountdown(list(ak), due.id, undefined));
         void sendItem(ak, { ...due, sendAt: undefined }, { immediate: true });
       }
@@ -3174,9 +3529,148 @@ export default definePlugin({
       if (!ak) return;
       if (isReplyingNow()) {
         autoSend.cancel(ak);
-      } else if (!paused.has(ak) && list(ak).length && !sending && !autoSend.hasPending(ak)) {
+      } else if (!coldBootGuard.isHeld(resolveKey(ak)) && !paused.has(ak) && list(ak).length && !sending && !autoSend.hasPending(ak)) {
         autoSend.schedule(ak);
       }
     });
+
+    // Background multi-layer async reconciliation (L1 `ctx.data.global` GM storage +
+    // L3 `ctx.data` IndexedDB + Legacy v1 keys + L4 binary attachment IndexedDB + L1 compact blobs).
+    const hydrateAsyncPersistence = async () => {
+      if (!ctx.settings.persistAcrossRefresh) return;
+      try {
+        const [rawGlobalEnv, rawGlobalBlobs, rawDataEnv, rawV1Queues, rawV1Loops, rawV1Manifest] =
+          await Promise.all([
+            ctx.data.global
+              ? ctx.data.global.get<unknown>(QUEUE_ENVELOPE_GLOBAL_KEY, null)
+              : Promise.resolve(null),
+            ctx.data.global
+              ? ctx.data.global.get<unknown>(QUEUE_COMPACT_BLOBS_GLOBAL_KEY, null)
+              : Promise.resolve(null),
+            ctx.data.get<unknown>(QUEUE_ENVELOPE_DATA_KEY, null),
+            ctx.data.get<Queues>("queues", {}),
+            ctx.data.get<QueueLoops>("queueLoops", {}),
+            ctx.data.get<Record<string, string[]> | null>("queueAttachmentIds", null),
+          ]);
+        if (ctx.signal.aborted || !ctx.settings.persistAcrossRefresh) return;
+        const now = Date.now();
+        const l1Env = parseQueueEnvelope(rawGlobalEnv, now);
+        const l2Env = readSyncLocalStorageEnvelope(now);
+        const l3Env = parseQueueEnvelope(rawDataEnv, now);
+        const v1Env = buildEnvelopeFromLegacyV1(
+          {
+            queues: rawV1Queues,
+            queueLoops: rawV1Loops,
+            queueAttachmentIds: rawV1Manifest,
+          },
+          now,
+        );
+        const liveSnap =
+          localMutationCount > 0
+            ? {
+                ...buildCurrentPersistenceSnapshot(now, false).envelope,
+                rev: Math.max(persistedRev + 1, (l1Env?.rev ?? 0) + 1, (l3Env?.rev ?? 0) + 1),
+                updatedAt: now + 1,
+              }
+            : null;
+
+        const reconciled = reconcileQueueEnvelopes([liveSnap, l1Env, l2Env, l3Env, v1Env], now);
+        const hasAnyManifest = Boolean(
+          l1Env ||
+            l2Env ||
+            l3Env ||
+            (rawV1Manifest !== null && typeof rawV1Manifest === "object"),
+        );
+        const allowedAttIds = hasAnyManifest
+          ? new Set(Object.values(reconciled.queueAttachmentIds).flat())
+          : null;
+
+        const hydratedIdb = await loadPersistedQueueAttachments(Date.now(), allowedAttIds);
+        if (ctx.signal.aborted || !ctx.settings.persistAcrossRefresh) return;
+        const hydratedCompact = hydrateCompactAttachmentBackups(
+          rawGlobalBlobs,
+          reconciled.tombstones,
+          Date.now(),
+        );
+
+        const mergedQueues: Queues = { ...reconciled.queues };
+        let recoveredFromCompactOnly = false;
+        let needSealBack = Boolean(!l1Env || !l2Env || !l3Env || !hasAnyManifest);
+
+        for (const rec of hydratedIdb) {
+          if (!rec.id || rec.id in reconciled.tombstones) continue;
+          const normK = fromFileStoreConvKey(rec.convKey);
+          if (!normK) continue;
+          if (!itemFiles.has(rec.id)) {
+            itemFiles.set(rec.id, rec.files);
+            ensureItemThumbUrl(rec.id, rec.files);
+          }
+          const curList = mergedQueues[normK] ?? [];
+          if (!curList.some((x) => x.id === rec.id)) {
+            mergedQueues[normK] = [...curList, rec.item].sort((a, b) => (a.at || 0) - (b.at || 0));
+          }
+          reconciled.queueAttachmentIds[normK] = Array.from(
+            new Set([...(reconciled.queueAttachmentIds[normK] ?? []), rec.id]),
+          );
+        }
+
+        for (const rec of hydratedCompact) {
+          if (!rec.id || rec.id in reconciled.tombstones || itemFiles.has(rec.id)) continue;
+          const normK = canonicalQueueKey(rec.convKey);
+          if (!normK) continue;
+          const matchingItem = (mergedQueues[normK] ?? []).find((x) => x.id === rec.id);
+          if (!matchingItem) continue;
+          itemFiles.set(rec.id, rec.files);
+          ensureItemThumbUrl(rec.id, rec.files);
+          recoveredFromCompactOnly = true;
+          void savePersistedQueueAttachment(toFileStoreConvKey(normK), matchingItem, rec.files);
+        }
+
+        // Preserve any items enqueued locally while `loadPersistedQueueAttachments` was awaiting.
+        const postIdbQueues: Queues = { ...mergedQueues };
+        for (const [ck, curItems] of Object.entries(queues)) {
+          if (!Array.isArray(curItems) || !curItems.length) continue;
+          const base = postIdbQueues[ck] ?? [];
+          const baseIds = new Set(base.map((x) => x.id));
+          const extra = curItems.filter((x) => !baseIds.has(x.id) && !(x.id in persistedTombstones));
+          if (extra.length) {
+            postIdbQueues[ck] = [...base, ...extra].sort((a, b) => (a.at || 0) - (b.at || 0));
+          }
+        }
+
+        const hydratedBackedAtts = new Set<string>([
+          ...itemFiles.keys(),
+          ...Object.values(reconciled.queueAttachmentIds).flat(),
+        ]);
+        const sanitizedFinal = sanitizeQueues(
+          stripUnpersistable(prune(postIdbQueues, Date.now(), { keepNew: true }), hydratedBackedAtts),
+        );
+        for (const rk of Object.keys(sanitizedFinal)) {
+          if (!userReleasedColdKeys.has(rk)) {
+            coldBootGuard.addRestoredKeys([rk]);
+          }
+        }
+        persistedRev = Math.max(persistedRev, reconciled.rev);
+        persistedTombstones = pruneTombstones(
+          { ...reconciled.tombstones, ...persistedTombstones },
+          Date.now(),
+        );
+        persistedAttManifest = sanitizeAttachmentManifest(reconciled.queueAttachmentIds);
+        queues = sanitizedFinal;
+        queueLoops = pruneQueueLoops(
+          { ...reconciled.queueLoops, ...queueLoops },
+          queues,
+          { keepNew: true },
+        );
+        reconcileColdInFlightSends(key());
+        render();
+        if (needSealBack || recoveredFromCompactOnly) {
+          persistQueuesNow();
+        }
+      } catch (err) {
+        ctx.log.warn("async queue persistence reconciliation failed", err);
+      }
+    };
+    void hydrateAsyncPersistence();
   },
 });

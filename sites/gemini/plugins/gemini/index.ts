@@ -1,4 +1,5 @@
 import { definePlugin } from "../../shims/types";
+import { ensureEarlyNetBridgeInstalled } from "../../netBridge";
 import { eventElement, isEditorOrSilentMaskNode, isVisible, nextFrame } from "../../../../src/lib/dom";
 import { CANVAS_WINDOW_SELECTOR, IMMERSIVE_HOST_SELECTOR, stopButtonCountsAsGenerating } from "./taskLayout";
 import {
@@ -81,11 +82,12 @@ export const SEL = {
   responseActions: ":is(message-actions, [data-testid='chat-response-action-bar'], [data-test-id='chat-response-action-bar'])",
   composer: ":is(input-container, [data-chat-composer-dock])",
   inputArea: ":is(input-area-v2 .input-area, input-area-v2, [data-chat-composer-dock] form)",
-  editor: ":is(rich-textarea:not(.edit-rich-textarea) .ql-editor[contenteditable='true'], [data-chat-composer-dock] [data-test-id='prompt-input'][contenteditable='true'], [data-chat-composer-dock] [data-testid='prompt-input'][contenteditable='true'], [data-chat-composer-dock] [data-lexical-editor='true'][contenteditable='true'])",
+  editor: ":is(rich-textarea:not(.edit-rich-textarea) .ql-editor:is([contenteditable='true'], [contenteditable='plaintext-only'], [contenteditable='']), [data-chat-composer-dock] [data-test-id='prompt-input']:is([contenteditable='true'], [contenteditable='plaintext-only'], [contenteditable='']), [data-chat-composer-dock] [data-testid='prompt-input']:is([contenteditable='true'], [contenteditable='plaintext-only'], [contenteditable='']), [data-chat-composer-dock] [data-lexical-editor='true']:is([contenteditable='true'], [contenteditable='plaintext-only'], [contenteditable='']))",
   leadingActions: ".leading-actions-wrapper",
   trailingActions: ".trailing-actions-wrapper",
   modeButton: ":is([data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'])",
   sendButton: ":is([data-test-id='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), [data-testid='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), .send-button-container :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), :is(input-container, input-area-v2) button.send-button:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='Send' i]:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='Submit' i]:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='Steer' i]:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='发送']:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='傳送']:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='提交']:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='引导']:not([class*='ggpp-']), :is(input-container, input-area-v2) button[aria-label*='引導']:not([class*='ggpp-']), [data-chat-composer-dock] button[type='submit']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Send' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Submit' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Steer' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='发送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='傳送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='提交']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='引导']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='引導']:not([class*='ggpp-']), [data-test-id='send-button']:not([class*='ggpp-']), [data-testid='send-button']:not([class*='ggpp-']), [data-test-id='steer-button']:not([class*='ggpp-']), [data-testid='steer-button']:not([class*='ggpp-']))",
+  steer: ":is([data-test-id='steer-button']:not([class*='ggpp-']), [data-testid='steer-button']:not([class*='ggpp-']), :is(input-container, input-area-v2, [data-chat-composer-dock]) button[aria-label*='Steer' i]:not([class*='ggpp-']), :is(input-container, input-area-v2, [data-chat-composer-dock]) button[aria-label*='引导']:not([class*='ggpp-']), :is(input-container, input-area-v2, [data-chat-composer-dock]) button[aria-label*='引導']:not([class*='ggpp-']))",
   stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, [data-testid='send-button-container'] gem-icon-button.send-button.stop, .send-button-container gem-icon-button.send-button.stop, :is(input-container, input-area-v2) button.send-button.stop, :is(input-container, input-area-v2) button[aria-label*='Stop' i]:not([class*='ggpp-']), :is(input-container, input-area-v2) button:has([fonticon='stop'], [data-mat-icon-name='stop']), [data-test-id='stop-button'], [data-testid='stop-button'], button[data-test-id='stop-button'], button[data-testid='stop-button'], button[aria-label='Stop response'], button[aria-label='Stop generating' i], [data-chat-composer-dock] button[aria-label='Stop' i], [data-chat-composer-dock] button[aria-label^='Stop' i], [data-chat-composer-dock] button[aria-label*='Stop' i]:not([class*='ggpp-']), [data-chat-composer-dock] [role='button'][aria-label^='Stop' i], [data-chat-composer-dock] button:has([fonticon='stop'], [data-mat-icon-name='stop']), button[aria-label*='停止']:not([class*='ggpp-']), button[aria-label*='中止']:not([class*='ggpp-']))",
   mic: ":is(speech-dictation-mic-button, :is(input-container, input-area-v2) button[aria-label*='Dictate' i], :is(input-container, input-area-v2) button:has([fonticon='mic'], [data-mat-icon-name='mic']), [data-chat-composer-dock] button[aria-label='Dictate'], [data-chat-composer-dock] button[aria-label*='Dictate' i], [data-chat-composer-dock] button[aria-label*='Microphone' i], [data-chat-composer-dock] button[aria-label*='语音输入'], [data-chat-composer-dock] button[aria-label*='語音輸入'], [data-chat-composer-dock] button[aria-label*='听写'], [data-chat-composer-dock] button[aria-label*='聽寫'], [data-chat-composer-dock] button[aria-label*='麦克风'], [data-chat-composer-dock] button[aria-label*='麥克風'], [data-chat-composer-dock] button:has([fonticon='mic'], [data-mat-icon-name='mic']))",
   sidenav: ":is(side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav)",
@@ -409,7 +411,7 @@ export function composerHasPendingAttachmentUpload(root: ParentNode | Element | 
   if (findIslandComposerUploadPending(scope)) return true;
   for (const ind of Array.from(
     scope.querySelectorAll(
-      "[role='progressbar'], [aria-busy='true'], mat-progress-spinner, [data-testid*='progress' i], [data-test-id*='progress' i], [data-testid*='uploading' i], [data-test-id*='uploading' i]",
+      "[role='progressbar'], [aria-busy='true'], mat-spinner, mat-progress-spinner, mat-progress-bar, [data-testid*='progress' i], [data-test-id*='progress' i], [data-testid*='uploading' i], [data-test-id*='uploading' i]",
     ),
   )) {
     if ((ind as HTMLElement).closest?.("[data-ggpp-silent-mask], [data-ggpp-own], .ggpp-chatbar")) continue;
@@ -538,17 +540,123 @@ function findIslandComposerControllerRefs(ed: HTMLElement | null): IslandCompose
 }
 
 const ATTACHMENT_REMOVE_LABEL_RE =
-  /remove|delete|cancel|close|clear|dismiss|移除|删除|刪除|取消|关闭|關閉|清除|清空|舍弃|捨棄/i;
+  /(?:(?<![\p{L}\p{N}])(?:remove|delete|cancel|close|clear|dismiss|supprimer|retirer|effacer|annuler|fermer|entfernen|löschen|abbrechen|schließen|eliminar|quitar|borrar|cancelar|cerrar|remover|excluir|apagar|fechar|rimuovi|elimina|cancella|annulla|chiudi|verwijderen|wissen|annuleren|sluiten|удалить|убрать|отменить|закрыть|очистить|usuń|anuluj|zamknij|kaldır|sil|iptal|kapat|xóa|gỡ|hủy|đóng|hapus|batal|tutup)(?![\p{L}\p{N}])|移除|删除|刪除|取消|关闭|關閉|清除|清空|舍弃|捨棄|削除|取り消し|閉じる|クリア|삭제|제거|취소|닫기|지우기|ลบ|ยกเลิก|ปิด|हटाएं|हटाएँ|मिटाएं|रद्द करें|बंद करें|إزالة|حذف|إلغاء|إغلاق)/iu;
 const ATTACHMENT_NEVER_CLICK_ACTION_RE =
-  /send|submit|steer|stop|dictate|microphone|\bmic\b|edit|annotate|draw|crop|more_horiz|chevron|arrow_upward|keyboard_arrow|发送|傳送|提交|引导|引導|停止|中止|语音|語音|听写|聽寫|麦克风|麥克風|编辑|編輯|标注|標註|開啟輸入選單|打开输入菜单/i;
+  /(?:(?<![\p{L}\p{N}])(?:send|submit|steer|stop|dictate|microphone|mic|edit|annotate|draw|crop|trim|cut|more_horiz|chevron|arrow_upward|keyboard_arrow|download|play|pause)(?![\p{L}\p{N}])|发送|傳送|提交|引导|引導|停止|中止|语音|語音|听写|聽寫|麦克风|麥克風|编辑|編輯|标注|標註|開啟輸入選單|打开输入菜单|編集|送信|수정|편집|전송|modifier|bearbeiten|editar|modifica)/iu;
 const ATTACHMENT_ADD_ONLY_ACTION_RE =
-  /\badd\b|upload|attach|plus|drive|添加|新增|上传|上傳|附件/i;
-const ATTACHMENT_PREVIEW_OPEN_ONLY_RE = /preview|预览|預覽/i;
+  /(?:(?<![\p{L}\p{N}])(?:add|upload|attach|plus|drive)(?![\p{L}\p{N}])|添加|新增|上传|上傳|附件|追加|アップロード|추가|업로드|ajouter|hochladen|subir|aggiungi)/iu;
+const ATTACHMENT_PREVIEW_OPEN_ONLY_RE = /(?:(?<![\p{L}\p{N}])preview(?![\p{L}\p{N}])|预览|預覽|プレビュー|미리보기)/iu;
+
+const ATTACHMENT_REMOVE_JSLOG_RE = /^(?:305702|188891)(?:[;,\s]|$)/;
+const ATTACHMENT_NEVER_CLICK_JSLOG_RE = /^(?:335684)(?:[;,\s]|$)/;
+const ATTACHMENT_REMOVE_TESTID_RE =
+  /\b(?:remove|delete|clear|close|cancel|dismiss)[-_]*(?:attachment|file|chip|tile|media|image|item|region|window)\b/i;
+
+const ATTACHMENT_CLOSE_ICON_TOKENS = new Set([
+  "close",
+  "close_small",
+  "cancel",
+  "clear",
+  "delete",
+  "remove",
+  "×",
+  "✕",
+  "✖",
+]);
+
+const ATTACHMENT_NEVER_CLICK_ICON_TOKENS = new Set([
+  "edit",
+  "draw",
+  "brush",
+  "crop",
+  "content_cut",
+  "cut",
+  "trim",
+  "auto_fix",
+  "auto_fix_high",
+  "send",
+  "arrow_upward",
+  "north",
+  "stop",
+  "stop_circle",
+  "mic",
+  "microphone",
+  "graphic_eq",
+  "more_horiz",
+  "more_vert",
+  "chevron",
+  "chevron_left",
+  "chevron_right",
+  "keyboard_arrow",
+  "keyboard_arrow_up",
+  "keyboard_arrow_down",
+  "expand_more",
+  "expand_less",
+  "add",
+  "add_circle",
+  "plus",
+  "attach_file",
+  "upload",
+  "upload_file",
+  "folder",
+  "drive",
+  "add_to_drive",
+  "play_arrow",
+  "pause",
+  "visibility",
+  "open_in_new",
+  "download",
+]);
+
+/**
+ * Strip quoted or extension-bearing filenames interpolated into `aria-label` (e.g.
+ * `Remove edit_crop_send_stop_mic.png`, `移除「edit_send.png」`, `crop_1.pngを削除`)
+ * so words inside the user's filename never collide with `ATTACHMENT_NEVER_CLICK_ACTION_RE`.
+ */
+function stripAttachmentLabelFilenames(raw: string): string {
+  const withoutQuotes = raw.replace(
+    /["'“”‘’「」『』《》][^"'“”‘’「」『』《》]+["'“”‘’「」『』《》]/g,
+    " ",
+  );
+  const base = withoutQuotes.trim().length > 0 ? withoutQuotes : raw;
+  const withoutExtFiles = base.replace(
+    /[^\s"'“”‘’「」『』《》()]+\.[a-z0-9]{1,8}(?![a-z0-9_-])/giu,
+    " ",
+  );
+  return (withoutExtFiles.trim().length > 0 ? withoutExtFiles : base).replace(/\s+/g, " ").trim();
+}
+
+function collectAttachmentButtonIconTokens(b: HTMLElement, hostGemBtn: Element | null): string[] {
+  const tokens: string[] = [];
+  const push = (raw: string | null | undefined) => {
+    const t = raw?.trim().toLowerCase();
+    if (t) tokens.push(t);
+  };
+  push(b.getAttribute?.("fonticon"));
+  push(b.getAttribute?.("data-mat-icon-name"));
+  push(hostGemBtn?.getAttribute?.("fonticonname"));
+  if (typeof b.querySelectorAll === "function") {
+    for (const ic of Array.from(b.querySelectorAll("[fonticon], [data-mat-icon-name], mat-icon"))) {
+      push(ic.getAttribute?.("fonticon"));
+      push(ic.getAttribute?.("data-mat-icon-name"));
+      if ((ic.tagName || "").toLowerCase() === "mat-icon" && (!ic.children || ic.children.length === 0)) {
+        push(ic.textContent);
+      }
+    }
+    for (const sp of Array.from(b.querySelectorAll("span[aria-hidden='true']"))) {
+      if (!sp.children || sp.children.length === 0) {
+        push(sp.textContent);
+      }
+    }
+  }
+  return tokens;
+}
 
 /**
  * Clear residual staged file/image attachments from Gemini's composer across both Neon Island
- * (`<li><div data-testid="attachment-tile">...</div><button aria-label="Remove ...">close</button></li>`
- * and `ref.current.resetAfterSend()`) and Legacy Angular (`uploader-file-preview`, `.file-preview-container`).
+ * (`<li><div data-test-id="attachment-tile">...<button aria-label="Remove ..."><span>close</span></button></div></li>`
+ * and `ref.current.resetAfterSend()`) and Legacy Angular (`uploader-file-preview`, `.file-preview-container`,
+ * `<gem-icon-button class="gem-attachment-close-button"><button aria-label="Remove attachment">` without `type` attr).
  */
 export function clearComposerStagedAttachments(
   root: ParentNode | Element | null | undefined,
@@ -562,9 +670,27 @@ export function clearComposerStagedAttachments(
     el;
   if (typeof scope.querySelectorAll !== "function") return true;
 
+  const scheduleDelayedAttachmentDraftPurge = () => {
+    if (!ed) return;
+    const docWin = ed.ownerDocument?.defaultView ?? (typeof window !== "undefined" ? window : null);
+    if (typeof docWin?.setTimeout !== "function") return;
+    for (const delay of [90, 240, 480]) {
+      docWin.setTimeout(() => {
+        if (!composerHasStagedAttachments(scope)) {
+          purgePersistedGeminiChatDraft(ed, undefined, { clearAttachments: true });
+        }
+      }, delay);
+    }
+  };
+
   if (!opts?.preferRemoveButtons && ed) {
+    let invokedReset = false;
     try {
-      findIslandComposerControllerRefs(ed).resetAfterSend?.();
+      const resetFn = findIslandComposerControllerRefs(ed).resetAfterSend;
+      if (typeof resetFn === "function") {
+        resetFn();
+        invokedReset = true;
+      }
     } catch {
       /* ignore */
     }
@@ -572,30 +698,92 @@ export function clearComposerStagedAttachments(
       purgePersistedGeminiChatDraft(ed, undefined, { clearAttachments: true });
       return true;
     }
+    if (invokedReset) {
+      scheduleDelayedAttachmentDraftPurge();
+    }
   }
 
   const clicked = new Set<HTMLElement>();
   const tryClickRemoveButton = (b: HTMLElement, inExplicitPreview: boolean): boolean => {
     if (clicked.has(b)) return false;
     if (b.closest?.("[data-ggpp-own], .ggpp-chatbar, [data-ggpp-silent-mask]")) return false;
-    if ((b as HTMLButtonElement).type === "submit") return false;
-    const bTid = `${b.getAttribute?.("data-test-id") ?? ""} ${b.getAttribute?.("data-testid") ?? ""}`;
-    let iconTokens = `${b.getAttribute?.("fonticon") ?? ""} ${b.getAttribute?.("data-mat-icon-name") ?? ""}`;
-    if (typeof b.querySelectorAll === "function") {
-      for (const ic of Array.from(b.querySelectorAll("[fonticon], [data-mat-icon-name], mat-icon"))) {
-        iconTokens += ` ${ic.getAttribute?.("fonticon") ?? ""} ${ic.getAttribute?.("data-mat-icon-name") ?? ""}`;
-      }
-    }
-    const label = `${b.getAttribute?.("aria-label") ?? ""} ${(b as HTMLElement).title ?? ""} ${b.textContent ?? ""} ${bTid} ${iconTokens}`
-      .replace(/\s+/g, " ")
-      .trim()
-      .toLowerCase();
-    if (ATTACHMENT_NEVER_CLICK_ACTION_RE.test(label)) return false;
-    const isExplicitRemove = ATTACHMENT_REMOVE_LABEL_RE.test(label);
-    if (!isExplicitRemove && (ATTACHMENT_ADD_ONLY_ACTION_RE.test(label) || ATTACHMENT_PREVIEW_OPEN_ONLY_RE.test(label))) {
+    // CRITICAL: Check explicit `getAttribute("type")` rather than IDL `b.type === "submit"`!
+    // Per WHATWG HTML5 §4.10.6, `<button>` without a `type` attribute (such as Angular's
+    // `<gem-icon-button><button aria-label="Remove attachment">`) defaults `b.type` to `"submit"`.
+    const explicitType =
+      typeof b.getAttribute === "function"
+        ? (b.getAttribute("type") ?? "").trim().toLowerCase()
+        : typeof (b as HTMLButtonElement).type === "string"
+          ? (b as HTMLButtonElement).type.trim().toLowerCase()
+          : "";
+    if (explicitType === "submit") return false;
+    if (
+      (b as HTMLButtonElement).disabled === true ||
+      b.hasAttribute?.("disabled") ||
+      (b.getAttribute?.("aria-disabled") ?? "").trim().toLowerCase() === "true"
+    ) {
       return false;
     }
-    if (isExplicitRemove || (!label && inExplicitPreview)) {
+
+    const hostGemBtn =
+      typeof b.closest === "function" ? b.closest("gem-icon-button") : null;
+    if (
+      b.classList?.contains("gem-attachment-edit-button") ||
+      hostGemBtn?.classList?.contains("gem-attachment-edit-button")
+    ) {
+      return false;
+    }
+
+    const jslog = `${b.getAttribute?.("jslog") ?? ""} ${hostGemBtn?.getAttribute?.("jslog") ?? ""}`.trim();
+    if (jslog && ATTACHMENT_NEVER_CLICK_JSLOG_RE.test(jslog)) return false;
+    const veAttr = (b.getAttribute?.("data-ve") ?? b.getAttribute?.("data-ve-id") ?? "").trim();
+    if (veAttr === "335684") return false;
+
+    const iconTokens = collectAttachmentButtonIconTokens(b, hostGemBtn);
+    if (iconTokens.some((tok) => ATTACHMENT_NEVER_CLICK_ICON_TOKENS.has(tok))) {
+      return false;
+    }
+
+    const bTid = `${b.getAttribute?.("data-test-id") ?? ""} ${b.getAttribute?.("data-testid") ?? ""}`.trim();
+
+    // Pass 1: Structural remove identity (100% immune to poisoned filenames & UI language).
+    const hasStructuralRemoveIdentity =
+      Boolean(b.classList?.contains("gem-attachment-close-button")) ||
+      Boolean(hostGemBtn?.classList?.contains("gem-attachment-close-button")) ||
+      (Boolean(jslog) && ATTACHMENT_REMOVE_JSLOG_RE.test(jslog)) ||
+      veAttr === "188891" ||
+      veAttr === "305702" ||
+      (Boolean(bTid) && ATTACHMENT_REMOVE_TESTID_RE.test(bTid)) ||
+      (inExplicitPreview && iconTokens.some((tok) => ATTACHMENT_CLOSE_ICON_TOKENS.has(tok)));
+
+    if (hasStructuralRemoveIdentity) {
+      clicked.add(b);
+      b.click();
+      return true;
+    }
+
+    // Pass 2: Filename-stripped multi-locale label classification.
+    const rawLabel = [
+      b.getAttribute?.("aria-label") ?? "",
+      (b as HTMLElement).title ?? "",
+      hostGemBtn?.getAttribute?.("arialabel") ?? "",
+      b.textContent ?? "",
+      bTid,
+      iconTokens.join(" "),
+    ]
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .trim();
+    const cleanedLabel = stripAttachmentLabelFilenames(rawLabel).toLowerCase();
+    if (ATTACHMENT_NEVER_CLICK_ACTION_RE.test(cleanedLabel)) return false;
+    const isExplicitRemove = ATTACHMENT_REMOVE_LABEL_RE.test(cleanedLabel);
+    if (
+      !isExplicitRemove &&
+      (ATTACHMENT_ADD_ONLY_ACTION_RE.test(cleanedLabel) || ATTACHMENT_PREVIEW_OPEN_ONLY_RE.test(cleanedLabel))
+    ) {
+      return false;
+    }
+    if (isExplicitRemove || (!cleanedLabel && inExplicitPreview)) {
       clicked.add(b);
       b.click();
       return true;
@@ -660,6 +848,8 @@ export function clearComposerStagedAttachments(
   const allCleared = !composerHasStagedAttachments(scope);
   if (allCleared && ed) {
     purgePersistedGeminiChatDraft(ed, undefined, { clearAttachments: true });
+  } else if (clicked.size > 0) {
+    scheduleDelayedAttachmentDraftPurge();
   }
   return allCleared;
 }
@@ -801,6 +991,11 @@ function purgeIslandInMemoryDraftCaches(
     if (!storeObj || visitedStores.has(storeObj)) return;
     visitedStores.add(storeObj);
     sawDraftStore = true;
+    try {
+      if (typeof storeObj.cancelScheduledSave === "function") {
+        invokeIslandPageFn(pageWin, storeObj, storeObj.cancelScheduledSave, []);
+      }
+    } catch {}
     for (const dk of keysToClear) {
       try {
         const cm = isMapLike(storeObj.draftsCache) ? storeObj.draftsCache : null;
@@ -884,7 +1079,13 @@ function purgeIslandInMemoryDraftCaches(
                 hit = true;
                 if (typeof cand === "object" && cand && cachedDepth === undefined) draftHostDepthCache.set(cand, step);
                 handleDraftStore(c);
-              } else if (c && typeof c === "object" && typeof c.key === "string" && keysToClear.has(c.key) && ("toolMentions" in c || "textQuery" in c)) {
+              } else if (
+                c &&
+                typeof c === "object" &&
+                typeof c.key === "string" &&
+                keysToClear.has(c.key) &&
+                ("toolMentions" in c || "textQuery" in c || "selectedFiles" in c || "attachments" in c)
+              ) {
                 hit = true;
                 ms.current = null;
               }
@@ -2309,6 +2510,7 @@ export default definePlugin({
   hidden: true,
   icon: ["M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"],
   start(ctx) {
+    ensureEarlyNetBridgeInstalled();
     const watchers = new Set<{
       selector: string;
       fn: Watcher;
@@ -2690,7 +2892,12 @@ export default definePlugin({
     const isMainComposerEditor = (el: HTMLElement) => !el.closest(NON_MAIN_COMPOSER_ANCESTOR_SEL);
 
     function editor() {
-      if (cachedEditor?.isConnected && cachedEditor.matches(SEL.editor) && isMainComposerEditor(cachedEditor)) {
+      if (
+        cachedEditor?.isConnected &&
+        cachedEditor.matches(SEL.editor) &&
+        isMainComposerEditor(cachedEditor) &&
+        isVisible(cachedEditor)
+      ) {
         return cachedEditor;
       }
       const all = qa(SEL.editor).filter(isMainComposerEditor);
@@ -3123,13 +3330,39 @@ export default definePlugin({
         errorSel: SEL.error,
         hasPromptContent: hasUserPromptContent,
       });
+      const hasSteer = qa(SEL.steer).some(
+        (el) =>
+          !el.closest?.("[data-ggpp-silent-mask]") &&
+          stopButtonCountsAsGenerating(isVisible(el), !!el.closest(SEL.immersiveHost ?? SEL.immersiveChip)),
+      );
+      const chatSessionNow = readIslandChatSessionActivity(document, SEL.modelResponse);
+      const chatSessionBusy = Boolean(
+        chatSessionNow &&
+          !chatSessionNow.isSubagentAwaitingInput &&
+          (chatSessionNow.hasActiveStream ||
+            chatSessionNow.isStreaming ||
+            chatSessionNow.hasRunningAgenticTask ||
+            (!tailRespFinalized && chatSessionNow.hasWatchingTurn)),
+      );
+      const relayConvRunning =
+        !!route.conversationId &&
+        !tailRespFinalized &&
+        readRelayConversationState(findConversationRow(route.conversationId), route.conversationId) === "running";
+      const peerCrossTabSnap = route.conversationId ? readCrossTabConvStatusSnapshot(route.conversationId, nowMs) : null;
+      const peerCrossTabLive = Boolean(peerCrossTabSnap && !tailRespFinalized && peerCrossTabSnap.state === "live");
       const replyStreaming =
         hasStop ||
+        hasSteer ||
+        chatSessionBusy ||
         hasActiveThinking ||
         hasLiveSteer ||
         (activeRowSpinner && !tailRespFinalized && !subagentsRunning && !completedAwaiting);
       const rawActive =
         hasStop ||
+        hasSteer ||
+        chatSessionBusy ||
+        relayConvRunning ||
+        peerCrossTabLive ||
         subagentsRunning ||
         hasActiveThinking ||
         (activeRowSpinner && !tailRespFinalized) ||
@@ -3179,7 +3412,14 @@ export default definePlugin({
       if (st.rawSubagentsRunning) return true;
       const wKey = unsettledKeyOf(route.conversationId);
       const entry = subagentWorkflowByConv.get(wKey);
-      if (!entry || !entry.awaitingSynthesis) return st.completedAwaiting;
+      if (!entry || !entry.awaitingSynthesis) {
+        if (st.completedAwaiting) return true;
+        if (route.conversationId) {
+          const peerSnap = readCrossTabConvStatusSnapshot(route.conversationId);
+          if (peerSnap?.awaitingSynthesis) return true;
+        }
+        return false;
+      }
       const chatSession = readIslandChatSessionActivity(document, SEL.modelResponse);
       if (chatSession?.isSubagentAwaitingInput) {
         entry.awaitingSynthesis = false;

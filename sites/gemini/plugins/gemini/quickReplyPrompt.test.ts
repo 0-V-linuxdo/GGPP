@@ -559,6 +559,120 @@ describe("quickReplyPrompt extraction across Neon Island & Legacy Angular", () =
     expect(bqSrc).toContain("enqueueQuickReplyPrompt(");
     expect(gmSrc).toContain("const isAcOrCiDispatch = dsClick?.ggppAcSending === \"1\" || dsClick?.ggppCiSending === \"1\";");
     expect(gmSrc).toContain("snapshotAndRecordSendBreadcrumb(quickMatch.query);");
+    expect(gmSrc).toContain("ensureEarlyNetBridgeInstalled();");
     expect(mtSrc).toContain("dsClick?.ggppAcSending !== \"1\" && dsClick?.ggppCiSending !== \"1\"");
+  });
+
+  test("v0.2.339 resolves Legacy Angular 18/19 production Ivy `<follow-up>` (`__ngContext__: number`) via wire-captured `batchexecute` (`hNvQHb`) `<FollowUp>` tags", async () => {
+    const {
+      clearQuickReplyCapturesForTest,
+      parseQuickRepliesFromRpcText,
+      recordQuickReplyCaptures,
+    } = await import("./quickReplyPrompt");
+
+    clearQuickReplyCapturesForTest();
+
+    // Real-world `batchexecute?rpcids=hNvQHb` payload shape with double-escaped `\u003cFollowUp ... /\u003e`
+    const expectedQueryV327 =
+      "请按这 12 项 Batch-4 纯 CSS 可修清单推进 v1.0.327（WAVE-25 SB125）修复，在 Mac mini 通过真机实测与 validate_gates.py --live-mini 20 项门禁后同步双端并推送。";
+    const olderQueryV326 =
+      "请继续推进上一轮 v1.0.326 的验证并在完成后汇报。";
+
+    const innerTurnOld = [
+      ["r_1111222233334444", "c_19ccd96177ff5a78"],
+      null,
+      null,
+      [
+        [
+          "rc_aaaa1111bbbb2222",
+          [
+            "上一轮已完成。\n\n<FollowUp label=\"是否立即按这 12 项清单推进 v1.0.327 修复并在 mini 实测同步？\" query=\"" +
+              olderQueryV326 +
+              "\" />",
+          ],
+        ],
+      ],
+    ];
+    const innerTurnLatest = [
+      ["r_3f75456c32c09e6e", "c_19ccd96177ff5a78"],
+      null,
+      null,
+      [
+        [
+          "rc_9988776655443322",
+          [
+            "核查完毕。\n\n<FollowUp label=\"是否立即按这 12 项清单推进 v1.0.327 修复并在 mini 实测同步？\" query=\"" +
+              expectedQueryV327 +
+              "\" />\n" +
+              "<ElicitationsGroup message=\"后续可选方向\">" +
+              "<Elicitation label=\"仅跑 20 项门禁\" query=\"请在 Mac mini 单独执行 validate_gates.py --live-mini 20 项门禁并贴出输出\" />" +
+              "</ElicitationsGroup>",
+          ],
+        ],
+      ],
+    ];
+    const wrbEnvelope =
+      ")]}'\n\n" +
+      JSON.stringify([
+        ["wrb.fr", "hNvQHb", JSON.stringify([[innerTurnOld, innerTurnLatest]]), null, null, null, "generic"],
+      ]);
+
+    const parsed = parseQuickRepliesFromRpcText(wrbEnvelope, 1_700_000_000_000);
+    expect(parsed.length).toBe(3);
+    expect(recordQuickReplyCaptures(parsed)).toBe(3);
+
+    // Build production Angular 19 Ivy DOM where `__ngContext__` is a numeric LView index (`3686`)
+    // and `window.ng` does NOT exist!
+    const yesSpan = makeEl({ tagName: "SPAN", text: "Yes" });
+    const followUpBtn = makeEl({
+      tagName: "BUTTON",
+      classes: ["follow-up-button"],
+      children: [yesSpan],
+      extraProps: { __ngContext__: 3688 },
+    });
+    const labelDiv = makeEl({
+      tagName: "DIV",
+      classes: ["follow-up-text", "gds-headline-s"],
+      text: "是否立即按这 12 项清单推进 v1.0.327 修复并在 mini 实测同步？",
+      extraProps: { __ngContext__: 3687 },
+    });
+    const containerDiv = makeEl({
+      tagName: "DIV",
+      classes: ["follow-up-container"],
+      children: [labelDiv, followUpBtn],
+      extraProps: { __ngContext__: 3686 },
+    });
+    const followUpEl = makeEl({
+      tagName: "FOLLOW-UP",
+      children: [containerDiv],
+      extraProps: { __ngContext__: 3686 },
+    });
+    makeEl({
+      tagName: "MESSAGE-CONTENT",
+      attrs: { id: "message-content-id-r_3f75456c32c09e6e" },
+      children: [followUpEl],
+      extraProps: { __ngContext__: 3680 },
+    });
+
+    const resolved = resolveQuickReplyClick(yesSpan as unknown as EventTarget);
+    expect(resolved).not.toBeNull();
+    expect(resolved?.kind).toBe("legacyFollowUp");
+    // Must match `r_3f75456c32c09e6e` specifically, not the older turn sharing the same label!
+    expect(resolved?.query).toBe(expectedQueryV327);
+
+    // Also verify `<reply-chip>` inside `<suggested-replies>` resolves its captured `<Elicitation>` full query!
+    const chipBtn = makeEl({ tagName: "BUTTON", text: "仅跑 20 项门禁", extraProps: { __ngContext__: 3702 } });
+    const replyChip = makeEl({ tagName: "REPLY-CHIP", children: [chipBtn], extraProps: { __ngContext__: 3701 } });
+    const suggestedWrap = makeEl({ tagName: "SUGGESTED-REPLIES", children: [replyChip] });
+    makeEl({
+      tagName: "MESSAGE-CONTENT",
+      attrs: { id: "message-content-id-r_3f75456c32c09e6e" },
+      children: [suggestedWrap],
+    });
+    const resolvedChip = resolveQuickReplyClick(chipBtn as unknown as EventTarget);
+    expect(resolvedChip?.kind).toBe("legacyReplyChip");
+    expect(resolvedChip?.query).toBe("请在 Mac mini 单独执行 validate_gates.py --live-mini 20 项门禁并贴出输出");
+
+    clearQuickReplyCapturesForTest();
   });
 });
