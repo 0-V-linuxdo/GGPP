@@ -1,3 +1,11 @@
+## 0.2.342
+
+### Fixed
+
+- **Single-Line Header Divider & Single-Item Toolbar Cleanup in Changelog Modal (`Updates`, `Update UI`)**:
+  - **Eliminate Stacked Double Hairlines**: Suppress the outer `[data-single-cat="1"]` top border whenever `.uspp-changelog-topbar` is present so single-category modals never render two parallel divider lines sandwiching the toolbar.
+  - **Hide Redundant Bulk Toggle on Single-Item Updates**: Render the `Expand all` / `Collapse all` toolbar only when two or more collapsible items are visible, keeping single-item release modals clean with one hairline between the header and the entry.
+
 ## 0.2.341
 
 ### Improved

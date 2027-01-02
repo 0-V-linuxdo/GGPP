@@ -1747,8 +1747,8 @@ export function ChangelogList({ entries = CHANGELOG, current = VERSION }) {
         .filter(e => e.flatItems.length > 0 || (effectiveCat === "all" && !e.groups.length));
 
     const hasFilterTabs = presentCats.length >= 2;
-    const hasCollapsible = collapsibleIds.length > 0;
-    const allExpanded = hasCollapsible && collapsibleIds.every(id => Boolean(expandedMap[id]));
+    const showBulkToggle = collapsibleIds.length >= 2;
+    const allExpanded = showBulkToggle && collapsibleIds.every(id => Boolean(expandedMap[id]));
     const toggleAll = () => {
         if (allExpanded) {
             setExpandedMap({});
@@ -1768,14 +1768,19 @@ export function ChangelogList({ entries = CHANGELOG, current = VERSION }) {
         compareVersions(filteredEntries[0].version, current) === 0 &&
         !filteredEntries[0].date;
 
-    const expandAllBtn = hasCollapsible && h("button", {
+    const showSingleCatTopbar = !hasFilterTabs && showBulkToggle;
+    const expandAllBtn = showBulkToggle && h("button", {
         type: "button",
         className: "uspp-changelog-expand-all",
         "aria-pressed": allExpanded ? "true" : "false",
         onClick: toggleAll,
     }, allExpanded ? (t.collapseAll || "Collapse all") : (t.expandAll || "Expand all"));
 
-    return h("div", { className: "uspp-changelog", "data-single-cat": hasFilterTabs ? undefined : "1" },
+    return h("div", {
+        className: "uspp-changelog",
+        "data-single-cat": hasFilterTabs ? undefined : "1",
+        "data-has-topbar": showSingleCatTopbar ? "1" : undefined,
+    },
         hasFilterTabs
             ? h("div", { className: "uspp-changelog-filters", role: "tablist" },
                 h("button", {
@@ -1801,7 +1806,7 @@ export function ChangelogList({ entries = CHANGELOG, current = VERSION }) {
                 h("span", null, t.categories[cat] || cat),
                 h("span", { className: "uspp-changelog-filter-count" }, String(catCounts[cat])))),
                 expandAllBtn)
-            : (hasCollapsible && h("div", { className: "uspp-changelog-topbar" },
+            : (showSingleCatTopbar && h("div", { className: "uspp-changelog-topbar" },
                 h("span", { className: "uspp-changelog-topbar-count" }, \`\${totalCount} \${presentCats.length === 1 ? (t.categories[presentCats[0]] || "") : ""}\`.trim()),
                 expandAllBtn)),
         !filteredEntries.length
@@ -1915,7 +1920,7 @@ const USPP_ROOT_CSS_NEW = `uspp-root { position: fixed; inset: 0; z-index: 21474
 const CHANGELOG_CSS_OLD = `.uspp-changelog-notes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }`;
 const CHANGELOG_CSS_NEW = `.uspp-modal-body { overscroll-behavior: contain; padding: 4px 18px 20px 24px; }
 .uspp-changelog { display: flex; flex-direction: column; }
-.uspp-changelog[data-single-cat="1"] { margin-top: 6px; border-top: 1px solid var(--uspp-divider); }
+.uspp-changelog[data-single-cat="1"]:not([data-has-topbar="1"]) { margin-top: 6px; border-top: 1px solid var(--uspp-divider); }
 .uspp-changelog-badge { --cat-fg: var(--uspp-cat-improved-fg); --cat-bg: var(--uspp-cat-improved-bg); --cat-bd: var(--uspp-cat-improved-bd); display: inline-flex; align-items: center; justify-content: center; height: 20px; padding: 0 7px; border-radius: 5px; border: 1px solid var(--cat-bd); background: var(--cat-bg); color: var(--cat-fg); font: 600 11px/1 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .015em; white-space: nowrap; flex: none; box-sizing: border-box; }
 .uspp-changelog-badge[data-cat="new"] { --cat-fg: var(--uspp-cat-new-fg); --cat-bg: var(--uspp-cat-new-bg); --cat-bd: var(--uspp-cat-new-bd); }
 .uspp-changelog-badge[data-cat="improved"] { --cat-fg: var(--uspp-cat-improved-fg); --cat-bg: var(--uspp-cat-improved-bg); --cat-bd: var(--uspp-cat-improved-bd); }
@@ -1936,7 +1941,7 @@ const CHANGELOG_CSS_NEW = `.uspp-modal-body { overscroll-behavior: contain; padd
 .uspp-changelog-filter[data-active="true"] { color: var(--uspp-fg-primary); font-weight: 600; border-bottom-color: var(--cat-fg); }
 .uspp-changelog-filter[data-cat]:not([data-cat="all"])[data-active="true"] { color: var(--cat-fg); }
 .uspp-changelog-filter-count { font-size: 11px; opacity: .65; font-variant-numeric: tabular-nums; }
-.uspp-changelog-topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0 6px; border-bottom: 1px solid var(--uspp-divider-soft); }
+.uspp-changelog-topbar { position: sticky; top: -4px; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: -4px; padding: 6px 0 8px; background: var(--uspp-surface-l1); box-shadow: 0 -8px 0 var(--uspp-surface-l1); border-bottom: 1px solid var(--uspp-divider); }
 .uspp-changelog-topbar-count { font-size: 12px; font-weight: 500; color: var(--uspp-fg-secondary); font-variant-numeric: tabular-nums; }
 .uspp-changelog-expand-all { margin-left: auto; display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--uspp-divider); background: var(--uspp-tonal-surface); color: var(--uspp-fg-secondary); font: 500 11.75px/1 inherit; cursor: pointer; white-space: nowrap; transition: color .14s, background .14s, border-color .14s; }
 .uspp-changelog-filters .uspp-changelog-expand-all { align-self: center; margin-bottom: 2px; }

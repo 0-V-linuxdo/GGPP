@@ -676,6 +676,8 @@ function afterStart() {
         ].join("\n");
     const patchedTab = patchUpdatesTab(rawUpdatesTab);
     expect(patchedTab).toContain("const [expandedMap, setExpandedMap] = useState({});");
+    expect(patchedTab).toContain("const showBulkToggle = collapsibleIds.length >= 2;");
+    expect(patchedTab).toContain('"data-has-topbar": showSingleCatTopbar ? "1" : undefined');
     expect(patchedTab).toContain("uspp-changelog-item-trigger");
     expect(patchedTab).toContain("uspp-changelog-expand-all");
     expect(patchedTab).toContain("uspp-changelog-scope");
@@ -697,6 +699,8 @@ function afterStart() {
     const cssOut = patchStylesCss(rawCss);
     expect(cssOut).toContain("--uspp-scope-fg:#334155;");
     expect(cssOut).toContain("--uspp-scope-fg:#dce3f2;");
+    expect(cssOut).toContain('.uspp-changelog[data-single-cat="1"]:not([data-has-topbar="1"]) { margin-top: 6px; border-top: 1px solid var(--uspp-divider); }');
+    expect(cssOut).not.toContain('.uspp-changelog[data-single-cat="1"] { margin-top: 6px; border-top: 1px solid var(--uspp-divider); }');
     expect(cssOut).toContain(".uspp-changelog-scope {");
     expect(cssOut).toContain(".uspp-changelog-details {");
   });
