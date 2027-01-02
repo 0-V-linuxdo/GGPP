@@ -277,13 +277,21 @@ const CSS = `
   gap: 2px;
   padding: 2px 4px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--ggpp-surface, #282a2c) 92%, transparent);
-  border: 1px solid var(--ggpp-border-soft, #333537);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 22%);
+  background: color-mix(in srgb, var(--ggpp-surface, #f0f4f9) 92%, transparent);
+  border: 1px solid var(--ggpp-border-soft, #e1e3e1);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 16%);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.12s ease, background 0.12s ease, border-color 0.12s ease;
   z-index: 5;
+}
+:where(:root[data-ggpp-theme="dark"], body.dark-theme, html.dark-theme, html[data-color-scheme="dark"], [data-root-style="dark"]) .ggpp-bm-actions {
+  background: color-mix(in srgb, var(--ggpp-surface, #282a2c) 92%, transparent);
+  border-color: var(--ggpp-border-soft, #333537);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 22%);
+}
+:is(.ggpp-bm-row, [data-ggpp-bm-row="1"], [role="menuitem"], [role="option"], .at-mentions-v2-item):has(mat-slide-toggle, [role="switch"], .mdc-switch) > .ggpp-bm-actions {
+  right: 46px !important;
 }
 .ggpp-bm-row:hover > .ggpp-bm-actions,
 [data-ggpp-bm-row="1"]:hover > .ggpp-bm-actions,

@@ -33,4 +33,15 @@ describe("GG++ popup menu & modal whitespace guards", () => {
     expect(bqSrc).toContain(".ggpp-q-timer-error:empty { display: none; }");
     expect(flyoutSrc).toContain(":is(.mdc-list-item__start, .leading-container):empty");
   });
+
+  test("Edit queued message prompt aligns typography with Gemini native composer input (17px/24px Google Sans Flex) without @mention chip hijack", () => {
+    expect(uiCss).toContain(".ggpp-input.ggpp-composer-input");
+    expect(uiCss).toContain('"Google Sans Flex", "Google Sans"');
+    expect(uiCss).toContain("font-size: 17px;");
+    expect(uiCss).toContain("line-height: 24px;");
+    expect(bqSrc).toContain('title: "Edit queued message"');
+    expect(bqSrc).toContain("matchComposer: true");
+    expect(uiSrc).toContain("[data-at-mention-chip]");
+    expect(uiSrc).toContain("if (k.isComposing || k.keyCode === 229) return;");
+  });
 });

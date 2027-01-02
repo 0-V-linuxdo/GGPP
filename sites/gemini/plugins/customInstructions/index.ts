@@ -793,7 +793,7 @@ export default definePlugin({
           h("div", { class: "ggpp-section-label" }, "Presets"),
           ...presets.map((p) => {
             const name = h("input", { class: "ggpp-input", value: p.name, placeholder: "Preset name" });
-            const body = h("textarea", { class: "ggpp-input", rows: 5, value: p.prompt, placeholder: "How should Gemini behave?" });
+            const body = h("textarea", { class: "ggpp-input ggpp-composer-input", rows: 5, value: p.prompt, placeholder: "How should Gemini behave?" });
             const count = h("div", { class: "ggpp-field-desc" });
             const sync = () => {
               count.textContent = `${body.value.length}/${LIMIT}`;

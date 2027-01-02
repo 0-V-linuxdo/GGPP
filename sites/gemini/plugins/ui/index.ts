@@ -84,7 +84,16 @@ export interface UiApi {
   toast(o: ToastOptions): { close(): void };
   modal(o: ModalOptions): ModalHandle;
   confirm(o: { title: string; body?: string | Node | Node[]; confirm?: string; cancel?: string; danger?: boolean; width?: number }): Promise<boolean>;
-  prompt(o: { title: string; label?: string; value?: string; multiline?: boolean }): Promise<string | null>;
+  prompt(o: {
+    title: string;
+    label?: string;
+    value?: string;
+    multiline?: boolean;
+    placeholder?: string;
+    rows?: number;
+    width?: number;
+    matchComposer?: boolean;
+  }): Promise<string | null>;
   switch(checked: boolean, onChange: (v: boolean) => void, disabled?: boolean): HTMLElement;
   button(label: string | Node, onClick: (e: MouseEvent) => void, kind?: "primary" | "ghost" | "danger" | "default"): HTMLButtonElement;
   iconButton(paths: string[], title: string, onClick: (e: MouseEvent) => void): HTMLButtonElement;
@@ -770,9 +779,51 @@ export default definePlugin({
       prompt: (o) =>
         new Promise((resolve) => {
           let done = false;
+          const alignToComposer = Boolean(o.matchComposer ?? o.multiline);
           const input = o.multiline
-            ? h("textarea", { class: "ggpp-input", rows: 6, value: o.value ?? "" })
-            : h("input", { class: "ggpp-input", value: o.value ?? "" });
+            ? h("textarea", {
+                class: alignToComposer ? "ggpp-input ggpp-composer-input" : "ggpp-input",
+                rows: o.rows ?? 6,
+                placeholder: o.placeholder ?? "",
+                value: o.value ?? "",
+              })
+            : h("input", {
+                class: alignToComposer ? "ggpp-input ggpp-composer-input" : "ggpp-input",
+                placeholder: o.placeholder ?? "",
+                value: o.value ?? "",
+              });
+          if (alignToComposer && typeof document !== "undefined" && typeof getComputedStyle === "function") {
+            const liveEditor =
+              gemini.editor?.() ??
+              document.querySelector<HTMLElement>(
+                "[data-lexical-editor], .ql-editor, rich-textarea [contenteditable='true']",
+              );
+            if (liveEditor) {
+              const MENTION_CHIP_SEL =
+                "[data-at-mention-chip], .query-mention-chip, .mention-chip, .ql-mention, .inline-chip";
+              const prosePara = Array.from(liveEditor.querySelectorAll<HTMLElement>(":scope > p")).find(
+                (p) => !p.matches(MENTION_CHIP_SEL) && !p.querySelector(MENTION_CHIP_SEL),
+              );
+              const edCs = getComputedStyle(liveEditor);
+              const rawSampleCs = prosePara ? getComputedStyle(prosePara) : edCs;
+              const rawSampleSize = parseFloat(rawSampleCs.fontSize);
+              const useSample = Number.isFinite(rawSampleSize) && rawSampleSize >= 14 && rawSampleSize <= 24;
+              const cs = useSample ? rawSampleCs : edCs;
+              const fontFamily = cs.fontFamily || edCs.fontFamily;
+              const fontSize = parseFloat(cs.fontSize || edCs.fontSize);
+              const lineHeight = cs.lineHeight && cs.lineHeight !== "normal" ? cs.lineHeight : edCs.lineHeight;
+              const letterSpacing =
+                cs.letterSpacing && cs.letterSpacing !== "normal" ? cs.letterSpacing : edCs.letterSpacing;
+              const fontWeight = cs.fontWeight || edCs.fontWeight;
+              if (fontFamily) input.style.fontFamily = fontFamily;
+              if (Number.isFinite(fontSize) && fontSize >= 14 && fontSize <= 24) {
+                input.style.fontSize = `${fontSize}px`;
+              }
+              if (lineHeight && lineHeight !== "normal") input.style.lineHeight = lineHeight;
+              if (fontWeight) input.style.fontWeight = fontWeight;
+              if (letterSpacing && letterSpacing !== "normal") input.style.letterSpacing = letterSpacing;
+            }
+          }
           const finish = (v: string | null) => {
             if (done) return;
             done = true;
@@ -781,6 +832,7 @@ export default definePlugin({
           };
           input.addEventListener("keydown", (e) => {
             const k = e as KeyboardEvent;
+            if (k.isComposing || k.keyCode === 229) return;
             if (k.key === "Enter" && (!o.multiline || k.metaKey || k.ctrlKey)) {
               k.preventDefault();
               k.stopPropagation();
@@ -789,12 +841,21 @@ export default definePlugin({
           });
           const m = modal({
             title: o.title,
-            width: 460,
+            width: o.width ?? (alignToComposer ? 560 : 460),
             content: o.label ? [h("label", { class: "ggpp-label" }, o.label), input] : [input],
             footer: [button("Cancel", () => finish(null), "ghost"), button("Save", () => finish(input.value), "primary")],
             onClose: () => finish(null),
           });
-          setTimeout(() => input.focus());
+          setTimeout(() => {
+            if (o.multiline && alignToComposer && input instanceof HTMLTextAreaElement && input.scrollHeight > 0) {
+              input.style.height = `${Math.min(420, Math.max(156, input.scrollHeight + 4))}px`;
+            }
+            input.focus();
+            try {
+              const len = input.value.length;
+              input.setSelectionRange(len, len);
+            } catch {}
+          });
         }),
       switch(checked, onChange, disabled) {
         const el = h("button", {

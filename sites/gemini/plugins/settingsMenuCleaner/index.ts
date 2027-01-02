@@ -33,6 +33,10 @@ const SMC_HIDDEN_ATTR = "data-ggpp-smc-hidden";
 const SMC_HIDDEN_WRAP_ATTR = "data-ggpp-smc-hidden-wrap";
 const SMC_ROW_ATTR = "data-ggpp-smc-row";
 const SMC_HAS_TRAIL_ATTR = "data-ggpp-smc-has-trail";
+const SMC_TRAIL_KIND_ATTR = "data-ggpp-smc-trail";
+const SMC_QUICK_HIDE_PANEL_ATTR = "data-ggpp-smc-quick-hide";
+
+export type SettingsTrailingKind = "none" | "icon" | "shortcut" | "switch";
 
 function isSmcHidden(el: {
   classList?: { contains?: (c: string) => boolean };
@@ -102,13 +106,27 @@ const CSS = `
 :is(.cdk-overlay-container, .cdk-overlay-popover, [data-base-ui-portal], [data-floating-ui-portal], .desktop-settings-menu, [role="menu"], gem-menu) :is(div, span, li)[${SMC_HIDDEN_WRAP_ATTR}="1"]:not([role="menu"]):not(.mat-mdc-menu-panel):not(.mat-mdc-menu-content):not(.desktop-settings-menu):not(#ggpp-layer):not([data-ggpp-smc-ready="1"]) {
   display: none !important;
 }
+:is(.desktop-settings-menu, .mat-mdc-menu-panel.desktop-settings-menu)[${SMC_QUICK_HIDE_PANEL_ATTR}="1"] {
+  min-width: 272px;
+}
+:is([data-base-ui-portal], [data-floating-ui-portal]) [role="menu"][${SMC_QUICK_HIDE_PANEL_ATTR}="1"] {
+  min-width: 264px;
+}
 .ggpp-smc-row,
 [${SMC_ROW_ATTR}="1"] {
   position: relative !important;
+  --ggpp-smc-fg: var(--ggpp-fg, #1f1f1f);
+  --ggpp-smc-fg-2: var(--ggpp-fg-2, #444746);
+  --ggpp-smc-btn-hover: var(--ggpp-hover, rgb(68 71 70 / 10%));
+}
+:where(:root[data-ggpp-theme="dark"], body.dark-theme, html.dark-theme, html[data-color-scheme="dark"], [data-root-style="dark"]) :is(.ggpp-smc-row, [${SMC_ROW_ATTR}="1"]) {
+  --ggpp-smc-fg: var(--ggpp-fg, #e3e3e3);
+  --ggpp-smc-fg-2: var(--ggpp-fg-2, #c4c7c5);
+  --ggpp-smc-btn-hover: var(--ggpp-hover, rgb(227 227 227 / 12%));
 }
 .ggpp-smc-hide-btn {
   position: absolute;
-  right: 34px;
+  right: var(--ggpp-smc-hide-right, 32px);
   top: 50%;
   transform: translateY(-50%);
   width: 24px;
@@ -118,7 +136,7 @@ const CSS = `
   border: none;
   border-radius: 999px;
   background: transparent;
-  color: var(--ggpp-fg-2, #c4c7c5);
+  color: var(--ggpp-smc-fg-2);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -129,8 +147,21 @@ const CSS = `
   z-index: 5;
 }
 .ggpp-smc-row:not(.ggpp-smc-has-trail) > .ggpp-smc-hide-btn,
-[${SMC_ROW_ATTR}="1"]:not([${SMC_HAS_TRAIL_ATTR}="1"]) > .ggpp-smc-hide-btn {
-  right: 12px;
+[${SMC_ROW_ATTR}="1"]:not([${SMC_HAS_TRAIL_ATTR}="1"]) > .ggpp-smc-hide-btn,
+[${SMC_ROW_ATTR}="1"][${SMC_TRAIL_KIND_ATTR}="none"] > .ggpp-smc-hide-btn {
+  right: var(--ggpp-smc-hide-right, 10px);
+}
+[${SMC_ROW_ATTR}="1"][${SMC_TRAIL_KIND_ATTR}="icon"] > .ggpp-smc-hide-btn {
+  right: var(--ggpp-smc-hide-right, 32px);
+}
+[${SMC_ROW_ATTR}="1"][${SMC_TRAIL_KIND_ATTR}="shortcut"] > .ggpp-smc-hide-btn {
+  right: var(--ggpp-smc-hide-right, 42px);
+}
+[${SMC_ROW_ATTR}="1"][${SMC_TRAIL_KIND_ATTR}="switch"] > .ggpp-smc-hide-btn {
+  right: var(--ggpp-smc-hide-right, 46px);
+}
+:is(.ggpp-smc-row, [${SMC_ROW_ATTR}="1"]):hover .menu-item-title-with-trailing-component > .gem-menu-item-label {
+  padding-right: 26px;
 }
 .ggpp-smc-row:hover > .ggpp-smc-hide-btn,
 [${SMC_ROW_ATTR}="1"]:hover > .ggpp-smc-hide-btn,
@@ -139,8 +170,8 @@ const CSS = `
   pointer-events: auto;
 }
 .ggpp-smc-hide-btn:hover {
-  background: var(--ggpp-hover, rgb(227 227 227 / 12%));
-  color: var(--ggpp-fg, #e3e3e3);
+  background: var(--ggpp-smc-btn-hover);
+  color: var(--ggpp-smc-fg);
 }
 .ggpp-smc-hide-btn svg {
   width: 15px;
@@ -153,15 +184,15 @@ const CSS = `
   gap: 8px;
   padding: 6px 14px;
   margin-top: 2px;
-  border-top: 1px solid var(--ggpp-border-soft, rgb(255 255 255 / 10%));
+  border-top: 1px solid var(--ggpp-border-soft, rgb(128 128 128 / 16%));
   font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   font-size: 12px;
-  color: var(--ggpp-fg-3, #8e918f);
+  color: var(--ggpp-fg-3, #747775);
 }
 .ggpp-smc-footer button {
   border: none;
   background: transparent;
-  color: var(--ggpp-accent, #a8c7fa);
+  color: var(--ggpp-accent, #0b57d0);
   font-family: inherit;
   font-size: 12px;
   cursor: pointer;
@@ -169,12 +200,12 @@ const CSS = `
   border-radius: 6px;
 }
 .ggpp-smc-footer button:hover {
-  background: var(--ggpp-hover, rgb(227 227 227 / 8%));
+  background: var(--ggpp-hover, rgb(128 128 128 / 10%));
 }
 .ggpp-smc-revealed-group {
   margin-top: 2px;
   padding: 4px 0 2px;
-  border-top: 1px solid var(--ggpp-border-soft, rgb(255 255 255 / 10%));
+  border-top: 1px solid var(--ggpp-border-soft, rgb(128 128 128 / 16%));
   font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
 }
 .ggpp-smc-revealed-row {
@@ -183,14 +214,14 @@ const CSS = `
   gap: 10px;
   padding: 7px 14px;
   font-size: 13px;
-  color: var(--ggpp-fg-2, #c4c7c5);
+  color: var(--ggpp-fg-2, #444746);
   opacity: 0.78;
   cursor: pointer;
   border-radius: 8px;
   transition: background 0.1s ease, opacity 0.1s ease;
 }
 .ggpp-smc-revealed-row:hover {
-  background: var(--ggpp-hover, rgb(227 227 227 / 8%));
+  background: var(--ggpp-hover, rgb(128 128 128 / 10%));
   opacity: 1;
 }
 .ggpp-smc-revealed-label {
@@ -208,15 +239,25 @@ const CSS = `
   border: none;
   border-radius: 999px;
   background: transparent;
-  color: var(--ggpp-fg-2, #c4c7c5);
+  color: var(--ggpp-fg-2, #444746);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
 }
 .ggpp-smc-unhide-btn:hover {
-  background: var(--ggpp-hover, rgb(227 227 227 / 12%));
+  background: var(--ggpp-hover, rgb(128 128 128 / 14%));
+  color: var(--ggpp-accent, #0b57d0);
+}
+:where(:root[data-ggpp-theme="dark"], body.dark-theme, html.dark-theme, html[data-color-scheme="dark"], [data-root-style="dark"]) .ggpp-smc-footer {
+  color: var(--ggpp-fg-3, #8e918f);
+}
+:where(:root[data-ggpp-theme="dark"], body.dark-theme, html.dark-theme, html[data-color-scheme="dark"], [data-root-style="dark"]) .ggpp-smc-footer button,
+:where(:root[data-ggpp-theme="dark"], body.dark-theme, html.dark-theme, html[data-color-scheme="dark"], [data-root-style="dark"]) .ggpp-smc-unhide-btn:hover {
   color: var(--ggpp-accent, #a8c7fa);
+}
+:where(:root[data-ggpp-theme="dark"], body.dark-theme, html.dark-theme, html[data-color-scheme="dark"], [data-root-style="dark"]) :is(.ggpp-smc-revealed-row, .ggpp-smc-unhide-btn) {
+  color: var(--ggpp-fg-2, #c4c7c5);
 }
 .ggpp-smc-unhide-btn svg {
   width: 14px;
@@ -237,13 +278,21 @@ function buildBuiltInSettingsSchema() {
   return out;
 }
 
+const SETTINGS_TRAILING_SWITCH_SEL =
+  "mat-slide-toggle, [role='switch'], .mdc-switch, input[type='checkbox'], [class*='slide-toggle' i], [class*='switch' i]:not([class*='ggpp-']), [data-base-ui-switch], [data-checked]:not([role^='menuitem']):not([class*='ggpp-']), [data-unchecked]:not([role^='menuitem']):not([class*='ggpp-']), [data-state='checked']:not([role^='menuitem']):not([class*='ggpp-']), [data-state='unchecked']:not([role^='menuitem']):not([class*='ggpp-']), [aria-checked]:not([role^='menuitem']):not([class*='ggpp-'])";
+const SETTINGS_TRAILING_SHORTCUT_SEL = ".shortcut-hint, [class*='shortcut' i], kbd, [data-shortcut], [aria-keyshortcuts]";
+const SETTINGS_TRAILING_ICON_SEL =
+  ".mat-mdc-menu-submenu-icon, .gem-menu-item-trailing-icon, .gem-menu-item-hover-trailing-icon, .trailing-container, [fonticon='chevron_right'], [data-mat-icon-name='chevron_right'], [fonticon='keyboard_arrow_right'], [data-mat-icon-name='keyboard_arrow_right'], [fonticon='arrow_outward'], [data-mat-icon-name='arrow_outward'], [fonticon='open_in_new'], [data-mat-icon-name='open_in_new']";
+
 const SETTINGS_ICON_NOISE_SEL =
-  "mat-icon, gem-icon, svg, [fonticon], [data-mat-icon-name], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded, [style*='font-variation-settings'], [class*='ggpp-'], [class*='shortcut' i]";
+  `mat-icon, gem-icon, svg, [fonticon], [data-mat-icon-name], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded, [style*='font-variation-settings'], [class*='ggpp-'], [class*='shortcut' i], .shortcut-hint, kbd, .trailing-container, ${SETTINGS_TRAILING_SWITCH_SEL}`;
 
 export function extractRowText(row: Element): string {
-  const labelEl = row.querySelector?.(
-    ".gem-menu-item-label, .mat-mdc-menu-item-text, .mdc-list-item__primary-text, [class*='label' i]:not([class*='ggpp-'])",
+  const rawLabelEl = row.querySelector?.(
+    ".gem-menu-item-label, .mat-mdc-menu-item-text, .mdc-list-item__primary-text, [class*='label' i]:not(.mdc-label):not([class*='ggpp-'])",
   );
+  const labelEl =
+    rawLabelEl && !(rawLabelEl as HTMLElement).closest?.(SETTINGS_TRAILING_SWITCH_SEL) ? rawLabelEl : null;
   if (labelEl) {
     const clone = labelEl.cloneNode(true) as HTMLElement;
     clone.querySelectorAll?.(`${SETTINGS_ICON_NOISE_SEL}, [aria-hidden='true']`).forEach((n) => n.remove());
@@ -264,13 +313,48 @@ export function extractRowText(row: Element): string {
   return normalizeSettingsItemLabel(fallbackClone.textContent ?? "");
 }
 
-function rowHasTrailingIndicator(row: Element): boolean {
-  if (row.getAttribute("aria-haspopup") === "menu") return true;
-  if (row.classList?.contains("mat-mdc-menu-item-submenu-trigger")) return true;
-  if (row.querySelector?.("[class*='shortcut' i], [fonticon='chevron_right'], [data-mat-icon-name='chevron_right'], [fonticon='keyboard_arrow_right'], [data-mat-icon-name='keyboard_arrow_right'], [fonticon='arrow_outward'], [data-mat-icon-name='arrow_outward']")) return true;
+export function detectRowTrailingKind(row: Element): SettingsTrailingKind {
+  const role = row.getAttribute?.("role") ?? "";
+  if (
+    role === "menuitemcheckbox" ||
+    role === "switch" ||
+    row.classList?.contains?.("p42-settings-toggle-item") ||
+    row.hasAttribute?.("data-checked") ||
+    row.hasAttribute?.("data-unchecked") ||
+    (role !== "menuitemradio" && Boolean(row.getAttribute?.("aria-checked"))) ||
+    row.querySelector?.(SETTINGS_TRAILING_SWITCH_SEL)
+  ) {
+    return "switch";
+  }
+  if (row.querySelector?.(SETTINGS_TRAILING_SHORTCUT_SEL) || row.getAttribute?.("aria-keyshortcuts")) return "shortcut";
   const rawText = row.textContent ?? "";
-  if (/(?:keyboard_arrow_right|chevron_right|arrow_outward|open_in_new)\b/i.test(rawText)) return true;
-  return /(?:⌘|Ctrl\+)/.test(rawText);
+  if (/(?:⌘|⌃|⌥|⇧|Ctrl\+|Alt\+|Shift\+)/i.test(rawText)) return "shortcut";
+  if (row.getAttribute?.("aria-haspopup") === "menu") return "icon";
+  if (row.classList?.contains?.("mat-mdc-menu-item-submenu-trigger")) return "icon";
+  if (row.querySelector?.(SETTINGS_TRAILING_ICON_SEL)) return "icon";
+  if (/(?:keyboard_arrow_right|chevron_right|arrow_outward|open_in_new)\b/i.test(rawText)) return "icon";
+  return "none";
+}
+
+function measureTrailingHideButtonOffset(row: HTMLElement, kind: SettingsTrailingKind): number | null {
+  if (kind === "none" || typeof row.getBoundingClientRect !== "function") return null;
+  const sel =
+    kind === "switch"
+      ? SETTINGS_TRAILING_SWITCH_SEL
+      : kind === "shortcut"
+        ? SETTINGS_TRAILING_SHORTCUT_SEL
+        : SETTINGS_TRAILING_ICON_SEL;
+  const trailEl = row.querySelector<HTMLElement>(sel);
+  if (!trailEl || typeof trailEl.getBoundingClientRect !== "function") return null;
+  const rr = row.getBoundingClientRect();
+  const tr = trailEl.getBoundingClientRect();
+  if (rr.width <= 0 || tr.width <= 0) return null;
+  const scale = row.offsetWidth > 0 ? rr.width / row.offsetWidth : 1;
+  const normScale = scale > 0.2 && scale < 3 ? scale : 1;
+  const fromRight = (rr.right - tr.left) / normScale;
+  if (!Number.isFinite(fromRight) || fromRight <= 0 || fromRight > 140) return null;
+  const minFloor = kind === "switch" ? 44 : kind === "shortcut" ? 42 : 32;
+  return Math.max(minFloor, Math.ceil(fromRight + 6));
 }
 
 export default definePlugin({
@@ -428,6 +512,9 @@ export default definePlugin({
       let hiddenCount = 0;
       const hiddenRows: { el: HTMLElement; label: string; testId: string | null }[] = [];
 
+      if (ctx.settings.quickHideButton) panel.setAttribute(SMC_QUICK_HIDE_PANEL_ATTR, "1");
+      else panel.removeAttribute(SMC_QUICK_HIDE_PANEL_ATTR);
+
       for (const row of rows) {
         const label = extractRowText(row);
         const testId = row.getAttribute("data-test-id") ?? row.getAttribute("data-testid");
@@ -437,6 +524,8 @@ export default definePlugin({
           row.parentElement?.removeAttribute(SMC_HIDDEN_WRAP_ATTR);
           row.removeAttribute(SMC_ROW_ATTR);
           row.removeAttribute(SMC_HAS_TRAIL_ATTR);
+          row.removeAttribute(SMC_TRAIL_KIND_ATTR);
+          row.style?.removeProperty?.("--ggpp-smc-hide-right");
           row.querySelector(":scope > .ggpp-smc-hide-btn")?.remove();
           rowHiddenMap.set(row, false);
           if (row.parentElement) parents.add(row.parentElement);
@@ -454,12 +543,20 @@ export default definePlugin({
 
         const existingBtn = row.querySelector<HTMLElement>(":scope > .ggpp-smc-hide-btn");
         if (ctx.settings.quickHideButton && !hidden) {
-          const hasTrail = rowHasTrailingIndicator(row);
+          const trailKind = detectRowTrailingKind(row);
+          const hasTrail = trailKind !== "none";
           row.classList.add("ggpp-smc-row");
           row.setAttribute(SMC_ROW_ATTR, "1");
+          row.setAttribute(SMC_TRAIL_KIND_ATTR, trailKind);
           row.classList.toggle("ggpp-smc-has-trail", hasTrail);
           if (hasTrail) row.setAttribute(SMC_HAS_TRAIL_ATTR, "1");
           else row.removeAttribute(SMC_HAS_TRAIL_ATTR);
+          const measuredRight = measureTrailingHideButtonOffset(row, trailKind);
+          if (measuredRight !== null) {
+            row.style?.setProperty?.("--ggpp-smc-hide-right", `${measuredRight}px`);
+          } else {
+            row.style?.removeProperty?.("--ggpp-smc-hide-right");
+          }
           const btnSig = `${label}|${hidden ? 1 : 0}`;
           if (!existingBtn || existingBtn.dataset.ggppSmcSig !== btnSig) {
             existingBtn?.remove();
@@ -526,6 +623,8 @@ export default definePlugin({
           row.classList.remove("ggpp-smc-row", "ggpp-smc-has-trail");
           row.removeAttribute(SMC_ROW_ATTR);
           row.removeAttribute(SMC_HAS_TRAIL_ATTR);
+          row.removeAttribute(SMC_TRAIL_KIND_ATTR);
+          row.style?.removeProperty?.("--ggpp-smc-hide-right");
         }
       }
 
@@ -832,13 +931,16 @@ export default definePlugin({
       }
       document.querySelectorAll(".ggpp-smc-hide-btn, .ggpp-smc-revealed-group, .ggpp-smc-footer").forEach((el) => el.remove());
       document
-        .querySelectorAll(`.ggpp-smc-hidden, .ggpp-smc-row, .ggpp-smc-has-trail, [${SMC_HIDDEN_ATTR}], [${SMC_ROW_ATTR}], [${SMC_HAS_TRAIL_ATTR}], [data-ggpp-smc-ready]`)
+        .querySelectorAll(`.ggpp-smc-hidden, .ggpp-smc-row, .ggpp-smc-has-trail, [${SMC_HIDDEN_ATTR}], [${SMC_ROW_ATTR}], [${SMC_HAS_TRAIL_ATTR}], [${SMC_TRAIL_KIND_ATTR}], [${SMC_QUICK_HIDE_PANEL_ATTR}], [data-ggpp-smc-ready]`)
         .forEach((el) => {
           el.classList.remove("ggpp-smc-hidden", "ggpp-smc-row", "ggpp-smc-has-trail");
           el.removeAttribute(SMC_HIDDEN_ATTR);
           el.removeAttribute(SMC_ROW_ATTR);
           el.removeAttribute(SMC_HAS_TRAIL_ATTR);
+          el.removeAttribute(SMC_TRAIL_KIND_ATTR);
+          el.removeAttribute(SMC_QUICK_HIDE_PANEL_ATTR);
           el.removeAttribute("data-ggpp-smc-ready");
+          (el as HTMLElement).style?.removeProperty?.("--ggpp-smc-hide-right");
         });
     });
   },

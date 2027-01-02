@@ -198,4 +198,97 @@ describe("settingsMenuCleaner keyboard navigation skips hidden items", () => {
     expect(extractRowText(makeIslandRow("Usage limits", "Usage limits"))).toBe("Usage limits");
     expect(extractRowText(makeIslandRow(null, "Personal intelligence"))).toBe("Personal intelligence");
   });
+
+  test("detectRowTrailingKind distinguishes switch, shortcut, trailing icon, and plain rows across Legacy & Island UI", async () => {
+    const { detectRowTrailingKind, extractRowText } = await import("./index");
+    const makeMockRow = (opts: {
+      role?: string;
+      classes?: string[];
+      attrs?: Record<string, string>;
+      matchedSelectors?: string[];
+      text?: string;
+    }) =>
+      ({
+        getAttribute: (k: string) => {
+          if (k === "role") return opts.role ?? null;
+          return opts.attrs?.[k] ?? null;
+        },
+        hasAttribute: (k: string) => Boolean(opts.attrs && k in opts.attrs),
+        classList: { contains: (c: string) => Boolean(opts.classes?.includes(c)) },
+        querySelector: (sel: string) =>
+          opts.matchedSelectors?.some((token) => sel.includes(token)) ? ({ closest: () => null } as unknown as Element) : null,
+        textContent: opts.text ?? "",
+      }) as unknown as Element;
+
+    expect(
+      detectRowTrailingKind(
+        makeMockRow({
+          role: "menuitemcheckbox",
+          classes: ["p42-settings-toggle-item"],
+          attrs: { "aria-checked": "false" },
+          matchedSelectors: ["mat-slide-toggle"],
+          text: "Open agent on start",
+        }),
+      ),
+    ).toBe("switch");
+
+    expect(
+      detectRowTrailingKind(
+        makeMockRow({
+          role: "menuitem",
+          matchedSelectors: ["[data-checked]"],
+          text: "Open agent on start",
+        }),
+      ),
+    ).toBe("switch");
+
+    expect(
+      detectRowTrailingKind(
+        makeMockRow({
+          role: "menuitem",
+          matchedSelectors: [".shortcut-hint"],
+          text: "Keyboard shortcuts ⌘/",
+        }),
+      ),
+    ).toBe("shortcut");
+
+    expect(
+      detectRowTrailingKind(
+        makeMockRow({
+          role: "menuitem",
+          attrs: { "aria-haspopup": "menu" },
+          matchedSelectors: [".gem-menu-item-trailing-icon"],
+          text: "Media watermark",
+        }),
+      ),
+    ).toBe("icon");
+
+    expect(
+      detectRowTrailingKind(
+        makeMockRow({
+          role: "menuitem",
+          text: "Usage limits",
+        }),
+      ),
+    ).toBe("none");
+
+    let removedSwitchNoise = false;
+    const switchRow = {
+      querySelector: (sel: string) => {
+        if (sel.includes(":not(.mdc-label)")) return null;
+        return { textContent: "Off" };
+      },
+      getAttribute: () => null,
+      cloneNode: () => ({
+        querySelectorAll: (sel: string) =>
+          sel.includes("mat-slide-toggle")
+            ? [{ remove: () => { removedSwitchNoise = true; } }]
+            : [],
+        get textContent() {
+          return removedSwitchNoise ? "Open agent on start" : "Open agent on start Off";
+        },
+      }),
+    } as unknown as Element;
+    expect(extractRowText(switchRow)).toBe("Open agent on start");
+  });
 });

@@ -1,3 +1,10 @@
+## 0.2.335
+
+### Fixed
+
+- **Adapt Hover Hide Buttons to Toggle Switches & Trailing Controls (`SettingsMenuCleaner`, `BetterMentions`)**: Detect native toggle switches (`mat-slide-toggle`, `[role="switch"]`, `menuitemcheckbox`, Base UI `[data-checked]`), keyboard shortcut hints, and submenu chevrons across Legacy Angular and Neon Island menus, dynamically offset `.ggpp-smc-hide-btn` to the left of trailing controls while widening compact Settings popups (`min-width: 272px`), strip switch noise from row label extraction, and ensure light/dark theme hover contrast.
+- **Align "Edit Queued Message" & Prompt Editor Typography with Native Gemini Composer (`UI`, `BetterQueue`, `CustomInstructions`)**: Upgrade multiline prompt editors from `13px` monospace to Gemini's native `17px / 24px` `"Google Sans Flex"` proportional typography with live computed-style synchronization (excluding inline `@mention` chips), auto-fitted height, and IME composition protection.
+
 ## 0.2.334
 
 ### Improved

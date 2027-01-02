@@ -326,7 +326,26 @@
   white-space: pre-wrap;
 }
 
-textarea.ggpp-input { resize: vertical; font-family: var(--ggpp-mono); font-size: 13px; }
+textarea.ggpp-input {
+  resize: vertical;
+  font: 400 14px/20px var(--ggpp-font);
+}
+.ggpp-input.ggpp-composer-input {
+  padding: 12px 16px;
+  border-radius: 16px;
+  font-family: "Google Sans Flex", "Google Sans", "Helvetica Neue", "Google Sans Text", Roboto, system-ui, sans-serif;
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 24px;
+  letter-spacing: normal;
+  color: var(--gem-sys-color--on-surface, var(--ggpp-fg));
+}
+textarea.ggpp-input.ggpp-composer-input {
+  min-height: 156px;
+  max-height: min(55vh, 460px);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ggpp-border) transparent;
+}
 .ggpp-input:focus { border-color: var(--ggpp-accent); outline: 1px solid var(--ggpp-accent); }
 .ggpp-input::placeholder { color: var(--ggpp-fg-3); }
 select.ggpp-input { appearance: auto; cursor: pointer; }

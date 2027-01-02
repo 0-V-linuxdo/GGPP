@@ -10,7 +10,7 @@
 
   <p>
     <a href="userscript/GGPP.user.js"><img src="https://img.shields.io/badge/Install-GGPP.user.js-1a73e8?style=flat-square" alt="Install GGPP.user.js" /></a>
-    <a href="sites/gemini/CHANGELOG.md"><img src="https://img.shields.io/badge/Version-0.2.334-8ab4f8?style=flat-square" alt="Version 0.2.334" /></a>
+    <a href="sites/gemini/CHANGELOG.md"><img src="https://img.shields.io/badge/Version-0.2.335-8ab4f8?style=flat-square" alt="Version 0.2.335" /></a>
     <a href="https://github.com/0-V-linuxdo/UserscriptPP"><img src="https://img.shields.io/badge/Framework-Userscript%2B%2B-6366f1?style=flat-square" alt="Userscript++" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-1e8e3e?style=flat-square" alt="GPL-3.0-or-later" /></a>
   </p>
