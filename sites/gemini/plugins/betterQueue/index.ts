@@ -2570,7 +2570,12 @@ export default definePlugin({
         qIconBtn(I.edit, "Edit queued message", async (e) => {
           e.preventDefault();
           e.stopPropagation();
-          const text = await ui.prompt({ title: "Edit queued message", value: it.text, multiline: true });
+          const text = await ui.prompt({
+            title: "Edit queued message",
+            value: it.text,
+            multiline: true,
+            matchComposer: true,
+          });
           if (text === null) return;
           setList(k, updateItemText(list(k), it.id, text));
         }),
