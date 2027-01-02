@@ -2001,4 +2001,135 @@ describe("v0.2.247: Neon Island Relay conversation state & premature CompleteToa
       awaitSynth: false,
     });
   });
+
+  it("v0.2.336: detects subagent status rows nested inside [data-model-response-turn-id] / <message-content>, and holds across >20s All subagents completed & React <section> swaps until synthesis finalizes", () => {
+    let statusText = "3 subagents running";
+    let showDots = true;
+    const makeNestedSubagentResp = (turnId: string) => {
+      const dotsEl: any = {
+        tagName: "DIV",
+        isConnected: true,
+        childElementCount: 3,
+        hidden: false,
+        style: {},
+        textContent: "",
+        getBoundingClientRect: () => ({ width: 24, height: 16 }),
+        getAttribute: (k: string) => (k === "data-testid" ? "subagents-status-row-thinking-indicator" : null),
+        hasAttribute: (k: string) => k === "data-testid",
+        matches: (sel: string) => sel.includes("subagents-status-row-thinking-indicator"),
+        closest: (sel: string) => {
+          if (sel.includes("subagent-card") || sel.includes("subagents-status")) return statusRowEl;
+          if (sel.includes(".markdown") || sel.includes(".model-response-text")) return null;
+          if (sel.includes("data-model-response-turn-id") || sel.includes("message-content")) return wrapperEl;
+          return null;
+        },
+      };
+      const statusRowEl: any = {
+        tagName: "DIV",
+        isConnected: true,
+        childElementCount: 6, // > 4 children (icon, dots, text, badges)
+        hidden: false,
+        style: {},
+        get textContent() {
+          return statusText;
+        },
+        getBoundingClientRect: () => ({ width: 180, height: 22 }),
+        getAttribute: (k: string) => (k === "data-testid" ? "subagents-status-row" : null),
+        hasAttribute: (k: string) => k === "data-testid",
+        matches: (sel: string) => sel.includes("subagent"),
+        closest: (sel: string) => {
+          if (sel.includes("subagent-card") || sel.includes("subagents-status")) return statusRowEl;
+          if (sel.includes(".markdown") || sel.includes(".model-response-text")) return null;
+          if (sel.includes("data-model-response-turn-id") || sel.includes("message-content")) return wrapperEl;
+          return null;
+        },
+      };
+      const mdBodyEl: any = {
+        tagName: "DIV",
+        classList: { contains: (c: string) => c === "markdown" },
+        textContent: "Parking prose while three parallel subagents analyze the 6 documents.",
+        closest: (sel: string) => (sel.includes("subagent") || sel.includes("thinking") ? null : null),
+      };
+      const actionBarEl: any = {
+        tagName: "DIV",
+        getAttribute: (k: string) => (k === "data-testid" ? "chat-response-action-bar" : null),
+      };
+      const wrapperEl: any = {
+        tagName: "MESSAGE-CONTENT",
+        localName: "message-content",
+        getAttribute: (k: string) => (k === "data-model-response-turn-id" ? turnId : null),
+      };
+      const resp: any = {
+        tagName: "SECTION",
+        isConnected: true,
+        getAttribute: (k: string) =>
+          k === "data-test-id" ? "model-response" : k === "data-turn-status" ? "settled" : null,
+        closest: () => null,
+        querySelector: (sel: string) => {
+          if (sel.includes("chat-response-action-bar") || sel.includes("message-actions")) return actionBarEl;
+          return null;
+        },
+        querySelectorAll: (sel: string) => {
+          if (sel.includes("subagents-status-row-thinking-indicator")) return showDots ? [dotsEl] : [];
+          if (sel.includes("subagent")) return [statusRowEl];
+          if (sel.includes("data-model-response-turn-id") || sel.includes("markdown")) return [mdBodyEl];
+          return [];
+        },
+      };
+      return resp;
+    };
+
+    const launchResp1 = makeNestedSubagentResp("client:turn_parking_1");
+    let currentResponses = [launchResp1];
+    const root: any = {
+      querySelectorAll: (sel: string) => (sel.includes("model-response") ? currentResponses : []),
+    };
+
+    // Screenshot 1: "3 subagents running" nested inside <message-content data-model-response-turn-id> with 6 children + action bar
+    expect(hasRunningSubagents(root, "[data-test-id='model-response']")).toBe(true);
+    expect(scopeHasCompletedSubagentsBanner(launchResp1)).toBe(false);
+
+    // Screenshot 2 (21s later): React punctualRefresh swaps <section> & upgrades ID to r_server_1 with "All subagents completed"
+    statusText = "All subagents completed";
+    showDots = false;
+    launchResp1.isConnected = false;
+    const launchResp1Swapped = makeNestedSubagentResp("r_server_parking_1");
+    currentResponses = [launchResp1Swapped];
+
+    expect(hasRunningSubagents(root, "[data-test-id='model-response']")).toBe(false);
+    expect(scopeHasCompletedSubagentsBanner(launchResp1Swapped)).toBe(true);
+    // Even after 25s (> 20s default cap) and <section> replacement, launchModelCount=1 + FULL_SUBAGENT_SYNTHESIS_WAIT_MS holds awaiting=true!
+    expect(
+      hasCompletedSubagentsAwaitingReply(root, {
+        modelSel: "[data-test-id='model-response']",
+        actionsSel: "[data-testid='chat-response-action-bar']",
+        subagentLaunchResp: launchResp1,
+        launchModelCount: 1,
+        recentTransition: true,
+        completedSeenAt: 1_000,
+        now: 26_000,
+        maxWaitMs: FULL_SUBAGENT_SYNTHESIS_WAIT_MS,
+      }),
+    ).toBe(true);
+
+    // Once Turn 2 (actual synthesis <model-response>) mounts and finalizes -> awaiting drops to false!
+    const synthResp = makeNestedSubagentResp("r_server_synth_2");
+    synthResp.querySelectorAll = (sel: string) =>
+      sel.includes("markdown")
+        ? [{ tagName: "DIV", classList: { contains: () => true }, textContent: "Complete synthesized report.", closest: () => null }]
+        : [];
+    currentResponses = [launchResp1Swapped, synthResp];
+    expect(
+      hasCompletedSubagentsAwaitingReply(root, {
+        modelSel: "[data-test-id='model-response']",
+        actionsSel: "[data-testid='chat-response-action-bar']",
+        subagentLaunchResp: launchResp1Swapped,
+        launchModelCount: 1,
+        recentTransition: true,
+        completedSeenAt: 1_000,
+        now: 45_000,
+        maxWaitMs: FULL_SUBAGENT_SYNTHESIS_WAIT_MS,
+      }),
+    ).toBe(false);
+  });
 });

@@ -1,3 +1,10 @@
+## 0.2.336
+
+### Fixed
+
+- **Eliminate Premature & Duplicate Subagent Completion Chimes (`Gemini`, `ResponseNotification`, `CompleteToast`)**: Exempt Neon Island subagent and thinking status rows inside `[data-model-response-turn-id]` and `<message-content>` from markdown-body exclusion, hold full-workflow completion across React `<section>` replacements, `client:`-to-server ID promotions, and `>20s` synthesis prefill gaps after `"All subagents completed"`, suppress cross-tab `notif:complete` audio relays while the active tab's subagent workflow is still running or awaiting synthesis, and unify deduplication keys across `gemini:reply-turn-end`, `gemini:response-end`, `gemini:workflow-complete`, and `gemini:response-elsewhere`.
+- **Auto-Stop Settled `"Finished thinking"` Timers & Immediate Next-Turn Timer Handoff (`ResponseTimer`)**: Finalize settled `"Finished thinking"` responses as soon as their action bar mounts without leaking multi-minute live counters across idle gaps, preserve verified completion durations when superseded by follow-up or steered prompts, and immediately mount a fresh `0.0s` live timer inline on pre-response `"Thinking it through..."` indicators.
+
 ## 0.2.335
 
 ### Fixed

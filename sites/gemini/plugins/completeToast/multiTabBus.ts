@@ -69,6 +69,7 @@ export type MultiTabNotifyMessage =
       sourceTabId: string;
       ts: number;
       dedupKey: string;
+      turnKey?: string | null;
     };
 
 export type MultiTabNotifyPayload =

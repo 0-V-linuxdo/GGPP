@@ -5112,6 +5112,9 @@ function makeEl(tag, attrs = {}) {
       if (sel.includes("data-model-response-turn-id") && this.hasAttribute("data-model-response-turn-id")) return true;
       if (sel.includes("chat-response-action-bar") && dtid === "chat-response-action-bar") return true;
       if (sel.includes("optimistic-steering-thinking") && dtid === "optimistic-steering-thinking") return true;
+      if (sel.includes("chat-turn-thinking") && dtid === "chat-turn-thinking") return true;
+      if (sel.includes("spark-acknowledgement-row") && dtid === "spark-acknowledgement-row") return true;
+      if (sel.includes("thinking-dots-animation") && dtid === "thinking-dots-animation") return true;
       if (sel.includes("ggpp-timer-fallback-row") && String(this.className).includes("ggpp-timer-fallback-row")) return true;
       if (sel.includes("ggpp-response-timer") && String(this.className).includes("ggpp-response-timer")) {
         if (sel.includes('data-state="done"')) return this.dataset.state === "done";
@@ -5350,6 +5353,58 @@ cBtn.textContent = "Thought for 12s";
 tickAll();
 const quickTurnBadgeCount = mC.querySelectorAll(".ggpp-response-timer").length + (cBtn.nextElementSibling ? 1 : 0);
 
+// v0.2.336: "Finished thinking >" + chat-response-action-bar (no official duration string, e.g. Carbon High)
+// immediately stops counting & freezes to done even while generating remains true, and mounts a fresh 0.0s
+// running timer on the next turn's "Thinking it through..." row below the 01:00 follow-up user prompt!
+sessionMap.clear();
+currentConv = "c_finished_thinking_handoff";
+const t0030 = 1_798_850_000_000;
+fakeNow = t0030;
+generating = true;
+const u0030 = makeEl("section", { "data-test-id": "user-query", text: "Check workflow docs" });
+const m0030 = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "streaming", "data-response-id": "r_0030_think", "data-ggpp-start-ms": String(t0030) });
+const row0030 = makeEl("div");
+const btn0030 = makeEl("button", { "data-testid": "structured-thinking-card-toggle", text: "Thinking it through..." });
+const dots0030 = makeEl("span", { "data-testid": "thinking-dots-animation" });
+btn0030.append(dots0030);
+row0030.append(btn0030);
+m0030.append(row0030);
+userNodes = [u0030];
+responses = [m0030];
+allTranscriptNodes = [u0030, m0030];
+extraDocNodes = [];
+const listeners0030 = await boot();
+
+// At +18s, 00:30 finishes thinking ("Finished thinking >" + action bar) while generating stays true
+fakeNow = t0030 + 18_000;
+dots0030.remove();
+btn0030.textContent = "Finished thinking";
+m0030.append(makeEl("div", { "data-testid": "chat-response-action-bar" }));
+tickAll();
+const stopped0030StateBeforeUser2 = btn0030.nextElementSibling?.dataset?.state ?? null;
+const stopped0030TextBeforeUser2 = btn0030.nextElementSibling?.textContent ?? null;
+
+// At 01:00 (+30m), user sends follow-up "Drive里是不是没有这个文档?" and pre-response "Thinking it through..." mounts
+const t0100 = t0030 + 1_800_000;
+fakeNow = t0100;
+const u0100 = makeEl("section", { "data-test-id": "user-query", text: "Drive里是不是没有这个文档?" });
+const nextThinkRow = makeEl("div", { "data-testid": "chat-turn-thinking" });
+const nextThinkInner = makeEl("div");
+nextThinkInner.append(makeEl("span", { "data-testid": "thinking-dots-animation" }));
+nextThinkInner.append(makeEl("span", { text: "Thinking it through..." }));
+nextThinkRow.append(nextThinkInner);
+userNodes = [u0030, u0100];
+allTranscriptNodes = [u0030, m0030, u0100, nextThinkRow];
+extraDocNodes = [nextThinkRow];
+listeners0030.get("gemini:generating")(true);
+fakeNow = t0100 + 3_400;
+tickAll();
+const preserved0030TextAt0100 = btn0030.nextElementSibling?.textContent ?? null;
+const preserved0030StateAt0100 = btn0030.nextElementSibling?.dataset?.state ?? null;
+const nextThinkLiveBadge = nextThinkRow.querySelector(".ggpp-response-timer");
+const nextThinkLiveState = nextThinkLiveBadge?.dataset?.state ?? null;
+const nextThinkLiveText = nextThinkLiveBadge?.textContent ?? null;
+
 console.log(JSON.stringify({
   beforeOfficialNextText,
   immediateAfterOfficialNext: immediateAfterOfficialNext?.textContent ?? null,
@@ -5365,6 +5420,12 @@ console.log(JSON.stringify({
   steerNewBtnText,
   steerOldBtnStillClean,
   quickTurnBadgeCount,
+  stopped0030StateBeforeUser2,
+  stopped0030TextBeforeUser2,
+  preserved0030TextAt0100,
+  preserved0030StateAt0100,
+  nextThinkLiveState,
+  nextThinkLiveText,
 }));
 process.exit(0);
 `;
@@ -5393,6 +5454,12 @@ process.exit(0);
     expect(out.steerNewBtnText).toBe("36s");
     expect(out.steerOldBtnStillClean).toBe(true);
     expect(out.quickTurnBadgeCount).toBe(0);
+    expect(out.stopped0030StateBeforeUser2).toBe("done");
+    expect(out.stopped0030TextBeforeUser2).toBe("18s");
+    expect(out.preserved0030StateAt0100).toBe("done");
+    expect(out.preserved0030TextAt0100).toBe("18s");
+    expect(out.nextThinkLiveState).toBe("running");
+    expect(out.nextThinkLiveText).toBe("3s");
   });
 
   test("persists restartFloorByConv in sessionStorage across mid-regeneration reloads so edited 20:08 turns never snap back to 19m 55s", () => {
@@ -5439,5 +5506,7 @@ process.exit(0);
     const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "./index.ts"), "utf8");
     expect(src).toContain("isSettledHistoricalResponse");
     expect(src).toContain("isAncientStampedTurn");
+    expect(src).toContain("hasSettledFinishedThinkingHeader");
+    expect(src).toContain("preferProvidedDuration");
   });
 });

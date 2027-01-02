@@ -18,9 +18,21 @@ import {
 } from "../gemini/generationState";
 import type { UiApi } from "../ui";
 import { sanitizeTopicPreviewText } from "../recentTopics";
-import { createMultiTabNotifyBus, isCurrentTabVisible } from "../completeToast/multiTabBus";
+import {
+  createMultiTabNotifyBus,
+  FOCUSED_TAB_YIELD_MS,
+  isCurrentTabFocused,
+  isCurrentTabVisible,
+} from "../completeToast/multiTabBus";
 
 /** A chime and/or a system notification when Gemini finishes a reply. */
+
+const SUBAGENT_STATUS_NOISE_RE =
+  /(?:\b\d+(?:\s*(?:of|\/)\s*\d+)?\s+subagents?\s+(?:running|in\s+progress|completed|complete|done|finished)\b|\ball\s+subagents?\s+(?:completed|complete|done|finished)\b|(?:所有|全部|\d+\s*(?:\/\s*\d+)?\s*[个個]?)?子(?:代理|任务|任務)(?:程式|人)?(?:正在[运運]行|[运運]行中|已?完成|全部完成))/gi;
+
+function sanitizeNotificationDedupSample(raw: string, maxLen = 64): string {
+  return raw.replace(SUBAGENT_STATUS_NOISE_RE, " ").replace(/\s+/g, " ").trim().slice(0, maxLen);
+}
 
 export type NotificationWaitMode = "full" | "turn";
 
@@ -108,26 +120,87 @@ export default definePlugin({
     };
     const canPlaySoundInCurrentTab = (): boolean =>
       Boolean(ctx.settings.sound && gestured && (!audio || audio.state !== "suspended"));
+    const pendingAudioYieldTimers = new Map<string, ReturnType<typeof setTimeout>>();
     const multiTabBus = createMultiTabNotifyBus({
       signal: ctx.signal,
       onMessage: (msg) => {
         if (ctx.signal?.aborted) return;
         if (msg.type === "notif:complete") {
+          const curCid = gemini.route().conversationId;
+          const isSameActiveConv =
+            Boolean(msg.conversationId && curCid && sameConversationId(msg.conversationId, curCid));
+          if (isSameActiveConv) {
+            const mode = waitMode();
+            const activeBusy =
+              mode === "turn"
+                ? (typeof gemini.isReplyStreaming === "function" ? gemini.isReplyStreaming() : gemini.isGenerating())
+                : (gemini.isGenerating() ||
+                  Boolean(gemini.isAwaitingSubagentSynthesis?.()) ||
+                  hasRunningSubagents(document, gemini.SEL?.modelResponse, {
+                    turnSel: gemini.SEL?.conversationTurn,
+                    userSel: gemini.SEL?.userQuery,
+                    hasPromptContent: gemini.hasUserPromptContent,
+                  }) ||
+                  hasCompletedSubagentsAwaitingReply(document, {
+                    modelSel: gemini.SEL?.modelResponse,
+                    turnSel: gemini.SEL?.conversationTurn,
+                    actionsSel: gemini.SEL?.responseActions,
+                    errorSel: gemini.SEL?.error,
+                  }));
+            if (activeBusy) return;
+            if (ctx.settings.onlyWhenHidden && isCurrentTabVisible()) {
+              rememberNotifiedKey(msg.dedupKey);
+              rememberNotifiedKey(msg.turnKey);
+              return;
+            }
+          }
           const alreadySeen = notified.has(msg.dedupKey) || Boolean(msg.turnKey && notified.has(msg.turnKey));
-          rememberNotifiedKey(msg.dedupKey);
-          rememberNotifiedKey(msg.turnKey);
-          if (!alreadySeen && msg.needsAudio && ctx.settings.sound && isCurrentTabVisible() && gestured) {
+          if (alreadySeen) {
+            rememberNotifiedKey(msg.dedupKey);
+            rememberNotifiedKey(msg.turnKey);
+            return;
+          }
+          if (!msg.needsAudio || !ctx.settings.sound || !isCurrentTabVisible() || !gestured) {
+            rememberNotifiedKey(msg.dedupKey);
+            rememberNotifiedKey(msg.turnKey);
+            return;
+          }
+          const deliverRelayAudio = () => {
+            pendingAudioYieldTimers.delete(msg.dedupKey);
+            if (ctx.signal?.aborted || !isCurrentTabVisible() || !gestured || !ctx.settings.sound) return;
+            if (notified.has(msg.dedupKey) || Boolean(msg.turnKey && notified.has(msg.turnKey))) return;
+            rememberNotifiedKey(msg.dedupKey);
+            rememberNotifiedKey(msg.turnKey);
             play();
-            multiTabBus.publish({ type: "notif:audio-played", dedupKey: msg.dedupKey });
+            multiTabBus.publish({
+              type: "notif:audio-played",
+              dedupKey: msg.dedupKey,
+              turnKey: msg.turnKey ?? null,
+            });
+          };
+          if (isCurrentTabFocused()) {
+            deliverRelayAudio();
+          } else if (!pendingAudioYieldTimers.has(msg.dedupKey)) {
+            const t = setTimeout(deliverRelayAudio, FOCUSED_TAB_YIELD_MS);
+            (t as { unref?: () => void }).unref?.();
+            pendingAudioYieldTimers.set(msg.dedupKey, t);
           }
           return;
         }
         if (msg.type === "notif:audio-played") {
+          const pendingTimer = pendingAudioYieldTimers.get(msg.dedupKey);
+          if (pendingTimer !== undefined) {
+            clearTimeout(pendingTimer);
+            pendingAudioYieldTimers.delete(msg.dedupKey);
+          }
           rememberNotifiedKey(msg.dedupKey);
+          rememberNotifiedKey(msg.turnKey);
         }
       },
     });
     ctx.cleanup(() => {
+      for (const t of pendingAudioYieldTimers.values()) clearTimeout(t);
+      pendingAudioYieldTimers.clear();
       multiTabBus.close();
       void audio?.close();
     });
@@ -400,6 +473,7 @@ export default definePlugin({
       if (e.error || e.interrupted) return true;
       const mode = waitMode();
       if (mode === "full" && e.workflowComplete === false) return true;
+      if (mode === "turn" && e.replyTurnAlreadyEnded) return true;
       const curId = gemini.route().conversationId;
       const isActive = !e.away && (e.conversationId == null || sameConversationId(e.conversationId, curId));
       if (mode === "full") {
@@ -460,9 +534,10 @@ export default definePlugin({
       }
       clearPendingRetry(e.conversationId);
       const normCid = normalizeConversationId(e.conversationId) ?? e.conversationId;
-      const textSample = trimmedText.slice(0, 64);
+      const textSample = sanitizeNotificationDedupSample(trimmedText, 64);
       const anchorTs = mode === "full" ? (e.workflowStartedAt ?? e.startedAt) : (e.turnStartedAt ?? e.startedAt);
       const turnKey = normCid && anchorTs ? `${mode}:${normCid}:t:${anchorTs}` : null;
+      const convTextKey = normCid && textSample.length >= 8 ? `${mode}:ct:${normCid}:${textSample}` : null;
       const rawKey =
         e.responseId && textSample
           ? `${e.responseId}:${textSample}`
@@ -470,9 +545,16 @@ export default definePlugin({
             `${normCid ?? "new"}:${textSample || (anchorTs ? `t:${anchorTs}` : String(Date.now()))}`);
       const key = `${mode}:${rawKey}`;
       if (ctx.settings.onlyWhenHidden && !document.hidden) return true;
-      if (notified.has(key) || (turnKey && notified.has(turnKey))) return true;
+      if (
+        notified.has(key) ||
+        (turnKey && notified.has(turnKey)) ||
+        (convTextKey && notified.has(convTextKey))
+      ) {
+        return true;
+      }
       rememberNotifiedKey(key);
       rememberNotifiedKey(turnKey);
+      rememberNotifiedKey(convTextKey);
       const playedHere = canPlaySoundInCurrentTab();
       if (ctx.settings.sound) play();
       multiTabBus.publish({
@@ -523,15 +605,30 @@ export default definePlugin({
       if (ctx.settings.onlyWhenHidden && !document.hidden) return true;
       const normCid = normalizeConversationId(e.conversationId) ?? e.conversationId;
       const anchorTs = mode === "full" ? (e.workflowStartedAt ?? e.startedAt) : (e.turnStartedAt ?? e.startedAt);
-      const key = `${mode}:${e.responseId ?? `${normCid}:${anchorTs ? `t:${anchorTs}` : "elsewhere"}`}`;
-      if (notified.has(key)) return true;
+      const turnKey = normCid && anchorTs ? `${mode}:${normCid}:t:${anchorTs}` : null;
+      const textSample = sanitizeNotificationDedupSample((e.text ?? "").trim(), 64);
+      const convTextKey = normCid && textSample.length >= 8 ? `${mode}:ct:${normCid}:${textSample}` : null;
+      const rawKey =
+        e.responseId && textSample
+          ? `${e.responseId}:${textSample}`
+          : (e.responseId ?? `${normCid}:${textSample || (anchorTs ? `t:${anchorTs}` : "elsewhere")}`);
+      const key = `${mode}:${rawKey}`;
+      if (
+        notified.has(key) ||
+        (turnKey && notified.has(turnKey)) ||
+        (convTextKey && notified.has(convTextKey))
+      ) {
+        return true;
+      }
       rememberNotifiedKey(key);
+      rememberNotifiedKey(turnKey);
+      rememberNotifiedKey(convTextKey);
       const playedHere = canPlaySoundInCurrentTab();
       if (ctx.settings.sound) play();
       multiTabBus.publish({
         type: "notif:complete",
         dedupKey: key,
-        turnKey: null,
+        turnKey,
         conversationId: normCid ?? null,
         title: e.title || "Gemini",
         text: (e.text ?? "").trim().slice(0, 200),
@@ -564,6 +661,8 @@ export default definePlugin({
           conversationId: cid,
           title: e?.title || gemini.title?.() || "Gemini",
           hidden: Boolean(e?.hidden ?? document.hidden),
+          responseId: e?.responseId ?? null,
+          responseEl: e?.responseEl ?? null,
           text,
           startedAt: e?.startedAt,
           workflowStartedAt: e?.workflowStartedAt ?? e?.startedAt,

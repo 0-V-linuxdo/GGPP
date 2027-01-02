@@ -5,6 +5,7 @@ import { isMainComposerSendButton, type GeminiApi, type ResponseEvent, type Rout
 import {
   findSidebarRowForConversation,
   hasActiveThinkingOrToolCall,
+  hasRunningSubagents,
   normalizeConversationId,
   responseHasFinalChrome,
   rowShowsGeneratingActivity,
@@ -27,6 +28,7 @@ import { resolveModelTimestampStart } from "../messageTimestamps/anchor";
 import {
   canonicalizeRelayOrDomTimerId,
   extractModelBodyTextForHash,
+  extractNativeThinkingDurationText,
   findOfficialThinkingDurationAnchor,
   findThinkingAnchor,
   formatElapsed,
@@ -927,18 +929,75 @@ export default definePlugin({
       }
     };
 
+    const hasSettledFinishedThinkingHeader = (root: ParentNode | null | undefined): boolean => {
+      if (!root || typeof root.querySelector !== "function") return false;
+      try {
+        if (
+          root.querySelector(
+            "[data-testid='thinking-dots-animation'], [data-test-id='thinking-dots-animation'], [data-testid='subagents-status-row-thinking-indicator'], [data-test-id='subagents-status-row-thinking-indicator'], thinking-dots-animation",
+          )
+        ) {
+          return false;
+        }
+        const FINISHED_HDR_RE = /^(?:finished\s+thinking|thought\s+for\b|已完成思考|完成思考|思考完成|思考完[毕畢]|思考了\b)/i;
+        const candidates =
+          typeof root.querySelectorAll === "function"
+            ? Array.from(
+                root.querySelectorAll<HTMLElement>(
+                  "[data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], model-thoughts .thoughts-header-button, [data-test-id='thoughts-header-button'], .thinking-header.done",
+                ),
+              )
+            : [];
+        for (const el of candidates) {
+          if (el.classList?.contains?.("done")) return true;
+          const clean = extractNativeThinkingDurationText(el);
+          if (clean && FINISHED_HDR_RE.test(clean)) return true;
+        }
+      } catch {
+        /* ignore minimal mocks */
+      }
+      return false;
+    };
+
     const findOptimisticSteeringAnchor = (): ThinkingAnchor | null => {
       try {
         if (typeof document?.querySelectorAll !== "function") return null;
+        const users = gemini.SEL?.userQuery ? gemini.qa(gemini.SEL.userQuery) : [];
+        let latestUser: HTMLElement | null = null;
+        for (let i = users.length - 1; i >= 0; i--) {
+          if (typeof gemini.hasUserPromptContent !== "function" || gemini.hasUserPromptContent(users[i])) {
+            latestUser = users[i];
+            break;
+          }
+        }
         const nodes = Array.from(
           document.querySelectorAll<HTMLElement>(
-            "[data-testid='optimistic-steering-thinking'], [data-test-id='optimistic-steering-thinking']",
+            "[data-testid='optimistic-steering-thinking'], [data-test-id='optimistic-steering-thinking'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [data-testid='steering-waiting-status'], [data-test-id='steering-waiting-status'], [data-testid='vega-typing-bubble'], [data-test-id='vega-typing-bubble']",
           ) ?? [],
         );
         for (let i = nodes.length - 1; i >= 0; i--) {
           const n = nodes[i];
           if (!n || n.hidden || n.getAttribute?.("aria-hidden") === "true") continue;
-          if (!hasOfficialThinkingDuration(n)) {
+          if (gemini.SEL?.modelResponse && n.closest?.(gemini.SEL.modelResponse)) continue;
+          if (
+            latestUser &&
+            typeof latestUser.compareDocumentPosition === "function" &&
+            (latestUser.compareDocumentPosition(n) & 2) !== 0
+          ) {
+            continue;
+          }
+          if (!hasOfficialThinkingDuration(n) && !hasSettledFinishedThinkingHeader(n)) {
+            const btn = n.querySelector?.<HTMLElement>("button, [role='button']");
+            if (btn) return { el: btn, mode: "after", isThinking: true };
+            // If `n` wraps an inline flex row (`div`) or trailing text `span` alongside `thinking-dots-animation`,
+            // mount right inside that flex row (or after the text `span`) so the pill stays inline on the same row.
+            const dotsEl = n.querySelector?.<HTMLElement>(
+              "[data-testid='thinking-dots-animation'], [data-test-id='thinking-dots-animation'], thinking-dots-animation",
+            );
+            const dotsRow = dotsEl?.parentElement;
+            if (dotsRow && dotsRow !== document.body && n.contains?.(dotsRow)) {
+              return { el: dotsRow, mode: "inside", isThinking: true };
+            }
             return { el: n, mode: "inside", isThinking: true };
           }
         }
@@ -1707,6 +1766,9 @@ export default definePlugin({
       );
       if (!hasFinal) return false;
       const searchRoot = findAnchorSearchRoot(el);
+      if (hasSettledFinishedThinkingHeader(searchRoot) || findOfficialThinkingDurationAnchor(searchRoot)) {
+        return true;
+      }
       const anchor =
         findThinkingAnchor(el) ?? (searchRoot !== el ? findThinkingAnchor(searchRoot) : null);
       return !anchor?.isThinking;
@@ -1826,9 +1888,23 @@ export default definePlugin({
         const staleSearchRoot = findAnchorSearchRoot(staleTarget);
         const staleOfficial = findOfficialThinkingDurationAnchor(staleSearchRoot);
         const staleSnap = readIslandElementTurnSnapshot(staleTarget);
-        if (staleOfficial || staleSnap?.isTerminal === true) {
+        const staleHasFinalChrome = responseHasFinalChrome(
+          staleTarget,
+          gemini.SEL?.responseActions ?? "message-actions",
+          gemini.SEL?.error ?? ".error-message",
+          gemini.SEL?.conversationTurn,
+        );
+        const staleFinishedThinking = hasSettledFinishedThinkingHeader(staleSearchRoot);
+        const nextLiveSteerAnchor = findOptimisticSteeringAnchor();
+        if (
+          staleOfficial ||
+          staleSnap?.isTerminal === true ||
+          staleHasFinalChrome ||
+          staleFinishedThinking ||
+          Boolean(nextLiveSteerAnchor)
+        ) {
           const cidNow = gemini.route().conversationId;
-          const steerAnchor = findOptimisticSteeringAnchor();
+          const steerAnchor = nextLiveSteerAnchor ?? findOptimisticSteeringAnchor();
           const needNextTimer = Boolean(steerAnchor || gemini.isGenerating());
           if (staleOfficial) {
             disconnectThinkingAnchorObserver();
@@ -1848,9 +1924,42 @@ export default definePlugin({
               cleanupEmptyFallbackSlot(staleTarget);
             }
           } else {
-            const prevDur = Math.max(100, now - active.startAt);
+            const staleSubIdx = resolveLogicalModelGroup(staleTarget, gemini).subIndex;
+            const staleAuthStart = resolveAuthoritativeTurnStartMs(staleTarget, staleSnap, staleSubIdx);
+            const storedStale = lookupStoredDuration(staleTarget, cidNow, responses);
+            const dsStale = Number(staleTarget.dataset?.ggppDurationMs);
+            let verifiedStaleDur: number | undefined;
+            if (isValidDurationMs(staleSnap?.relayWallDurationMs)) {
+              verifiedStaleDur = staleSnap!.relayWallDurationMs;
+            } else if (
+              typeof staleAuthStart === "number" &&
+              typeof staleSnap?.debugCompletionTimestampMs === "number" &&
+              staleSnap.debugCompletionTimestampMs > staleAuthStart &&
+              isValidDurationMs(staleSnap.debugCompletionTimestampMs - staleAuthStart)
+            ) {
+              verifiedStaleDur = staleSnap.debugCompletionTimestampMs - staleAuthStart;
+            } else if (isValidDurationMs(storedStale.durationMs)) {
+              verifiedStaleDur = storedStale.durationMs;
+            } else if (
+              isValidDurationMs(dsStale) &&
+              !(
+                Boolean(staleSnap?.isMultiStepActuationTurn) &&
+                typeof staleSnap?.rawServerE2eMs === "number" &&
+                Math.abs(dsStale - staleSnap.rawServerE2eMs) <= 50
+              )
+            ) {
+              verifiedStaleDur = dsStale;
+            } else if (
+              staleSnap?.isTerminal === true &&
+              isValidDurationMs(staleSnap?.serverE2eMs) &&
+              now - active.startAt > staleSnap.serverE2eMs! + 15_000
+            ) {
+              verifiedStaleDur = staleSnap.serverE2eMs;
+            }
+            const prevDur = verifiedStaleDur ?? Math.max(100, now - active.startAt);
             finalizeActiveTimer({
               durationMs: prevDur,
+              preferProvidedDuration: verifiedStaleDur !== undefined,
               targetOverride: staleTarget,
               authoritative: true,
             });
@@ -1922,6 +2031,52 @@ export default definePlugin({
       // Re-anchor / mount badge onto the active response's thinking header (or post-thinking subsequent slot once official duration appears)
       const hostResp = active.targetEl;
       if (hostResp) {
+        const searchRoot = findAnchorSearchRoot(hostResp);
+        const hostSnapEarly = readIslandElementTurnSnapshot(hostResp);
+        const hostHasFinalChrome = responseHasFinalChrome(
+          hostResp,
+          gemini.SEL?.responseActions ?? "message-actions",
+          gemini.SEL?.error ?? ".error-message",
+          gemini.SEL?.conversationTurn,
+        );
+        const hostHasRunningSubagents = hasRunningSubagents(
+          searchRoot,
+          gemini.SEL?.modelResponse ?? "model-response",
+          {
+            turnSel: gemini.SEL?.conversationTurn,
+            userSel: gemini.SEL?.userQuery,
+            hasPromptContent: gemini.hasUserPromptContent,
+          },
+        );
+        if (
+          !active.postThinking &&
+          !hostHasRunningSubagents &&
+          hostHasFinalChrome &&
+          (hasSettledFinishedThinkingHeader(searchRoot) || Boolean(findOfficialThinkingDurationAnchor(searchRoot)))
+        ) {
+          const cidNow = gemini.route().conversationId;
+          const nextSteer = findOptimisticSteeringAnchor();
+          const existingStored = lookupStoredDuration(hostResp, cidNow, responses);
+          if (isValidDurationMs(existingStored.durationMs) && existingStored.authoritative) {
+            clearTimerInterval(active);
+            active.badge.remove();
+            cleanupEmptyFallbackSlot(hostResp);
+            runningByConv.delete(active.convKey);
+            writeSessionConvStateCache();
+            active = null;
+            restoreCompletedBadges();
+          } else {
+            finalizeActiveTimer({
+              targetOverride: hostResp,
+              authoritative: true,
+            });
+          }
+          if (nextSteer) {
+            postThinkingFloorByConv.set(bucketOf(cidNow), now);
+            startTimer({ startedAt: now, targetEl: null });
+          }
+          return;
+        }
         if (
           !active.postThinking &&
           isSettledHistoricalResponse(hostResp, sendAtFor(active.convKey), now, active.convKey) &&
@@ -1936,7 +2091,6 @@ export default definePlugin({
           restoreCompletedBadges();
           return;
         }
-        const searchRoot = findAnchorSearchRoot(hostResp);
         const officialOnHost = findOfficialThinkingDurationAnchor(searchRoot);
         const unfinishedThinkingOnHost =
           findThinkingAnchor(hostResp) ?? (searchRoot !== hostResp ? findThinkingAnchor(searchRoot) : null);
@@ -2351,6 +2505,7 @@ export default definePlugin({
 
     function finalizeActiveTimer(opts?: {
       durationMs?: number;
+      preferProvidedDuration?: boolean;
       startedAt?: number;
       clampedStall?: boolean;
       responseId?: string | null;
@@ -2493,9 +2648,11 @@ export default definePlugin({
               ? opts.startedAt
               : active.startAt;
         const wallDur = now - anchorStart;
-        dur = isValidDurationMs(opts?.durationMs) && (!isValidDurationMs(wallDur) || Math.abs(opts!.durationMs! - wallDur) <= 3_000)
-          ? opts!.durationMs
-          : wallDur;
+        dur =
+          isValidDurationMs(opts?.durationMs) &&
+          (opts?.preferProvidedDuration || !isValidDurationMs(wallDur) || Math.abs(opts!.durationMs! - wallDur) <= 3_000)
+            ? opts!.durationMs
+            : wallDur;
       } else if (
         typeof authTurnStart === "number" &&
         hasVerifiedSessionAnchorForTurn &&
@@ -3501,15 +3658,46 @@ export default definePlugin({
         const cid = gemini.route().conversationId;
         const responses = gemini.qa(gemini.SEL.modelResponse);
         const tail = responses.length > 0 ? responses[responses.length - 1] : null;
-        const tailSnap = tail ? readIslandElementTurnSnapshot(tail) : null;
+        const tailIsStale = Boolean(tail && isStaleBeforeLatestUser(tail));
+        const liveTail = tail && !tailIsStale ? tail : null;
+        const liveTailSnap = liveTail ? readIslandElementTurnSnapshot(liveTail) : null;
+        const liveTailSearchRoot = liveTail ? findAnchorSearchRoot(liveTail) : null;
+        const liveTailAlreadySettled = Boolean(
+          liveTail &&
+            liveTailSearchRoot &&
+            responseHasFinalChrome(
+              liveTail,
+              gemini.SEL?.responseActions ?? "message-actions",
+              gemini.SEL?.error ?? ".error-message",
+              gemini.SEL?.conversationTurn,
+            ) &&
+            (hasSettledFinishedThinkingHeader(liveTailSearchRoot) ||
+              Boolean(findOfficialThinkingDurationAnchor(liveTailSearchRoot))) &&
+            !hasRunningSubagents(liveTailSearchRoot, gemini.SEL?.modelResponse ?? "model-response", {
+              turnSel: gemini.SEL?.conversationTurn,
+              userSel: gemini.SEL?.userQuery,
+              hasPromptContent: gemini.hasUserPromptContent,
+            }),
+        );
+        const steerAnchorNow = findOptimisticSteeringAnchor();
         const belongsToCur =
-          !cid || !tailSnap?.conversationId || sameConversationId(tailSnap.conversationId, cid);
-        if (belongsToCur && (tailSnap?.isActivelyStreaming || gemini.isGenerating())) {
-          const tailSubIdx = tail ? resolveLogicalModelGroup(tail, gemini).subIndex : 0;
-          const tailAuthStart = tail ? resolveAuthoritativeTurnStartMs(tail, tailSnap, tailSubIdx) : undefined;
+          !cid || !liveTailSnap?.conversationId || sameConversationId(liveTailSnap.conversationId, cid);
+        if (steerAnchorNow && (tailIsStale || !liveTail || liveTailAlreadySettled)) {
+          const nowReconcile = Date.now();
+          postThinkingFloorByConv.set(bucketOf(cid), nowReconcile);
+          startTimer({ startedAt: nowReconcile, targetEl: null });
+        } else if (
+          belongsToCur &&
+          !liveTailAlreadySettled &&
+          (liveTailSnap?.isActivelyStreaming || gemini.isGenerating())
+        ) {
+          const tailSubIdx = liveTail ? resolveLogicalModelGroup(liveTail, gemini).subIndex : 0;
+          const tailAuthStart = liveTail
+            ? resolveAuthoritativeTurnStartMs(liveTail, liveTailSnap, tailSubIdx)
+            : undefined;
           startTimer({
-            startedAt: tailAuthStart ?? (tailSnap?.isActivelyStreaming ? tailSnap.timestampMs : undefined),
-            targetEl: tailSnap?.isActivelyStreaming || (tail && !isStaleBeforeLatestUser(tail)) ? tail : undefined,
+            startedAt: tailAuthStart ?? (liveTailSnap?.isActivelyStreaming ? liveTailSnap.timestampMs : undefined),
+            targetEl: liveTail ?? undefined,
           });
         }
       }

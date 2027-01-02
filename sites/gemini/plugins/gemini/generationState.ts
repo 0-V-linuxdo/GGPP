@@ -226,7 +226,20 @@ function isIgnoredOrHiddenNode(el: Element): boolean {
     return true;
   }
   try {
-    if (el.closest?.("[inert], [hidden], .thinking-collapsible.collapsed, .step-row.is-history, [data-ggpp-own], .ggpp-subagent-pill-wrap, .ggpp-subagent-pill, .ggpp-response-timer, #ggpp-layer, .ggpp-cls, .ggpp-queue, .ggpp-queue-tray, user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-test-id='user-prompt-content'], [data-testid='user-prompt-bubble'], [data-test-id='user-prompt-bubble'], message-content, [data-model-response-turn-id], .markdown, .model-response-text, .thoughts-content, .thought-content, .thinking-content, .model-thoughts-content, message-actions, [data-testid='chat-response-action-bar'], [data-test-id='chat-response-action-bar'], [data-testid='user-turn-actions'], [data-test-id='user-turn-actions'], pre, code, blockquote, input-container, input-area-v2, [data-chat-composer-dock], [data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input'], rich-textarea, textarea, side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], [data-test-id='conversation'], [data-testid='conversation'], nav, [role='navigation'], [role='menu'], [role='dialog'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]")) return true;
+    const isSubagentOrThinkingSignal = Boolean(
+      el.closest?.(
+        "[data-testid*='subagent' i], [data-test-id*='subagent' i], [class*='subagent' i], subagent-card, subagent-status, spark-thinking-steps, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [data-testid='optimistic-steering-thinking'], [data-test-id='optimistic-steering-thinking'], [data-testid='steering-waiting-status'], [data-test-id='steering-waiting-status'], [data-testid='vega-typing-bubble'], [data-test-id='vega-typing-bubble']",
+      ) && !el.closest?.(".markdown, .model-response-text, pre, code, blockquote"),
+    );
+    if (
+      el.closest?.(
+        isSubagentOrThinkingSignal
+          ? "[inert], [hidden], .thinking-collapsible.collapsed, .step-row.is-history, [data-ggpp-own], .ggpp-subagent-pill-wrap, .ggpp-subagent-pill, .ggpp-response-timer, #ggpp-layer, .ggpp-cls, .ggpp-queue, .ggpp-queue-tray, user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-test-id='user-prompt-content'], [data-testid='user-prompt-bubble'], [data-test-id='user-prompt-bubble'], .markdown, .model-response-text, .thoughts-content, .thought-content, .thinking-content, .model-thoughts-content, message-actions, [data-testid='chat-response-action-bar'], [data-test-id='chat-response-action-bar'], [data-testid='user-turn-actions'], [data-test-id='user-turn-actions'], pre, code, blockquote, input-container, input-area-v2, [data-chat-composer-dock], [data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input'], rich-textarea, textarea, side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], [data-test-id='conversation'], [data-testid='conversation'], nav, [role='navigation'], [role='menu'], [role='dialog'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]"
+          : "[inert], [hidden], .thinking-collapsible.collapsed, .step-row.is-history, [data-ggpp-own], .ggpp-subagent-pill-wrap, .ggpp-subagent-pill, .ggpp-response-timer, #ggpp-layer, .ggpp-cls, .ggpp-queue, .ggpp-queue-tray, user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-test-id='user-prompt-content'], [data-testid='user-prompt-bubble'], [data-test-id='user-prompt-bubble'], message-content, [data-model-response-turn-id], .markdown, .model-response-text, .thoughts-content, .thought-content, .thinking-content, .model-thoughts-content, message-actions, [data-testid='chat-response-action-bar'], [data-test-id='chat-response-action-bar'], [data-testid='user-turn-actions'], [data-test-id='user-turn-actions'], pre, code, blockquote, input-container, input-area-v2, [data-chat-composer-dock], [data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input'], rich-textarea, textarea, side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], [data-test-id='conversation'], [data-testid='conversation'], nav, [role='navigation'], [role='menu'], [role='dialog'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]",
+      )
+    ) {
+      return true;
+    }
   } catch {
     /* ignore stub */
   }
@@ -266,6 +279,12 @@ function isInsideCompletedThinkingSteps(el: Element): boolean {
 }
 
 function isInsideMarkdownBody(el: Element): boolean {
+  const isSubagentOrThinkingChrome = Boolean(
+    el.closest?.(
+      "[data-testid*='subagent' i], [data-test-id*='subagent' i], [class*='subagent' i], subagent-card, subagent-status, spark-thinking-steps, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row']",
+    ) && !el.closest?.(".markdown, .model-response-text, pre, code, blockquote"),
+  );
+  if (isSubagentOrThinkingChrome) return false;
   let cur: Element | null = el;
   while (cur) {
     const tag = cur.localName || cur.tagName;
@@ -537,7 +556,10 @@ export function scopeHasCompletedSubagentsBanner(scope: ParentNode | null | unde
     return false;
   }
   for (const el of candidates) {
-    if (el.childElementCount > 4) continue;
+    const isExplicitSubagentHost = Boolean(
+      el.matches?.("[data-testid*='subagent' i], [data-test-id*='subagent' i], subagent-status, subagent-card"),
+    );
+    if (!isExplicitSubagentHost && el.childElementCount > 8) continue;
     if (isInsideMarkdownBody(el)) continue;
     const text = el.textContent;
     if (!text || text.length > 200 || !SUBAGENT_TEXT_HINT_RE.test(text)) continue;
@@ -681,7 +703,10 @@ export function hasRunningSubagents(
     }
 
     for (const el of candidates) {
-      if (el.childElementCount > 4) continue;
+      const isExplicitSubagentHost = Boolean(
+        el.matches?.("[data-testid*='subagent' i], [data-test-id*='subagent' i], subagent-status, subagent-card"),
+      );
+      if (!isExplicitSubagentHost && el.childElementCount > 8) continue;
       if (isInsideMarkdownBody(el) || isInsideCompletedThinkingSteps(el)) continue;
       const text = el.textContent;
       if (!text || text.length > 200 || !SUBAGENT_TEXT_HINT_RE.test(text)) continue;
@@ -769,6 +794,7 @@ export interface CompletedSubagentsAwaitingOpts {
   actionsSel?: string;
   errorSel?: string;
   subagentLaunchResp?: Element | null;
+  launchModelCount?: number;
   recentTransition?: boolean;
   explicitlyStopped?: boolean;
   rowHasNativeSpinner?: boolean;
@@ -792,6 +818,7 @@ export function hasCompletedSubagentsAwaitingReply(
     actionsSel = "message-actions",
     errorSel = ".error-message",
     subagentLaunchResp = null,
+    launchModelCount = 0,
     recentTransition = false,
     explicitlyStopped = false,
     rowHasNativeSpinner = false,
@@ -837,9 +864,13 @@ export function hasCompletedSubagentsAwaitingReply(
   const hasBody = responseHasSubstantiveBody(lastResp);
   // (a) No final chrome or no substantive reply text outside thoughts/subagent cards
   if (!hasFinalChrome || !hasBody) return true;
-  // (b) Same subagent-launching response (or recent transition) without a new finalized response
+  // (b) Same subagent-launching response (or React `<section>` replacement of the same launch turn) without a new finalized response
+  const mountedNewResponseAfterLaunch =
+    launchModelCount > 0
+      ? responses.length > launchModelCount
+      : Boolean(subagentLaunchResp && subagentLaunchResp.isConnected && lastResp !== subagentLaunchResp);
   if ((subagentLaunchResp && lastResp === subagentLaunchResp) || recentTransition) {
-    if (!(subagentLaunchResp && lastResp !== subagentLaunchResp && hasFinalChrome)) {
+    if (!(mountedNewResponseAfterLaunch && hasFinalChrome)) {
       return true;
     }
   }

@@ -574,4 +574,206 @@ console.log(JSON.stringify({
     expect(out.bodyAfterWorkflowComplete).toContain("Final synthesis complete");
     expect(out.countInTurnMode).toBe(2);
   });
+
+  test("v0.2.336: never chimes prematurely on cross-tab notif:complete while viewing active subagent chat, deduplicates response-end vs workflow-complete, and skips replyTurnAlreadyEnded in turn mode", () => {
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "index.ts");
+    const driver = `
+import plugin from ${JSON.stringify(target)};
+
+let chimeCount = 0;
+const listeners = new Map();
+const busChannels = [];
+class FakeBroadcastChannel {
+  constructor(name) {
+    this.name = name;
+    this.onmessage = null;
+    busChannels.push(this);
+  }
+  postMessage(data) {
+    for (const ch of busChannels) {
+      if (ch !== this && ch.name === this.name && typeof ch.onmessage === "function") {
+        ch.onmessage({ data });
+      }
+    }
+  }
+  close() {}
+}
+globalThis.BroadcastChannel = FakeBroadcastChannel;
+globalThis.AudioContext = class {
+  constructor() {
+    this.state = "running";
+    this.currentTime = 0;
+    this.destination = {};
+  }
+  resume() { return Promise.resolve(); }
+  close() { return Promise.resolve(); }
+  createOscillator() {
+    return {
+      type: "sine",
+      frequency: { value: 0 },
+      connect() { return { connect() {} }; },
+      start() { chimeCount++; },
+      stop() {},
+    };
+  }
+  createGain() {
+    return {
+      gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
+      connect() { return this; },
+    };
+  }
+};
+const winListeners = new Map();
+globalThis.window = {
+  addEventListener: (ev, fn) => winListeners.set(ev, fn),
+  removeEventListener: () => {},
+  focus: () => {},
+};
+let docHidden = false;
+globalThis.document = {
+  get hidden() { return docHidden; },
+  get visibilityState() { return docHidden ? "hidden" : "visible"; },
+  hasFocus: () => !docHidden,
+  documentElement: { lang: "zh-CN" },
+  querySelectorAll: () => [],
+};
+globalThis.navigator = { language: "zh-CN" };
+
+let generating = true;
+let awaitingSynthesis = true;
+const settings = {
+  waitMode: "full",
+  sound: true,
+  soundUrl: "",
+  volume: 50,
+  browserNotification: false,
+  requireInteraction: false,
+  onlyWhenHidden: false,
+};
+const ac = new AbortController();
+plugin.ggDef.start({
+  signal: ac.signal,
+  settings,
+  on: (ev, fn) => { listeners.set(ev, fn); return () => {}; },
+  cleanup: () => {},
+  provide: () => {},
+  use: (id) => {
+    if (id === "ui") return { button: () => ({}) };
+    return {
+      SEL: {
+        modelResponse: "[data-test-id='model-response']",
+        conversationTurn: ".conversation-container",
+        responseActions: "[data-testid='chat-response-action-bar']",
+        error: ".error-message",
+        conversationRow: "[data-test-id='conversation']",
+        conversationLink: "a",
+      },
+      route: () => ({ conversationId: "c_sub_1" }),
+      isGenerating: () => generating,
+      isReplyStreaming: () => false,
+      isAwaitingSubagentSynthesis: () => awaitingSynthesis,
+      qa: () => [],
+      title: () => "Subagent Task",
+    };
+  },
+});
+// Simulate user gesture to unlock AudioContext (note: each chime schedules 2 notes -> chimeCount += 2)
+winListeners.get("pointerdown")?.();
+
+// 1. Cross-tab hidden Tab B broadcasts premature notif:complete for c_sub_1 while Tab A sees awaitingSynthesis=true -> 0 chimes!
+const peerBus = new FakeBroadcastChannel("ggpp:ct:bus:v1");
+peerBus.postMessage({
+  v: 1,
+  msgId: "m_premature_1",
+  type: "notif:complete",
+  sourceTabId: "tab_hidden_b",
+  ts: Date.now(),
+  dedupKey: "full:c_sub_1:t:1000",
+  turnKey: "full:sub_1:t:1000",
+  conversationId: "sub_1",
+  title: "Subagent Task",
+  text: "Parking prose 3 subagents running",
+  needsAudio: true,
+});
+const chimesDuringActiveSubagents = chimeCount;
+
+// 2. Final synthesis finishes: BOTH gemini:response-end (with responseId) AND gemini:workflow-complete fire -> strictly 1 chime (2 oscillator notes)!
+generating = false;
+awaitingSynthesis = false;
+listeners.get("gemini:response-end")({
+  conversationId: "c_sub_1",
+  title: "Subagent Task",
+  hidden: false,
+  responseId: "r_final_synth",
+  text: "Final synthesized report across all 6 documents.",
+  startedAt: 1000,
+  workflowStartedAt: 1000,
+  workflowComplete: true,
+});
+const chimesAfterResponseEnd = chimeCount;
+// Advance Date.now beyond 1s chime throttle to prove dedup (not just 1s throttle) blocks workflow-complete
+const origNow = Date.now;
+Date.now = () => origNow() + 5000;
+listeners.get("gemini:workflow-complete")({
+  conversationId: "c_sub_1",
+  title: "Subagent Task",
+  hidden: false,
+  text: "Final synthesized report across all 6 documents.",
+  startedAt: 1000,
+  workflowStartedAt: 1000,
+  workflowComplete: true,
+});
+const chimesAfterWorkflowComplete = chimeCount;
+
+// 3. In "turn" mode: reply-turn-end chimes at Screenshot 1, then response-end at Screenshot 2 with replyTurnAlreadyEnded=true + All subagents completed does NOT chime again!
+settings.waitMode = "turn";
+Date.now = () => origNow() + 10000;
+listeners.get("gemini:reply-turn-end")({
+  conversationId: "c_sub_2",
+  title: "Turn Mode Subagents",
+  hidden: false,
+  responseId: "client:turn_2",
+  text: "Parking message while subagents run. 3 subagents running",
+  turnStartedAt: 5000,
+  workflowComplete: false,
+});
+const chimesAfterTurn1a = chimeCount;
+Date.now = () => origNow() + 31000;
+listeners.get("gemini:response-end")({
+  conversationId: "c_sub_2",
+  title: "Turn Mode Subagents",
+  hidden: false,
+  responseId: "r_server_turn_2",
+  text: "Parking message while subagents run. All subagents completed",
+  turnStartedAt: 5000,
+  workflowComplete: false,
+  replyTurnAlreadyEnded: true,
+});
+const chimesAfterAllSubagentsCompleted = chimeCount;
+Date.now = origNow;
+ac.abort();
+console.log(JSON.stringify({
+  chimesDuringActiveSubagents,
+  chimesAfterResponseEnd,
+  chimesAfterWorkflowComplete,
+  chimesAfterTurn1a,
+  chimesAfterAllSubagentsCompleted,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.chimesDuringActiveSubagents).toBe(0);
+    expect(out.chimesAfterResponseEnd).toBe(2); // 1 two-note chime
+    expect(out.chimesAfterWorkflowComplete).toBe(2); // deduplicated (0 extra chimes)
+    expect(out.chimesAfterTurn1a).toBe(4); // 1 chime for Turn 1a in turn mode
+    expect(out.chimesAfterAllSubagentsCompleted).toBe(4); // 0 extra chimes on All subagents completed!
+  });
 });

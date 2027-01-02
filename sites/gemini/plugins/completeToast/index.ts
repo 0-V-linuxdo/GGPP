@@ -538,8 +538,17 @@ export default definePlugin({
       }
       seenReplies.add(key);
     };
-    const computeReplyDedupKey = (e: ResponseEvent, phase: ToastWaitMode = waitMode()): string | null => {
-      const textSample = (e.text ?? "").trim().slice(0, 48);
+    const SUBAGENT_TOAST_NOISE_RE =
+      /(?:\b\d+(?:\s*(?:of|\/)\s*\d+)?\s+subagents?\s+(?:running|in\s+progress|completed|complete|done|finished)\b|\ball\s+subagents?\s+(?:completed|complete|done|finished)\b|(?:所有|全部|\d+\s*(?:\/\s*\d+)?\s*[个個]?)?子(?:代理|任务|任務)(?:程式|人)?(?:正在[运運]行|[运運]行中|已?完成|全部完成))/gi;
+    const computeReplyDedupKeys = (
+      e: ResponseEvent,
+      phase: ToastWaitMode = waitMode(),
+    ): { primary: string | null; aliases: string[] } => {
+      const textSample = (e.text ?? "")
+        .replace(SUBAGENT_TOAST_NOISE_RE, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 48);
       const normCid = e.conversationId ? e.conversationId.trim().replace(/^c_/i, "").toLowerCase() : null;
       const anchorTs =
         phase === "full"
@@ -556,13 +565,18 @@ export default definePlugin({
                   ? `${normCid}:t:${anchorTs}`
                   : null
               : null));
-      return rawKey ? `${phase}:${rawKey}` : null;
+      const primary = rawKey ? `${phase}:${rawKey}` : null;
+      const aliases: string[] = [];
+      if (normCid && anchorTs) aliases.push(`${phase}:${normCid}:t:${anchorTs}`);
+      if (normCid && textSample.length >= 8) aliases.push(`${phase}:ct:${normCid}:${textSample}`);
+      return { primary, aliases };
     };
     const claimReply = (e: ResponseEvent, phase: ToastWaitMode = waitMode()): string | null => {
-      const key = computeReplyDedupKey(e, phase);
+      const { primary: key, aliases } = computeReplyDedupKeys(e, phase);
       if (!key) return `${phase}:anon:${Date.now().toString(36)}`;
-      if (seenReplies.has(key)) return null;
+      if (seenReplies.has(key) || aliases.some((a) => seenReplies.has(a))) return null;
       rememberSeenKey(key);
+      for (const a of aliases) rememberSeenKey(a);
       return key;
     };
 
@@ -987,6 +1001,7 @@ export default definePlugin({
       if (!ctx.settings.whenHidden || !e.hidden || e.error || e.interrupted) return true;
       const mode = waitMode();
       if (mode === "full" && e.workflowComplete === false) return true;
+      if (mode === "turn" && e.replyTurnAlreadyEnded) return true;
       const active = isActiveConversation(e);
       if (mode === "full") {
         if (active && (gemini.isGenerating() || Boolean(gemini.isAwaitingSubagentSynthesis?.()))) return true;
@@ -1075,6 +1090,8 @@ export default definePlugin({
           conversationId: cid,
           title: e?.title || gemini.title?.() || "Chat",
           hidden: Boolean(e?.hidden ?? document.hidden),
+          responseId: e?.responseId ?? null,
+          responseEl: e?.responseEl ?? null,
           text,
           startedAt: e?.startedAt,
           workflowStartedAt: e?.workflowStartedAt ?? e?.startedAt,
